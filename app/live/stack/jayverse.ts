@@ -37,13 +37,6 @@ export type JvNode = {
 // ops = 운영자 쪽(내용은 적지 않는다)
 export type JvEdge = { a: JvId; b: JvId; via: string; what: Txt; kind: "run" | "link" | "deploy" | "plan" | "host" | "ops" };
 
-export const LANES: Txt[] = [
-  { ko: "사람 · 입구", en: "People · entry" },
-  { ko: "Rabbit 포털 · 데모", en: "Rabbit portal · demos" },
-  { ko: "서비스", en: "Services" },
-  { ko: "체인 · 인프라", en: "Chains · infra" },
-];
-
 export const CHECKED = { ko: "2026-11-30 확인", en: "checked 2026-11-30" };
 
 export const NODES: JvNode[] = [

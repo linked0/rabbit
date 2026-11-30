@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
-import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
+import { CHECKED, EDGES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -116,13 +116,11 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다.", "Press a box to light up only its connections and open its panel.")}
         </p>
         <div style={{ overflowX: "auto" }}>
-          <svg viewBox="0 18 990 628" className="jv-svg" role="img"
+          <svg viewBox="0 62 990 562" className="jv-svg" role="img"
             aria-label={t("Jayverse Ecosystem 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
             onClick={() => setSel(null)}>
-            {LANES.map((l, i) => (
-              <text key={i} x={X[i]} y={46} textAnchor="middle" fontSize={11.5} fontWeight={700} letterSpacing=".04em" fill="var(--muted)">{tx(l).toUpperCase()}</text>
-            ))}
-
+            {/* 레인 머리말(사람 · 입구 / Rabbit 포털 · 데모 / 서비스 / 체인 · 인프라)은 뺐다 — 칸 이름과 겹친다
+                (jay, 2026-11-30: "this is not necessary which looks kind of redundant"). */}
             {ordered.map((e) => {
               const geo = GEO[`${e.a}-${e.b}`];
               const on = touches(e);
