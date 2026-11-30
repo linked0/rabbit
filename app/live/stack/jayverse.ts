@@ -8,6 +8,8 @@ import type { Txt } from "./std";
 // **Rabbit 은 칸 하나** (jay, 2026-11-30: 'RABBIT 포털 · 데모' 레인을 가리키며 "this is not necessary … redundant",
 // "I meant the column"). 그 레인의 여섯 칸(포털 · Jay Chat · 데모 · 에이전트 콘솔 · Bird View · 시장 페이지)은 이 사이트
 // 자신의 페이지라 레일과 겹쳤다. 하나로 접어 입구 레인에 두고, 페이지들은 그 칸의 패널 목록으로, 선은 그 칸으로 모았다.
+// 단 **Jay Chat 은 따로 선다** (jay, 같은 날: "Add also the Chat which is kind of important service even though it's part of
+// Rabbit portal") — Rabbit 바로 아래 칸, 자기 선(Claude · 데브넷 점검 · 지출 장부)은 Rabbit 에서 옮겨 왔다.
 //
 // 사실의 출처: 2026-11-30 저장소 읽기(rabbit · verex · jayverse-* · 데브넷)와 읽기 전용 확인(curl, 데브넷 JSON-RPC
 // eth_getCode). 숫자나 상태가 바뀌면 이 파일 한 곳만 고친다.
@@ -17,7 +19,7 @@ import type { Txt } from "./std";
 
 export type Status = "live" | "partial" | "down" | "plan";
 export type JvId =
-  | "visitors" | "discord" | "rabbit" | "operator"
+  | "visitors" | "discord" | "rabbit" | "chat" | "operator"
   | "wallet" | "exchange" | "defi" | "verex" | "street" | "number"
   | "devnet" | "sepolia" | "llm" | "apis" | "cloud";
 
@@ -73,7 +75,7 @@ export const NODES: JvNode[] = [
     role: { ko: "Jayverse 의 관문이자 지금 보고 있는 이 사이트. 프로필과 Jay Chat, 체인·서비스 상태(/chains), 그리고 레일의 데모들을 Next.js 앱 하나가 페이지와 API 라우트로 서빙한다. 아래 목록이 그 안의 페이지들이다.", en: "The Jayverse front door, and the site you are on. One Next.js app serves the profile and Jay Chat, chain and service status (/chains), and the demos on the rail, as pages and API routes. The list below is what lives inside it." },
     runs: { ko: "Cloud Run · 도쿄 · 인스턴스 최대 1, 안 쓰면 0", en: "Cloud Run · Tokyo · max one instance, scales to zero" },
     parts: [
-      { ko: "Jay Chat — 이력 기반 RAG 로 Claude 가 답한다. 달러 상한과 서명된 입장권, 매시간 LLM · 데브넷 점검", en: "Jay Chat — Claude answers from a profile RAG; dollar caps, a signed ticket, an hourly LLM and devnet probe" },
+      { ko: "Jay Chat — 중요한 서비스라 아래에 칸을 따로 그렸다", en: "Jay Chat — drawn as its own box below, as a key service" },
       { ko: "결제 · 지갑 데모 — 7702 검사기, AA 세션 키(데브넷) · thirdweb 4337(Sepolia), AP2(Stripe 테스트), 토스, 권한 감사기, 가짜 편지", en: "payment · wallet demos — 7702 inspector, AA session key (devnet) · thirdweb 4337 (Sepolia), AP2 (Stripe test), Toss, Authority Auditor, fake letter" },
       { ko: "정산 에이전트 콘솔 — 위임 · 틱 · 저널. 에이전트 키가 Verex 오더북에 지정가 주문을 서명(조작은 오너만)", en: "settlement agent console — mandate, ticks, journal; the agent key signs limit orders on the Verex book (owner-only actions)" },
       { ko: "Bird View · Metaverse View · Game View — 지출 한 건의 각본 판, 그리고 이 지도", en: "Bird View · Metaverse View · Game View — the one-spend scripts, and this map" },
@@ -81,6 +83,19 @@ export const NODES: JvNode[] = [
       { ko: "/chains — 로컬 Anvil · 데브넷 · Sepolia 상태, 데브넷 주소록, 서비스 생존 점검", en: "/chains — local Anvil, devnet and Sepolia status, the devnet address book, service liveness" },
     ],
     note: { ko: "포털은 돈다. 안의 정산 에이전트 콘솔은 Verex 쪽 정산이 막혀 지금 일부만 된다.", en: "The portal runs; its settlement agent console only partly works while Verex settlement is blocked." },
+  },
+  {
+    id: "chat", col: 0, row: 3, status: "live", url: "https://www.jaylabs.xyz",
+    repo: { name: "rabbit", open: true },
+    title: { ko: "Jay Chat", en: "Jay Chat" },
+    sub: { ko: "Claude · 이력 RAG", en: "Claude · profile RAG" },
+    role: { ko: "홈 화면의 'Jay 에 대해 묻기'. 이력과 프로젝트를 담은 RAG 로 Claude 가 스트리밍으로 답한다. Rabbit 포털 안에서 돌지만, 방문자가 가장 먼저 쓰는 서비스라 칸을 따로 둔다.", en: "The home page's 'ask about Jay'. Claude streams answers from a RAG over the profile and projects. It runs inside the Rabbit portal, but as the first service most visitors use it gets its own box." },
+    runs: { ko: "Rabbit 안의 /api/jay-chat · 점검은 Cloud Scheduler 가 매시간 부른다", en: "/api/jay-chat inside Rabbit · Cloud Scheduler calls the probe hourly" },
+    parts: [
+      { ko: "남용 막기 — 하루·주간 달러 상한(Cloud SQL 의 지출 장부), 페이지를 열 때 받는 서명된 입장권", en: "abuse guards — daily and weekly dollar caps (a spend ledger in Cloud SQL), a signed ticket issued on page load" },
+      { ko: "매시간 점검 — Claude 에 아주 작은 호출 하나, 데브넷 체인 id 와 최신 블록 시각 확인, 실패하면 알림", en: "hourly probe — one tiny Claude call, a devnet chain-id and head-block clock check, an alert on failure" },
+      { ko: "모델 — 기본은 Claude, OpenAI 호환 경로는 대기용", en: "model — Claude by default, an OpenAI-compatible path on standby" },
+    ],
   },
   {
     id: "operator", col: 0, row: 4, status: "live",
@@ -224,12 +239,17 @@ export const EDGES: JvEdge[] = [
   { a: "visitors", b: "rabbit", kind: "run", via: "HTTPS · wallet", what: { ko: "페이지와 API, 그리고 데모의 지갑 서명(EIP-1193 · 7702 전환 · 7715 권한 팝업)", en: "pages and APIs, plus the demos' wallet signatures (EIP-1193 · 7702 upgrade · 7715 permission popup)" } },
   { a: "visitors", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "상태 페이지, 네트워크 추가 버튼, faucet, 공개 RPC", en: "status page, add-network button, faucet, public RPC" } },
   { a: "discord", b: "rabbit", kind: "run", via: "Ed25519 webhook", what: { ko: "슬래시 명령(지금은 PING → PONG)", en: "slash commands (PING → PONG for now)" } },
+  // Jay Chat — Rabbit 안에서 돌지만 칸을 따로 (2026-11-30)
+  { a: "rabbit", b: "chat", kind: "link", via: "home · /api/jay-chat", what: { ko: "홈 화면의 챗 창과 그 API — 같은 앱 안", en: "the home page's chat box and its API — inside the same app" } },
+  { a: "chat", b: "llm", kind: "run", via: "Messages API", what: { ko: "질문 + 소개 프롬프트 · RAG → 스트리밍 답, 매시간 아주 작은 점검 호출", en: "question + About-Jay prompt · RAG → streamed answer; a tiny hourly probe call" } },
+  { a: "chat", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "매시간 체인 id 와 최신 블록 시각 점검(10분 넘게 멈추면 알림)", en: "hourly chain-id and head-block clock check (alerts if stalled over 10 minutes)" } },
+  { a: "chat", b: "cloud", kind: "run", via: "Cloud SQL · Scheduler", what: { ko: "하루·주간 달러 상한 장부, 매시간 점검 호출", en: "the daily and weekly dollar-cap ledger, the hourly probe call" } },
   // Rabbit 이 부르는 것 — 안의 페이지들 몫을 한 줄씩으로 모았다
-  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /chains 주소록, 매시간 체인 점검", en: "session-key jUSD spends, the agent's redeemDelegations, the /chains address book, the hourly chain check" } },
+  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /chains 주소록", en: "session-key jUSD spends, the agent's redeemDelegations, the /chains address book" } },
   { a: "rabbit", b: "sepolia", kind: "run", via: "JSON-RPC · ERC-4337", what: { ko: "7702 지정자 읽기, thirdweb 스마트 계정 거래, /chains 최신 블록", en: "7702 designator read, thirdweb smart-account transactions, /chains head block" } },
-  { a: "rabbit", b: "llm", kind: "run", via: "Messages API", what: { ko: "Jay Chat 답, 에이전트의 틱마다 확률 추정, 매시간 점검", en: "Jay Chat answers, the agent's per-tick probability estimate, the hourly probe" } },
+  { a: "rabbit", b: "llm", kind: "run", via: "Messages API", what: { ko: "정산 에이전트의 틱마다 확률 추정", en: "the settlement agent's per-tick probability estimate" } },
   { a: "rabbit", b: "apis", kind: "run", via: "HTTP API · OAuth", what: { ko: "Stripe · 토스 테스트 결제, thirdweb 번들러 · 페이마스터, Hyperliquid 호가와 시세, 릴레이 입찰, 오너 Google 로그인", en: "Stripe · Toss test payments, thirdweb bundler · paymaster, Hyperliquid book and quotes, relay bids, owner Google sign-in" } },
-  { a: "rabbit", b: "cloud", kind: "run", via: "Cloud SQL · Scheduler", what: { ko: "거래 · 위임 · 틱 저널 · 뉴스 · 챗 지출 장부, 매시간 점검 호출", en: "trades, mandates, the tick journal, news, the chat spend ledger; the hourly probe call" } },
+  { a: "rabbit", b: "cloud", kind: "run", via: "Cloud SQL", what: { ko: "거래 · 위임 · 틱 저널 · 뉴스", en: "trades, mandates, the tick journal, news" } },
   { a: "rabbit", b: "verex", kind: "run", via: "REST + EIP-712 · card", what: { ko: "에이전트 콘솔의 서명된 지정가 주문과 호가 읽기, 카드와 생존 점검", en: "the agent console's signed limit orders and book reads, card and liveness probe" } },
   { a: "rabbit", b: "wallet", kind: "link", via: "card · probe", what: { ko: "카드와 생존 점검", en: "card and liveness probe" } },
   { a: "rabbit", b: "exchange", kind: "link", via: "card · probe", what: { ko: "카드, 생존 점검, Registry 행", en: "card, liveness probe, Registry rows" } },
