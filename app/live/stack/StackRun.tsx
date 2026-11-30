@@ -130,9 +130,10 @@ export default function StackRun({ lang }: { lang: Lang }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
   // 펼친 시나리오. **지도는 없앴다** (jay, 2026-11-13: "we don't need this because we have menus") — 왼쪽 레일의
-  // Bird View 하위 메뉴가 ?s=jayverse|agentic|canton|relay 로 고르고, s 가 없으면 맨 위의 Jayverse 지도가 열린다(2026-11-30부터; 그 전에는 에이전트 결제).
+  // Bird View 하위 메뉴가 ?s=agentic|canton|relay 로 고르고, s 가 없으면 에이전트 결제 판이 열린다. ?s=jayverse 는 레일에서
+  // Bird View 위에 따로 선 'Jayverse Ecosystem'(2026-11-30).
   const sp = useSearchParams();
-  const asScenario = (s: string | null): Scenario => (s === "canton" || s === "relay" || s === "agentic" ? s : "jayverse"); // 기본 = 지도 (2026-11-30)
+  const asScenario = (s: string | null): Scenario => (s === "canton" || s === "relay" || s === "jayverse" ? s : "agentic");
   const [view, setView] = useState<Scenario>(() => asScenario(sp.get("s")));
   // 메뉴로 다른 판에 가면 열린 말풍선과 날던 패킷은 정리한다.
   useEffect(() => { setView(asScenario(sp.get("s"))); setPopup(null); setDetail(null); setPeek(null); setTerm(null); setPackets([]); }, [sp]);

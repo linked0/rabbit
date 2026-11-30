@@ -13,16 +13,16 @@ const JAYVERSE = ["agent-stack", "agent-metaverse", "agent-game"];
 
 export default function LiveLayout({ children }: { children: React.ReactNode }) {
   const lang = getLang();
+  // Jayverse Ecosystem(시스템 지도)은 Bird View 의 하위 판이 아니라 그 **위**의 독립 항목 (jay, 2026-11-30: "Bird View — Jayverse
+  // 시스템 지도 should be top before Bird View"). 같은 /live/stack 페이지를 ?s=jayverse 로 연다 — 카드는 없다.
+  const MAP = { key: "jayverse-map", href: "/live/stack?s=jayverse", label: "Jayverse Ecosystem" }; // 이름 (jay, 2026-11-30: "name it Jayverse Ecosystem")
   const items = liveCards().map((c) => ({
     key: c.key,
     href: c.href ?? `/poc/${c.key}`,
     label: railLabel(pick(lang, c.titleKo, c.title)),
-    // Bird View 아래의 세 시나리오 (jay, 2026-11-13: "these three are under the Bird View as sub menus") + Jayverse 지도 (2026-11-30).
+    // Bird View 아래의 세 시나리오 (jay, 2026-11-13: "these three are under the Bird View as sub menus").
     // 각 항목은 /live/stack?s=… 로 그 시나리오의 판을 바로 펼친다.
     subs: c.key === "agent-stack" ? [
-      // 맨 위는 각본이 아니라 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected"
-      // → "moving Bird View — Jayverse 시스템 지도 on the top"). s 가 없으면 첫 항목이 열리므로 기본 판도 이것이다.
-      { key: "jayverse", href: "/live/stack?s=jayverse", label: "Jayverse" },
       { key: "agentic", href: "/live/stack?s=agentic", label: pick(lang, "에이전트 결제", "Agentic payment") },
       { key: "canton", href: "/live/stack?s=canton", label: "Canton" },
       { key: "relay", href: "/live/stack?s=relay", label: pick(lang, "AiTM 중계 피싱", "AiTM relay phishing") },
@@ -36,7 +36,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
       <LiveRail
         label="Jayverse"
         sections={[
-          { title: "Jayverse", items: items.filter((i) => JAYVERSE.includes(i.key)) },
+          { title: "Jayverse", items: [MAP, ...items.filter((i) => JAYVERSE.includes(i.key))] },
           { title: "PoCs", all: pick(lang, "전체 보기", "All demos"), items: items.filter((i) => !JAYVERSE.includes(i.key)) },
         ]}
       />

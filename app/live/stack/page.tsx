@@ -14,14 +14,13 @@ import StackRun from "./StackRun";
 export default function StackPage({ searchParams }: { searchParams: { s?: string } }) {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
-  const s = searchParams?.s;
-  const map = !s || s === "jayverse" || !["agentic", "canton", "relay"].includes(s); // 기본 판 = 지도 (StackRun 의 asScenario 와 같은 규칙)
+  const map = searchParams?.s === "jayverse"; // 레일의 "Jayverse Ecosystem" (Bird View 위의 독립 항목)
   return (
     <>
       <Nav />
       <main className="stack-main">
         <BackLink lang={lang} href="/live" ko="Jayverse" en="Jayverse" />
-        <h1>{map ? t("Bird View — Jayverse 시스템 지도", "Bird View — the Jayverse system map") : t("Bird View — 여섯 데모가 어떻게 맞물리나", "Bird View — how the six demos coordinate")}</h1>
+        <h1>{map ? "Jayverse Ecosystem" : t("Bird View — 여섯 데모가 어떻게 맞물리나", "Bird View — how the six demos coordinate")}</h1>
         <p className="sub">
           {map
             ? t(

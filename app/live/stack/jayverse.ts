@@ -1,7 +1,8 @@
 import type { Txt } from "./std";
 
-// Bird View → Jayverse (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected").
-// 다른 세 판(에이전트 결제 · Canton · AiTM)이 **지출 한 건의 각본**이라면, 이 판은 각본이 아니라 **지도**다 —
+// Jayverse Ecosystem (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" → its own rail
+// item above Bird View → "name it Jayverse Ecosystem").
+// Bird View 의 세 판(에이전트 결제 · Canton · AiTM)이 **지출 한 건의 각본**이라면, 이 판은 각본이 아니라 **지도**다 —
 // Jayverse 를 이루는 시스템들이 실제로 어디서 돌고, 무엇을 무엇으로 부르는지.
 //
 // 사실의 출처: 2026-11-30 저장소 읽기(rabbit · verex · jayverse-* · 데브넷)와 읽기 전용 확인(curl, 데브넷 JSON-RPC

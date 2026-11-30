@@ -5,7 +5,8 @@ import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
 
-// Bird View → Jayverse: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected").
+// Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
+// "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
 // 다른 판처럼 **판에는 그림만** 있고, 설명은 칸을 누르면 옆 패널에 뜬다. 칸을 누르면 그 칸의 선만 켜지고
 // 나머지는 흐려진다 — 선이 50개 가까이 되어, 한꺼번에 다 켜면 아무것도 안 읽힌다.
 // "어디서 도나"(호스팅) 선은 클라우드 칸을 눌렀을 때만 그린다.
@@ -116,7 +117,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox="0 18 990 628" className="jv-svg" role="img"
-            aria-label={t("Jayverse 시스템 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
+            aria-label={t("Jayverse Ecosystem 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
             onClick={() => setSel(null)}>
             {LANES.map((l, i) => (
               <text key={i} x={X[i]} y={46} textAnchor="middle" fontSize={11.5} fontWeight={700} letterSpacing=".04em" fill="var(--muted)">{tx(l).toUpperCase()}</text>

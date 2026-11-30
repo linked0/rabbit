@@ -22,10 +22,19 @@ export default function LiveRail({ label, sections }: { label: string; sections:
 
   // Longest-prefix match: /live/aa/scenarios/* lights AA, while /live/agent/console still
   // beats /live/agent because its href is longer. "All demos" stays an exact match on /live.
+  // An item may carry ?s= (the Jayverse map is /live/stack?s=jayverse, above Bird View, 2026-11-30): match the path
+  // without the query, then prefer the item whose s equals the page's s; an item without s takes every other s.
+  const base = (h: string) => h.split("?")[0];
+  const sOf = (h: string) => new URLSearchParams(h.split("?")[1] ?? "").get("s");
+  const cur = sp.get("s");
   const activeHref = items
     .map((i) => i.href)
-    .filter((h) => path === h || path.startsWith(h + "/"))
-    .sort((a, b) => b.length - a.length)[0];
+    .filter((h) => path === base(h) || path.startsWith(base(h) + "/"))
+    .filter((h, _, all) => {
+      const claimed = all.some((x) => sOf(x) !== null && sOf(x) === cur);
+      return sOf(h) !== null ? sOf(h) === cur : !claimed;
+    })
+    .sort((a, b) => base(b).length - base(a).length)[0];
 
   // On a phone the rail is a horizontal strip that opens scrolled to the start, so the open
   // demo's chip is often off-screen. Centre it. scrollLeft on the strip, not scrollIntoView,
@@ -44,14 +53,14 @@ export default function LiveRail({ label, sections }: { label: string; sections:
       <li key={it.key}>
         {/* ?from=live keeps the Demo tab lit on pages outside /live (/market, /xyz, /til/…),
             the same convention DemoCard uses on the /live grid. */}
-        <Link href={`${it.href}?from=live`} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+        <Link href={`${it.href}${it.href.includes("?") ? "&" : "?"}from=live`} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
           {it.label}
         </Link>
         {/* 하위 메뉴 — 지금은 Bird View 의 판들뿐. 어느 것이 열렸는지는 ?s= 로 안다. */}
         {it.subs && (
           <ol className="live-rail-sub">
             {it.subs.map((sub) => {
-              const on = path === it.href && (sp.get("s") ?? it.subs![0].key) === sub.key; // s 가 없으면 첫 항목이 열린 판
+              const on = active && (sp.get("s") ?? it.subs![0].key) === sub.key; // s 가 없으면 첫 항목이 열린 판
               return (
                 <li key={sub.key}>
                   <Link href={`${sub.href}&from=live`} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
