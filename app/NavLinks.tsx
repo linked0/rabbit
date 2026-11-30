@@ -7,6 +7,9 @@ import { useLang } from "./LangContext";
 // 메뉴 링크 — 현재 언어(ko/en)에 맞는 라벨을 고른다. 필터링(pub/오너)은 서버 Nav에서 끝냄.
 export type NavItem = {
   href: string;
+  // 켜짐 판정에 쓰는 경로 접두사. href 가 쿼리를 단 깊은 링크일 때만 둔다 — Jayverse 탭은 Ecosystem 지도로 들어가지만
+  // /live 아래 어디서든 켜진다 (2026-11-30).
+  match?: string;
   ko: string;
   en: string;
   external?: boolean;
@@ -30,15 +33,16 @@ export default function NavLinks({ items, fromLive = false }: { items: NavItem[]
     <nav style={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "center" }}>
       {items.map((m) => {
         const label = lang === "en" ? m.en : m.ko;
+        const at = m.match ?? m.href;
         const active =
           !m.external &&
           (fromLive
             ? // 라이브에서 들어왔으면 켜지는 건 라이브 하나뿐이다. 경로가 /poc/... 여도
               // 방문자가 온 곳은 라이브이고, 되돌아갈 곳도 라이브다.
-              m.href === "/live"
-            : m.href === "/"
+              at === "/live"
+            : at === "/"
               ? pathname === "/"
-              : pathname.startsWith(m.href));
+              : pathname.startsWith(at));
         return m.external ? (
           <a key={m.href} href={m.href} target="_blank" rel="noreferrer" className="nav-cta">
             {label}
