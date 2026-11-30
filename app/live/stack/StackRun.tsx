@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Lang } from "@/lib/i18n";
 import { CAP, PRICE, OVER, STD, type Txt } from "./std";
+import JayverseMap from "./JayverseMap";
 
 // 한 번의 실행 (jay, 2026-11-02 손그림: "show these in one page showing how they coordinate …
 // shown with game like interface"). 여섯 개의 라이브 데모 — 7702 인스펙터 · AA 세션 키 ·
@@ -46,7 +47,9 @@ import { CAP, PRICE, OVER, STD, type Txt } from "./std";
 // runs 가 plan/named 다. 같은 날 1차 자료로 다시 맞췄다(출처는 std.ts 의 퍼실리테이터 위 주석): 헤더 이름을 v2 스펙대로
 // (PAYMENT-REQUIRED · PAYMENT-SIGNATURE · PAYMENT-RESPONSE), settle 실패 갈림길 버튼, pay.sh 는 "먼저 정산하는 자기
 // 퍼실리테이터", DSRV 는 퍼실리테이터라는 출처를 못 찾아 칸에서 빼고 표준 설명으로만 둔다.
-type Scenario = "agentic" | "canton" | "relay";
+// **넷째: Jayverse** (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected"). 각본이 아니라
+// 시스템 지도 — JayverseMap.tsx 가 그리고, 사실은 jayverse.ts 한 곳에 있다.
+type Scenario = "agentic" | "canton" | "relay" | "jayverse";
 // **①과 ②는 따로 서는 두 단계** (jay, 2026-11-13: "the step 1 and step 2 is different, independent step"). 예전에는 MetaMask
 // 팝업 하나가 EIP-7702(계정에 코드 붙이기)와 ERC-7715(권한 부여)를 한꺼번에 끝냈다. 실제로는 7702 는 계정을 한 번 바꾸는
 // 서명이고 아무 권한도 주지 않으며, 7715 는 사이트가 따로 보내는 요청이라 서명도 따로다. 그래서 "wallet"(① 전환)과
@@ -127,9 +130,9 @@ export default function StackRun({ lang }: { lang: Lang }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
   // 펼친 시나리오. **지도는 없앴다** (jay, 2026-11-13: "we don't need this because we have menus") — 왼쪽 레일의
-  // Bird View 하위 메뉴가 ?s=agentic|canton|relay 로 고르고, s 가 없으면 에이전트 결제 판이 열린다.
+  // Bird View 하위 메뉴가 ?s=jayverse|agentic|canton|relay 로 고르고, s 가 없으면 맨 위의 Jayverse 지도가 열린다(2026-11-30부터; 그 전에는 에이전트 결제).
   const sp = useSearchParams();
-  const asScenario = (s: string | null): Scenario => (s === "canton" || s === "relay" ? s : "agentic");
+  const asScenario = (s: string | null): Scenario => (s === "canton" || s === "relay" || s === "agentic" ? s : "jayverse"); // 기본 = 지도 (2026-11-30)
   const [view, setView] = useState<Scenario>(() => asScenario(sp.get("s")));
   // 메뉴로 다른 판에 가면 열린 말풍선과 날던 패킷은 정리한다.
   useEffect(() => { setView(asScenario(sp.get("s"))); setPopup(null); setDetail(null); setPeek(null); setTerm(null); setPackets([]); }, [sp]);
@@ -873,6 +876,7 @@ MessageTransmitterV2.receiveMessage(message, attestation)
 
   return (
     <div className="stack-board" style={{ marginTop: 16 }}>
+      {view === "jayverse" && <JayverseMap lang={lang} />}
       {view === "agentic" && (<>
         {/* ── 진행 + 초기화 ───────────────────────────────────────── */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 18 }}>

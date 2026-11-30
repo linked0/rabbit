@@ -1421,6 +1421,8 @@ a.ghost:hover {
 /* Bird View 아래의 시나리오 하위 메뉴 (2026-11-13) */
 .live-rail ol.live-rail-sub { margin: 2px 0 6px 14px; padding-left: 6px; border-left: 1px solid var(--border); gap: 1px; }
 .live-rail-sub a { padding: 5px 10px; font-size: 13px; }
+/* 두 번째 칸(POCS) 머리말 — JAYVERSE 와 같은 글꼴, 위에 여백만 (2026-11-30) */
+.live-rail-title.next { margin-top: 18px; }
 @media (max-width: 900px) {
   .live-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -1436,7 +1438,10 @@ a.ghost:hover {
     border-bottom: 1px solid var(--border);
   }
   .live-rail-title { display: none; }
-  .live-rail ol { display: flex; gap: 6px; }
+  /* 두 칸을 한 줄의 띠로 이어 붙인다 */
+  .live-rail { display: flex; gap: 6px; }
+  .live-rail-sec { display: contents; }
+  .live-rail ol { display: flex; gap: 6px; flex: none; }
   .live-rail a { white-space: nowrap; padding: 5px 10px; font-size: 13px; }
   .live-rail a.active { box-shadow: inset 0 -2px 0 var(--accent); }
   /* 폰의 가로 띠: 지도가 없어졌으니 하위 메뉴도 띠 위의 칩으로 — Bird View 칩 바로 뒤에 이어 붙인다. */
@@ -1560,3 +1565,29 @@ main.stack-main { max-width: none; }
 /* /live/game — Game View: rabbit-hole 의 Unity WebGL 빌드를 iframe 으로 (jay, 2026-11-03). */
 .gv-frame { display: block; width: 100%; height: 100%; border: 0; }
 
+
+/* Bird View → Jayverse 시스템 지도 (jay, 2026-11-30). 판은 왼쪽, 설명 패널은 오른쪽 — 폰에서는 판 아래로. */
+:root { --jv-warn: #d97706; }
+:root[data-theme="dark"] { --jv-warn: #fbbf24; }
+.jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; margin-top: 18px; }
+.jv-svg { width: 100%; max-width: 1000px; min-width: 700px; height: auto; display: block; }
+.jv-box { cursor: pointer; }
+.jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }
+.jv-box:focus-visible { outline: none; }
+.jv-panel { position: sticky; top: 76px; box-sizing: border-box; background: var(--panel); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; max-height: calc(100vh - 96px); overflow: auto; }
+.jv-panel p { margin: 6px 0 0; }
+.jv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.jv-note { padding: 6px 8px; border-left: 3px solid var(--jv-warn); background: var(--muted-surface); border-radius: 4px; }
+.jv-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 0; }
+.jv-dl dt { color: var(--muted); font-size: 11.5px; }
+.jv-dl dd { margin: 0; word-break: break-word; }
+.jv-list { margin: 8px 0 0; padding-left: 16px; }
+.jv-list li { margin: 3px 0; }
+.jv-links { list-style: none; padding-left: 0; }
+.jv-links li { padding: 5px 0; border-top: 1px solid var(--border); }
+.jv-k { margin-top: 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.jv-link { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.jv-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.jv-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.jv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+@media (max-width: 1100px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }

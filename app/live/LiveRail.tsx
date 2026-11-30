@@ -10,8 +10,12 @@ import { useEffect, useRef } from "react";
 
 export type RailSub = { key: string; href: string; label: string };
 export type RailItem = { key: string; href: string; label: string; subs?: RailSub[] };
+// 레일은 두 칸 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text"):
+// JAYVERSE — Bird View 와 그 두 보기, POCS — "전체 보기" 링크와 나머지 데모. 두 머리말은 같은 글꼴.
+export type RailSection = { title: string; items: RailItem[]; all?: string };
 
-export default function LiveRail({ title, allLabel, items }: { title: string; allLabel: string; items: RailItem[] }) {
+export default function LiveRail({ label, sections }: { label: string; sections: RailSection[] }) {
+  const items = sections.flatMap((x) => x.items);
   const path = usePathname();
   const sp = useSearchParams();
   const ref = useRef<HTMLElement>(null);
@@ -34,43 +38,51 @@ export default function LiveRail({ title, allLabel, items }: { title: string; al
       a.getBoundingClientRect().left - rail.getBoundingClientRect().left - (rail.clientWidth - a.offsetWidth) / 2;
   }, [path]);
 
+  const row = (it: RailItem) => {
+    const active = it.href === activeHref;
+    return (
+      <li key={it.key}>
+        {/* ?from=live keeps the Demo tab lit on pages outside /live (/market, /xyz, /til/…),
+            the same convention DemoCard uses on the /live grid. */}
+        <Link href={`${it.href}?from=live`} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+          {it.label}
+        </Link>
+        {/* 하위 메뉴 — 지금은 Bird View 의 판들뿐. 어느 것이 열렸는지는 ?s= 로 안다. */}
+        {it.subs && (
+          <ol className="live-rail-sub">
+            {it.subs.map((sub) => {
+              const on = path === it.href && (sp.get("s") ?? it.subs![0].key) === sub.key; // s 가 없으면 첫 항목이 열린 판
+              return (
+                <li key={sub.key}>
+                  <Link href={`${sub.href}&from=live`} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+                    {sub.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <aside className="live-rail" aria-label={title} ref={ref}>
-      <div className="live-rail-title">{title}</div>
-      <ol>
-        <li>
-          <Link href="/live" className={path === "/live" ? "active" : undefined} aria-current={path === "/live" ? "page" : undefined}>
-            {allLabel}
-          </Link>
-        </li>
-        {items.map((it) => {
-          const active = it.href === activeHref;
-          return (
-            <li key={it.key}>
-              {/* ?from=live keeps the Demo tab lit on pages outside /live (/market, /xyz, /til/…),
-                  the same convention DemoCard uses on the /live grid. */}
-              <Link href={`${it.href}?from=live`} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
-                {it.label}
-              </Link>
-              {/* 하위 메뉴 — 지금은 Bird View 의 세 시나리오뿐. 어느 것이 열렸는지는 ?s= 로 안다. */}
-              {it.subs && (
-                <ol className="live-rail-sub">
-                  {it.subs.map((sub) => {
-                    const on = path === it.href && (sp.get("s") ?? it.subs![0].key) === sub.key; // s 가 없으면 첫 항목이 열린 판
-                    return (
-                      <li key={sub.key}>
-                        <Link href={`${sub.href}&from=live`} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
-                          {sub.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+    <aside className="live-rail" aria-label={label} ref={ref}>
+      {sections.map((sec, i) => (
+        <section key={sec.title} className="live-rail-sec">
+          <div className={`live-rail-title${i ? " next" : ""}`}>{sec.title}</div>
+          <ol>
+            {sec.all && (
+              <li>
+                <Link href="/live" className={path === "/live" ? "active" : undefined} aria-current={path === "/live" ? "page" : undefined}>
+                  {sec.all}
+                </Link>
+              </li>
+            )}
+            {sec.items.map(row)}
+          </ol>
+        </section>
+      ))}
     </aside>
   );
 }
