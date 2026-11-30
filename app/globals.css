@@ -1570,7 +1570,7 @@ main.stack-main { max-width: none; }
 :root { --jv-warn: #d97706; }
 :root[data-theme="dark"] { --jv-warn: #fbbf24; }
 .jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; margin-top: 18px; }
-.jv-svg { width: 100%; max-width: 1000px; min-width: 700px; height: auto; display: block; }
+.jv-svg { width: 100%; max-width: 920px; min-width: 640px; height: auto; display: block; }
 .jv-box { cursor: pointer; }
 .jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }
 .jv-box:focus-visible { outline: none; }

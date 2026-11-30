@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
-import { CHECKED, EDGES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
+import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -11,8 +11,9 @@ import { CHECKED, EDGES, NODES, type JvEdge, type JvId, type JvNode, type Status
 // 나머지는 흐려진다 — 선이 50개 가까이 되어, 한꺼번에 다 켜면 아무것도 안 읽힌다.
 // "어디서 도나"(호스팅) 선은 클라우드 칸을 눌렀을 때만 그린다.
 
-const X = [120, 370, 620, 870]; // 레인 가운데
+const X = [150, 450, 750]; // 레인 가운데 — 셋 (Rabbit 레인은 입구 레인의 칸 하나로 접었다, 2026-11-30)
 const W = 200; // 칸 너비
+const VB_W = 880; // viewBox 너비
 const H = 54; // 칸 높이
 const Y0 = 104; // 첫 줄 가운데
 const DY = 96; // 줄 간격
@@ -116,11 +117,13 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다.", "Press a box to light up only its connections and open its panel.")}
         </p>
         <div style={{ overflowX: "auto" }}>
-          <svg viewBox="0 62 990 562" className="jv-svg" role="img"
+          <svg viewBox={`0 18 ${VB_W} 620`} className="jv-svg" role="img"
             aria-label={t("Jayverse Ecosystem 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
             onClick={() => setSel(null)}>
-            {/* 레인 머리말(사람 · 입구 / Rabbit 포털 · 데모 / 서비스 / 체인 · 인프라)은 뺐다 — 칸 이름과 겹친다
-                (jay, 2026-11-30: "this is not necessary which looks kind of redundant"). */}
+            {LANES.map((l, i) => (
+              <text key={i} x={X[i]} y={46} textAnchor="middle" fontSize={11.5} fontWeight={700} letterSpacing=".04em" fill="var(--muted)">{tx(l).toUpperCase()}</text>
+            ))}
+
             {ordered.map((e) => {
               const geo = GEO[`${e.a}-${e.b}`];
               const on = touches(e);
@@ -160,16 +163,27 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
 
             {/* 켜진 선의 라벨은 칸 위에 — 칸보다 먼저 그리면 칸에 가린다. 자리는 고른 칸이 아니라 **상대** 칸 가까이라
                 고른 칸 둘레에 라벨이 몰리지 않는다. */}
-            {sel !== null && visible.filter(touches).map((e) => {
-              const p = GEO[`${e.a}-${e.b}`].near[e.a === sel ? e.b : e.a];
-              const w = textW(e.via, 11) + 12;
-              return (
-                <g key={`label-${e.a}-${e.b}`} style={{ pointerEvents: "none" }}>
-                  <rect x={p.x - w / 2} y={p.y - 9} width={w} height={18} rx={9} fill="var(--bg)" stroke="var(--border)" />
-                  <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--text)">{e.via}</text>
-                </g>
-              );
-            })}
+            {sel !== null && (() => {
+              // 판 안에 들어오게 좌우를 묶고, 이미 놓인 라벨과 겹치면 위아래로 조금씩 비킨다.
+              const placed: { x: number; y: number; w: number }[] = [];
+              return visible.filter(touches).map((e) => {
+                const p0 = GEO[`${e.a}-${e.b}`].near[e.a === sel ? e.b : e.a];
+                const w = textW(e.via, 11) + 12;
+                const x = Math.max(w / 2 + 4, Math.min(VB_W - w / 2 - 4, p0.x));
+                let yy = p0.y;
+                for (const step of [0, 20, -20, 40, -40, 60]) {
+                  const cand = p0.y + step;
+                  if (!placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 2 && Math.abs(q.y - cand) < 20)) { yy = cand; break; }
+                }
+                placed.push({ x, y: yy, w });
+                return (
+                  <g key={`label-${e.a}-${e.b}`} style={{ pointerEvents: "none" }}>
+                    <rect x={x - w / 2} y={yy - 9} width={w} height={18} rx={9} fill="var(--bg)" stroke="var(--border)" />
+                    <text x={x} y={yy + 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--text)">{e.via}</text>
+                  </g>
+                );
+              });
+            })()}
           </svg>
         </div>
         <div className="jv-legend">
@@ -186,7 +200,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
         {!node ? (
           <>
             <div className="stack-bubble-h">{t("Jayverse 한눈에", "Jayverse at a glance")}</div>
-            <p>{t("왼쪽부터: 사람이 들어오는 입구, 모든 것이 모이는 Rabbit 포털과 데모, 따로 도는 서비스들, 그 아래의 체인과 인프라.", "Left to right: where people come in, the Rabbit portal and demos where everything meets, the services that run on their own, and the chains and infrastructure underneath.")}</p>
+            <p>{t("왼쪽부터: 사람이 들어오는 입구와 이 사이트(Rabbit 포털 — 데모 · 에이전트 콘솔 · Bird View 가 모두 그 안에 있다), 따로 도는 서비스들, 그 아래의 체인과 인프라.", "Left to right: where people come in and this site (the Rabbit portal — the demos, the agent console and Bird View all live inside it), the services that run on their own, and the chains and infrastructure underneath.")}</p>
             <p>{t("가운데 축은 데브넷(313370)이다. 데모, 지갑, 에이전트, Verex 가 모두 이 체인을 쓰고, 데브넷은 Sepolia 를 포크한다. 그래서 데브넷이 멈추면 여러 칸이 함께 멈춘다 — 11/23~11/30 이 그랬다.", "The spine is the devnet (313370). The demos, the wallet, the agent and Verex all use it, and the devnet forks Sepolia — so when the devnet stops, several boxes stop with it, as they did from 11/23 to 11/30.")}</p>
             <p className="sub" style={{ fontSize: 12 }}>{t("칸을 누르세요. 빈 곳을 누르면 처음으로 돌아옵니다. 클라우드 칸을 누르면 무엇이 어디서 도는지 선이 켜집니다.", "Press a box. Press an empty spot to come back here. Press the cloud box to light up what runs where.")}</p>
           </>
