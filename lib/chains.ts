@@ -33,8 +33,11 @@ export type ChainDef = {
   name: string;
   nameKo: string;
   /** The id this chain is SUPPOSED to have. What it actually reports is read
-   *  at render time and shown instead when the two disagree — see §6 of the
-   *  brief: the running local Anvil reports 11155111, not 31337. */
+   *  at render time and shown instead when the two disagree. The local Anvil
+   *  is a Sepolia fork started with `--chain-id 11155111` on purpose (Verex
+   *  needs MetaMask's real delegation framework, which is keyed by chain id),
+   *  so 11155111 — not anvil's default 31337 — is the expected value (jay,
+   *  2026-11-30). */
   chainId: number;
   /** Server-side RPC URL. */
   rpc: string;
@@ -89,11 +92,11 @@ export const CHAINS: ChainDef[] = [
     key: "local",
     name: "Local Anvil",
     nameKo: "로컬 Anvil",
-    chainId: 31337,
+    chainId: 11155111,
     rpc: LOCAL_RPC, // see the note above — not ANVIL_RPC_URL in the cloud
     altRpc: `http://${TAILSCALE_HOST}:8545`,
-    role: "The inner loop — instant reset, snapshots, works offline, break it freely.",
-    roleKo: "개발 루프 — 즉시 초기화, 스냅샷, 오프라인 가능, 마음껏 망가뜨려도 되는 체인.",
+    role: "The inner loop — a Sepolia fork that keeps Sepolia's id on purpose, so MetaMask's real delegation framework works here. Instant reset, snapshots, break it freely; just remember a tx signed here is also valid on real Sepolia.",
+    roleKo: "개발 루프 — 일부러 Sepolia 아이디를 그대로 쓰는 Sepolia 포크라 MetaMask 의 실제 delegation framework 가 여기서 동작한다. 즉시 초기화, 스냅샷, 마음껏 망가뜨려도 되지만, 여기서 서명한 트랜잭션은 실제 Sepolia 에서도 유효하다는 점만 기억할 것.",
     blockTimeSec: 1,
     faucet: "Anvil's ten accounts are prefunded with 10,000 ETH each.",
     faucetKo: "Anvil 이 주는 계정 10 개가 각각 10,000 ETH 를 들고 시작한다.",

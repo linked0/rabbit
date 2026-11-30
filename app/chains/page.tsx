@@ -207,10 +207,10 @@ export default async function ChainsPage() {
         <div className="gf-chains">
           {CHAINS.map((c) => {
             const r = readings[c.key];
-            // The id the node REPORTS wins over the id we expect. They disagree
-            // on the local fork right now (it was started as a Sepolia fork and
-            // reports 11155111, not 31337), and a page that printed the expected
-            // value would hide exactly the mismatch worth knowing about.
+            // The id the node REPORTS wins over the id we expect. If they ever
+            // disagree (e.g. the local fork restarted without --chain-id 11155111),
+            // a page that printed the expected value would hide exactly the
+            // mismatch worth knowing about.
             const reportedId = r.chainId;
             const idMismatch = r.reachable && reportedId !== null && reportedId !== c.chainId;
             return (
@@ -270,8 +270,8 @@ export default async function ChainsPage() {
                   <p className="gf-note gf-bad">
                     {pick(
                       lang,
-                      `설계상 ${c.chainId} 여야 하는데 ${reportedId} 를 보고합니다. 이 노드는 Sepolia 포크로 기본 아이디를 그대로 띄운 상태라, MetaMask 가 이 체인을 Sepolia 로 취급하고 여기서 서명한 트랜잭션이 실제 Sepolia 에서 재생될 수 있습니다. --chain-id ${c.chainId} 로 다시 띄우면 됩니다(상태 파일은 그대로).`,
-                      `The design says ${c.chainId}; the node reports ${reportedId}. It was started as a Sepolia fork with the default id, so MetaMask treats it as Sepolia and a transaction signed here is replayable on real Sepolia. Restarting with --chain-id ${c.chainId} fixes it; the state file is unaffected.`,
+                      `설계상 ${c.chainId} 여야 하는데 ${reportedId} 를 보고합니다. 이 노드에 붙는 지갑·서명·배포 주소가 모두 ${c.chainId} 를 전제로 하므로 맞지 않습니다. --chain-id ${c.chainId} 로 다시 띄우면 됩니다(상태 파일은 그대로).`,
+                      `The design says ${c.chainId}; the node reports ${reportedId}. Wallets, signatures and deployment addresses for this node all assume ${c.chainId}, so they will not line up. Restarting with --chain-id ${c.chainId} fixes it; the state file is unaffected.`,
                     )}
                   </p>
                 )}
