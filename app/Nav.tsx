@@ -22,10 +22,14 @@ const MENU: NavItem[] = [
   // /portfolio·/invest·/dashboard·/simulate 라우트와 코드는 number 가 호스팅한 뒤 이전한다
   // — 그 전까지 코드는 남겨 둔다. 설계: docs/features/jayverse-number.md.
   // 제이 챗은 홈 페이지에 통합됨 — 별도 메뉴/페이지 제거 (2026-08-01, jay).
-  { href: "/projects", ko: "프로젝트", en: "Projects", code: "PROJECTS", pub: true },
+  // 프로젝트 메뉴 제거 (2026-12-03, jay) — 홈 인사말 옆 🔗 링크가 진입점이 됐다. 인사말의
+  // 짧은 소개(L1 엔진, DAO, NFT 마켓, 예측 시장)를 펼친 것이 /projects 라, 그 문장 바로
+  // 옆에서 들어가는 편이 상단바의 탭 하나보다 맥락이 맞다.
+  // **라우트는 그대로다** — /projects 는 미들웨어에서도 여전히 공개. 되살리려면 이 줄만 복원:
+  //   { href: "/projects", ko: "프로젝트", en: "Projects", code: "PROJECTS", pub: true },
   // Chains — 세 체인(로컬 Anvil · 데브넷 · Sepolia)의 상태와 온체인 주소록.
-  // 위치는 Projects 바로 뒤 — 프로젝트들이 "무엇을 만들었나"라면 이 페이지는
-  // "그것들이 지금 어디서 돌고 있나"라, 둘이 붙어 있는 편이 읽힌다.
+  // 원래 Projects 바로 뒤였다 — 프로젝트들이 "무엇을 만들었나"라면 이 페이지는
+  // "그것들이 지금 어디서 돌고 있나"라서. Projects 탭이 빠진 지금은 홈 바로 뒤다.
   // `pub`: 읽기 전용이라 키도 서명도 트랜잭션도 없다 — 로그인 뒤에 둘 이유가 없다.
   //
   // **데브넷 → 체인 (jay, 2026-09-16.)** Jayverse 는 세 네트워크 위에서 돌아간다:

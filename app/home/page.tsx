@@ -38,7 +38,14 @@ export default function HomePage() {
         <div>
           <h1 style={{ fontSize: 30 }}>{pick(lang, PROFILE.headingKo, PROFILE.heading)}</h1>
           <p className="sub" style={{ fontSize: 16, maxWidth: 620, marginBottom: 12 }}>
-            {pick(lang, PROFILE.taglineKo, PROFILE.tagline)}
+            {pick(lang, PROFILE.taglineKo, PROFILE.tagline)}{" "}
+            {/* 상단 Projects 탭 대신 여기 (jay, 2026-12-03): 이 소개 문장을 자세히 펼친 것이
+                /projects 라, 문장 끝에서 바로 들어간다. nowrap — 이모지와 글자가 줄바꿈으로
+                갈라지지 않게. */}
+            <Link href="/projects" style={{ whiteSpace: "nowrap", fontWeight: 600 }}>
+              <span aria-hidden="true">🔗 </span>
+              {pick(lang, "프로젝트 보기", "See projects")}
+            </Link>
           </p>
           <ProfileLinks lang={lang} />
         </div>
