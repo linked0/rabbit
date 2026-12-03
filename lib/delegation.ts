@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createPublicClient, createWalletClient, publicActions, http, defineChain, erc20Abi, parseUnits, encodeFunctionData, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, publicActions, http, defineChain, erc20Abi, parseUnits, encodeFunctionData, getAddress, recoverTypedDataAddress, type Address, type Hex } from "viem";
 import {
   createDelegation,
   createExecution,
@@ -12,8 +12,10 @@ import {
   type Delegation,
 } from "@metamask/smart-accounts-kit";
 import {
+  decodeDelegations,
   encodeDelegations,
   encodeExecutionCalldatas,
+  hashDelegation,
   overrideDeployedEnvironment,
   SIGNABLE_DELEGATION_TYPED_DATA,
   toDelegationStruct,
@@ -30,14 +32,19 @@ import { agentAccount, agentAddress } from "./agent-wallet";
 // `TimestampEnforcer`(만료). 데모의 핵심 문장인 "안전이 신뢰가 아니라 산수"가
 // 이 파일에서 비로소 참이 된다.
 //
-// ERC-7715(`wallet_requestExecutionPermissions`)를 쓰지 **않는** 이유: 그 호출은
-// MetaMask 확장이 답하고 DelegationManager 주소도 지갑이 응답으로 알려주므로,
-// 확장이 chainId 31337 을 지원해야만 한다. 우리 배포는 CREATE2 도 아니라 주소가
-// 지갑의 기대값과 맞을 수도 없다. 반면 delegation 자체는 평범한 EIP-712 이고
-// `verifyingContract` 와 `chainId` 를 **우리가 넘긴다** — 그래서 anvil 에서 동작한다.
+// 위임자는 지갑과 체인에 따라 셋 중 하나다 (2026-12-02 갱신, P4):
 //
-// 콘솔 페이지에 ERC-7715 지원 여부를 실제로 물어보는 버튼(`getSupportedExecutionPermissions`)이
-// 있다. 언젠가 31337 이 그 목록에 들어오면 이 파일 대신 그 경로로 갈 수 있다.
+//   • 31337 (표준 배포 없음): 소유자 EOA 가 주인인 **Hybrid 스마트 계정**(새 주소)이
+//     위임자다. 서버가 구조체를 만들고 브라우저가 `eth_signTypedData_v4` 로 서명한다.
+//   • 11155111 포크처럼 MetaMask 표준 배포가 있는 체인 + MetaMask: ERC-7715
+//     (`wallet_requestExecutionPermissions`). 지갑이 구조체를 만들고 서명해 불투명한
+//     `context` 만 돌려준다. 위임자는 MetaMask 가 7702 로 업그레이드한 소유자 주소 U 다.
+//   • 같은 체인 + 그 밖의 주입 지갑(Jayverse Wallet 등): U 가 이미
+//     `EIP7702StatelessDeleGator` 로 업그레이드돼 있으면 **U 자신이 위임자**다. 새 주소도,
+//     배포도 없다. 구조체는 여전히 서버가 만들고 U 가 직접 서명한다.
+//
+// 앞의 둘과 셋째를 가르는 값이 `DelegatorKind`("hybrid" | "7702")이고, 스키마를 바꾸지
+// 않으려고 `mandate.delegation` JSON 안에 같이 저장한다(T18).
 
 /// 배포 산출물. `scripts/deploy-delegation.mjs` 가 쓴다.
 const DEPLOYMENT_FILE = process.env.DELEGATION_DEPLOYMENT ?? ".delegation-anvil.json";
@@ -125,15 +132,16 @@ function agentClientFor(chainId: number) {
   return createWalletClient({ account: agentAccount(), chain: chainOf(chainId), transport: http(RPC) }).extend(publicActions);
 }
 
-/// 소유자의 **스마트 계정** 주소. MetaMask EOA 가 그 소유자다.
+/// 소유자의 **Hybrid 스마트 계정** 주소 — `"hybrid"` 위임자(31337 경로)와 그
+/// 프리플라이트에서만 쓴다. 소유자 EOA 가 그 계정의 주인이다.
 ///
-/// 왜 EOA 를 그대로 쓰지 않나: `redeemDelegations` 는 위임자의 컨텍스트에서
-/// 실행돼야 하므로 위임자가 DeleGator 인터페이스를 구현한 컨트랙트여야 한다.
-/// EIP-7702 로 EOA 를 업그레이드하는 길도 있지만 anvil 의 Prague 하드포크가
-/// 필요하고, Hybrid 스마트 계정은 그 요구 없이 같은 결과를 준다.
+/// `redeemDelegations` 는 위임자의 컨텍스트에서 실행되므로 위임자에게 DeleGator 코드가
+/// 있어야 한다. 7702 를 지원하는 체인(11155111 포크)에서는 EOA 자신이 그 코드를 갖게
+/// 되므로(`"7702"` 위임자, `owner7702Status` 참고) 이 계정이 필요 없다. 31337 에는
+/// 표준 배포가 없어서 새 주소의 Hybrid 계정이 같은 역할을 한다.
 ///
 /// 서명자를 넘기지 않는 이유: 여기서는 주소와 팩토리 인자만 필요하고, 실제
-/// 서명은 브라우저의 MetaMask 가 한다(스마트 계정이 ERC-1271 로 검증한다).
+/// 서명은 브라우저의 지갑이 한다(스마트 계정이 ERC-1271 로 검증한다).
 export async function ownerSmartAccount(ownerEoa: Address) {
   const { chainId } = await loadEnv();
   const client = publicClientFor(chainId);
@@ -168,28 +176,88 @@ export async function ensureOwnerDeployed(ownerEoa: Address): Promise<{ address:
   return { address: account.address, deployed: false, txHash };
 }
 
+/// 위임자가 무엇인가. `"hybrid"` = 소유자가 주인인 새 주소의 스마트 계정(31337),
+/// `"7702"` = `EIP7702StatelessDeleGator` 로 업그레이드된 소유자 주소 자신.
+export type DelegatorKind = "7702" | "hybrid";
+
+/// 지갑이 따로 말하지 않을 때의 기본값. 31337 에는 표준 배포가 없어 Hybrid 가 남고,
+/// 나머지(11155111 포크 등)에서는 소유자 자신이 위임자다.
+export function defaultDelegatorKind(chainId: number): DelegatorKind {
+  return chainId === 31337 ? "hybrid" : "7702";
+}
+
+/// 소유자 주소의 코드가 `0xef0100 ‖ EIP7702StatelessDeleGatorImpl` 인가.
+///
+/// **다른** 위임 대상(`0xef0100 ‖ 다른 주소`)도 업그레이드는 업그레이드지만 여기서는
+/// 거절한다: 그 코드가 `redeemDelegations` 의 실행과 ERC-1271 서명 검증을 어떻게
+/// 처리할지 우리가 모르고, 실패하면 enforcer 이름 대신 엉뚱한 revert 가 나온다.
+export async function owner7702Status(owner: Address): Promise<{ upgraded: boolean; code: Hex | null; expected: Hex }> {
+  const { chainId, environment } = await loadEnv();
+  const impl = (environment as { implementations?: { EIP7702StatelessDeleGatorImpl?: Address } }).implementations
+    ?.EIP7702StatelessDeleGatorImpl;
+  if (!impl) throw new Error(`the delegation environment for chain ${chainId} has no EIP7702StatelessDeleGatorImpl`);
+  const expected = `0xef0100${impl.slice(2).toLowerCase()}` as Hex;
+  const code = (await publicClientFor(chainId).getCode({ address: owner })) ?? null;
+  return { upgraded: code?.toLowerCase() === expected, code, expected };
+}
+
+/// 서명된 위임의 위임자 종류를 **서버가** 정한다 (wave 1F, 2026-12-02). 브라우저가 보낸
+/// `delegatorKind` 는 믿지 않는다 — 그 값이 틀리면 7702 검사(서명자 복원, 업그레이드
+/// 확인)를 건너뛴 채 저장되고, 취소 때 온체인 끄기도 제안되지 않는다.
+///
+/// 위임자가 소유자 주소 **자신**이면 `"7702"` 다. EOA 가 위임자가 될 수 있는 길은
+/// `EIP7702StatelessDeleGator` 코드를 갖는 것뿐이므로, 그 사실은 `getCode(owner)` 로
+/// 확인한다(`upgraded`). 다른 주소면 `"hybrid"` 이고, 그 주소가 정말 소유자의 Hybrid
+/// 계정인지 비교할 수 있게 그 계정 주소를 같이 돌려준다. 판정만 하고 거절은 호출부가 한다.
+export async function deriveDelegatorKind(
+  owner: Address,
+  delegator: Address,
+): Promise<
+  | { kind: "7702"; upgraded: boolean; code: Hex | null; expected: Hex }
+  | { kind: "hybrid"; hybridAddress: Address }
+> {
+  if (delegator.toLowerCase() === owner.toLowerCase()) {
+    return { kind: "7702", ...(await owner7702Status(owner)) };
+  }
+  const account = await ownerSmartAccount(owner);
+  return { kind: "hybrid", hybridAddress: account.address };
+}
+
 /// DB 의 `mandate.delegation` 열에 들어가는 두 가지 모양.
 ///
-/// **왜 두 가지인가.** 31337 에는 MetaMask 의 표준 배포가 없어서 우리가 구조체를
-/// 만들고 브라우저가 `eth_signTypedData_v4` 로 서명한다. 표준 배포가 있는 체인
-/// (Sepolia 등)에서는 지갑이 ERC-7715 로 **직접** 만들고 서명해서 불투명한
-/// `context` 와 `delegationManager` 주소만 돌려준다 — 우리는 구조체를 보지 못한다.
+/// **왜 두 가지인가.** 서명된 구조체는 서버가 만들고 소유자가 `eth_signTypedData_v4`
+/// 로 서명한 것이다(31337 의 Hybrid 위임자, 또는 7702 로 업그레이드된 U). MetaMask 의
+/// ERC-7715 경로에서는 지갑이 **직접** 만들고 서명해서 불투명한 `context` 와
+/// `delegationManager` 주소만 돌려준다 — 우리는 구조체를 보지 못한다.
 ///
 /// 한 열에 둘을 담는 이유: 스키마 마이그레이션 없이 옛 행이 그대로 읽힌다. `kind`
-/// 가 없는 행은 서명된 구조체다(2026-08-31 이전에 저장된 것).
+/// 가 없는 행은 서명된 구조체다(2026-08-31 이전에 저장된 것). `delegatorKind` 는
+/// 2026-12-02 부터 같은 JSON 에 함께 들어간다. 없는 서명 행은 그 전의 31337 행이므로
+/// `"hybrid"` 로 읽고, ERC-7715 는 언제나 지갑이 업그레이드한 U 라 `"7702"` 다.
 export type StoredMandate =
-  | { kind: "signed-delegation"; delegation: Delegation }
-  | { kind: "erc7715"; context: Hex; delegationManager: Address };
+  | { kind: "signed-delegation"; delegation: Delegation; delegatorKind: DelegatorKind }
+  | { kind: "erc7715"; context: Hex; delegationManager: Address; delegatorKind: "7702" };
 
 /// JSON 한 덩어리를 둘 중 하나로 읽는다. 모양으로 판별하므로 옛 행도 그대로 산다.
 export function parseStoredMandate(raw: unknown): StoredMandate | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   if (typeof o.context === "string" && typeof o.delegationManager === "string") {
-    return { kind: "erc7715", context: o.context as Hex, delegationManager: o.delegationManager as Address };
+    return {
+      kind: "erc7715",
+      context: o.context as Hex,
+      delegationManager: o.delegationManager as Address,
+      delegatorKind: "7702",
+    };
   }
   if (typeof o.delegate === "string" && typeof o.delegator === "string") {
-    return { kind: "signed-delegation", delegation: raw as Delegation };
+    // 구조체 해시에 들어가지 않는 필드는 떼어 낸다 — kit 에 넘기는 것은 위임 그 자체여야 한다.
+    const { delegatorKind, ...delegation } = o;
+    return {
+      kind: "signed-delegation",
+      delegation: delegation as unknown as Delegation,
+      delegatorKind: delegatorKind === "7702" ? "7702" : "hybrid",
+    };
   }
   return null;
 }
@@ -203,7 +271,7 @@ export function storedDelegator(raw: unknown): string | null {
 }
 
 export type MandateTerms = {
-  /// 위임자 = 소유자의 **스마트 계정** 주소(MetaMask EOA 가 아니다).
+  /// 위임자. `"hybrid"` 면 소유자의 Hybrid 스마트 계정 주소, `"7702"` 면 소유자 주소 자신.
   delegator: Address;
   /// 상한(jUSD, 사람 단위).
   capJusd: number;
@@ -265,6 +333,18 @@ export async function mandateTypedData(delegation: Delegation) {
     primaryType: "Delegation" as const,
     message: { ...struct, salt: struct.salt.toString() },
   };
+}
+
+/// 서명된 위임에서 서명자를 되찾는다. `"7702"` 위임자는 소유자 EOA 자신이라 이 값이
+/// 곧 위임자여야 한다 — 저장 전에 확인하면 엉뚱한 도메인·체인에 한 서명이 첫 인출의
+/// `InvalidSignature` 가 아니라 기록 시점의 400 으로 드러난다.
+export async function recoverMandateSigner(delegation: Delegation): Promise<Address> {
+  const typedData = await mandateTypedData(delegation);
+  return recoverTypedDataAddress({
+    ...typedData,
+    message: { ...typedData.message, salt: BigInt(typedData.message.salt) },
+    signature: delegation.signature,
+  } as never);
 }
 
 /// 위임을 행사한다 — 소유자 스마트 계정에서 에이전트로 jUSD 를 옮긴다.
@@ -408,6 +488,58 @@ export async function redeemMandate(args: {
     if (decoded) throw new Error(`delegation refused on-chain: ${JSON.stringify(decoded)}`);
     throw e;
   }
+}
+
+/// 온체인 취소에 보낼 트랜잭션. `DelegationManager.disableDelegation(delegation)` 은
+/// **위임자 자신이** 불러야 하므로(`msg.sender == delegator`) 서버가 보낼 수 없다 —
+/// 돌려준 calldata 를 브라우저 지갑이 `from` 주소로 보낸다.
+///
+/// `null` 이면 지갑이 직접 보낼 길이 없다는 뜻이다: Hybrid 위임자는 EOA 가 아닌
+/// 컨트랙트이고, 그 계정의 `execute` 는 EntryPoint 나 자기 자신만 부를 수 있다.
+/// 그 경우의 취소는 예전처럼 DB 행(에이전트가 더 이상 쓰지 않음)과 만료가 지킨다.
+///
+/// 판정은 저장된 `delegatorKind` 가 아니라 **위임자가 소유자 자신인가**로 한다 (wave 1F).
+/// 서버가 종류를 정하기 전에 저장된 행은 7702 위임인데도 `"hybrid"` 로 읽힐 수 있고,
+/// 지갑이 보낼 수 있는지는 결국 `from` 이 소유자인가 하나로 정해진다.
+export async function disableDelegationCall(
+  mandate: StoredMandate,
+  owner: Address,
+): Promise<{ to: Address; data: Hex; from: Address; delegationHash: Hex } | null> {
+  if (mandate.kind === "signed-delegation" && mandate.delegation.delegator.toLowerCase() !== owner.toLowerCase()) {
+    return null;
+  }
+
+  const { environment } = await loadEnv();
+  let delegation: Delegation;
+  let manager: Address;
+  if (mandate.kind === "erc7715") {
+    // 지갑이 준 context 는 위임 사슬이다(잎 → 뿌리). 소유자가 위임자인 고리를 끊으면
+    // 사슬 전체가 상환되지 않는다. 그런 고리가 없으면 뿌리를 고른다.
+    const chain = decodeDelegations(mandate.context);
+    const mine = chain.find((d) => d.delegator.toLowerCase() === owner.toLowerCase());
+    delegation = mine ?? chain[chain.length - 1];
+    manager = mandate.delegationManager;
+  } else {
+    delegation = mandate.delegation;
+    manager = (environment as { DelegationManager: Address }).DelegationManager;
+  }
+  return {
+    to: manager,
+    data: DelegationManager.encode.disableDelegation({ delegation }),
+    // `decodeDelegations` 는 주소를 소문자로 돌려준다. 화면과 비교가 같은 모양을 보게 맞춘다.
+    from: getAddress(delegation.delegator),
+    delegationHash: hashDelegation(delegation),
+  };
+}
+
+/// 취소가 체인에 닿았는가 — `DelegationManager.disabledDelegations(hash)`.
+export async function isDelegationDisabled(manager: Address, delegationHash: Hex): Promise<boolean> {
+  const { chainId } = await loadEnv();
+  return DelegationManager.read.disabledDelegations({
+    client: publicClientFor(chainId),
+    contractAddress: manager,
+    delegationHash,
+  });
 }
 
 export type { Env };

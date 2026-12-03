@@ -10,7 +10,11 @@ import type { MarketCard } from "./MarketsClient";
 // Jayverse AA — Markets 그리드 + Bet 드로어. 설계: docs/features/jayverse-rabbit.md §3.
 //
 // 마켓 목록은 서버에서 verex REST 로 읽어 내려보낸다(콘솔과 같은 이유 — VEREX_API_URL
-// 은 서버 설정이고 CORS 도 닫혀 있다). 견적/calldata 만 /api/markets/quote 로 오간다.
+// 은 서버 설정이고 CORS 도 닫혀 있다). 견적만 /api/markets/quote 로 오간다.
+//
+// 2026-12-02: 베팅은 더 이상 UserOperation 이 아니다. 예전의 approve + `fillOrder` 배치는
+// `fillOrder` 가 오퍼레이터 전용이라 언제나 되돌아갔다. 베팅은 verex 에 서명된 EIP-712
+// 주문으로 들어가고, 오퍼레이터가 `matchOrders` 로 체결한다 — 제목과 설명도 그 말을 한다.
 export const dynamic = "force-dynamic";
 
 export default async function MarketsPage() {
@@ -38,11 +42,11 @@ export default async function MarketsPage() {
       <Nav />
       <main>
         <BackLink lang={lang} href="/" ko="홈" en="Home" />
-        <h1>{t("Markets — 가스리스 원클릭 베팅", "Markets — gasless one-click bets")}</h1>
+        <h1>{t("Markets — 견적, 그다음 verex 에 서명된 주문", "Markets — quotes, then a signed order on verex")}</h1>
         <p className="sub" style={{ maxWidth: 620 }}>
           {t(
-            "verex 마켓에 ERC-4337 스마트 계정으로 베팅합니다 — approve + 주문이 하나의 UserOperation 으로 묶이고(원자적), 가스는 페이마스터가 대신 냅니다. Sepolia ETH 가 0 이어도 됩니다.",
-            "Bet on verex markets with an ERC-4337 smart account — approve + order ride one UserOperation (atomic), and a paymaster covers gas. Zero Sepolia ETH required.",
+            "베팅은 서명된 EIP-712 주문으로 들어갑니다. verex 가 주문을 맞추고, 오퍼레이터가 matchOrders 로 체결합니다.",
+            "Bets go in as signed EIP-712 orders; verex matches them and the operator settles with matchOrders.",
           )}
         </p>
         {marketsError ? (
@@ -56,6 +60,7 @@ export default async function MarketsPage() {
         ) : (
           <LazyMarkets
             markets={markets}
+            // 지갑 칩 전용이다. 비어 있으면 칩만 숨고, 그리드·견적·verex 링크는 그대로 뜬다.
             clientId={process.env.THIRDWEB_CLIENT_ID ?? process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_ID ?? ""}
             aaEnv={aaBundlerEnv()}
           />

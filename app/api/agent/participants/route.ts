@@ -57,7 +57,19 @@ export async function GET(req: Request) {
     rows.push(owner ? { role: "user", address: owner, ...(await balancesOf(owner)) } : { role: "user", address: null, eth: null, jusd: null });
     rows.push({ role: "agent", address: agentAddress(), ...(await balancesOf(agentAddress())) });
 
-    return NextResponse.json({ chainId, rows });
+    // 에이전트가 mandate 로 산 것 (P4, 2026-12-02). 잔고만으로는 "뽑은 jUSD 가 어디로
+    // 갔나"가 안 보인다. verex 가 이 주소로 아는 포지션을 그대로 싣고, verex 가 죽어도
+    // 잔고 표는 살린다 — 실패는 error 칸이 말한다.
+    const agentPositions = await verex
+      .wallet(agentAddress())
+      .then((w) => ({ address: w.address, positions: w.positions, error: null as string | null }))
+      .catch((e: unknown) => ({
+        address: agentAddress() as string,
+        positions: [],
+        error: `verex /wallet failed: ${String(e instanceof Error ? e.message : e)}`,
+      }));
+
+    return NextResponse.json({ chainId, rows, agentPositions });
   } catch (e) {
     const message = String(e instanceof Error ? e.message : e);
     return NextResponse.json({ error: `participants failed: ${message}` }, { status: 500 });

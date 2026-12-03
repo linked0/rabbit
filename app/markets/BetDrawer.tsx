@@ -1,17 +1,13 @@
 "use client";
 
-// Jayverse AA §3 — Bet 드로어: 아웃컴 토글, 금액, 상태 머신
-// (idle → signing → bundling → success / error). 설계: docs/features/jayverse-rabbit.md §3·§4.
+// Jayverse AA §3 — Bet 드로어: 아웃컴 토글, 금액, 견적. 설계: docs/features/jayverse-rabbit.md §3.
 //
-// 견적/calldata 는 /api/markets/quote 가 서버에서 조립한다. 여기서는 그 두 콜을
-// lib/aa-bet.ts 로 넘겨 하나의 UserOperation(executeBatch)로 보낼 뿐이다.
-// 배치가 원자적이므로 error 상태는 곧 "아무것도 지출되지 않았다"는 뜻이다.
+// 2026-12-02: 드로어는 더 이상 UserOp 를 보내지 않는다. 예전의 배치(approve + `fillOrder`)는
+// `fillOrder` 가 오퍼레이터 전용이라 언제나 되돌아갔다 — 베팅이 될 수 없는 버튼이었다.
+// verex 의 베팅은 **서명된 주문**으로만 들어간다: 지갑이 EIP-712 주문에 서명하고,
+// verex 가 맞은편을 찾으면 오퍼레이터가 `matchOrders` 로 체결한다. 그래서 여기서는
+// /api/markets/quote 의 견적과, 그 주문을 낼 verex 마켓 페이지 링크를 보여 준다.
 import { useMemo, useState } from "react";
-import { useActiveAccount, useAdminWallet, ConnectButton, lightTheme } from "thirdweb/react";
-import { sepolia } from "thirdweb/chains";
-import type { ThirdwebClient } from "thirdweb";
-import { sendAaBet, type EncodedCall } from "@/lib/aa-bet";
-import type { AaBundlerEnv } from "@/lib/aa-bundler";
 import type { VerexQuote } from "@/lib/verex-client";
 import { useLang } from "../LangContext";
 import { pick } from "@/lib/i18n";
@@ -21,68 +17,46 @@ import type { MarketCard } from "./MarketsClient";
 type QuoteResponse = {
   error?: string;
   quote: VerexQuote;
-  calls: EncodedCall[];
+  verexMarketUrl: string;
 };
 
 type Step =
   | { step: "idle" }
-  | { step: "signing" }
-  | { step: "bundling"; userOpHash: `0x${string}` }
-  | { step: "success"; userOpHash: `0x${string}`; txHash: `0x${string}`; quote: VerexQuote }
+  | { step: "quoting" }
+  | { step: "quoted"; quote: VerexQuote; verexMarketUrl: string }
   | { step: "error"; message: string };
-
-const connectButtonTheme = lightTheme({
-  colors: { primaryButtonBg: "var(--primary)", primaryButtonText: "var(--primary-foreground)" },
-});
 
 export default function BetDrawer({
   market,
-  client,
-  aaEnv,
   onClose,
 }: {
   market: MarketCard;
-  client: ThirdwebClient;
-  aaEnv: AaBundlerEnv;
   onClose: () => void;
 }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
-  const account = useActiveAccount(); // 스마트 계정 (counterfactual 포함)
-  const adminWallet = useAdminWallet(); // 그 소유자 — MetaMask EOA, UserOp 에 서명한다
   const [outcomeIdx, setOutcomeIdx] = useState(0);
   const [amount, setAmount] = useState("5");
   const [state, setState] = useState<Step>({ step: "idle" });
 
   const outcome = market.outcomes[outcomeIdx];
   const jusd = Number(amount);
-  // §3 "live cost/price" — 카드가 이미 아는 가격으로 즉석 계산. 확정 견적(호가 mid)은
-  // 제출 시점에 /api/markets/quote 가 다시 낸다 — 화면용과 체결용을 섞지 않는다.
+  // 카드가 이미 아는 가격으로 즉석 계산. 확정 견적(호가 mid)은 /api/markets/quote 가 낸다.
   const shares = useMemo(
     () => (jusd > 0 && outcome && outcome.price > 0 ? jusd / outcome.price : 0),
     [jusd, outcome],
   );
-  const busy = state.step === "signing" || state.step === "bundling";
+  const busy = state.step === "quoting";
 
-  async function placeBet() {
-    const adminAccount = adminWallet?.getAccount();
-    if (!account || !adminAccount || !outcome || !(jusd > 0)) return;
+  async function getQuote() {
+    if (!outcome || !(jusd > 0)) return;
     try {
-      setState({ step: "signing" });
+      setState({ step: "quoting" });
       const q = await fetchJson<QuoteResponse>(
-        `/api/markets/quote?slug=${encodeURIComponent(market.slug)}&outcome=${encodeURIComponent(outcome.label)}&jusd=${jusd}&account=${account.address}`,
+        `/api/markets/quote?slug=${encodeURIComponent(market.slug)}&outcome=${encodeURIComponent(outcome.label)}&jusd=${jusd}`,
       );
       if (q.error) throw new Error(q.error);
-      const result = await sendAaBet({
-        client,
-        adminAccount,
-        env: aaEnv,
-        calls: q.calls,
-        onPhase: (p) => {
-          if (p.phase === "bundling") setState({ step: "bundling", userOpHash: p.userOpHash });
-        },
-      });
-      setState({ step: "success", userOpHash: result.userOpHash, txHash: result.transactionHash, quote: q.quote });
+      setState({ step: "quoted", quote: q.quote, verexMarketUrl: q.verexMarketUrl });
     } catch (e) {
       setState({ step: "error", message: String(e instanceof Error ? e.message : e) });
     }
@@ -123,7 +97,10 @@ export default function BetDrawer({
               key={o.label}
               type="button"
               disabled={busy}
-              onClick={() => setOutcomeIdx(i)}
+              onClick={() => {
+                setOutcomeIdx(i);
+                setState({ step: "idle" });
+              }}
               style={{
                 flex: 1,
                 fontWeight: i === outcomeIdx ? 700 : 400,
@@ -135,7 +112,7 @@ export default function BetDrawer({
           ))}
         </div>
 
-        {/* 금액 + 라이브 비용/가격 */}
+        {/* 금액 + 즉석 계산 */}
         <div style={{ marginTop: 12 }}>
           <label className="sub" style={{ fontSize: 13 }}>
             {t("금액 (jUSD)", "Amount (jUSD)")}
@@ -146,7 +123,10 @@ export default function BetDrawer({
             step="1"
             value={amount}
             disabled={busy}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setState({ step: "idle" });
+            }}
             style={{ width: "100%", marginTop: 4 }}
           />
           {outcome && jusd > 0 && (
@@ -159,68 +139,25 @@ export default function BetDrawer({
           )}
         </div>
 
-        {/* §3 — 상태에 따라 라벨이 바뀌는 프라이머리 버튼 */}
         <div style={{ marginTop: 16 }}>
-          {!account ? (
-            <ConnectButton
-              client={client}
-              accountAbstraction={{ chain: sepolia, sponsorGas: aaEnv.sponsorGas }}
-              theme={connectButtonTheme}
-              connectButton={{ label: t("지갑 연결", "Connect wallet") }}
-            />
-          ) : aaEnv.mode === "self-relay" ? (
-            <>
-              <button type="button" disabled style={{ width: "100%" }}>
-                {t("로컬 모드 — 브라우저 경로 없음", "Local mode — no browser path")}
-              </button>
-              <p className="sub" style={{ marginTop: 6, fontSize: 12 }}>
-                {t(
-                  "AA_MODE=local 에서는 번들러가 없습니다. `node scripts/aa-self-relay.mjs` 로 anvil 에서 UserOp 를 직접 릴레이하세요 (§7).",
-                  "AA_MODE=local has no bundler. Relay the UserOp on anvil yourself with `node scripts/aa-self-relay.mjs` (§7).",
-                )}
-              </p>
-            </>
-          ) : state.step === "success" ? (
-            <button type="button" style={{ width: "100%" }} onClick={() => setState({ step: "idle" })}>
-              {t("다시 베팅", "Bet again")}
-            </button>
-          ) : (
-            <button type="button" style={{ width: "100%" }} disabled={busy || !(jusd > 0)} onClick={placeBet}>
-              {state.step === "signing"
-                ? t("서명 대기 — MetaMask 를 확인하세요…", "Waiting for signature — check MetaMask…")
-                : state.step === "bundling"
-                  ? t("가스 스폰서 중 & 제출 중…", "Sponsoring gas & submitting…")
-                  : state.step === "error"
-                    ? t("다시 시도", "Retry")
-                    : t("베팅하기 (가스리스)", "Place bet (gasless)")}
-            </button>
-          )}
+          <button type="button" style={{ width: "100%" }} disabled={busy || !(jusd > 0)} onClick={getQuote}>
+            {state.step === "quoting"
+              ? t("견적 받는 중…", "Getting a quote…")
+              : state.step === "error"
+                ? t("다시 시도", "Retry")
+                : t("견적 받기", "Get a quote")}
+          </button>
         </div>
 
-        {/* 진행/결과 표시 */}
-        {state.step === "bundling" && (
-          <p className="sub" style={{ marginTop: 8, fontSize: 12, wordBreak: "break-all" }}>
-            UserOp: {state.userOpHash}
-          </p>
-        )}
-        {state.step === "success" && (
+        {state.step === "quoted" && (
           <div className="panel" style={{ marginTop: 12 }}>
             <strong>
-              {t("베팅 완료 — ", "Bet placed — ")}
-              {state.quote.jusd.toFixed(2)} jUSD · {state.quote.outcome} @ {state.quote.price.toFixed(2)}
+              {state.quote.jusd.toFixed(2)} jUSD → {state.quote.shares.toFixed(2)} {state.quote.outcome} @{" "}
+              {state.quote.price.toFixed(2)}
             </strong>
             <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
-              {t("가스는 Jayverse 가 냈습니다.", "Gas paid by Jayverse.")}{" "}
-              <a
-                href={`https://jiffyscan.xyz/userOpHash/${state.userOpHash}?network=sepolia`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t("UserOp 보기", "View UserOp")} ↗
-              </a>{" "}
-              ·{" "}
-              <a href={`https://sepolia.etherscan.io/tx/${state.txHash}`} target="_blank" rel="noreferrer">
-                {t("트랜잭션 보기", "View tx")} ↗
+              <a href={state.verexMarketUrl} target="_blank" rel="noreferrer">
+                {t("verex 에서 이 주문에 서명하기", "Sign this order on verex")} ↗
               </a>
             </p>
           </div>
@@ -228,15 +165,13 @@ export default function BetDrawer({
         {state.step === "error" && (
           <p className="sub" style={{ marginTop: 8, color: "#dc2626", fontSize: 13 }}>
             {state.message}
-            <br />
-            {t("배치는 원자적입니다 — 아무것도 지출되지 않았습니다.", "The batch is atomic — nothing was spent.")}
           </p>
         )}
 
         <p className="sub" style={{ marginTop: 16, fontSize: 12 }}>
           {t(
-            "가스는 Jayverse 가 스폰서합니다 · approve + 주문이 한 번의 서명에 담깁니다.",
-            "Gas sponsored by Jayverse · approve + trade in one signature.",
+            "베팅은 서명된 주문으로 들어갑니다. 지갑이 EIP-712 주문에 서명하면 verex 가 맞은편 주문을 찾고, 오퍼레이터가 matchOrders 로 체결합니다. 거래소의 fillOrder 는 오퍼레이터만 부를 수 있어서, 스마트 계정의 배치(approve + fillOrder)로는 베팅할 수 없습니다.",
+            "Bets go in as signed orders. Your wallet signs an EIP-712 order, verex finds the other side, and the operator settles it with matchOrders. The exchange's fillOrder is operator-only, so a smart-account batch (approve + fillOrder) can't place a bet.",
           )}
         </p>
       </div>
