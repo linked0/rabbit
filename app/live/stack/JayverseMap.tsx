@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
@@ -18,6 +18,7 @@ const H = 54; // 칸 높이
 const Y0 = 104; // 첫 줄 가운데
 const DY = 96; // 줄 간격
 const y = (row: number) => Y0 + row * DY;
+const VB_H = y(Math.max(...NODES.map((n) => n.row))) + H / 2 + 40 - 18; // 가장 아래 줄까지 (2026-12-01: 일곱 줄)
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<JvId, JvNode>;
 
 const STATUS: Record<Status, { color: string; ko: string; en: string }> = {
@@ -101,6 +102,16 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
   const [sel, setSel] = useState<JvId | null>(null);
+  // 칸을 누르면 그 칸의 사이트가 열린다 (jay, 2026-12-01): 이 판을 로컬에서 열었으면 로컬 서버로, 클라우드에서 열었으면
+  // 클라우드 주소로. 서버 렌더와 어긋나지 않게 마운트 뒤에 정한다.
+  const [isLocal, setIsLocal] = useState(false);
+  useEffect(() => { setIsLocal(/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)); }, []);
+  const siteOf = (n: JvNode) => (isLocal && n.local ? n.local : n.url);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => { setOrigin(window.location.origin); }, []);
+  // 링크는 제목 옆의 **↗ 에만** 건다 (jay, 2026-12-01: 제목 글자에만 → 2026-12-02: 글자 대신 ↗). 칸의 나머지는 선택만.
+  // 이미 이 사이트인 칸(Rabbit 포털 · Jay Chat)은 링크로 만들지 않는다.
+  const linkOf = (n: JvNode) => { const h = siteOf(n); return h && origin && new URL(h).origin !== origin ? h : undefined; };
 
   const touches = (e: JvEdge) => sel !== null && (e.a === sel || e.b === sel);
   const visible = EDGES.filter((e) => e.kind !== "host" || sel === "cloud");
@@ -114,10 +125,10 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다.", "Press a box to light up only its connections and open its panel.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소).", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise).")}
         </p>
         <div style={{ overflowX: "auto" }}>
-          <svg viewBox={`0 18 ${VB_W} 620`} className="jv-svg" role="img"
+          <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
             aria-label={t("Jayverse Ecosystem 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
             onClick={() => setSel(null)}>
             {LANES.map((l, i) => (
@@ -156,6 +167,24 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
                     strokeDasharray={n.status === "plan" || isPrivate ? "6 3" : undefined} />
                   <circle cx={cx - W / 2 + 13} cy={cy - 6} r={4.5} fill={st.color} />
                   <text x={cx - W / 2 + 24} y={cy - 2} fontSize={13} fontWeight={600} fill="var(--text)">{tx(n.title)}</text>
+                  {/* 사이트로 가는 길은 칸 오른쪽 위의 ↗ 하나 (jay, 2026-12-02: "an arrow icon going top-right direction" →
+                      "placed on the top right part of the box"). 제목 글자는 칸 선택만. 그린 화살표 + 그 둘레의 투명 판(누르기 쉬운 넓이).
+                      Enter 가 칸의 onKeyDown 으로 올라가 링크 대신 칸을 토글하지 않게 막는다. */}
+                  {linkOf(n) && (() => {
+                    // 아이콘 가운데. 가장 긴 제목("Street game · Rabbit Hole", 162px)이 cx+86 까지 오므로, 화살표는 그 글자 윗선보다
+                    // 위(아래 끝 cy-12)에 두고 누르는 판도 칸 위쪽 15px 만 — 제목 끝 글자를 눌러도 칸 선택이 되게.
+                    const ax = cx + W / 2 - 14, ay = cy - H / 2 + 11;
+                    return (
+                      <a href={linkOf(n)} target="_blank" rel="noopener noreferrer" className="jv-site-link"
+                        aria-label={t(`${tx(n.title)} 사이트 열기 (새 탭)`, `Open ${tx(n.title)} (new tab)`)}
+                        onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                        <title>{linkOf(n)}</title>
+                        <rect x={ax - 10} y={cy - H / 2 + 1} width={20} height={ay + 5 - (cy - H / 2 + 1)} rx={5} className="jv-site-hit" />
+                        <path d={`M${ax - 4} ${ay + 4} L${ax + 4} ${ay - 4} M${ax - 2} ${ay - 4} L${ax + 4} ${ay - 4} L${ax + 4} ${ay + 2}`}
+                          fill="none" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="jv-site-arrow" />
+                      </a>
+                    );
+                  })()}
                   <text x={cx - W / 2 + 24} y={cy + 15} fontSize={11} fill="var(--muted)">{tx(n.sub)}</text>
                 </g>
               );
@@ -216,7 +245,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
             <p>{tx(node.role)}</p>
             <dl className="jv-dl">
               <dt>{t("어디서 도나", "Runs on")}</dt><dd>{tx(node.runs)}</dd>
-              {node.url && (<><dt>URL</dt><dd><a href={node.url} target="_blank" rel="noopener noreferrer">{node.url.replace(/^https:\/\//, "")}</a></dd></>)}
+              {siteOf(node) && (<><dt>URL</dt><dd><a href={siteOf(node)} target="_blank" rel="noopener noreferrer">{siteOf(node)!.replace(/^https?:\/\//, "")}</a> <span className="sub">({isLocal && node.local ? t("로컬", "local") : t("클라우드", "cloud")})</span></dd></>)}
               {node.repo && (<><dt>{t("저장소", "Repo")}</dt><dd>{node.repo.name} <span className="sub">({node.repo.open ? t("공개", "public") : t("비공개", "private")})</span></dd></>)}
             </dl>
             {node.parts && node.parts.length > 0 && (

@@ -19,9 +19,9 @@ import type { Txt } from "./std";
 
 export type Status = "live" | "partial" | "down" | "plan";
 export type JvId =
-  | "visitors" | "discord" | "rabbit" | "chat" | "operator"
-  | "wallet" | "exchange" | "defi" | "verex" | "street" | "number"
-  | "devnet" | "sepolia" | "llm" | "apis" | "cloud";
+  | "visitors" | "discord" | "rabbit" | "chat" | "agent" | "operator" | "gitboard"
+  | "wallet" | "exchange" | "bridge" | "defi" | "verex" | "street" | "number" | "shop"
+  | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator";
 
 export type JvNode = {
   id: JvId;
@@ -33,6 +33,7 @@ export type JvNode = {
   role: Txt;
   runs: Txt;
   url?: string;
+  local?: string; // 이 판을 로컬(localhost)에서 열었을 때 칸이 가는 주소 — 클라우드에서 열면 url 로 간다
   repo?: { name: string; open: boolean };
   parts?: Txt[];
   note?: Txt; // 상태에 대한 한 줄 (일부만 · 멈춤의 이유)
@@ -68,7 +69,7 @@ export const NODES: JvNode[] = [
     note: { ko: "서명 검사와 PING → PONG 까지만 된다. /ask · /status 는 아직 없다. X 봇은 코드가 없다.", en: "Signature check and PING → PONG only; /ask and /status are not built; the X bot has no code." },
   },
   {
-    id: "rabbit", col: 0, row: 2, status: "live", url: "https://www.jaylabs.xyz",
+    id: "rabbit", col: 0, row: 2, status: "live", url: "https://www.jaylabs.xyz", local: "http://localhost:3100",
     repo: { name: "rabbit", open: true },
     title: { ko: "Rabbit 포털", en: "Rabbit portal" },
     sub: { ko: "www.jaylabs.xyz — 이 사이트", en: "www.jaylabs.xyz — this site" },
@@ -85,7 +86,7 @@ export const NODES: JvNode[] = [
     note: { ko: "포털은 돈다. 안의 정산 에이전트 콘솔은 Verex 쪽 정산이 막혀 지금 일부만 된다.", en: "The portal runs; its settlement agent console only partly works while Verex settlement is blocked." },
   },
   {
-    id: "chat", col: 0, row: 3, status: "live", url: "https://www.jaylabs.xyz",
+    id: "chat", col: 0, row: 3, status: "live", url: "https://www.jaylabs.xyz", local: "http://localhost:3100",
     repo: { name: "rabbit", open: true },
     title: { ko: "Jay Chat", en: "Jay Chat" },
     sub: { ko: "Claude · 이력 RAG", en: "Claude · profile RAG" },
@@ -98,41 +99,69 @@ export const NODES: JvNode[] = [
     ],
   },
   {
-    id: "operator", col: 0, row: 4, status: "live",
+    // 에이전트를 Rabbit 칸에서 꺼냈다 (jay, 2026-12-01: "add facilitator and agent in the Jayverse Ecosystem").
+    id: "agent", col: 0, row: 4, status: "partial",
+    repo: { name: "rabbit", open: true },
+    title: { ko: "정산 에이전트", en: "Settlement agent" },
+    sub: { ko: "위임 한도 · x402 로 산다", en: "delegated budget · buys with x402" },
+    role: { ko: "사람 대신 움직이는 에이전트. 틱마다 Claude 로 확률을 추정하고, ERC-7715 로 위임받은 한도 안에서 Verex 에 지정가 주문을 낸다. 필요한 데이터는 x402 로 직접 산다 — 402 를 받으면 jUSD 로 EIP-3009 서명을 해서 내고, 가스는 한 푼도 쓰지 않는다.", en: "An agent that acts instead of a person. Each tick it estimates probabilities with Claude and places limit orders on Verex inside an ERC-7715 delegated budget. Data it needs it buys itself with x402: on a 402 it pays in jUSD with an EIP-3009 signature and spends no gas at all." },
+    runs: { ko: "Rabbit 안의 에이전트 콘솔(/live/agent) · x402 구매는 scripts/x402-buy.mts", en: "the agent console inside Rabbit (/live/agent) · x402 purchases via scripts/x402-buy.mts" },
+    note: { ko: "Verex 정산이 막혀 주문은 일부만 된다. x402 구매는 로컬에서 한 바퀴 돌았다(2026-12-01).", en: "Orders only partly work while Verex settlement is blocked. An x402 purchase ran end to end locally (2026-12-01)." },
+  },
+  {
+    id: "operator", col: 0, row: 5, status: "live",
     title: { ko: "운영자 쪽", en: "Operator side" },
     sub: { ko: "비공개", en: "private" },
     role: { ko: "운영자의 비공개 노트와 에이전트 작업, 알림. 설계 문서가 여기서 나오고, 데브넷 시드도 여기서 돌린다. 공개 페이지라 안쪽은 그리지 않는다.", en: "The operator's private notes, agent jobs and alerts. Design documents come from here, and the devnet seed runs from here. This is a public page, so the inside is not drawn." },
     runs: { ko: "운영자의 Mac (비공개)", en: "the operator's Mac (private)" },
   },
+  {
+    id: "gitboard", col: 0, row: 6, status: "live", local: "http://localhost:4321",
+    repo: { name: "gitboard", open: false },
+    title: { ko: "Gitboard", en: "Gitboard" },
+    sub: { ko: "로컬 개발 대시보드", en: "local dev dashboard" },
+    role: { ko: "운영자의 Mac 에서 도는 대시보드. 저장소마다 브랜치와 변경을 보여 주고, 개발 서버(Rabbit, Verex, 거래소, DeFi, 지갑, 게임, Number, x402 facilitator)를 켜고 끄며 살아 있는지 본다.", en: "A dashboard on the operator's Mac: branches and changes per repo, and the dev servers (Rabbit, Verex, exchange, DeFi, wallet, game, Number, the x402 facilitator) started, stopped and health-checked." },
+    runs: { ko: "운영자의 Mac · launchd · :4321 (공개 안 함)", en: "the operator's Mac · launchd · :4321 (not public)" },
+  },
 
   
   // ── 서비스 ───────────────────────────────────────────────────
   {
-    id: "wallet", col: 1, row: 0, status: "live", url: "https://wallet.jaylabs.xyz",
+    id: "wallet", col: 1, row: 0, status: "live", url: "https://wallet.jaylabs.xyz", local: "http://localhost:3060",
     repo: { name: "jayverse-wallet", open: false },
     title: { ko: "Jayverse 지갑", en: "Jayverse Wallet" },
     sub: { ko: "서명 전 시뮬레이션", en: "simulate before sign" },
     role: { ko: "서명하기 전에 트랜잭션을 시뮬레이션해 토큰 증감, 승인, 경고를 풀어 보여 주는 지갑.", en: "A wallet that simulates a transaction before you sign and spells out token deltas, approvals and warnings." },
     runs: { ko: "Cloud Run · 도쿄", en: "Cloud Run · Tokyo" },
     parts: [
-      { ko: "/bridge — 자리표시(아직 비활성)", en: "/bridge — a placeholder (inactive)" },
       { ko: "MV3 개발용 확장 — 로컬 Chrome 에서만", en: "MV3 dev extension — local Chrome only" },
     ],
   },
   {
-    id: "exchange", col: 1, row: 1, status: "live", url: "https://exchange.jaylabs.xyz",
+    id: "exchange", col: 1, row: 1, status: "live", url: "https://exchange.jaylabs.xyz", local: "http://localhost:3070",
     repo: { name: "jayverse-token", open: false },
     title: { ko: "JYVE 토큰 · 거래소", en: "JYVE token · Exchange" },
     sub: { ko: "jUSD 상수곱 풀", en: "jUSD constant-product pool" },
     role: { ko: "JYVE 토큰과 jUSD, 준비금 비율이 곧 가격인 상수곱 풀(수수료 0.30%), 공급 무결성 시뮬레이션.", en: "The JYVE token and jUSD, a constant-product pool whose reserve ratio is the price (0.30% fee), and a supply-integrity simulation." },
     runs: { ko: "Cloud Run · 도쿄 · 라이브 앱의 컨트랙트는 Sepolia", en: "Cloud Run · Tokyo · the live app's contracts are on Sepolia" },
     parts: [
-      { ko: "브리지(데브넷 ⇄ Sepolia, 그다음 CCIP · CCTP) — 계획", en: "bridge (devnet ⇄ Sepolia, then CCIP · CCTP) — planned" },
       { ko: "Personas(페르소나 NFT 대여) — 로컬에서만", en: "Personas (persona NFT rentals) — local only" },
     ],
   },
   {
-    id: "defi", col: 1, row: 2, status: "live", url: "https://defi.jaylabs.xyz",
+    // 지갑 · 토큰 · 브리지는 칸 셋 (jay, 2026-12-03: "how about separate the box for the three"). 브리지는 지갑 칸의
+    // /bridge 한 줄과 거래소 칸의 '브리지 — 계획' 한 줄로 흩어져 있었다. 화면은 지갑에, 컨트랙트와 릴레이어는
+    // jayverse-token 에 두기로 한 결정(2026-09-14)은 그대로 — 칸은 그 둘을 잇는 한 서비스로 보여 준다.
+    id: "bridge", col: 1, row: 2, status: "plan", url: "https://wallet.jaylabs.xyz/bridge", local: "http://localhost:3060/bridge",
+    repo: { name: "jayverse-wallet · jayverse-token", open: false },
+    title: { ko: "JYVE 브리지", en: "JYVE Bridge" },
+    sub: { ko: "데브넷 ⇄ Sepolia", en: "devnet ⇄ Sepolia" },
+    role: { ko: "JYVE 를 데브넷(313370)과 Sepolia 사이로 옮긴다. 한쪽에서 잠그면 릴레이어가 다른 쪽에서 발행하고(lock-and-mint), 돌아올 때는 태우고 풀어 준다(burn-and-release). 전송 id 마다 한 번만 처리하고, 잠긴 양과 발행된 양이 늘 같아야 한다. 그다음은 CCIP · CCTP.", en: "Moves JYVE between the devnet (313370) and Sepolia. A lock on one side lets the relayer mint on the other (lock-and-mint); the way back burns and releases (burn-and-release). Each transfer id is processed once, and locked must always equal minted. CCIP · CCTP come after." },
+    runs: { ko: "화면은 지갑의 /bridge · 컨트랙트(BridgeLock · BridgeMint)와 릴레이어는 jayverse-token", en: "the screen is the wallet's /bridge · the contracts (BridgeLock · BridgeMint) and the relayer live in jayverse-token" },
+    note: { ko: "아직 설계만 있다. /bridge 화면은 비활성 자리표시.", en: "Design only so far; the /bridge screen is an inactive placeholder." },
+  },
+  {
+    id: "defi", col: 1, row: 3, status: "live", url: "https://defi.jaylabs.xyz", local: "http://localhost:5183",
     repo: { name: "jayverse-defi", open: false },
     title: { ko: "DeFi — jeETH", en: "DeFi — jeETH" },
     sub: { ko: "EtherFi 다시 만들기", en: "EtherFi, rebuilt" },
@@ -140,7 +169,7 @@ export const NODES: JvNode[] = [
     runs: { ko: "Firebase Hosting(정적) · 컨트랙트는 Sepolia", en: "Firebase Hosting (static) · contracts on Sepolia" },
   },
   {
-    id: "verex", col: 1, row: 3, status: "partial", url: "https://verex.jaylabs.xyz",
+    id: "verex", col: 1, row: 4, status: "partial", url: "https://verex.jaylabs.xyz", local: "http://localhost:3000",
     repo: { name: "verex", open: true },
     title: { ko: "Verex 예측시장", en: "Verex prediction market" },
     sub: { ko: "CLOB + LMSR 마켓메이커", en: "CLOB + LMSR market maker" },
@@ -153,7 +182,7 @@ export const NODES: JvNode[] = [
     note: { ko: "웹과 API 는 돈다. 하지만 설정된 데브넷 주소(거래소 · CTF · jUSD)에 컨트랙트 코드가 없어 체인 정산이 지금 막혀 있다.", en: "The web and API run, but the configured devnet addresses (exchange · CTF · jUSD) hold no contract code, so on-chain settlement is blocked right now." },
   },
   {
-    id: "street", col: 1, row: 4, status: "live", url: "https://game.jaylabs.xyz",
+    id: "street", col: 1, row: 5, status: "live", url: "https://game.jaylabs.xyz", local: "http://localhost:3050",
     repo: { name: "jayverse-game · rabbit-hole", open: false },
     title: { ko: "거리 게임 · Rabbit Hole", en: "Street game · Rabbit Hole" },
     sub: { ko: "3D + Unity", en: "3D + Unity" },
@@ -162,7 +191,7 @@ export const NODES: JvNode[] = [
     note: { ko: "지금은 저장해 둔 표본 저널을 재생한다. 라이브 저널과 Verex 호가 연결은 계획.", en: "It replays a bundled sample journal for now; the live journal and Verex quotes are planned." },
   },
   {
-    id: "number", col: 1, row: 5, status: "partial", url: "https://number.jaylabs.xyz",
+    id: "number", col: 1, row: 6, status: "partial", url: "https://number.jaylabs.xyz", local: "http://localhost:3090",
     repo: { name: "jayverse-number", open: false },
     title: { ko: "Number", en: "Number" },
     sub: { ko: "수학 · 투자 작업대", en: "math · investing bench" },
@@ -171,9 +200,20 @@ export const NODES: JvNode[] = [
     note: { ko: "뼈대 페이지만 떠 있다. 로그인과 데이터는 아직 연결 전.", en: "Only a scaffold page is up; sign-in and data are not wired yet." },
   },
 
+  {
+    // 에이전트가 살 수 있는 서비스 (jay, 2026-12-01: "how about some service that can be bought by agent").
+    id: "shop", col: 1, row: 7, status: "partial", url: "https://www.jaylabs.xyz/api/x402/quote", local: "http://localhost:3100/api/x402/quote",
+    repo: { name: "rabbit", open: true },
+    title: { ko: "x402 상점", en: "x402 shop" },
+    sub: { ko: "견적 하나 0.01 jUSD", en: "one quote for 0.01 jUSD" },
+    role: { ko: "에이전트가 돈을 내고 사는 API. JYVE/jUSD 가격 견적 하나를 0.01 jUSD 에 판다 — 값은 데브넷 Exchange 풀이 곧 가격이다. 돈을 안 내면 402 와 결제 조건을 돌려주고, 낸 서명은 우리 facilitator 가 검증 · 정산한다. 같은 결제를 다시 내면 체인의 nonce 를 보고 거절한다.", en: "An API agents pay for. It sells one JYVE/jUSD price quote for 0.01 jUSD — the devnet Exchange pool is the price. Without payment it answers 402 with the terms; the signed payment is verified and settled by our facilitator. A replayed payment is refused by its on-chain nonce." },
+    runs: { ko: "Rabbit 안의 /api/x402/quote", en: "/api/x402/quote inside Rabbit" },
+    note: { ko: "facilitator 가 운영자의 Mac(:4402)에만 있어서 지금은 로컬에서만 판다. 클라우드에서는 503.", en: "The facilitator lives only on the operator's Mac (:4402), so it sells locally only for now; in the cloud it answers 503." },
+  },
+
   // ── 체인 · 인프라 ────────────────────────────────────────────
   {
-    id: "devnet", col: 2, row: 0, status: "partial", url: "https://devnet.jaylabs.xyz",
+    id: "devnet", col: 2, row: 0, status: "partial", url: "https://devnet.jaylabs.xyz", local: "http://localhost:8645",
     repo: { name: "jayverse-devnet · jayverse-rails", open: false },
     title: { ko: "Jayverse 데브넷", en: "Jayverse devnet" },
     sub: { ko: "체인 313370", en: "chain 313370" },
@@ -182,7 +222,7 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "RPC · WS 프록시 — 허용 목록, IP 당 한도, 치트는 관리자만", en: "RPC · WS proxy — allowlist, per-IP limit, cheats admin-only" },
       { ko: "faucet — 테스트 ETH 10개, 하루·주소·IP 상한", en: "faucet — 10 test ETH under daily, address and IP caps" },
-      { ko: "Registry 주소록 — 48개", en: "Registry address book — 48 entries" },
+      { ko: "Registry 주소록 — 49개", en: "Registry address book — 49 entries" },
       { ko: "jayverse-rails — 체인 정의와 Registry 조회 라이브러리(아직 가져다 쓰는 곳 없음)", en: "jayverse-rails — the shared chain and Registry library (not imported anywhere yet)" },
     ],
     note: { ko: "RPC · faucet 은 돈다. 탐색기(Otterscan)는 멈춤. 11/23~11/30 에는 포크 원본 RPC 한도가 차서 노드가 멈췄었다.", en: "RPC and faucet run; the Otterscan explorer is down. From 11/23 to 11/30 the node was down because the fork-upstream RPC ran out of quota." },
@@ -212,7 +252,7 @@ export const NODES: JvNode[] = [
     role: { ko: "데모와 서비스가 부르는 바깥 API.", en: "The third-party APIs the demos and services call." },
     runs: { ko: "외부 SaaS", en: "external SaaS" },
     parts: [
-      { ko: "Stripe · 토스 — 테스트 모드", en: "Stripe · Toss — test mode" },
+      { ko: "토스 — 테스트 모드 (Stripe 는 바로 아래 제 칸)", en: "Toss — test mode (Stripe has its own box just below)" },
       { ko: "thirdweb — ERC-4337 번들러와 가스 대납(Sepolia)", en: "thirdweb — ERC-4337 bundler and gas sponsorship (Sepolia)" },
       { ko: "Hyperliquid · Yahoo · CoinGecko · Upbit — 시세", en: "Hyperliquid · Yahoo · CoinGecko · Upbit — quotes" },
       { ko: "MEV-Boost 릴레이 · Flashbots", en: "MEV-Boost relays · Flashbots" },
@@ -220,7 +260,20 @@ export const NODES: JvNode[] = [
     ],
   },
   {
-    id: "cloud", col: 2, row: 4, status: "live",
+    // Stripe 는 제 칸 (jay, 2026-12-02: "add stripe box in this column"). 외부 API 칸의 한 줄이던 것을 꺼냈다 —
+    // 선 둘(Rabbit 의 AP2 테스트 결제, Verex 의 카드 충전)도 함께 옮겼다.
+    id: "stripe", col: 2, row: 4, status: "live",
+    title: { ko: "Stripe", en: "Stripe" },
+    sub: { ko: "카드 결제 · 테스트 모드", en: "card payments · test mode" },
+    role: { ko: "카드 결제. Rabbit 의 AP2 데모가 Stripe Checkout 으로 테스트 결제를 만들고, Verex 에는 카드 충전을 jUSD 발행으로 바꾸는 웹훅이 있다. 둘 다 테스트 모드라 실제 돈은 오가지 않는다.", en: "Card payments. Rabbit's AP2 demo creates test payments with Stripe Checkout, and Verex has a webhook that turns a card top-up into a jUSD mint. Both run in test mode, so no real money moves." },
+    runs: { ko: "외부 SaaS — 테스트 모드", en: "external SaaS — test mode" },
+    parts: [
+      { ko: "Rabbit /live/ap2 — Checkout 세션(/api/ap2/checkout)", en: "Rabbit /live/ap2 — Checkout session (/api/ap2/checkout)" },
+      { ko: "Verex — 카드 충전 → jUSD 발행 웹훅(운영 사용은 미확인)", en: "Verex — card top-up → jUSD mint webhook (production use unverified)" },
+    ],
+  },
+  {
+    id: "cloud", col: 2, row: 5, status: "live",
     title: { ko: "Google Cloud · Firebase", en: "Google Cloud · Firebase" },
     sub: { ko: "도쿄 + 서울", en: "Tokyo + Seoul" },
     role: { ko: "두 갈래로 나눴다: 돈을 다루지 않는 Jayverse 쪽은 도쿄, 돈이 오가는 Verex 쪽은 서울. 누르면 무엇이 어디서 도는지 선이 켜진다.", en: "Split in two: the no-funds Jayverse side in Tokyo, the money-moving Verex side in Seoul. Press it to light up what runs where." },
@@ -231,6 +284,16 @@ export const NODES: JvNode[] = [
       { ko: "Firebase Hosting — Verex(Cloud Run 으로 넘김), DeFi, 게임, Rabbit Hole", en: "Firebase Hosting — Verex (rewrite to Cloud Run), DeFi, game, Rabbit Hole" },
       { ko: "Cloud SQL — rabbit(거래 · 위임 · 틱 · 뉴스 · 챗 지출 장부), Verex", en: "Cloud SQL — rabbit (trades, mandates, ticks, news, the chat spend ledger), Verex" },
     ],
+  },
+  {
+    // 우리 facilitator (jay, 2026-12-01: "implement the Facilitator … in the Rabbit repo that have its own port").
+    id: "facilitator", col: 2, row: 6, status: "partial", local: "http://127.0.0.1:4402/supported",
+    repo: { name: "rabbit", open: true },
+    title: { ko: "x402 Facilitator", en: "x402 facilitator" },
+    sub: { ko: "데브넷 jUSD 검증 · 정산", en: "verifies · settles devnet jUSD" },
+    role: { ko: "x402 결제의 심판. 산 쪽이 서명한 EIP-3009 TransferWithAuthorization 이 조건에 맞는지 검증하고(/verify), 체인에 정산 트랜잭션을 보낸다(/settle) — jUSD 는 산 쪽에서 상점으로 바로 가고, facilitator 는 가스만 낸다. x402.org 의 공용 facilitator 는 데브넷(313370)과 jUSD 를 받지 않아서 직접 세웠다. 공식 x402 라이브러리를 그대로 쓴다.", en: "The referee of an x402 payment. It checks that the buyer's EIP-3009 TransferWithAuthorization matches the terms (/verify) and submits the settlement on chain (/settle) — the jUSD goes straight from buyer to shop; the facilitator only pays gas. Built because x402.org's public facilitator does not take the devnet (313370) or jUSD. It runs the official x402 library." },
+    runs: { ko: "rabbit 저장소의 facilitator/server.mts · 운영자의 Mac :4402 (pnpm facilitator)", en: "facilitator/server.mts in the rabbit repo · the operator's Mac :4402 (pnpm facilitator)" },
+    note: { ko: "로컬에서만 돈다. 클라우드에 올리려면 가스 지갑 키를 Secret Manager 에 두고 /settle 을 상점만 부르게 막아야 한다.", en: "Local only. Moving it to the cloud needs the gas wallet's key in Secret Manager and /settle locked to the shop." },
   },
 ];
 
@@ -247,10 +310,19 @@ export const EDGES: JvEdge[] = [
   // Rabbit 이 부르는 것 — 안의 페이지들 몫을 한 줄씩으로 모았다
   { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /chains 주소록", en: "session-key jUSD spends, the agent's redeemDelegations, the /chains address book" } },
   { a: "rabbit", b: "sepolia", kind: "run", via: "JSON-RPC · ERC-4337", what: { ko: "7702 지정자 읽기, thirdweb 스마트 계정 거래, /chains 최신 블록", en: "7702 designator read, thirdweb smart-account transactions, /chains head block" } },
-  { a: "rabbit", b: "llm", kind: "run", via: "Messages API", what: { ko: "정산 에이전트의 틱마다 확률 추정", en: "the settlement agent's per-tick probability estimate" } },
-  { a: "rabbit", b: "apis", kind: "run", via: "HTTP API · OAuth", what: { ko: "Stripe · 토스 테스트 결제, thirdweb 번들러 · 페이마스터, Hyperliquid 호가와 시세, 릴레이 입찰, 오너 Google 로그인", en: "Stripe · Toss test payments, thirdweb bundler · paymaster, Hyperliquid book and quotes, relay bids, owner Google sign-in" } },
+  { a: "agent", b: "llm", kind: "run", via: "Messages API", what: { ko: "정산 에이전트의 틱마다 확률 추정", en: "the settlement agent's per-tick probability estimate" } },
+  { a: "rabbit", b: "apis", kind: "run", via: "HTTP API · OAuth", what: { ko: "토스 테스트 결제, thirdweb 번들러 · 페이마스터, Hyperliquid 호가와 시세, 릴레이 입찰, 오너 Google 로그인", en: "Toss test payments, thirdweb bundler · paymaster, Hyperliquid book and quotes, relay bids, owner Google sign-in" } },
+  { a: "rabbit", b: "stripe", kind: "run", via: "Checkout API", what: { ko: "AP2 데모의 테스트 결제(Stripe Checkout 세션)", en: "the AP2 demo's test payment (a Stripe Checkout session)" } },
   { a: "rabbit", b: "cloud", kind: "run", via: "Cloud SQL", what: { ko: "거래 · 위임 · 틱 저널 · 뉴스", en: "trades, mandates, the tick journal, news" } },
-  { a: "rabbit", b: "verex", kind: "run", via: "REST + EIP-712 · card", what: { ko: "에이전트 콘솔의 서명된 지정가 주문과 호가 읽기, 카드와 생존 점검", en: "the agent console's signed limit orders and book reads, card and liveness probe" } },
+  { a: "rabbit", b: "verex", kind: "link", via: "card · probe", what: { ko: "카드와 생존 점검", en: "card and liveness probe" } },
+  { a: "rabbit", b: "agent", kind: "link", via: "/live/agent", what: { ko: "에이전트 콘솔 — 에이전트가 Rabbit 앱 안에서 돈다", en: "the agent console — the agent runs inside the Rabbit app" } },
+  { a: "agent", b: "verex", kind: "run", via: "REST + EIP-712", what: { ko: "서명된 지정가 주문과 호가 읽기", en: "signed limit orders and quote reads" } },
+  { a: "agent", b: "devnet", kind: "run", via: "ERC-7710", what: { ko: "위임받은 한도 안에서 jUSD 쓰기(redeemDelegations)", en: "spends jUSD inside its delegated budget (redeemDelegations)" } },
+  // x402 — 에이전트가 사고, 상점이 팔고, facilitator 가 정산한다 (2026-12-01)
+  { a: "agent", b: "shop", kind: "run", via: "HTTP 402 · x402", what: { ko: "견적 하나를 0.01 jUSD 에 산다 — 402 를 받고 EIP-3009 서명으로 낸다(가스 0)", en: "buys one quote for 0.01 jUSD — gets a 402, pays with an EIP-3009 signature (no gas)" } },
+  { a: "shop", b: "facilitator", kind: "run", via: "/verify · /settle", what: { ko: "결제 서명 검증, 견적을 읽은 뒤 정산 요청", en: "verifies the payment, then asks for settlement once the quote is read" } },
+  { a: "facilitator", b: "devnet", kind: "run", via: "transferWithAuthorization", what: { ko: "jUSD 를 산 쪽에서 상점으로 옮기는 정산 트랜잭션(가스는 facilitator)", en: "the settlement tx moving jUSD from buyer to shop (the facilitator pays gas)" } },
+  { a: "shop", b: "exchange", kind: "link", via: "getPrice()", what: { ko: "파는 물건 — 데브넷 JYVE/jUSD 풀의 가격", en: "what it sells — the devnet JYVE/jUSD pool price" } },
   { a: "rabbit", b: "wallet", kind: "link", via: "card · probe", what: { ko: "카드와 생존 점검", en: "card and liveness probe" } },
   { a: "rabbit", b: "exchange", kind: "link", via: "card · probe", what: { ko: "카드, 생존 점검, Registry 행", en: "card, liveness probe, Registry rows" } },
   { a: "rabbit", b: "defi", kind: "link", via: "card · probe", what: { ko: "카드와 생존 점검", en: "card and liveness probe" } },
@@ -258,14 +330,19 @@ export const EDGES: JvEdge[] = [
   { a: "rabbit", b: "number", kind: "plan", via: "card · migration", what: { ko: "카드 · 포트폴리오 페이지들이 옮겨 갈 곳(계획)", en: "card · where the portfolio pages will move (planned)" } },
   // 서비스
   { a: "verex", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "체결 정산, 지급 보고, jUSD — 지금 컨트랙트 코드가 없어 실패", en: "settle fills, report payouts, jUSD — failing now: no contract code" } },
-  { a: "verex", b: "apis", kind: "run", via: "Stripe · webhook", what: { ko: "카드 충전 → jUSD 발행(운영 사용은 미확인)", en: "card top-up → jUSD mint (production use unverified)" } },
+  { a: "verex", b: "stripe", kind: "run", via: "webhook", what: { ko: "카드 충전 → jUSD 발행(운영 사용은 미확인)", en: "card top-up → jUSD mint (production use unverified)" } },
   { a: "verex", b: "sepolia", kind: "run", via: "UMA OOv2", what: { ko: "스테이징 거래(멈춤)와 UMA 오라클 정산", en: "staging trades (stopped) and UMA oracle resolution" } },
   { a: "verex", b: "exchange", kind: "plan", via: "ERC-20", what: { ko: "jUSD 담보 공유, JYVE 보상(설계만)", en: "shared jUSD collateral, JYVE rewards (design only)" } },
   { a: "wallet", b: "devnet", kind: "run", via: "eth_simulateV1", what: { ko: "서명 전 시뮬레이션, Registry 조회", en: "pre-sign simulation, Registry lookups" } },
   { a: "wallet", b: "sepolia", kind: "run", via: "JSON-RPC", what: { ko: "/sepolia 송금 미리보기 → 자기 지갑으로 서명", en: "/sepolia transfer preview → signed in the user's own wallet" } },
-  { a: "wallet", b: "exchange", kind: "link", via: "link", what: { ko: "서로 링크, /bridge", en: "links both ways, /bridge" } },
+  { a: "wallet", b: "exchange", kind: "link", via: "link", what: { ko: "서로 링크", en: "links both ways" } },
+  // 브리지 — 아직 계획이라 선은 모두 점선 (2026-12-03)
+  { a: "wallet", b: "bridge", kind: "plan", via: "/bridge", what: { ko: "브리지 화면 — 잠그기 전에 서명 전 시뮬레이션으로 결과를 보여 준다", en: "the bridge screen — simulate-before-sign previews the lock" } },
+  { a: "exchange", b: "bridge", kind: "plan", via: "mint · burn", what: { ko: "JYVE 발행 · 소각 권한과 '잠긴 양 = 발행된 양' 점검 — 컨트랙트는 jayverse-token 에", en: "JYVE mint and burn rights and the locked = minted check — the contracts live in jayverse-token" } },
+  { a: "bridge", b: "devnet", kind: "plan", via: "BridgeLock · BridgeMint", what: { ko: "데브넷 쪽 끝 — 잠금 · 해제 또는 발행 · 소각(어느 쪽이 원래 체인인지는 설계 때 정한다)", en: "the devnet end — lock · release or mint · burn (which chain is home is still open)" } },
+  { a: "bridge", b: "sepolia", kind: "plan", via: "BridgeLock · BridgeMint", what: { ko: "Sepolia 쪽 끝 — 데브넷의 반대 짝", en: "the Sepolia end — the devnet side's mirror" } },
   { a: "exchange", b: "sepolia", kind: "run", via: "contract", what: { ko: "가격 · 준비금 폴링, 스왑, jUSD faucet", en: "price and reserve polling, swaps, jUSD faucet" } },
-  { a: "exchange", b: "devnet", kind: "deploy", via: "seed", what: { ko: "데브넷 Registry 에도 배포됨(라이브 앱은 안 씀)", en: "also deployed in the devnet Registry (the live app does not use it)" } },
+  { a: "exchange", b: "devnet", kind: "deploy", via: "seed", what: { ko: "데브넷에도 배포 — JYVE/jUSD 풀(jUSD 는 EIP-3009, 2026-12-01). 라이브 앱은 Sepolia 를 쓴다", en: "also deployed on the devnet — the JYVE/jUSD pool (jUSD with EIP-3009, 2026-12-01); the live app uses Sepolia" } },
   { a: "defi", b: "sepolia", kind: "run", via: "contract", what: { ko: "예치, 래핑, 출금", en: "deposit, wrap, withdraw" } },
   { a: "defi", b: "devnet", kind: "deploy", via: "seed", what: { ko: "데브넷 Registry 에도 배포됨", en: "also deployed in the devnet Registry" } },
   { a: "street", b: "verex", kind: "plan", via: "HTTP API", what: { ko: "게시판의 라이브 호가(계획)", en: "live quotes on the boards (planned)" } },
@@ -273,6 +350,8 @@ export const EDGES: JvEdge[] = [
   { a: "devnet", b: "sepolia", kind: "run", via: "fork reads", what: { ko: "고정 블록의 Sepolia 상태를 필요할 때 읽어 온다(EntryPoint, USDC, Chainlink)", en: "lazily reads Sepolia state at the pinned block (EntryPoint, USDC, Chainlink)" } },
   // 운영자 쪽 — 연결만, 내용은 적지 않는다
   { a: "operator", b: "devnet", kind: "ops", via: "seed", what: { ko: "Registry 와 위임 프레임워크 시드", en: "seeds the Registry and the delegation framework" } },
+  { a: "gitboard", b: "rabbit", kind: "ops", via: "dev server", what: { ko: "개발 서버 켜기 · 끄기 · 생존 점검(:3100)", en: "starts, stops and health-checks the dev server (:3100)" } },
+  { a: "gitboard", b: "facilitator", kind: "ops", via: "dev server", what: { ko: "facilitator 켜기 · 끄기 · 생존 점검(:4402)", en: "starts, stops and health-checks the facilitator (:4402)" } },
   { a: "operator", b: "rabbit", kind: "ops", via: "design docs", what: { ko: "설계 문서(런타임 연결 아님)", en: "design documents (not a runtime link)" } },
   // 어디서 도나 — 클라우드를 고를 때만
   { a: "cloud", b: "rabbit", kind: "host", via: "Cloud Run · Tokyo", what: { ko: "포털", en: "the portal" } },
