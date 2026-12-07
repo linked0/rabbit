@@ -109,6 +109,38 @@ export default function ShanShuiPage() {
             )}
           </p>
         </section>
+        <section style={{ marginTop: 32, maxWidth: 880 }}>
+          {/* LLM 은 어디에 쓰였나 (jay, 2026-12-07: "add also how does the LLM is used for this project").
+              원작은 2018년 작이고 네트워크 호출·모델·API 가 전혀 없다(public/shan-shui/index.html 검사). 그래서 "안 쓴다"를 먼저 말하고,
+              이 PoC 를 만들 때 Claude 가 한 일, 그리고 붙인다면의 아이디어(미구현)를 나눠 적는다. */}
+          <h2>{t("LLM 은 어디에 쓰였나", "Where an LLM fits in")}</h2>
+          <ol style={{ paddingLeft: 20, lineHeight: 1.7 }}>
+            <li style={{ marginBottom: 12 }}>
+              <strong>{t("그림 생성에는 LLM 이 없습니다", "No LLM draws the picture")}</strong>
+              <br />
+              {t(
+                "원작은 2018년에 나온 순수 절차 생성 코드입니다. 모델도, API 호출도, 네트워크 요청도 없습니다. 같은 시드면 언제나 같은 그림이 나오고, 브라우저 안에서 1초도 안 걸립니다.",
+                "The original is pure procedural code from 2018: no model, no API call, no network request. The same seed always gives the same picture, in well under a second, inside the browser.",
+              )}
+            </li>
+            <li style={{ marginBottom: 12 }}>
+              <strong>{t("이 PoC 를 만드는 데는 LLM(Claude)이 쓰였습니다", "An LLM (Claude) built this PoC")}</strong>
+              <br />
+              {t(
+                "원본 4,361줄을 읽고 안전 검사(네트워크 · 쿠키 · eval 없음)를 했고, sandbox iframe 으로 붙였으며, 위의 '어떻게 그리나' 여덟 단계를 코드에서 직접 찾아 정리했습니다. 그림 자체에는 손대지 않았습니다.",
+                "It read the 4,361-line original, ran the safety check (no network, cookies or eval), embedded it in a sandboxed iframe, and traced the eight steps above from the code. It did not touch the drawing itself.",
+              )}
+            </li>
+            <li style={{ marginBottom: 12 }}>
+              <strong>{t("붙인다면 — 아이디어, 아직 만들지 않음", "If we added one — an idea, not built")}</strong>
+              <br />
+              {t(
+                "\"안개 낀 호수 위 높은 봉우리 셋, 배 한 척\" 같은 문장을 LLM 이 생성기의 손잡이(시드, 산 높이 hei · 폭 wid, 나무 유무 veg, 배 확률)로 바꿔 넘기는 방식입니다. LLM 은 그림을 그리지 않고 파라미터만 고르니, 결과는 여전히 결정론적이고 싸고 빠릅니다. 이미지 생성 모델과 달리 '같은 입력, 같은 그림'이 지켜집니다.",
+                "An LLM would turn a sentence like \"three tall peaks over a misty lake, one boat\" into the generator's knobs: seed, mountain height (hei) and width (wid), vegetation (veg), boat chance. The LLM picks parameters instead of pixels, so the result stays deterministic, cheap and fast; unlike an image model, the same input still gives the same picture.",
+              )}
+            </li>
+          </ol>
+        </section>
         <p className="sub" style={{ marginTop: 12 }}>
           <a href="https://github.com/LingDong-/shan-shui-inf" target="_blank" rel="noreferrer">github.com/LingDong-/shan-shui-inf</a>
           {" · "}
