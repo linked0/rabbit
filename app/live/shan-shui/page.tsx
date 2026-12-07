@@ -53,6 +53,36 @@ const STEPS: { fn: string; ko: [string, string]; en: [string, string] }[] = [
   },
 ];
 
+// 구성 요소와 출처 (jay, 2026-12-07: "add them to the page and the source for that"). 줄 번호는 원본 index.html(SHA 아래) 기준.
+const SRC = "https://github.com/LingDong-/shan-shui-inf/blob/9f754d2b2e73495db7883d4d4055a7b0903b0454/index.html";
+const L = (n: number) => `${SRC}#L${n}`;
+const PARTS: { ko: string; en: string; items: [string, number][]; noteKo: string; noteEn: string }[] = [
+  { ko: "나무", en: "Trees", items: [["tree01", 744], ["tree02", 803], ["tree03", 842], ["tree04", 1191], ["tree05", 1279], ["tree06", 1374], ["tree07", 1490], ["tree08", 1582]],
+    noteKo: "나무 8종, 종마다 줄기와 잎을 만드는 수식이 따로 있습니다.", noteEn: "Eight tree types, each with its own formula for trunk and leaves." },
+  { ko: "땅", en: "Land", items: [["mountain", 1804], ["flatMount", 2083], ["distMount", 2369], ["rock", 2433]],
+    noteKo: "큰 산, 낮은 산, 옅은 먹으로 그린 먼 산, 바위. 산의 질감 획은 옛 화가의 준법(皴法)을 흉내 냅니다.", noteEn: "Mountains, low hills, pale distant ranges, rocks. The texture strokes imitate cun, the classical wrinkle brushwork." },
+  { ko: "건물 · 배", en: "Buildings · boat", items: [["arch01", 3002], ["arch02", 3061], ["arch03", 3120], ["arch04", 3164], ["boat01", 3209]],
+    noteKo: "집과 정자 4종, 그리고 배.", noteEn: "Four kinds of houses and pavilions, and a boat." },
+  { ko: "사람", en: "People", items: [["man", 3522], ["hat01", 3406], ["hat02", 3450], ["stick01", 3487]],
+    noteKo: "인물과 소품. 모자와 지팡이까지 따로 만든 부품이고, 작은 인물이 풍경의 크기를 알려 줍니다.", noteEn: "Figures and props; even hats and walking sticks are separate parts, and the tiny figures give the scene its scale." },
+  { ko: "현대식 농담", en: "A modern joke", items: [["transmissionTower01", 3250]],
+    noteKo: "옛 풍경 속에 숨겨 둔 송전탑.", noteEn: "A power-line tower hidden in the old-style scenery." },
+];
+const EVIDENCE: { ko: string; en: string; href: string; srcKo: string; srcEn: string }[] = [
+  { ko: "2018년 작품입니다. 저작권 표시가 \"Copyright (c) 2018 Lingdong Huang\" 입니다.", en: "It dates from 2018: the notice reads \"Copyright (c) 2018 Lingdong Huang\".",
+    href: "https://github.com/LingDong-/shan-shui-inf/blob/master/LICENSE", srcKo: "LICENSE", srcEn: "LICENSE" },
+  { ko: "커밋 15개가 모두 2018-01-30 ~ 2018-12-11 사이에 있습니다.", en: "All 15 commits fall between 2018-01-30 and 2018-12-11.",
+    href: "https://github.com/LingDong-/shan-shui-inf/commits/master", srcKo: "커밋 기록", srcEn: "commit history" },
+  { ko: "README 가 \"노이즈와 수학 함수로 산과 나무를 처음부터 모델링한다(uses noises and mathematical functions to model the mountains and trees from scratch)\"고 적습니다.", en: "The README says it \"uses noises and mathematical functions to model the mountains and trees from scratch\".",
+    href: "https://github.com/LingDong-/shan-shui-inf#readme", srcKo: "README", srcEn: "README" },
+  { ko: "그때는 코드를 짜 주는 LLM 도구가 아직 없었습니다. GitHub Copilot 은 2021-06-29 에 공개됐습니다.", en: "Code-writing LLM tools did not exist yet: GitHub Copilot was announced on 2021-06-29.",
+    href: "https://github.blog/2021-06-29-introducing-github-copilot-ai-pair-programmer/", srcKo: "GitHub 블로그", srcEn: "GitHub blog" },
+  { ko: "ChatGPT 는 2022-11-30 에 나왔습니다.", en: "ChatGPT came out on 2022-11-30.",
+    href: "https://openai.com/index/chatgpt/", srcKo: "OpenAI", srcEn: "OpenAI" },
+  { ko: "코드에 시행착오의 흔적이 남아 있습니다. 손으로 번호를 붙인 변형(tree01 … tree08), 주석으로 남긴 실험(redcirc), 디버그 메시지 \"EH?WTF!\", 깨진 숫자(NaN)를 -1000 으로 바꾸는 땜질.", en: "The code keeps traces of trial and error: hand-numbered variants (tree01 … tree08), commented-out experiments (redcirc), a debug message \"EH?WTF!\", and a patch that swaps broken numbers (NaN) for -1000.",
+    href: L(3787), srcKo: "index.html 3787 · 3848–3850 · 3871 줄", srcEn: "index.html lines 3787 · 3848–3850 · 3871" },
+];
+
 export default function ShanShuiPage() {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -109,6 +139,57 @@ export default function ShanShuiPage() {
             )}
           </p>
         </section>
+        <section style={{ marginTop: 32, maxWidth: 880 }}>
+          <h2>{t("구성 요소 — 화풍의 어휘", "The parts — a style's vocabulary")}</h2>
+          <p className="sub">
+            {t(
+              "산수화에 늘 나오는 것들을 하나씩 수식으로 옮겼습니다. 이름을 누르면 원본 코드의 그 줄로 갑니다.",
+              "Each recurring element of a landscape scroll became its own formula. Click a name to jump to that line in the original code.",
+            )}
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <tbody>
+              {PARTS.map((g) => (
+                <tr key={g.en} style={{ borderTop: "1px solid rgba(127,127,127,0.25)" }}>
+                  <td style={{ padding: "10px 12px 10px 0", verticalAlign: "top", whiteSpace: "nowrap", textAlign: "left" }}>
+                    <strong>{t(g.ko, g.en)}</strong>
+                  </td>
+                  <td style={{ padding: "10px 0", lineHeight: 1.7, textAlign: "left" }}>
+                    {g.items.map(([name, line], i) => (
+                      <span key={name}>
+                        {i > 0 && " · "}
+                        <a href={L(line)} target="_blank" rel="noreferrer"><code>{name}</code></a>
+                      </span>
+                    ))}
+                    <br />
+                    {t(g.noteKo, g.noteEn)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section style={{ marginTop: 32, maxWidth: 880 }}>
+          <h2>{t("누가, 어떻게 짰나 — 손으로, LLM 없이", "Who wrote it — by hand, without an LLM")}</h2>
+          <ol style={{ paddingLeft: 20, lineHeight: 1.7 }}>
+            {EVIDENCE.map((e) => (
+              <li key={e.href} style={{ marginBottom: 8 }}>
+                {t(e.ko, e.en)}{" "}
+                <a href={e.href} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>
+                  [{t(e.srcKo, e.srcEn)}]
+                </a>
+              </li>
+            ))}
+          </ol>
+          <p className="sub">
+            {t(
+              "그래서 산, 나무, 배 하나하나가 실제 산수화를 보며 설계하고 눈으로 맞춘 수식입니다. 수식 하나는 코드 백 줄 남짓이지만, 그걸 쓰려면 먼저 패턴이 보여야 합니다.",
+              "So every mountain, tree and boat is a formula designed by studying real scrolls and tuned by eye. Each is only about a hundred lines, but you have to see the pattern before you can write it.",
+            )}
+          </p>
+        </section>
+
         <section style={{ marginTop: 32, maxWidth: 880 }}>
           {/* LLM 은 어디에 쓰였나 (jay, 2026-12-07: "add also how does the LLM is used for this project").
               원작은 2018년 작이고 네트워크 호출·모델·API 가 전혀 없다(public/shan-shui/index.html 검사). 그래서 "안 쓴다"를 먼저 말하고,
