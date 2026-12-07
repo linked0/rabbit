@@ -12,8 +12,9 @@ export const POC_CARDS: DemoCard[] = [
     key: "shan-shui-inf",
     updated: "2026-12-07",
     // 남의 작품을 그대로 띄운 것 (jay, 2026-12-07) — 원본 LingDong-/shan-shui-inf (MIT), public/shan-shui/.
-    status: "done",
-    href: "/poc/shan-shui",
+    // live: 실제로 돌아가고, 같은 날 jay 가 Jayverse 레일의 POCS 목록에 넣어 달라고 했다 (레일은 live 카드만 싣는다).
+    status: "live",
+    href: "/live/shan-shui",
     date: "2026-12-07",
     title: "{Shan, Shui}* — an infinite Chinese landscape drawn by code",
     titleKo: "{Shan, Shui}* — 코드가 그리는 끝없는 산수화",

@@ -4,6 +4,7 @@ import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 
 // {Shan, Shui}* — LingDong- 의 절차 생성 산수화를 그대로 띄운다 (jay, 2026-12-07: "import and show it as Rabbit Poc").
+// /poc/shan-shui 에서 /live/shan-shui 로 옮겼다 — 같은 날 jay 가 Jayverse 레일의 POCS 목록에 넣어 달라고 했고, 레일은 /live 아래에서만 따라온다.
 // 원본은 github.com/LingDong-/shan-shui-inf master 9f754d2 의 index.html 한 파일(MIT)이고, public/shan-shui/ 에
 // 손대지 않고 복사했다. 저작권 고지는 public/shan-shui/LICENSE.txt. 네트워크·저장소·eval 이 없는 것을 확인했지만,
 // 남의 코드라 sandbox 로 이 사이트의 쿠키와 DOM 에서 떼어 놓는다 (allow-same-origin 을 주지 않는다).
@@ -14,7 +15,7 @@ export default function ShanShuiPage() {
     <>
       <Nav />
       <main className="stack-main">
-        <BackLink lang={lang} href="/poc" ko="PoCs" en="PoCs" />
+        <BackLink lang={lang} href="/live" ko="Jayverse" en="Jayverse" />
         <h1>{t("{Shan, Shui}* — 끝없이 이어지는 산수화", "{Shan, Shui}* — an endless Chinese landscape")}</h1>
         <p className="sub">
           {t(
