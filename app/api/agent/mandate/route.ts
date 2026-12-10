@@ -3,9 +3,21 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { agentAddress, agentAddressOrNull, agentKeyIsPersistent } from "@/lib/agent-wallet";
 import { verex } from "@/lib/verex-client";
-import { delegationEnvOrNull, storedDelegator } from "@/lib/delegation";
+import type { Address } from "viem";
+import {
+  delegationEnvOrNull,
+  deriveDelegatorKind,
+  disableDelegationCall,
+  isDelegationDisabled,
+  parseStoredMandate,
+  recoverMandateSigner,
+  storedDelegator,
+} from "@/lib/delegation";
 
 export const dynamic = "force-dynamic";
+
+/// secp256k1n/2 — OpenZeppelin ECDSA 가 받는 s 의 상한(이보다 크면 ECDSAInvalidSignatureS).
+const SECP256K1_HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
 
 /// 에러 메시지를 UI 로 안전하게 내보낸다. 번들/직렬화 과정에서 Prisma 에러의 프로토타입이
 /// 뭉개져 `instanceof Error` 가 false 가 되면, 예전 코드의 String(e) 는 화면에
@@ -28,13 +40,10 @@ function errText(e: unknown): string {
 
 // J2 / R-A — mandate: grant · fund · revoke.
 //
-// 서명은 브라우저에서 일어난다(MetaMask 가 EIP-712 Delegation 에 서명한다). 이
-// 라우트는 **기록**한다 — 체인이 진실이고 이 행은 거울이다. 서버가 소유자 대신
-// 서명할 수 있었다면 데모의 주장 자체가 없어진다.
-//
-// ERC-7715 팝업이 아니라 typed-data 서명인 이유는 `lib/delegation.ts` 상단에 있다:
-// 그 호출은 MetaMask 확장이 답하므로 확장이 chainId 31337 을 지원해야 하는데,
-// 우리는 프레임워크를 직접 배포했으므로 주소도 지갑의 기대값과 다르다.
+// 서명은 브라우저에서 일어난다(지갑이 EIP-712 Delegation 에 서명하거나, MetaMask 가
+// ERC-7715 로 권한을 발급한다). 이 라우트는 **기록**한다 — 체인이 진실이고 이 행은
+// 거울이다. 서버가 소유자 대신 서명할 수 있었다면 데모의 주장 자체가 없어진다.
+// 지갑별로 어느 경로를 타는지는 `lib/delegation.ts` 상단에 있다.
 //
 // 상한과 만료 **둘 다**를 받는 이유: 상한만으로는 "언제까지"가 없고, 계획서가
 // money shot 이라 부르는 것은 만료 쪽이다 — 마감이 지나면 아무도 취소하지
@@ -122,8 +131,9 @@ export async function POST(req: NextRequest) {
     capJusd?: number;
     expiresAt?: string;
     /// 두 가지 중 하나가 온다:
-    ///   • `/prepare` 가 만든 구조체 + 브라우저 서명 (31337 경로)
-    ///   • 지갑이 ERC-7715 로 발급한 `{ kind, context, delegationManager }` (표준 체인)
+    ///   • `/prepare` 가 만든 구조체 + 브라우저 서명 (+ 브라우저의 `delegatorKind`, 참고용)
+    ///   • MetaMask 가 ERC-7715 로 발급한 `{ kind, context, delegationManager, delegatorKind }`
+    /// 저장되는 `delegatorKind` 는 아래에서 서버가 정한 값이다.
     /// 없으면 mandate 는 DB 행일 뿐이고 GET 의 `onChain` 이 false 가 된다.
     delegation?: Record<string, unknown>;
   } | null;
@@ -148,6 +158,110 @@ export async function POST(req: NextRequest) {
     const isErc7715 = typeof d.context === "string" && typeof d.delegationManager === "string";
     if (!isErc7715 && !d.signature) {
       return NextResponse.json({ error: "delegation has no signature" }, { status: 400 });
+    }
+    // 위임자 종류는 **서버가 정한다** (wave 1F, 2026-12-02). 브라우저가 보낸 `delegatorKind`
+    // 는 무시하고 덮어쓴다: 위임자가 소유자 자신이면 7702 이고 `getCode(owner)` 가 그것을
+    // 뒷받침해야 하며, 다른 주소면 소유자의 Hybrid 계정이어야 한다. 예전에는 클라이언트가
+    // "hybrid" 라고만 하면(또는 아무 말도 안 하면) 7702 위임이 검사 없이 hybrid 로 저장됐고,
+    // 취소 때 온체인 끄기도 제안되지 않았다.
+    //
+    // 7702 위임자는 소유자 EOA 자신이라 서버가 확인할 수 있는 것이 많다. 여기서 막지
+    // 않으면 각각이 첫 인출의 revert 로만 드러나고, 그때는 이미 "부여됨"이 저장된 뒤다.
+    const stored = parseStoredMandate(d);
+    // 두 모양 어디에도 맞지 않으면 거절한다 (wave 3F, 2026-12-02). 예전에는 `{signature:"0x…"}`
+    // 처럼 delegate/delegator(또는 context) 가 문자열이 아닌 본문이 위의 서명 유무 검사만 지나
+    // 201 로 저장됐다 — 서명자·위임받는 이·위임자 검사를 하나도 거치지 않았고, GET 은
+    // `onChain: true` 라고 말했지만 에이전트 틱은 그 행을 DB 전용으로 읽었다.
+    if (!stored) {
+      return NextResponse.json(
+        {
+          error:
+            "delegation is neither a signed Delegation (delegate, delegator, signature) nor an ERC-7715 grant " +
+            "(context, delegationManager)",
+        },
+        { status: 400 },
+      );
+    }
+    if (stored.kind === "erc7715") d.delegatorKind = "7702";
+    if (stored.kind === "signed-delegation") {
+      const owner = body.owner as Address;
+      const { delegation } = stored;
+      if (delegation.delegate.toLowerCase() !== agentAddress().toLowerCase()) {
+        return NextResponse.json({ error: `delegation is for ${delegation.delegate}, not this agent` }, { status: 400 });
+      }
+      try {
+        const derived = await deriveDelegatorKind(owner, delegation.delegator);
+        // 누가 서명했는가 — **두 종류 모두** 소유자 EOA 여야 한다 (wave 2F, 2026-12-02).
+        // DelegationManager 는 위임자의 `isValidSignature(hash, sig)` 를 부르는데,
+        // EIP7702StatelessDeleGator 는 서명자가 자기 주소(= 소유자 U)인지, HybridDeleGator 는
+        // ([owner,[],[],[]] 로 만든 계정이라 65바이트 ECDSA 만 받으므로) 서명자가 그 계정의
+        // owner 인지를 같은 EIP-712 다이제스트에서 본다. 그러니 서명자 복원이 소유자가 아니면
+        // 체인도 거절하고, 첫 인출이 `InvalidSignature` 로 되돌아간다. 예전에는 Hybrid 쪽이
+        // 이 검사를 건너뛰어, 남의 키로 서명된 위임이 "부여됨"(201)으로 저장됐다.
+        //
+        // 복원 자체가 던지면(곡선 밖의 r 등. 길이·v·s 의 모양은 아래에서 먼저 거른다) 서명이 틀린 것이다 — 503 이 아니라
+        // 400 이다. `loadEnv` 는 바로 위 `deriveDelegatorKind` 가 이미 성공시켜 캐시돼 있으므로,
+        // 여기서 나는 에러가 RPC 장애일 수는 없다.
+        //
+        // 복원 **전에** 서명의 모양을 체인과 같은 기준으로 본다 (wave 3F, 2026-12-02). viem 의
+        // 복원은 체인이 거절하는 두 형태도 받아 준다 — v 가 0/1 인 것, 그리고 s 를 n−s 로 바꾼
+        // high-s 서명. 두 DeleGator 의 OpenZeppelin ECDSA.recover 는 정확히 65바이트, v ∈ {27,28},
+        // s ≤ secp256k1n/2 만 받고 나머지는 revert 한다(ECDSAInvalidSignature /
+        // ECDSAInvalidSignatureS). 여기서 막지 않으면 그런 위임이 "부여됨"(201)으로 저장되고
+        // 이전 mandate 까지 닫은 뒤, 모든 인출이 revert 한다.
+        const rawSig = String(delegation.signature);
+        if (!/^0x[0-9a-fA-F]{130}$/.test(rawSig)) {
+          return NextResponse.json({ error: "delegation signature must be exactly 65 bytes (r, s, v)" }, { status: 400 });
+        }
+        const sigS = BigInt("0x" + rawSig.slice(66, 130));
+        const sigV = parseInt(rawSig.slice(130), 16);
+        if ((sigV !== 27 && sigV !== 28) || sigS > SECP256K1_HALF_N) {
+          return NextResponse.json(
+            {
+              error:
+                "delegation signature is not canonical (v must be 27 or 28 and s <= secp256k1n/2), " +
+                "so the DeleGator's ECDSA would revert every draw",
+            },
+            { status: 400 },
+          );
+        }
+        let signer: Address;
+        try {
+          signer = await recoverMandateSigner(delegation);
+        } catch (e) {
+          return NextResponse.json({ error: `delegation signature is not a valid owner signature: ${errText(e)}` }, { status: 400 });
+        }
+        if (signer.toLowerCase() !== owner.toLowerCase()) {
+          return NextResponse.json({ error: `delegation was signed by ${signer}, not the owner ${owner}` }, { status: 400 });
+        }
+        if (derived.kind === "7702") {
+          if (!derived.upgraded) {
+            return NextResponse.json(
+              { error: `${owner} is not a 7702 smart account (code ${derived.code ?? "0x"}) — the chain would refuse every draw` },
+              { status: 409 },
+            );
+          }
+        } else {
+          // 클라이언트가 7702 라고 했는데 위임자가 소유자가 아니면, 그 말과 구조체 중
+          // 하나가 틀렸다. 어느 쪽인지 추측하지 않고 예전처럼 거절한다.
+          if (d.delegatorKind === "7702") {
+            return NextResponse.json({ error: `a 7702 delegation's delegator must be the owner ${owner}` }, { status: 400 });
+          }
+          if (derived.hybridAddress.toLowerCase() !== delegation.delegator.toLowerCase()) {
+            return NextResponse.json(
+              {
+                error:
+                  `delegator ${delegation.delegator} is neither the owner ${owner} nor the owner's Hybrid smart account ` +
+                  `${derived.hybridAddress} — the chain would refuse every draw`,
+              },
+              { status: 400 },
+            );
+          }
+        }
+        d.delegatorKind = derived.kind;
+      } catch (e) {
+        return NextResponse.json({ error: `could not check the delegation: ${errText(e)}` }, { status: 503 });
+      }
     }
   }
 
@@ -174,14 +288,64 @@ export async function POST(req: NextRequest) {
 //
 // 취소는 만료와 **다른 사건**이다. 사람이 껐다는 사실이 저널에 남아야, 만료
 // 실행(R-H)에서 "아무도 취소하지 않았는데 체인이 거절했다"는 주장이 성립한다.
-export async function DELETE() {
+//
+// 두 단계다 (2026-12-02, P4):
+//   1. `DELETE` — DB 행을 닫는다. 에이전트는 닫힌 mandate 를 쓰지 않으므로 지금 멈춘다.
+//      온체인 위임이 있으면 `DelegationManager.disableDelegation(delegation)` calldata 도
+//      돌려준다. 그 함수는 위임자만 부를 수 있어서(`msg.sender == delegator`) 서버가 대신
+//      보낼 수 없다 — 브라우저의 지갑이 U 로서 보낸다.
+//   2. `DELETE ?confirm=<mandateId>` — `disabledDelegations(hash)` 를 읽어 그 취소가 체인에
+//      닿았는지 답한다. 행은 지우지 않는다. 체인이 진실이고 행은 거울이다.
+export async function DELETE(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
+  const confirmId = req.nextUrl.searchParams.get("confirm");
+  if (confirmId) {
+    const row = await prisma.mandate.findUnique({ where: { id: confirmId } });
+    if (!row || row.agent !== agentAddress()) return NextResponse.json({ error: "no such mandate" }, { status: 404 });
+    const stored = parseStoredMandate(row.delegation);
+    if (!stored) return NextResponse.json({ error: "this mandate has no on-chain delegation" }, { status: 400 });
+    try {
+      const call = await disableDelegationCall(stored, row.owner as Address);
+      if (!call) {
+        return NextResponse.json({ error: "a Hybrid-account delegation can't be disabled from the wallet" }, { status: 400 });
+      }
+      const disabled = await isDelegationDisabled(call.to, call.delegationHash);
+      return NextResponse.json({ id: row.id, delegationHash: call.delegationHash, disabledOnChain: disabled });
+    } catch (e) {
+      return NextResponse.json({ error: `could not read the delegation state: ${errText(e)}` }, { status: 503 });
+    }
+  }
+
+  // 닫기 전에 읽는다 — calldata 는 지금 닫는 바로 그 행의 위임으로 만든다.
+  const active = await prisma.mandate.findFirst({
+    where: { agent: agentAddress(), revokedAt: null },
+    orderBy: { createdAt: "desc" },
+  });
   const revoked = await prisma.mandate.updateMany({
     where: { agent: agentAddress(), revokedAt: null },
     data: { revokedAt: new Date() },
   });
   if (revoked.count === 0) return NextResponse.json({ error: "no active mandate" }, { status: 404 });
-  return NextResponse.json({ revoked: revoked.count });
+
+  let onChain: { mandateId: string; to: string; data: string; from: string; delegationHash: string } | null = null;
+  let onChainNote: string | null = null;
+  const stored = active ? parseStoredMandate(active.delegation) : null;
+  if (!active || !stored) {
+    onChainNote = "DB-only mandate — there is no on-chain delegation to disable.";
+  } else {
+    try {
+      const call = await disableDelegationCall(stored, active.owner as Address);
+      if (call) onChain = { mandateId: active.id, ...call };
+      else {
+        onChainNote =
+          "The delegator is a Hybrid smart account, which the wallet can't call directly — the DB row is closed, " +
+          "and the delegation stays valid on-chain until it expires.";
+      }
+    } catch (e) {
+      onChainNote = `DB row closed, but the disableDelegation call could not be built: ${errText(e)}`;
+    }
+  }
+  return NextResponse.json({ revoked: revoked.count, onChain, onChainNote });
 }

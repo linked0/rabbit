@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { isAddress, type Address } from "viem";
-import { ensureOwnerDeployed, buildMandate, mandateTypedData, loadEnv } from "@/lib/delegation";
+import {
+  ensureOwnerDeployed,
+  buildMandate,
+  mandateTypedData,
+  loadEnv,
+  owner7702Status,
+  defaultDelegatorKind,
+  type DelegatorKind,
+} from "@/lib/delegation";
 import { verex } from "@/lib/verex-client";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +20,12 @@ export const dynamic = "force-dynamic";
 // 구조체 해시라, 정의가 두 벌이면 한 글자만 어긋나도 *틀린 메시지에 대한 유효한
 // 서명*이 나오고 에러는 구조체를 언급하지 않는다. 브라우저는 받은 것에 서명만 한다.
 //
-// 부수적으로 여기서 두 가지를 해 둔다 — 스마트 계정 배포와 자금 투입. 둘 다
-// 서명 이후에 하면 "위임은 유효한데 뽑을 게 없다"는 상태가 되고, 그건 저널에서
-// 만료·소진과 구별되지 않는다.
+// 부수적으로 여기서 위임자를 준비하고 자금을 넣어 둔다. 서명 이후에 하면 "위임은
+// 유효한데 뽑을 게 없다"는 상태가 되고, 그건 저널에서 만료·소진과 구별되지 않는다.
+// 위임자 준비는 종류마다 다르다 (2026-12-02, P4):
+//   • "hybrid"(31337): 소유자의 Hybrid 스마트 계정을 배포한다.
+//   • "7702": 소유자 주소 자신이 위임자다. 배포할 것이 없고, 대신 그 주소가 정말
+//     `EIP7702StatelessDeleGator` 로 업그레이드돼 있는지 확인한다.
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -24,6 +35,8 @@ export async function POST(req: NextRequest) {
     owner?: string;
     capJusd?: number;
     expiresAt?: string;
+    /// 없으면 체인으로 정한다(31337 → hybrid, 그 외 → 7702).
+    delegatorKind?: DelegatorKind;
   } | null;
 
   if (!body?.owner || !isAddress(body.owner)) {
@@ -61,6 +74,10 @@ export async function POST(req: NextRequest) {
   }
 
   const owner = body.owner as Address;
+  if (body.delegatorKind !== undefined && body.delegatorKind !== "7702" && body.delegatorKind !== "hybrid") {
+    return NextResponse.json({ error: 'delegatorKind must be "7702" or "hybrid"' }, { status: 400 });
+  }
+  const delegatorKind: DelegatorKind = body.delegatorKind ?? defaultDelegatorKind(env.chainId);
 
   // 여기부터는 체인과 네트워크다 — 배포·faucet·구조체 생성 전부 던질 수 있다.
   // 감싸지 않으면 Next 가 **본문 없는 500** 을 보내고, 브라우저에는 그것이
@@ -68,7 +85,24 @@ export async function POST(req: NextRequest) {
   // 막혔다). verex 의 `/faucet` 과 같은 처방: 진단을 프레임워크가 대신
   // 요약하게 두지 말고, 실패한 이유를 그대로 실어 보낸다.
   try {
-    const account = await ensureOwnerDeployed(owner);
+    let account: { address: Address; deployed: boolean; txHash: `0x${string}` | null };
+    if (delegatorKind === "7702") {
+      const status = await owner7702Status(owner);
+      if (!status.upgraded) {
+        return NextResponse.json(
+          {
+            error:
+              `${owner} is not a 7702 smart account yet: its code is ${status.code ?? "0x"}, ` +
+              `expected ${status.expected} (MetaMask's EIP7702StatelessDeleGator). ` +
+              `Upgrade it in your wallet first (Jayverse Wallet: "Upgrade to smart account").`,
+          },
+          { status: 409 },
+        );
+      }
+      account = { address: owner, deployed: true, txHash: null };
+    } else {
+      account = await ensureOwnerDeployed(owner);
+    }
 
     // V-B 의 주소 지정 faucet 을 그대로 쓴다 — Phase 1 에서 만든 조각이 여기 맞물린다.
     // 금액은 verex 쪽 고정값이다. 상한과 맞추지 않는 이유: 상한은 **뽑을 수 있는**
@@ -84,6 +118,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
+      delegatorKind,
+      // "7702" 면 소유자 주소 자신(업그레이드된 EOA), "hybrid" 면 새 주소의 스마트 계정.
       smartAccount: {
         address: account.address,
         justDeployed: !account.deployed,

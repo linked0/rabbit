@@ -26,6 +26,8 @@ type Tick = {
   rationale: string | null;
   verdict: string;
   reason: string;
+  /// 거래한 틱에만 있다. TRADED 인데 null 이면 인출 뒤 verex 주문이 실패한 틱이다(아래 `drawnOrderFailed`).
+  verexOrderId: string | null;
   spentJusd: string;
   budgetLeftJusd: string | null;
   cited: Cited[];
@@ -40,6 +42,54 @@ const VERDICT_STYLE: Record<string, { bg: string; fg: string }> = {
   SKIP_EXPIRED: { bg: "#fee2e2", fg: "#991b1b" },
   SKIP_NO_ESTIMATE: { bg: "#ede9fe", fg: "#5b21b6" },
 };
+
+/// 인출은 됐는데 verex 주문이 실패한 틱 (wave 2F, 2026-12-02).
+///
+/// `lib/agent-tick.ts` 는 이 경우를 TRADED + `verexOrderId: null` 로 남긴다 — 스키마에 맞는
+/// 판정이 없고(T18, rabbit 스키마 변경 없음), TRADED 여야 쿨다운이 걸려 다음 틱이 또 뽑지
+/// 않는다. 정상 TRADED 는 언제나 verex 주문 id 를 갖는다(`placeSignedLimitOrder` 의 orderId).
+/// 그래서 저장된 값은 그대로 두고 **화면에서만** 가른다: 초록 TRADED 와 같은 배지로 그리면
+/// 실패한 주문이 한눈에 거래처럼 보인다.
+export function drawnOrderFailed(x: Pick<Tick, "verdict" | "verexOrderId">): boolean {
+  return x.verdict === "TRADED" && !x.verexOrderId;
+}
+
+/// SKIP_BUDGET 의 연한 호박색과 헷갈리지 않게, 더 진한 바탕에 테두리를 둔다.
+const DRAWN_ORDER_FAILED_STYLE = { bg: "#fde68a", fg: "#78350f", border: "1px solid #d97706" };
+
+/// 판정 배지. 인출 후 주문 실패는 TRADED 이름 대신 자기 이름과 색을 갖고, 마우스를 올리면
+/// 이유(어느 인출, 왜 실패했는지)를 보여 준다 — 같은 이유는 옆 칸에도 그대로 있다.
+export function VerdictBadge({
+  tick,
+  t,
+}: {
+  tick: Pick<Tick, "verdict" | "verexOrderId" | "reason">;
+  t: (ko: string, en: string) => string;
+}) {
+  if (drawnOrderFailed(tick)) {
+    const st = DRAWN_ORDER_FAILED_STYLE;
+    return (
+      <span
+        className="poc-badge"
+        data-verdict="DRAWN_ORDER_FAILED"
+        title={tick.reason}
+        style={{ background: st.bg, color: st.fg, border: st.border, display: "inline-block" }}
+      >
+        {t("인출됨 · 주문 실패", "drawn, order failed")}
+      </span>
+    );
+  }
+  const st = VERDICT_STYLE[tick.verdict] ?? { bg: "#f1f5f9", fg: "#475569" };
+  return (
+    <span
+      className="poc-badge"
+      data-verdict={tick.verdict}
+      style={{ background: st.bg, color: st.fg, display: "inline-block" }}
+    >
+      {tick.verdict}
+    </span>
+  );
+}
 
 // 수동 "틱 한 번 실행" 버튼은 제거됐다 (jay, 2026-09-02) — 틱을 부르는 것은 이제
 // 스케줄러(R-F)뿐이다. 저널은 읽기 전용 관측 창이 된다.
@@ -70,6 +120,8 @@ export default function JournalPanel({
   }, [reload, refreshKey]);
 
   const skips = ticks.filter((x) => x.verdict !== "TRADED").length;
+  // 인출 후 주문 실패는 "행동 없음"이 아니다(돈이 움직였다) — skip 수에는 넣지 않고 따로 센다.
+  const drawnFailed = ticks.filter(drawnOrderFailed).length;
 
   return (
     <div className="panel" style={{ marginTop: 24 }}>
@@ -80,6 +132,11 @@ export default function JournalPanel({
             `${ticks.length}건 중 ${skips}건이 행동하지 않음`,
             `${skips} of ${ticks.length} ticks did nothing`,
           )}
+          {drawnFailed > 0 &&
+            t(
+              ` · ${drawnFailed}건은 인출 후 주문 실패`,
+              ` · ${drawnFailed} drew funds but the order failed`,
+            )}
         </span>
       </div>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
@@ -108,19 +165,13 @@ export default function JournalPanel({
           </thead>
           <tbody>
             {ticks.map((x) => {
-              const st = VERDICT_STYLE[x.verdict] ?? { bg: "#f1f5f9", fg: "#475569" };
               return (
                 <tr key={x.id} style={{ borderTop: "1px solid #e2e8f0", verticalAlign: "top" }}>
                   <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
                     {new Date(x.createdAt).toLocaleTimeString()}
                   </td>
                   <td style={{ padding: "6px 8px" }}>
-                    <span
-                      className="poc-badge"
-                      style={{ background: st.bg, color: st.fg, display: "inline-block" }}
-                    >
-                      {x.verdict}
-                    </span>
+                    <VerdictBadge tick={x} t={t} />
                   </td>
                   <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
                     {x.bestBid ?? "—"} / {x.bestAsk ?? "—"}

@@ -94,6 +94,13 @@ function randomSalt(): bigint {
   return BigInt("0x" + randomBytes(8).toString("hex"));
 }
 
+/// 지정가 주문이 묶는 jUSD(6자리 정수). verex 의 `limitAmountsE6` 와 **같은 반올림**이어야
+/// 한다. BUY 는 올림, SELL 은 내림 — 어긋나면 서명은 유효한데 서버의 금액 검사에서 400 이
+/// 난다. 에이전트는 이 값으로 mandate 에서 **정확히** 그만큼을 인출한다.
+export function limitJusdE6(side: "BUY" | "SELL", sizeE6: bigint, priceE6: bigint): bigint {
+  return side === "BUY" ? (sizeE6 * priceE6 + 999_999n) / 1_000_000n : (sizeE6 * priceE6) / 1_000_000n;
+}
+
 /// 에이전트 키로 CTF 지정가 주문에 서명한다.
 ///
 /// **지정가 전용인 이유**(2026-08-25 결정): 시장가는 클라이언트가 최악 조건에
@@ -112,9 +119,7 @@ export async function signLimitOrder(args: {
   const account = agentAccount();
   const sizeE6 = parseUnits(args.size.toFixed(6), 6);
   const priceE6 = parseUnits(args.price.toFixed(6), 6);
-  // verex 의 `limitAmountsE6` 와 **같은 반올림**이어야 한다. BUY 는 올림, SELL 은
-  // 내림 — 어긋나면 서명은 유효한데 서버의 금액 검사에서 400 이 난다.
-  const jusdE6 = args.side === "BUY" ? (sizeE6 * priceE6 + 999_999n) / 1_000_000n : (sizeE6 * priceE6) / 1_000_000n;
+  const jusdE6 = limitJusdE6(args.side, sizeE6, priceE6);
 
   const order: SignedOrder = {
     salt: randomSalt(),
@@ -188,16 +193,16 @@ export async function placeSignedLimitOrder(args: {
   });
 }
 
-// ── Jayverse AA (docs/features/jayverse-rabbit.md §6) — /markets 의 견적 + 배치 콜 인코딩 ──
+// ── Jayverse AA (docs/features/jayverse-rabbit.md §6) — /markets 의 견적 ──
 //
 // 문서의 lib/verex.ts 항목이 여기 있는 이유: "이미 동등한 클라이언트가 있으면 확장"
 // — 이 파일이 콘솔이 쓰는 verex REST 클라이언트라서 목록/호가는 위의 `verex` 를
-// 그대로 쓰고, 아래는 /markets 전용의 견적 계산과 calldata 인코딩만 더한다.
+// 그대로 쓰고, 아래는 /markets 전용의 견적 계산만 더한다.
 // (lib/verex.ts 는 verexUrl() 링크 헬퍼라 이름만 겹치는 다른 파일이다.)
-
-import { encodeFunctionData } from "viem";
-import { CTFExchangeAbi, JUSDAbi } from "@verex/sdk";
-import type { EncodedCall } from "./aa-bet";
+//
+// 예전의 `encodeBetCalls`(approve + `fillOrder` 배치)는 지웠다 (2026-12-02). `fillOrder` 는
+// 오퍼레이터만 부를 수 있어서 그 UserOp 는 언제나 되돌아갔다. verex 의 베팅은 서명된
+// EIP-712 주문(`POST /orders`)으로만 들어가고, 체결은 오퍼레이터의 `matchOrders` 가 한다.
 
 export type VerexQuote = {
   slug: string;
@@ -226,66 +231,4 @@ export async function quoteBet(slug: string, outcome: string, jusd: number): Pro
   }
   if (!(price > 0 && price < 1)) throw new Error(`no usable price for ${slug}/${outcome}`);
   return { slug, outcome: o.label, tokenId: o.tokenId, price, jusd, shares: jusd / price };
-}
-
-/// executeBatch 의 두 콜을 인코딩한다: [approve(jUSD→exchange, 정확히 cost), placeOrder].
-///
-/// approve 는 **정확한 금액**이다 (open question 4 의 v1 답: 매번 배치에 exact approve —
-/// 원자적이고 blast radius 가 없다; 무한 allowance 는 나중 문제).
-///
-/// placeOrder 레그의 실상 (open question 3, 2026-09-07 verex 소스로 확인): CTFExchange 에는
-/// placeOrder 가 없다. verex 는 EIP-712 서명 주문을 POST /orders 로 받아 오퍼레이터가
-/// matchOrders 로 체결한다 — 트레이더 쪽에서 부를 수 있는 온체인 주문 함수가 없다.
-/// 그래서 v1 은 문서 §4 의 "CLOB fill" 형태인 fillOrder(order, fillAmount) 를 스마트
-/// 계정의 BUY 주문 구조체(서명 자리는 컨트랙트 서명용 placeholder)로 인코딩한다.
-/// 실제 거래소에서는 이 레그가 revert 하고 — 배치가 원자적이라 approve 도 함께
-/// 되돌아간다(§3 error 상태의 "nothing was spent"). 체결까지 가려면 verex 가
-/// EIP-1271(POLY_GNOSIS_SAFE) 주문 접수 또는 체결 가능한 서명 주문 노출로 답해야 한다.
-export function encodeBetCalls(args: {
-  cfg: VerexConfig;
-  quote: VerexQuote;
-  /// 스마트 계정 주소 — maker/signer 로 들어간다
-  account: `0x${string}`;
-}): { approve: EncodedCall; placeOrder: EncodedCall } {
-  const { cfg, quote, account } = args;
-  if (!cfg.exchange || !cfg.jusd) throw new Error("verex config has no exchange/jusd address");
-
-  const jusdE6 = parseUnits(quote.jusd.toFixed(6), 6);
-  const priceE6 = parseUnits(quote.price.toFixed(6), 6);
-  // BUY 올림 — 위 signLimitOrder 의 반올림 규약과 동일해야 한다.
-  const sharesE6 = (jusdE6 * 1_000_000n) / priceE6;
-
-  const approve: EncodedCall = {
-    to: cfg.jusd,
-    data: encodeFunctionData({
-      abi: JUSDAbi,
-      functionName: "approve",
-      args: [cfg.exchange, jusdE6],
-    }),
-  };
-
-  const order = {
-    salt: randomSalt(),
-    maker: account,
-    signer: account,
-    taker: "0x0000000000000000000000000000000000000000" as const,
-    tokenId: BigInt(quote.tokenId),
-    makerAmount: jusdE6,
-    takerAmount: sharesE6,
-    expiration: 0n,
-    nonce: 0n,
-    feeRateBps: 0n,
-    side: Side.BUY,
-    signatureType: SignatureType.POLY_GNOSIS_SAFE, // 컨트랙트 계정 서명 (EIP-1271)
-    signature: "0x" as const,
-  };
-  const placeOrder: EncodedCall = {
-    to: cfg.exchange,
-    data: encodeFunctionData({
-      abi: CTFExchangeAbi,
-      functionName: "fillOrder",
-      args: [order, jusdE6],
-    }),
-  };
-  return { approve, placeOrder };
 }

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { agentAddress } from "@/lib/agent-wallet";
-import { verex, placeSignedLimitOrder } from "@/lib/verex-client";
+import { verex, placeSignedLimitOrder, limitJusdE6 } from "@/lib/verex-client";
+import { formatUnits, parseUnits } from "viem";
 import { estimate } from "@/lib/agent-estimate";
 import { parseStoredMandate, redeemMandate, simulateMandateDraw } from "@/lib/delegation";
 import type { TickVerdict } from "@prisma/client";
@@ -230,8 +231,16 @@ export async function runAgentTick(input: TickSettings): Promise<TickResult> {
   }
 
   // ── 8. 실행. 위임 행사가 **먼저**다 — 여기가 강제 지점이다.
+  //
+  // 인출액은 주문이 실제로 묶는 jUSD 와 **같은 정수**여야 한다 (2026-12-02, P4). 예전에는
+  // notional 을 뽑고 DB 에는 체결분(`placed.totalJusd`)을 더해서, enforcer 의 누계와 DB 가
+  // 서로 다른 숫자를 셌다. 이제 수량을 내림으로 정해 주문 금액이 notional 을 넘지 않게 하고,
+  // 그 금액을 그대로 뽑고 그대로 센다.
   const price = executable;
-  const size = Number((notional / price).toFixed(6));
+  const priceE6 = parseUnits(price.toFixed(6), 6);
+  const sizeE6 = (parseUnits(notional.toFixed(6), 6) * 1_000_000n) / priceE6;
+  const size = Number(formatUnits(sizeE6, 6));
+  const orderJusd = Number(formatUnits(limitJusdE6(side, sizeE6, priceE6), 6));
   const target = market.outcomes.find((o) => o.label === tradeOutcome);
   if (!target) return { error: `outcome ${tradeOutcome} not found`, status: 400 };
 
@@ -240,35 +249,70 @@ export async function runAgentTick(input: TickSettings): Promise<TickResult> {
     const cfg = await verex.config();
     if (!cfg.jusd) return { error: "verex has no jUSD address", status: 503 };
     try {
-      drawTxHash = await redeemMandate({ mandate: stored, jusd: cfg.jusd, amountJusd: notional });
+      drawTxHash = await redeemMandate({ mandate: stored, jusd: cfg.jusd, amountJusd: orderJusd });
     } catch (e) {
       // 체인이 거절했다면 그것이 결과다. 저널에 남기고 조용히 넘어가지 않는다.
       const tick = await record({
         ...base, outcome: tradeOutcome, bestBid, bestAsk, p: est.p, rationale: est.rationale, citedNewsIds: est.citedNewsIds,
         verdict: "SKIP_BUDGET",
-        reason: `draw of ${notional.toFixed(2)} refused on-chain: ${String(e instanceof Error ? e.message : e).slice(0, 180)}`,
+        reason: `draw of ${orderJusd.toFixed(6)} refused on-chain: ${String(e instanceof Error ? e.message : e).slice(0, 180)}`,
         budgetLeftJusd: budgetLeft,
       });
       return { tick };
     }
+    // 인출은 체인에서 이미 일어났다 — 주문이 실패하든 말든 **지금** 센다 (wave 1F).
+    // 주문 뒤에 세면, 주문이 던질 때(verex 400 등) 이 줄을 건너뛰어 enforcer 의 누계와
+    // DB 가 다시 갈라진다. 이 함수가 지키려는 것이 바로 그 일치다.
+    await prisma.mandate.update({
+      where: { id: mandate.id },
+      data: { drawnJusd: { increment: orderJusd } },
+    });
   }
 
-  const placed = await placeSignedLimitOrder({
-    slug: s.marketSlug, outcome: tradeOutcome, tokenId: target.tokenId, side, size, price,
-  });
+  let placed: Awaited<ReturnType<typeof placeSignedLimitOrder>>;
+  try {
+    placed = await placeSignedLimitOrder({
+      slug: s.marketSlug, outcome: tradeOutcome, tokenId: target.tokenId, side, size, price,
+    });
+  } catch (e) {
+    // 뽑은 것이 없으면 예전과 같다 — 던지고, 라우트/스케줄러가 에러로 남긴다.
+    if (!drawTxHash) throw e;
+    // 뽑은 뒤 주문이 실패했다. 돈은 이미 에이전트에게 왔으므로 저널에 **행동**으로 남긴다:
+    // 스키마에 별도 판정이 없어(T18, 스키마 변경 없음) TRADED 를 쓰고, 이유에 주문 실패를
+    // 그대로 적는다. TRADED 여야 쿨다운이 걸린다 — 아니면 다음 틱이 곧바로 또 뽑아
+    // "두 번 연달아 불러도 안전"이 깨진다.
+    const tick = await record({
+      ...base, outcome: tradeOutcome, bestBid, bestAsk, p: est.p, rationale: est.rationale, citedNewsIds: est.citedNewsIds,
+      verdict: "TRADED",
+      reason:
+        `drew exactly ${orderJusd.toFixed(6)} jUSD on-chain (${drawTxHash.slice(0, 10)}…) for ${side} ${size.toFixed(2)} ${tradeOutcome}, ` +
+        `but the verex order failed: ${String(e instanceof Error ? e.message : e).slice(0, 180)} — the jUSD stays with the agent`,
+      verexOrderId: null,
+      spentJusd: orderJusd,
+      budgetLeftJusd: Number((budgetLeft - orderJusd).toFixed(6)),
+    });
+    return { tick };
+  }
 
-  const spent = placed.totalJusd;
-  await prisma.mandate.update({
-    where: { id: mandate.id },
-    data: { drawnJusd: { increment: spent } },
-  });
+  // 예산에서 빠지는 것은 BUY 가 묶은 jUSD 뿐이다(온체인 위임이 있으면 방금 뽑은 바로 그 금액,
+  // 이미 위에서 셌다). SELL 은 인출이 없으므로 상한을 쓰지 않는다.
+  const spent = side === "BUY" ? orderJusd : 0;
+  if (!drawTxHash && spent > 0) {
+    // 온체인 위임이 없는 DB 전용 mandate — 주문이 들어간 뒤에만 센다.
+    await prisma.mandate.update({
+      where: { id: mandate.id },
+      data: { drawnJusd: { increment: spent } },
+    });
+  }
   const tick = await record({
     ...base, outcome: tradeOutcome, bestBid, bestAsk, p: est.p, rationale: est.rationale, citedNewsIds: est.citedNewsIds,
     verdict: "TRADED",
     reason:
       `book ${price.toFixed(2)}, model ${tradeP.toFixed(2)}, edge ${edge.toFixed(2)} ≥ ${s.edgeThreshold} → ${side} ${size.toFixed(2)} ${tradeOutcome}` +
       (tradeOutcome !== outcome ? ` (bearish on ${outcome}, expressed as ${tradeOutcome})` : "") +
-      (drawTxHash ? ` (drawn on-chain ${drawTxHash.slice(0, 10)}…)` : " (no on-chain delegation — DB budget only)"),
+      (drawTxHash
+        ? ` (drew exactly ${orderJusd.toFixed(6)} jUSD on-chain ${drawTxHash.slice(0, 10)}…)`
+        : " (no on-chain delegation — DB budget only)"),
     verexOrderId: placed.orderId,
     spentJusd: spent,
     budgetLeftJusd: Number((budgetLeft - spent).toFixed(6)),

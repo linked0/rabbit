@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { erc20Abi, type Address } from "viem";
 import { agentAddress, agentAddressOrNull, agentKeyIsPersistent } from "@/lib/agent-wallet";
-import { delegationEnvOrNull, publicClientFor, ownerSmartAccount } from "@/lib/delegation";
+import {
+  delegationEnvOrNull,
+  publicClientFor,
+  ownerSmartAccount,
+  owner7702Status,
+  defaultDelegatorKind,
+  type DelegatorKind,
+} from "@/lib/delegation";
 import { verex } from "@/lib/verex-client";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +50,9 @@ export async function GET(req: Request) {
     .catch((e: unknown) => ({ ok: false as const, error: String(e instanceof Error ? e.message : e) }));
 
   const env = await delegationEnvOrNull();
-  let ownerAccount: { address: string; deployed: boolean; jusd: number | null } | null = null;
+  /// 위임자 계정. `kind: "7702"` 면 주소는 소유자 자신이고 `deployed` 는 "그 주소가
+  /// EIP7702StatelessDeleGator 로 업그레이드돼 있다"는 뜻이다(2026-12-02, P4).
+  let ownerAccount: { kind: DelegatorKind; address: string; deployed: boolean; jusd: number | null } | null = null;
   let agentJusd: number | null = null;
   // 승인 두 개의 상태 (jay, 2026-09-02). 가장 흔한 400 두 가지("allowance 부족",
   // "CTF operator 아님")를 실패한 주문이 아니라 이 패널이 먼저 말하게 한다.
@@ -82,13 +91,21 @@ export async function GET(req: Request) {
     }
 
     if (owner) {
-      const sa = await ownerSmartAccount(owner);
-      const code = await client.getCode({ address: sa.address }).catch(() => undefined);
-      ownerAccount = {
-        address: sa.address,
-        deployed: Boolean(code && code !== "0x"),
-        jusd: await read(sa.address),
-      };
+      // 31337 은 새 주소의 Hybrid 계정, 그 밖의 체인은 업그레이드된 소유자 주소 자신이
+      // 위임자다. 프리플라이트가 엉뚱한 주소의 잔고를 보이면 "충전했는데 0" 이 된다.
+      if (defaultDelegatorKind(env.chainId) === "7702") {
+        const status = await owner7702Status(owner).catch(() => null);
+        ownerAccount = { kind: "7702", address: owner, deployed: Boolean(status?.upgraded), jusd: await read(owner) };
+      } else {
+        const sa = await ownerSmartAccount(owner);
+        const code = await client.getCode({ address: sa.address }).catch(() => undefined);
+        ownerAccount = {
+          kind: "hybrid",
+          address: sa.address,
+          deployed: Boolean(code && code !== "0x"),
+          jusd: await read(sa.address),
+        };
+      }
     }
   }
 

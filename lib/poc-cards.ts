@@ -9,6 +9,33 @@ import type { DemoCard } from "./demo-cards";
 
 export const POC_CARDS: DemoCard[] = [
   {
+    key: "shan-shui-inf",
+    updated: "2026-12-07",
+    // 남의 작품을 그대로 띄운 것 (jay, 2026-12-07) — 원본 LingDong-/shan-shui-inf (MIT), public/shan-shui/.
+    // live: 실제로 돌아가고, 같은 날 jay 가 Jayverse 레일의 POCS 목록에 넣어 달라고 했다 (레일은 live 카드만 싣는다).
+    status: "live",
+    href: "/live/shan-shui",
+    date: "2026-12-07",
+    title: "{Shan, Shui}* — an infinite Chinese landscape drawn by code",
+    titleKo: "{Shan, Shui}* — 코드가 그리는 끝없는 산수화",
+    description:
+      "LingDong-'s procedurally generated, infinitely scrolling Chinese landscape, embedded as-is. One 126 KB HTML file, no images: Perlin noise and geometry draw every mountain, tree and boat as SVG in the browser.",
+    descriptionKo:
+      "LingDong- 의 절차 생성 산수화를 그대로 띄웠습니다. 126KB HTML 파일 하나에 그림은 한 장도 없고, 펄린 노이즈와 도형 계산이 산, 나무, 배를 브라우저에서 SVG 로 그립니다.",
+    howTo:
+      "Open the page and scroll sideways; every refresh is a new seed. To read the code, start at mountplanner (where mountains go) and chunkloader (what gets built as you scroll) in public/shan-shui/index.html.",
+    howToKo:
+      "페이지를 열고 옆으로 넘겨 보세요. 새로고침할 때마다 시드가 바뀝니다. 코드는 public/shan-shui/index.html 의 mountplanner(산을 어디에 둘지)와 chunkloader(넘길 때 무엇을 지을지)부터 읽으면 됩니다.",
+    purpose:
+      "A reference for generative art in the browser: a whole visual style rebuilt from a few rules, with no assets, no server and no dependencies. It is a model for Jayverse views that should look hand-made yet be generated, and a reminder that one readable file can carry a complete generator.",
+    purposeKo:
+      "브라우저 생성 예술의 참고작입니다. 에셋도 서버도 의존성도 없이 규칙 몇 개로 화풍 하나를 통째로 다시 만듭니다. 손으로 그린 듯하지만 생성되는 Jayverse 화면의 본보기이고, 읽을 수 있는 파일 하나에 생성기 전체가 들어갈 수 있다는 예이기도 합니다.",
+    howItWorks:
+      "### Inside index.html\n\n| Part | Role |\n|---|---|\n| `Prng`, `Noise`, `PolyTools` | seeded random numbers, Perlin noise, polygon helpers |\n| `Tree`, `Mount` | trees and mountains, each outline bent by noise |\n| `Arch`, `Man` | houses, boats, bridges and small figures |\n| `water`, `mountplanner`, `chunkloader` | water, mountain placement, and building new chunks as the view scrolls |\n\n### How it is embedded\n\nThe file is copied unchanged from master 9f754d2 with its MIT notice. The page frames it in a sandboxed iframe without `allow-same-origin`, so it cannot read this site's cookies or DOM. A scan found no network calls, storage, cookies or eval.",
+    howItWorksKo:
+      "### index.html 의 구성\n\n| 부분 | 하는 일 |\n|---|---|\n| `Prng`, `Noise`, `PolyTools` | 시드 난수, 펄린 노이즈, 다각형 도구 |\n| `Tree`, `Mount` | 나무와 산. 윤곽을 노이즈로 휘게 합니다 |\n| `Arch`, `Man` | 집, 배, 다리, 작은 사람 |\n| `water`, `mountplanner`, `chunkloader` | 물, 산 배치, 넘길 때 새 구간 짓기 |\n\n### 띄우는 방식\n\n파일은 master 9f754d2 에서 바꾸지 않고 MIT 고지와 함께 복사했습니다. 페이지는 `allow-same-origin` 없는 sandbox iframe 으로 띄우므로 이 사이트의 쿠키나 DOM 을 읽을 수 없습니다. 검사에서 네트워크 호출, 저장소, 쿠키, eval 은 없었습니다.",
+  },
+  {
     key: "graph-and-loop-engineering",
     updated: "2026-09-12",
     status: "soon",

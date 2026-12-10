@@ -2,13 +2,16 @@
 
 // J2 / R-A — mandate: grant · fund · revoke.
 //
-// 흐름: MetaMask 연결 → 서버가 위임 구조체와 EIP-712 페이로드를 만들어 내려줌 →
-// MetaMask 가 서명 → 서버가 기록. **구조체를 브라우저에서 만들지 않는 이유**는
-// O1 과 같다: 정의가 두 벌이면 한 글자만 어긋나도 *틀린 메시지에 대한 유효한
-// 서명*이 나오고, 에러는 구조체를 언급하지 않는다.
+// 부여 경로는 **지갑 종류**로 갈린다 (2026-12-02, P4):
+//   • MetaMask → ERC-7715 팝업. 지갑이 권한을 만들고 자기 UI 로 보여 준다.
+//   • 그 밖의 주입 지갑(Jayverse Wallet 등) → 서버가 구조체를 만들고, 7702 로
+//     업그레이드된 소유자 주소 U 가 `eth_signTypedData_v4` 로 직접 서명한다.
+//   • 31337 → 예전처럼 Hybrid 스마트 계정 + typed-data 서명.
+// **구조체를 브라우저에서 만들지 않는 이유**는 O1 과 같다: 정의가 두 벌이면 한 글자만
+// 어긋나도 *틀린 메시지에 대한 유효한 서명*이 나오고, 에러는 구조체를 언급하지 않는다.
 //
-// ERC-7715 팝업(`wallet_requestExecutionPermissions`)을 쓰지 않는 이유와, 언젠가
-// 쓸 수 있는지 실제로 물어보는 버튼이 아래에 있다.
+// 취소는 DB 행을 닫은 뒤, 위임이 온체인이면 U 가 지갑으로
+// `DelegationManager.disableDelegation` 을 보낸다 — 그래야 체인도 거절한다.
 import { useCallback, useEffect, useState } from "react";
 import { createWalletClient, custom } from "viem";
 import { erc7715ProviderActions } from "@metamask/smart-accounts-kit/actions";
@@ -16,17 +19,65 @@ import { useLang } from "../../../LangContext";
 import { pick } from "@/lib/i18n";
 import { short } from "./Preflight";
 import { fetchJson } from "./fetchJson";
+import AgentPositions from "./AgentPositions";
 
 // `window.ethereum` 의 전역 선언은 `app/live/aa/SessionKeyDemo.tsx` 에 이미 있다.
 // 두 번 선언하면 타입이 충돌하므로 여기서는 호출 지점에서만 좁힌다.
 /// `/api/agent/mandate/prepare` 의 응답. 서명 대상(typedData)과 그 서명이 실릴
-/// 위임 원본, 그리고 방금 배포/충전된 소유자 스마트 계정.
+/// 위임 원본, 그리고 위임자 계정(7702 면 소유자 주소 자신, hybrid 면 방금 배포된 계정).
+type DelegatorKind = "7702" | "hybrid";
 type Prepared = {
   error?: string;
+  delegatorKind: DelegatorKind;
   typedData: unknown;
   delegation: Record<string, unknown>;
   smartAccount: { address: string; justDeployed: boolean; jusd: number | null };
 };
+
+/// DELETE 가 돌려주는 온체인 취소 한 건. U 가 지갑으로 `from` 에서 보낸다.
+type OnChainRevoke = { mandateId: string; to: string; data: string; from: string; delegationHash: string };
+/// 아직 체인에 닿지 않은 취소. `expiresAt` 은 그 mandate 의 만료 — 지나면 위임이 어차피
+/// 죽으므로 다시 보낼 이유가 없다.
+type PendingDisable = OnChainRevoke & { expiresAt: string | null };
+
+/// 지갑이 거절·실패한 온체인 취소를 **새로고침 뒤에도** 다시 제안하려고 브라우저에 둔다
+/// (wave 1F, 2026-12-02). React 상태에만 있으면 새로고침 한 번에 "온체인에서 끄기" 버튼이
+/// 사라지고, DB 는 닫혔는데 위임은 만료까지 에이전트 키로 상환 가능한 채로 남는다.
+/// 저장소가 막힌 브라우저(비공개 창 등)에서는 예전처럼 이 탭 안에서만 산다.
+const PENDING_DISABLE_KEY = "rabbit:agent-mandate:pending-disable";
+
+function loadPendingDisable(): PendingDisable | null {
+  try {
+    const raw = window.localStorage.getItem(PENDING_DISABLE_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as Partial<PendingDisable>;
+    const fields = [o.mandateId, o.to, o.data, o.from, o.delegationHash];
+    if (!fields.every((v) => typeof v === "string" && v)) return null;
+    return {
+      mandateId: o.mandateId!,
+      to: o.to!,
+      data: o.data!,
+      from: o.from!,
+      delegationHash: o.delegationHash!,
+      expiresAt: typeof o.expiresAt === "string" ? o.expiresAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function storePendingDisable(p: PendingDisable | null) {
+  try {
+    if (p) window.localStorage.setItem(PENDING_DISABLE_KEY, JSON.stringify(p));
+    else window.localStorage.removeItem(PENDING_DISABLE_KEY);
+  } catch {
+    /* 저장소가 없으면 이 탭의 상태만 남는다 */
+  }
+}
+
+function pendingStillLive(p: PendingDisable | null): p is PendingDisable {
+  return Boolean(p && (!p.expiresAt || new Date(p.expiresAt).getTime() > Date.now()));
+}
 
 type Eip1193 = { request: (a: { method: string; params?: unknown[] }) => Promise<unknown> };
 const eth = () => {
@@ -34,6 +85,13 @@ const eth = () => {
   if (!e) throw new Error("no injected wallet — is MetaMask installed?");
   return e;
 };
+
+/// 어느 부여 경로를 탈지. Jayverse Wallet 은 `isJayverse`, Rabby 는 `isRabby` 를 함께
+/// 세우므로 `isMetaMask` 하나만 믿지 않는다.
+function isMetaMaskWallet(): boolean {
+  const e = window.ethereum as { isMetaMask?: boolean; isJayverse?: boolean; isRabby?: boolean } | undefined;
+  return Boolean(e?.isMetaMask && !e.isJayverse && !e.isRabby);
+}
 
 type Mandate = {
   id: string;
@@ -76,6 +134,14 @@ export default function MandatePanel({
   /// "agent address is not loaded yet" 가 차지해 진짜 원인(GET 500 등)이 화면에서 사라졌다.
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /// DB 는 닫혔는데 온체인 취소가 아직인 위임. 지갑이 거절했거나 실패하면 여기 남아
+  /// 다시 보내는 버튼이 된다 — 행이 닫히면 "취소" 버튼도 사라지기 때문이다.
+  /// localStorage 에도 같이 적어 새로고침을 견딘다(`setPending`).
+  const [pendingDisable, setPendingDisable] = useState<PendingDisable | null>(null);
+  const setPending = useCallback((p: PendingDisable | null) => {
+    setPendingDisable(p);
+    storePendingDisable(p);
+  }, []);
   const [probe, setProbe] = useState<string | null>(null);
   // 만료가 **눈앞에서** 닫히는 걸 보여주려면 초 단위로 다시 그려야 한다.
   const [, tickNow] = useState(0);
@@ -104,6 +170,26 @@ export default function MandatePanel({
   useEffect(() => {
     void reload();
   }, [reload, refreshKey]);
+  // 새로고침 전에 끝내지 못한 온체인 취소를 되살린다. 그 사이 다른 탭이나 지갑에서 이미
+  // 껐을 수 있으므로 체인에 한 번 물어보고(`?confirm=`), 꺼져 있으면 지운다.
+  useEffect(() => {
+    const saved = loadPendingDisable();
+    if (!pendingStillLive(saved)) {
+      if (saved) storePendingDisable(null);
+      return;
+    }
+    setPendingDisable(saved);
+    void fetchJson<{ error?: string; disabledOnChain?: boolean }>(
+      `/api/agent/mandate?confirm=${encodeURIComponent(saved.mandateId)}`,
+      { method: "DELETE" },
+    )
+      .then((c) => {
+        if (c.disabledOnChain) setPending(null);
+      })
+      .catch(() => {
+        /* 확인하지 못하면 버튼을 그대로 둔다 — 다시 보내면 그때 확인한다 */
+      });
+  }, [setPending]);
   useEffect(() => {
     const id = setInterval(() => tickNow((n) => n + 1), 1000);
     return () => clearInterval(id);
@@ -192,6 +278,8 @@ export default function MandatePanel({
           kind: "erc7715",
           context: granted[0].context,
           delegationManager: granted[0].delegationManager,
+          // MetaMask 는 권한을 주기 전에 U 를 7702 로 업그레이드한다 — 위임자는 U 자신이다.
+          delegatorKind: "7702",
         },
       }),
     });
@@ -207,6 +295,53 @@ export default function MandatePanel({
     onChanged();
   }
 
+  /// 서버가 만든 구조체에 소유자가 직접 서명하는 경로. `"hybrid"` 는 31337 의 새 주소
+  /// 스마트 계정, `"7702"` 는 업그레이드된 소유자 주소 자신이 위임자다.
+  async function grantSigned(delegatorKind: DelegatorKind, expiresAt: string) {
+    // 1) 서버가 위임자를 준비하고(hybrid 는 배포, 7702 는 업그레이드 확인), 자금을 넣고,
+    //    구조체를 만든다.
+    const prep = await fetchJson<Prepared>("/api/agent/mandate/prepare", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ owner, capJusd: Number(cap), expiresAt, delegatorKind }),
+    });
+    if (prep.error) throw new Error(prep.error);
+
+    // 2) 지갑이 서명한다. 평범한 eth_signTypedData_v4 라 어느 체인에서든 된다.
+    const signature = (await eth().request({
+      method: "eth_signTypedData_v4",
+      params: [owner, JSON.stringify(prep.typedData, (_k, v) => (typeof v === "bigint" ? v.toString() : v))],
+    })) as string;
+
+    // 3) 서명과 위임자 종류를 채워 기록한다.
+    const res = await fetchJson<{ error?: string }>("/api/agent/mandate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        owner,
+        capJusd: Number(cap),
+        expiresAt,
+        delegation: { ...prep.delegation, signature, delegatorKind: prep.delegatorKind },
+      }),
+    });
+    if (res.error) throw new Error(res.error);
+
+    const sa = prep.smartAccount;
+    setNote(
+      prep.delegatorKind === "7702"
+        ? t(
+            `위임자는 7702 로 업그레이드된 소유자 주소 ${short(sa.address)} 자신, 잔고 ${sa.jusd ?? "?"} jUSD`,
+            `The delegator is your own address ${short(sa.address)}, upgraded with 7702 — balance ${sa.jusd ?? "?"} jUSD`,
+          )
+        : t(
+            `소유자 스마트 계정 ${short(sa.address)}${sa.justDeployed ? " (방금 배포됨)" : ""}, 잔고 ${sa.jusd ?? "?"} jUSD`,
+            `Owner smart account ${short(sa.address)}${sa.justDeployed ? " (just deployed)" : ""}, balance ${sa.jusd ?? "?"} jUSD`,
+          ),
+    );
+    await reload();
+    onChanged();
+  }
+
   async function grant() {
     if (!owner) return;
     setBusy(true);
@@ -215,67 +350,101 @@ export default function MandatePanel({
     try {
       const expiresAt = new Date(Date.now() + Number(minutes) * 60_000).toISOString();
 
-      // 지갑이 이 체인에서 ERC-7715 를 제공하는가로 갈린다. 31337 에는 MetaMask 의
-      // 표준 배포가 없어 지갑이 답하지 않고(2026-08-31 측정: 지원 목록에 31337 없음),
-      // 표준 배포가 있는 체인에서는 **지갑이 직접** 권한을 만들고 자기 UI 로 보여 준다
-      // — 사용자가 날것의 EIP-712 구조체 대신 "최대 10 jUSD, 60분"을 읽게 되는 지점.
+      // 31337 에는 MetaMask 의 표준 배포가 없어 지갑이 ERC-7715 에 답하지 않는다
+      // (2026-08-31 측정) — Hybrid 계정 + typed-data 서명으로 간다.
       const chainIdHex = (await eth().request({ method: "eth_chainId" })) as string;
       const chainId = parseInt(chainIdHex, 16);
-      if (chainId !== 31337) {
+      if (chainId === 31337) {
+        await grantSigned("hybrid", expiresAt);
+        return;
+      }
+      // 표준 배포가 있는 체인에서는 **지갑 종류**로 갈린다 (2026-12-02). MetaMask 는 직접
+      // 권한을 만들고 자기 UI 로 보여 준다 — 사용자가 날것의 구조체 대신 "최대 10 jUSD,
+      // 60분"을 읽는 지점. ERC-7715 가 없는 다른 지갑은 7702 로 업그레이드된 U 가 직접 서명한다.
+      if (isMetaMaskWallet()) {
         await grantVia7715(chainId, expiresAt);
         return;
       }
-
-      // 1) 서버가 스마트 계정을 배포하고, 자금을 넣고, 구조체를 만든다.
-      const prep = await fetchJson<Prepared>("/api/agent/mandate/prepare", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ owner, capJusd: Number(cap), expiresAt }),
-      });
-      if (prep.error) throw new Error(prep.error);
-
-      // 2) MetaMask 가 서명한다. 평범한 eth_signTypedData_v4 라 어느 체인에서든 된다.
-      const signature = (await eth().request({
-        method: "eth_signTypedData_v4",
-        params: [owner, JSON.stringify(prep.typedData, (_k, v) => (typeof v === "bigint" ? v.toString() : v))],
-      })) as string;
-
-      // 3) 서명을 채워 기록한다.
-      const res = await fetchJson<{ error?: string }>("/api/agent/mandate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          owner,
-          capJusd: Number(cap),
-          expiresAt,
-          delegation: { ...prep.delegation, signature },
-        }),
-      });
-      if (res.error) throw new Error(res.error);
-
-      setNote(
-        t(
-          `소유자 스마트 계정 ${short(prep.smartAccount.address)}${prep.smartAccount.justDeployed ? " (방금 배포됨)" : ""}, 잔고 ${prep.smartAccount.jusd ?? "?"} jUSD`,
-          `Owner smart account ${short(prep.smartAccount.address)}${prep.smartAccount.justDeployed ? " (just deployed)" : ""}, balance ${prep.smartAccount.jusd ?? "?"} jUSD`,
-        ),
-      );
-      await reload();
-      onChanged();
+      await grantSigned("7702", expiresAt);
     } catch (e) {
       setErr(String(e instanceof Error ? e.message : e));
     } finally {
       setBusy(false);
     }
+  }
+
+  /// 지갑이 보낸 트랜잭션이 채굴될 때까지 지갑의 RPC 로 기다린다.
+  async function waitForReceipt(hash: string): Promise<void> {
+    for (let i = 0; i < 90; i++) {
+      const r = (await eth().request({ method: "eth_getTransactionReceipt", params: [hash] })) as { status?: string } | null;
+      if (r?.status) {
+        if (r.status !== "0x1") throw new Error(`disableDelegation reverted (tx ${hash})`);
+        return;
+      }
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+    throw new Error(`no receipt for ${hash} after 90 s`);
+  }
+
+  /// U 가 `DelegationManager.disableDelegation(delegation)` 을 보내고, 서버가
+  /// `disabledDelegations(hash)` 로 그것이 체인에 닿았는지 확인한다.
+  async function disableOnChain(call: OnChainRevoke) {
+    const accounts = (await eth().request({ method: "eth_requestAccounts" })) as string[] | undefined;
+    const from = accounts?.[0];
+    if (!from || from.toLowerCase() !== call.from.toLowerCase()) {
+      throw new Error(
+        t(
+          `온체인 취소는 위임자 ${short(call.from)} 만 보낼 수 있습니다 — 지갑에서 그 계정을 선택하세요 (지금 ${short(from)}).`,
+          `Only the delegator ${short(call.from)} can disable it on-chain — select that account in the wallet (now ${short(from)}).`,
+        ),
+      );
+    }
+    const txHash = (await eth().request({
+      method: "eth_sendTransaction",
+      params: [{ from, to: call.to, data: call.data }],
+    })) as string;
+    await waitForReceipt(txHash);
+
+    const c = await fetchJson<{ error?: string; disabledOnChain?: boolean }>(
+      `/api/agent/mandate?confirm=${encodeURIComponent(call.mandateId)}`,
+      { method: "DELETE" },
+    );
+    if (c.error) throw new Error(c.error);
+    if (!c.disabledOnChain) {
+      throw new Error(`tx ${short(txHash)} mined, but DelegationManager still reports the delegation as enabled`);
+    }
+    setPending(null);
+    setNote(
+      t(
+        `온체인에서도 취소됨 — tx ${short(txHash)}, DelegationManager.disabledDelegations = true. 이제 체인이 모든 인출을 거절합니다.`,
+        `Disabled on-chain too — tx ${short(txHash)}, DelegationManager.disabledDelegations = true. The chain now refuses every draw.`,
+      ),
+    );
   }
 
   async function revoke() {
     setBusy(true);
     setErr(null);
+    setNote(null);
+    // 닫기 전에 만료를 잡아 둔다 — reload() 뒤에는 이 행이 화면에서 사라진다.
+    const revokedExpiresAt = mandate?.expiresAt ?? null;
     try {
-      const r = await fetchJson<{ error?: string }>("/api/agent/mandate", { method: "DELETE" });
+      // 1) DB 행을 닫는다 — 에이전트는 지금 멈춘다.
+      const r = await fetchJson<{ error?: string; onChain?: OnChainRevoke | null; onChainNote?: string | null }>(
+        "/api/agent/mandate",
+        { method: "DELETE" },
+      );
       if (r.error) throw new Error(r.error);
       await reload();
       onChanged();
+      if (!r.onChain) {
+        if (r.onChainNote) setNote(r.onChainNote);
+        return;
+      }
+      // 2) 위임이 체인에 있으면 U 가 지갑으로 끈다. 실패해도 다시 보낼 수 있게 남겨 둔다
+      //    (localStorage 까지 — 새로고침해도 버튼이 돌아온다).
+      setPending({ ...r.onChain, expiresAt: revokedExpiresAt });
+      await disableOnChain(r.onChain);
     } catch (e) {
       setErr(String(e instanceof Error ? e.message : e));
     } finally {
@@ -283,9 +452,22 @@ export default function MandatePanel({
     }
   }
 
-  /// c1 프로브 — MetaMask 가 ERC-7715 를 **어느 체인에서** 지원하는지 직접 묻는다.
-  /// 답이 31337 을 포함하면 이 페이지 대신 지갑의 네이티브 권한 UI 로 갈 수 있다.
-  /// 포함하지 않는다면, 우리가 프레임워크를 직접 배포한 이유가 화면에 증명된다.
+  async function retryDisable() {
+    if (!pendingDisable) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await disableOnChain(pendingDisable);
+    } catch (e) {
+      setErr(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /// c1 프로브 — 지갑이 ERC-7715 를 **어느 체인에서** 지원하는지 직접 묻는다.
+  /// 11155111 포크에서 MetaMask 의 부여는 이미 이 경로다(`grantVia7715`). 31337 이
+  /// 목록에 없다면, 그 체인이 Hybrid 계정 + typed-data 서명으로 가는 이유가 화면에 증명된다.
   async function probeErc7715() {
     setProbe(null);
     try {
@@ -302,6 +484,7 @@ export default function MandatePanel({
   const pctDrawn = mandate && mandate.capJusd > 0 ? Math.min(100, (mandate.drawnJusd / mandate.capJusd) * 100) : 0;
 
   return (
+    <>
     <div className="panel" style={{ marginTop: 24 }}>
       <strong>{t("1 · 위임 (R-A)", "1 · Mandate (R-A)")}</strong>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
@@ -313,7 +496,7 @@ export default function MandatePanel({
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginTop: 12 }}>
         {!owner ? (
-          <button onClick={connect} disabled={busy}>{t("MetaMask 연결", "Connect MetaMask")}</button>
+          <button onClick={connect} disabled={busy}>{t("지갑 연결", "Connect wallet")}</button>
         ) : (
           <div className="sub" style={{ fontFamily: "ui-monospace, monospace" }}>
             {t("소유자", "owner")} {short(owner)}
@@ -387,6 +570,17 @@ export default function MandatePanel({
         </div>
       )}
 
+      {pendingStillLive(pendingDisable) && (
+        <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>
+          {t(
+            `DB 에서는 취소됐지만 위임 ${short(pendingDisable.delegationHash)} 은 아직 온체인에서 살아 있습니다 (만료까지).`,
+            `Revoked in the DB, but delegation ${short(pendingDisable.delegationHash)} is still live on-chain until it expires.`,
+          )}{" "}
+          <button onClick={retryDisable} disabled={busy}>
+            {busy ? "…" : t("온체인에서 끄기", "Disable on-chain")}
+          </button>
+        </p>
+      )}
       {note && <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>{note}</p>}
       {/* 로드 실패는 클릭과 무관하게 계속 보인다 — 클릭 에러가 원인을 덮어쓰던 것이
           2026-09-07 의 버그였다. 두 줄이 같이 뜨면 위가 원인, 아래가 증상이다. */}
@@ -399,12 +593,12 @@ export default function MandatePanel({
 
       <details style={{ marginTop: 14 }}>
         <summary className="sub" style={{ cursor: "pointer", fontSize: 13 }}>
-          {t("왜 MetaMask 의 권한 팝업을 쓰지 않나 (직접 물어보기)", "Why not MetaMask's own permission popup (ask it yourself)")}
+          {t("이 지갑이 ERC-7715 를 지원하나 (직접 물어보기)", "Does this wallet support ERC-7715? (ask it)")}
         </summary>
         <p className="sub" style={{ marginTop: 8, fontSize: 13 }}>
           {t(
-            "ERC-7715 요청은 MetaMask 확장이 답하므로 확장이 그 체인을 지원해야 하고, DelegationManager 주소도 지갑이 응답으로 알려줍니다 — SDK 에 하드코딩된 주소가 하나도 없다는 점이 그 증거입니다. 아래 버튼은 지갑에게 지원 체인 목록을 그대로 물어봅니다.",
-            "An ERC-7715 request is answered by the MetaMask extension, so the extension has to support the chain — and it supplies the DelegationManager address in its response, which is why the SDK hardcodes none. The button below asks the wallet for its actual list.",
+            "11155111 에서 MetaMask 는 wallet_requestExecutionPermissions(ERC-7715)로 권한을 발급하고, DelegationManager 주소도 응답으로 직접 알려줍니다. 그 밖의 주입 지갑(Jayverse Wallet 등)은 서버가 만든 위임에 7702 로 업그레이드된 소유자 주소가 직접 서명합니다. 31337 에는 표준 배포가 없어 Hybrid 스마트 계정을 씁니다. 아래 버튼은 지갑에게 지원 체인 목록을 그대로 물어봅니다.",
+            "On 11155111, MetaMask grants the permission through wallet_requestExecutionPermissions (ERC-7715) and supplies the DelegationManager address itself. Other injected wallets (Jayverse Wallet and the like) sign the server-built delegation directly from the 7702-upgraded owner address. 31337 has no canonical deployment, so it uses a Hybrid smart account. The button below asks the wallet for its supported chains.",
           )}
         </p>
         <button onClick={probeErc7715} style={{ marginTop: 8 }}>
@@ -415,5 +609,8 @@ export default function MandatePanel({
         )}
       </details>
     </div>
+    {/* 위임으로 뽑은 돈이 무엇이 되었나 (P4). 콘솔과 같은 박자로 다시 읽는다. */}
+    <AgentPositions refreshKey={refreshKey} />
+    </>
   );
 }
