@@ -32,3 +32,22 @@ single-source data — see "Docs generation" below.
 - `date` means "the day the demo/thought-experiment actually became real," not the
   day the card was authored — see the comment above `DemoCard.date` in
   `lib/demo-cards.ts`.
+
+## Investment & economy conversations — use the CryptoQuant MCP
+
+- **Any conversation about investing, markets, crypto or the economy must be grounded
+  in the CryptoQuant MCP (`mcp__CryptoQuant__*`), not answered from memory.** (jay,
+  2026-12-10) This includes chat questions, market reads, and code/strategy work such
+  as the agent's threshold-strategy rules.
+- Workflow: `discover_endpoints` → `get_endpoint_info` (some endpoints require
+  `exchange` / `token` / `symbol`) → `query_data`. Use `describe_metric` for an
+  indicator's interpretation thresholds (MVRV, SOPR, NUPL, …). For "how's the market /
+  outlook" questions, call **both** `recent_research` and `recent_quicktake`
+  (research is the more authoritative of the two).
+- Always state the time range (and window) of the data you used.
+- Coverage limits: CryptoQuant is crypto only — BTC, ETH, XRP, stablecoins, ERC20, TRX
+  (market data, derivatives, exchange/miner flows, on-chain indicators, funds/ETF
+  demand). It has **no** traditional macro or equity data (rates, CPI, FX, stock
+  indices). For those, still check CryptoQuant first for any crypto-side angle, then say
+  plainly that the rest is outside its coverage rather than inventing figures.
+- Plan: Professional — 120 req/min, 1 year of history (v2 10min/min windows: 3 months).
