@@ -20,6 +20,7 @@ import MandatePanel from "./MandatePanel";
 import NewsPanel from "./NewsPanel";
 import JournalPanel from "./JournalPanel";
 import SchedulerPanel from "./SchedulerPanel";
+import RulePanel from "./RulePanel";
 
 type Market = { slug: string; title: string; status: string; outcomes: { label: string }[] };
 
@@ -38,6 +39,8 @@ export default function Console() {
   const [edgeThreshold, setEdgeThreshold] = useState(0.05);
   const [sizeJusd, setSizeJusd] = useState(2.5);
   const [newsWithinHours, setNewsWithinHours] = useState(48);
+  // 두 전략 (jay, 2026-12-10, spec 5.1). 손잡이 넷은 뉴스 전략의 것 — 기준값 전략은 규칙이 크기와 기준값을 들고 있다.
+  const [strategy, setStrategy] = useState<"news" | "threshold">("news");
 
   const bump = useCallback(() => setRefreshKey((n) => n + 1), []);
 
@@ -89,7 +92,16 @@ export default function Console() {
           </label>
         </div>
 
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginTop: 10 }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 12,
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            marginTop: 10,
+            opacity: strategy === "threshold" ? 0.45 : 1,
+          }}
+        >
           <label className="field">
             <span>{t("쿨다운 (초)", "Cooldown (s)")}</span>
             <input type="number" value={cooldownSec} onChange={(e) => setCooldownSec(Number(e.target.value))} style={{ width: 90 }} />
@@ -113,13 +125,26 @@ export default function Console() {
             "The defaults (3600s cooldown, 0.05 edge) will not show you all six verdicts in one sitting. Drop the cooldown to 60s and keep the cap small to reproduce them in minutes.",
           )}
         </p>
+        {strategy === "threshold" && (
+          <p className="sub" style={{ marginTop: 4, fontSize: 12 }}>
+            <em>
+              {t(
+                "위 손잡이 넷은 뉴스 전략용입니다. 기준값 전략에서는 각 규칙이 자기 크기와 기준값을 들고 있습니다.",
+                "These four dials belong to the news strategy. Under the threshold strategy each rule carries its own size and threshold.",
+              )}
+            </em>
+          </p>
+        )}
       </div>
 
       <MandatePanel onOwner={setOwner} onChanged={bump} refreshKey={refreshKey} />
       <NewsPanel marketSlug={slug} withinHours={newsWithinHours} onChanged={bump} />
+      <RulePanel marketSlug={slug} outcome={outcome} refreshKey={refreshKey} onChanged={bump} />
       <SchedulerPanel
         marketSlug={slug}
         outcome={outcome}
+        strategy={strategy}
+        onStrategy={setStrategy}
         settings={{ cooldownSec, edgeThreshold, sizeJusd, newsWithinHours }}
         onChanged={bump}
       />

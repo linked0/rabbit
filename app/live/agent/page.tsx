@@ -52,6 +52,13 @@ export default function AgentMockPage() {
             {t(" 와 ", " and ")}
             <code>TimestampEnforcer</code>.
           </p>
+          {/* 두 번째 전략 (jay, 2026-12-10, plan-rabbit-trading-agent-verex-7702 S3) — 뉴스 없이 가격만 보는 규칙. */}
+          <p className="sub" style={{ marginTop: 8, fontSize: 13 }}>
+            {t(
+              "이제 전략이 둘입니다. 뉴스 전략은 위와 같고, 기준값 전략은 뉴스도 LLM 도 없이 규칙만 봅니다 — 예를 들어 「YES 매도호가가 0.50 아래로 내려가면 5 jUSD 어치를 산다」. 규칙은 가격이 기준값을 넘을 때마다 한 번 사고, 가격이 반대편으로 돌아간 뒤에야 다시 삽니다. 같은 위임, 같은 온체인 상한 안에서입니다.",
+              "The agent now has two strategies. The news strategy is the one above. The threshold strategy uses no news and no LLM, only rules — for example “when the YES ask falls under 0.50, buy 5 jUSD of it”. A rule buys once each time the price crosses its threshold, and buys again only after the price has gone back. It spends the same mandate, under the same on-chain cap.",
+            )}
+          </p>
           <p className="sub" style={{ marginTop: 8, fontSize: 13 }}>
             {t(
               "조작판은 anvil 과 verex API 가 도는 기계에서만 열립니다. 그래서 이 페이지가 대신 설명합니다.",

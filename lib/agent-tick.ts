@@ -4,6 +4,7 @@ import { verex, placeSignedLimitOrder, limitJusdE6 } from "@/lib/verex-client";
 import { formatUnits, parseUnits } from "viem";
 import { estimate } from "@/lib/agent-estimate";
 import { parseStoredMandate, redeemMandate, simulateMandateDraw } from "@/lib/delegation";
+import { runRuleTick } from "@/lib/agent-rule-tick";
 import type { TickVerdict } from "@prisma/client";
 
 // J2 / R-C — 틱 하나. observe → estimate → decide → act → record.
@@ -27,7 +28,13 @@ export const TICK_DEFAULTS = {
   newsWithinHours: 48,
 };
 
-export type TickSettings = Partial<typeof TICK_DEFAULTS> & { marketSlug: string; outcome?: string };
+/// strategy (2026-12-10, 계획서 D9): "news" 가 지금까지의 전략이고 빠져 있어도 news 다. "threshold" 는 기준값 규칙들을
+/// 돈다(lib/agent-rule-tick.ts) — 그 경우 시장은 규칙마다 들고 있으므로 marketSlug 가 필요 없다.
+export type TickSettings = Partial<typeof TICK_DEFAULTS> & {
+  strategy?: "news" | "threshold";
+  marketSlug?: string;
+  outcome?: string;
+};
 
 async function record(args: {
   mandateId: string | null;
@@ -70,6 +77,8 @@ export type TickResult =
 /// 틱 하나를 돌린다. 던지지 않고 { error, status } 로 돌려준다 — 라우트는 그대로
 /// NextResponse 로 감싸고, 스케줄러는 lastError 로 기록한다.
 export async function runAgentTick(input: TickSettings): Promise<TickResult> {
+  // 기준값 전략은 옆길로 보낸다. 아래 뉴스 전략은 한 줄도 바뀌지 않는다(계획서: 시나리오 7 이 예전처럼 통과해야 한다).
+  if (input.strategy === "threshold") return runRuleTick(input);
   const s = { ...TICK_DEFAULTS, ...input };
   if (!s.marketSlug) return { error: "marketSlug is required", status: 400 };
   const outcome = s.outcome ?? "Yes";

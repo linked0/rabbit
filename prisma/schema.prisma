@@ -105,6 +105,8 @@ model Mandate {
   drawnJusd Decimal @default(0) @db.Decimal(20, 6)
 
   ticks AgentTick[]
+  /// 이 mandate 의 예산을 나눠 쓰는 기준값 규칙들 (2026-12-10, 계획서 D6: 에이전트 하나, mandate 하나, 규칙 여럿).
+  rules AgentRule[]
 
   @@index([agent, createdAt])
 }
@@ -149,6 +151,14 @@ model AgentTick {
   /// 바뀌어도 그때 무엇을 보고 판단했는지가 남아야 한다.
   budgetLeftJusd Decimal? @db.Decimal(20, 6)
 
+  /// 기준값 전략의 틱이면 그 규칙, 뉴스 전략의 틱이면 null (2026-12-10). 규칙을 지워도 저널은 남아야 하므로
+  /// SetNull 이다 — "하지 않은 일은 체인에 없다"는 위의 이유가 규칙에도 그대로 적용된다.
+  ruleId String?
+  rule   AgentRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  /// 그 순간 규칙이 말한 기준값을 틱에 복사해 둔다. 나중에 규칙의 기준값을 바꿔도, 저널은 그때 무엇과
+  /// 비교해 판정했는지를 보여 줘야 한다 (budgetLeftJusd 를 찍어 두는 것과 같은 이유).
+  threshold Decimal? @db.Decimal(10, 6)
+
   @@index([marketSlug, createdAt])
   @@index([mandateId, createdAt])
 }
@@ -164,6 +174,59 @@ enum TickVerdict {
   SKIP_EXHAUSTED // 예산을 전부 씀
   SKIP_EXPIRED // mandate 만료 — 체인이 거절
   SKIP_NO_ESTIMATE // 게이트/뉴스 없음 등으로 추정 자체를 부르지 않음
+  SKIP_NOT_CROSSED // 기준값 전략: 매도호가가 아직 기준값을 넘지 않음 (2026-12-10)
+  SKIP_NOT_ARMED // 기준값 전략: 이번 넘김에서 이미 샀음 — 되돌아갔다가 다시 넘어야 또 산다(계획서 D3)
+}
+
+// ── 기준값 전략의 규칙 (jay, 2026-12-10) ─────────────────────────────────
+// 설계: alice/docs/tasks/plan-rabbit-trading-agent-verex-7702.md (S1), spec 3.1.
+// 예: "ETH 6000 마켓의 확률이 50% 아래로 내려가면 YES 를 산다". 뉴스 전략 옆의 두 번째 전략이고, 한 번 돌릴 때는
+// 둘 중 하나만 쓴다(D9). 규칙은 mandate 하나에 속한다. mandate 를 취소하거나 바꾸면 규칙은 DB 에 남지만, 모든
+// 조회가 활성 mandate 의 id 로 거르므로 다시 읽히지 않는다.
+//
+// 한도를 지키는 것은 규칙이 아니다. 한도와 만료는 여전히 mandate 의 컨트랙트가 체인에서 지킨다 —
+// sizeJusd·maxBuys 는 그 한도 안에서 에이전트가 따르는 계획일 뿐이다.
+model AgentRule {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  mandateId String
+  mandate   Mandate @relation(fields: [mandateId], references: [id])
+
+  /// 시장은 slug 로 가리킨다. 예시 시장이 닫혀도(2026-12-31) 다른 시장으로 바꾸면 그만이다.
+  marketSlug String
+  outcome    String
+
+  /// BELOW = 매도호가가 기준값 **아래로** 내려가면 산다, ABOVE = **위로** 올라가면 산다.
+  direction RuleDirection @default(BELOW)
+  /// 비교 대상은 그 outcome 의 **최우선 매도호가**다(D2) — 에이전트가 실제로 살 수 있는 가격이라서.
+  threshold Decimal       @db.Decimal(10, 6)
+  /// 한 번 살 때 쓰는 jUSD. 인출은 이 금액으로 계산한 주문 금액과 **같은 정수**만큼 한다(P4 와 같다).
+  sizeJusd  Decimal       @db.Decimal(20, 6)
+
+  maxBuys Int        @default(1)
+  buys    Int        @default(0)
+  /// 넘을 때마다 한 번만 산다(D3). 사면 false 가 되고, 매도호가가 기준값 반대편으로 돌아가야 다시 true 가 된다.
+  /// 쿨다운 대신 이 깃발이 "두 번 연달아 불러도 안전"을 보장한다.
+  armed   Boolean    @default(true)
+  status  RuleStatus @default(ACTIVE)
+
+  lastFiredAt DateTime?
+  ticks       AgentTick[]
+
+  @@index([mandateId, status])
+}
+
+enum RuleDirection {
+  BELOW
+  ABOVE
+}
+
+/// DONE 은 maxBuys 를 다 채운 규칙이다. 사람이 끄는 PAUSED 와 다르게 읽혀야 하고, 다시 켤 수 없다.
+enum RuleStatus {
+  ACTIVE
+  PAUSED
+  DONE
 }
 
 // Jay Chat 지출 장부 (T1 §1.10, 2026-10-30). 한 줄 = 하나의 상한.

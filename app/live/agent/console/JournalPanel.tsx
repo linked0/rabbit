@@ -30,6 +30,9 @@ type Tick = {
   verexOrderId: string | null;
   spentJusd: string;
   budgetLeftJusd: string | null;
+  /// 기준값 전략의 틱에만 있다 (2026-12-10, spec 5.4). threshold 가 있으면 "→ p" 대신 "ask … vs 기준값"을 그린다.
+  ruleId: string | null;
+  threshold: string | null;
   cited: Cited[];
 };
 
@@ -41,6 +44,9 @@ const VERDICT_STYLE: Record<string, { bg: string; fg: string }> = {
   SKIP_EXHAUSTED: { bg: "#ffedd5", fg: "#9a3412" },
   SKIP_EXPIRED: { bg: "#fee2e2", fg: "#991b1b" },
   SKIP_NO_ESTIMATE: { bg: "#ede9fe", fg: "#5b21b6" },
+  // 기준값 전략의 두 판정 (2026-12-10). 기존 일곱 색과 겹치지 않게 청록·분홍.
+  SKIP_NOT_CROSSED: { bg: "#ccfbf1", fg: "#115e59" },
+  SKIP_NOT_ARMED: { bg: "#fce7f3", fg: "#9d174d" },
 };
 
 /// 인출은 됐는데 verex 주문이 실패한 틱 (wave 2F, 2026-12-02).
@@ -143,6 +149,10 @@ export default function JournalPanel({
         {t(
           "틱은 스케줄러가 부릅니다. 짧은 간격으로 돌리면 연속 실행은 SKIP_COOLDOWN 이어야 합니다 — 그것이 「두 번 불러도 안전」의 증거입니다.",
           "Ticks come from the scheduler. Run it on a short interval and consecutive runs must read SKIP_COOLDOWN — that is the evidence for “calling it twice is safe”.",
+        )}{" "}
+        {t(
+          "그건 뉴스 전략의 이야기이고, 규칙 틱에서는 기준값 아래에 머무는 동안 연속 실행이 SKIP_NOT_ARMED 여야 합니다 — 한 번 넘을 때 한 번만 삽니다.",
+          "That holds for the news strategy. For rule ticks, consecutive runs while the ask stays past the threshold must read SKIP_NOT_ARMED — one buy per crossing.",
         )}
       </p>
 
@@ -175,7 +185,11 @@ export default function JournalPanel({
                   </td>
                   <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
                     {x.bestBid ?? "—"} / {x.bestAsk ?? "—"}
-                    {x.p !== null && <> → {Number(x.p).toFixed(2)}</>}
+                    {x.threshold !== null ? (
+                      <div>ask {x.bestAsk ?? "—"} vs {Number(x.threshold).toFixed(2)}</div>
+                    ) : (
+                      x.p !== null && <> → {Number(x.p).toFixed(2)}</>
+                    )}
                   </td>
                   <td style={{ padding: "6px 8px", overflowWrap: "anywhere" }}>
                     {x.reason}
