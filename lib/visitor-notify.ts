@@ -1,8 +1,15 @@
-// Visitor activity notifications — Telegram, mirroring the pattern already built for
+// Telegram alerts for the site — mirroring the pattern already built for
 // verex's trade/faucet/resolve events. Every message is prefixed 🐰 (this portfolio site);
 // verex uses 🔮, so the two projects are distinguishable at a glance in the chat. Fire-and-forget: a Telegram hiccup must never
 // affect a real page load or chat request. Reuses the same bot (@ClaudeAgentJayBot,
 // same token value as verex/the Claude Code channel) — one bot, multiple use-cases.
+//
+// 방문 알림은 없앴다 (jay, 2026-12-10: "Remove the all the code to send a Telegram message for visiting the Rabbit site").
+// 홈 방문(notifyHomeVisit), Jay Chat 시작(notifyChatStart), Jay Chat 10문항(notifyChatMilestone) 셋과 그 디바운스가
+// 빠졌다. 남은 것은 "누가 왔다"가 아니라 "뭔가 멈췄다·돈이 나간다"는 알림뿐이다 — 한도·장애·데브넷·지출.
+// 방문 알림을 되살리고 싶어지면 git 이력과 정책 변천(rabbit docs/history/2026-09-10-rabbit-history.md,
+// alice docs/history/2026-10-09-rabbit-history.md)부터 볼 것.
+// (파일 이름은 그대로 둔다 — 부르는 곳 넷이 이 경로를 쓴다.)
 
 // 프라미스를 돌려준다 — 대부분의 호출부는 무시하지만(fire-and-forget), 한도 점검
 // 프로브는 기다려야 한다. Cloud Run 은 응답을 보낸 뒤 CPU 를 거둬 가서, 기다리지 않은
@@ -21,46 +28,9 @@ function send(text: string): Promise<void> {
     .catch((e) => console.error("visitor-notify telegram error:", e));
 }
 
-// Per-visitor debounce: the same visitor within an hour is one visit, not several
-// (jay, 2026-10-09; was 5 minutes). Applies to home visits and Jay Chat starts alike.
-// In-memory, which is exact here: rabbit runs a single Cloud Run instance (--max-instances 1).
-const DEBOUNCE_MS = 60 * 60 * 1000;
-const lastSeen = new Map<string, number>();
-
-function debounced(key: string): boolean {
-  const now = Date.now();
-  const prev = lastSeen.get(key);
-  if (prev !== undefined && now - prev < DEBOUNCE_MS) return true;
-  lastSeen.set(key, now);
-  return false;
-}
-
-// 알림 정책 (jay, 2026-10-09): **홈 방문 + Jay Chat** 만 알린다. 2026-08-05 에는 이 둘이었고,
-// 2026-09-10 에 "홈을 빼고 다른 상단 메뉴 페이지 전부"로 뒤집었다가, 그게 데모를 돌리는
-// 우리 자신의 클릭까지 울리는 소음이 되어 다시 이 둘로 돌아왔다. 다른 페이지에 핑을
-// 붙이고 싶어지면 이 이력부터 볼 것. (장애 알림 — notifyAiLimit / notifyJayChatDown /
-// notifyDevnetDown — 은 방문 알림이 아니라 이 정책 밖이다.)
-export function notifyHomeVisit(ip: string) {
-  if (debounced(`home:${ip}`)) return;
-  send(`🐰 👀 Rabbit — home page visit (${ip})`);
-}
-
-export function notifyChatStart(ip: string) {
-  const key = `chat:${ip}`;
-  if (debounced(key)) return;
-  send(`🐰 💬 Rabbit — Jay Chat conversation started (${ip})`);
-}
-
-// Someone is genuinely engaged, not just poking at it — worth knowing separately from the
-// "a conversation started" ping. No debounce: the route only calls this on the exact
-// threshold turn, so it fires once per conversation.
-export function notifyChatMilestone(turns: number, ip: string) {
-  send(`🐰 🔥 Rabbit — Jay Chat: ${turns} questions in one conversation (${ip})`);
-}
-
 // ── LLM 제공자 한도 (jay, 2026-08-28) ─────────────────────────────────
-// **왜 이것만 따로 알리나.** 위 세 알림은 "누가 왔다"는 좋은 소식이고, 이건
-// **기능이 멈췄다**는 나쁜 소식이다. 크레딧이 떨어지면 Jay Chat(공개)과
+// **왜 이것을 알리나.** 이건 **기능이 멈췄다**는 나쁜 소식이다(예전에 함께 있던 방문
+// 알림 셋은 "누가 왔다"는 좋은 소식이었고, 2026-12-10 에 없앴다). 크레딧이 떨어지면 Jay Chat(공개)과
 // 에이전트 추정이 동시에 죽는데, 그 사실은 지금 서버 로그에만 남는다 — 아무도
 // 안 보는 곳이다. 사이트가 조용히 반쯤 죽은 채로 며칠 가는 것이 실제 위험이다.
 //

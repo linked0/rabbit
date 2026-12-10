@@ -7,7 +7,6 @@ import { admit, rollHour } from "@/lib/jay-chat-gate";
 import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-ticket";
 import { worstCaseCost } from "@/lib/ai-provider";
 import { auth } from "@/auth";
-import { notifyChatStart, notifyChatMilestone } from "@/lib/visitor-notify";
 
 // Public, keyless "About Jay" persona endpoint — no login required (see middleware.ts
 // PUBLIC_PATHS). Always answers as the About-Jay persona; never general-purpose chat,
@@ -106,14 +105,6 @@ export async function POST(req: Request) {
       );
     }
   }
-
-  if (messages.length === 1) notifyChatStart(ip); // first message of a new conversation
-
-  // Deep-engagement ping (jay, 2026-08-02): someone asking 10+ questions is a real signal.
-  // Counts the visitor's own questions, and fires on the exact threshold turn only, so one
-  // notification per conversation rather than one for every question past 10.
-  const userTurns = messages.filter((m) => m.role === "user").length;
-  if (userTurns === 10) notifyChatMilestone(userTurns, ip);
 
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
 
