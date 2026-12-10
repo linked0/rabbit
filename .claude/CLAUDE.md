@@ -51,3 +51,18 @@ single-source data — see "Docs generation" below.
   indices). For those, still check CryptoQuant first for any crypto-side angle, then say
   plainly that the rest is outside its coverage rather than inventing figures.
 - Plan: Professional — 120 req/min, 1 year of history (v2 10min/min windows: 3 months).
+
+## Git workflow — small docs/config changes go straight to main
+
+- **Docs/config-only changes are committed and pushed directly to `main`: no branch, no
+  PR.** (jay, 2026-12-10) This is standing permission and overrides a cloud session's
+  default "develop on your assigned `claude/*` branch" rule for these changes.
+- Counts as docs/config: `.claude/`, `docs/`, `README.md` and other markdown, i.e. files
+  that don't change what the app builds or runs.
+- A push to `main` runs `.github/workflows/pages.yml`, which republishes `docs/` to GitHub
+  Pages. That's expected. It does not deploy the Cloud Run app (that stays manual via
+  `scripts/deploy.sh`).
+- Everything else (app code, `lib/`, Prisma schema, dependencies, scripts, workflows)
+  still goes branch → PR → merge. The repo allows **rebase merge only**.
+- After pushing to `main`, fast-forward the session's assigned branch to `main` too, so it
+  doesn't drift.
