@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE, DUET, FLOWS, SCENARIOS, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE, COMPARE2, DUET, FLOWS, SCENARIOS, type JvScenario } from "./jayverse-scenarios";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -183,7 +183,10 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     ...FLOWS.map((f, i) => ({ id: f.id, label: `Flow ${i + 1}`, title: `${t("흐름", "Flow")} ${i + 1} · ${f.boxName ? `${tx(f.boxName)} · ` : ""}${tx(f.title)}` })),
     // 비교 표 (jay, 2026-12-11: "can you add a tab that show this table") — 시나리오와 흐름이 쓰는 계정 · 권한 · 결제망 · 어디서.
     { id: "compare", label: "Compare", title: t("계정 · 권한 · 결제망 비교", "Accounts, permissions and payment rails side by side") },
+    // x402 조합 넷 (jay, 2026-12-11: "add this in the new compare 2 tab and make the tab section wider")
+    { id: "compare2", label: "Compare 2", title: t("x402로 내는 네 가지 방법", "Four ways to pay with x402") },
   ];
+  const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), guard: t("안전", "Guard") } as const;
   // 비교 표의 이름 칸 — 그 행의 탭 이름(Scenario 2, Flow 1 …)
   const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
   const tabOk = (id: string) => id !== "case" || boxCases.length > 0;
@@ -244,7 +247,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 Scenario 1~4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's Scenario 1–4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; and the Compare tab puts their accounts, permissions and payment rails in one table.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 Scenario 1~4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로, Compare 2 탭은 x402로 내는 네 가지 방법을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's Scenario 1–4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; the Compare tab puts their accounts, permissions and payment rails in one table, and the Compare 2 tab shows four ways to pay with x402.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -371,7 +374,53 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           })}
         </div>
         <div role="tabpanel" id="jv-tabpanel" aria-labelledby={`jv-tab-${tab}`} style={{ position: "relative" }}>
-        {tab === "compare" ? (
+        {tab === "compare2" ? (
+          <>
+            <div className="stack-bubble-h">{t("x402로 내는 네 가지 방법", "Four ways to pay with x402")}</div>
+            <p>{tx(COMPARE2.intro)}</p>
+            {COMPARE2.combos.map((c) => (
+              <section key={c.id} className="jv-combo">
+                <div className="jv-combo-h">{c.mark} {tx(c.title)}</div>
+                {c.lead && (
+                  <ul className="jv-combo-lead">{c.lead.map((l, i) => <li key={i}>{tx(l)}</li>)}</ul>
+                )}
+                <ol className="jv-flow">
+                  {c.lines.map((l, i) => (
+                    <li key={i}>
+                      <span className="jv-flow-phase">{i === 0 || c.lines[i - 1].phase !== l.phase ? PHASE[l.phase] : ""}</span>
+                      <span>{tx(l.text)}{l.tag && <span className="jv-tag">{tx(l.tag)}</span>}</span>
+                    </li>
+                  ))}
+                </ol>
+                {c.catches && (
+                  <table className="jv-table">
+                    <thead><tr><th>{t("에이전트의 잘못", "The agent misbehaves")}</th><th>{t("AP2가 잡나?", "AP2 catches it?")}</th><th>{t("7715가 잡나?", "7715 catches it?")}</th></tr></thead>
+                    <tbody>
+                      {c.catches.map((r, i) => <tr key={i}><td>{tx(r.wrong)}</td><td>{tx(r.ap2)}</td><td>{tx(r.p7715)}</td></tr>)}
+                    </tbody>
+                  </table>
+                )}
+                <p className="jv-combo-who">
+                  <strong>{t("결제 서명", "Who signs the payment")}:</strong> {tx(c.signs)} · <strong>{t("한도", "Limit")}:</strong> {tx(c.limit)}
+                </p>
+                {c.note && <p className="sub" style={{ fontSize: 12 }}>{tx(c.note)}</p>}
+                {c.tab && (
+                  <button type="button" className="jv-link" style={{ fontSize: 12, marginTop: 4 }} onClick={() => openTab(c.tab!)}>
+                    → {tabLabel(c.tab)}{t(" 탭에서 지도로 보기", ": see it on the map")}
+                  </button>
+                )}
+              </section>
+            ))}
+            <div className="jv-combo-h" style={{ marginTop: 14 }}>{t("나란히 보기", "Side by side")}</div>
+            <table className="jv-table">
+              <thead><tr><th>{t("조합", "Combo")}</th><th>{t("x402에 더해 주는 것", "What it adds to x402")}</th><th>{t("빠진 것", "Missing")}</th></tr></thead>
+              <tbody>
+                {COMPARE2.summary.map((r) => <tr key={r.combo}><td><strong>{r.combo}</strong></td><td>{tx(r.adds)}</td><td>{tx(r.missing)}</td></tr>)}
+              </tbody>
+            </table>
+            <p><strong>{tx(COMPARE2.closing)}</strong></p>
+          </>
+        ) : tab === "compare" ? (
           <>
             <div className="stack-bubble-h">{t("계정 · 권한 · 결제망", "Accounts, permissions and rails")}</div>
             <p>{t("시나리오와 흐름마다 어떤 계정과 권한으로, 어떤 결제망을 거쳐, 어디서 사는지 한눈에 봅니다. 이름을 누르면 그 탭이 열립니다.", "Which account and permission each scenario and flow uses, which payment rail it pays over, and where it buys. Press a name to open its tab.")}</p>

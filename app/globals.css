@@ -1593,7 +1593,8 @@ main.stack-main { max-width: none; }
 /* Bird View → Jayverse 시스템 지도 (jay, 2026-11-30). 판은 왼쪽, 설명 패널은 오른쪽 — 폰에서는 판 아래로. */
 :root { --jv-warn: #d97706; }
 :root[data-theme="dark"] { --jv-warn: #fbbf24; }
-.jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; margin-top: 18px; }
+/* 패널 폭 320 → 440 (jay, 2026-12-11: "make the tab section wider") */
+.jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; margin-top: 18px; }
 .jv-svg { width: 100%; max-width: 920px; min-width: 640px; height: auto; display: block; }
 .jv-box { cursor: pointer; }
 .jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }
@@ -1620,6 +1621,16 @@ main.stack-main { max-width: none; }
 .jv-table td { vertical-align: top; text-align: left; padding: 7px 6px 7px 0; border-top: 1px solid var(--border); }
 .jv-table th:first-child { width: 40%; }
 .jv-table .jv-sub { display: block; color: var(--muted); }
+/* Compare 2 탭 — 조합마다 단계 목록(준비 · 구매 · 안전 + 표준 태그) */
+.jv-combo { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.jv-combo-h { font-weight: 700; font-size: 13px; }
+.jv-combo-lead { margin: 6px 0 0; padding-left: 16px; }
+.jv-combo-lead li { margin: 3px 0; }
+.jv-flow { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; line-height: 1.45; }
+.jv-flow li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 3px 0; }
+.jv-flow-phase { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); padding-top: 1px; }
+.jv-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 1.6; background: var(--muted-surface); color: var(--text); white-space: nowrap; }
+.jv-combo-who { font-size: 12px; }
 .jv-links { list-style: none; padding-left: 0; }
 .jv-links li { padding: 5px 0; border-top: 1px solid var(--border); }
 .jv-k { margin-top: 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
@@ -1643,7 +1654,7 @@ main.stack-main { max-width: none; }
 .jv-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .jv-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .jv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
-@media (max-width: 1100px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }
+@media (max-width: 1180px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }
 
 /* ── Agent Office (/live/office, 2026-12-01) — Faye 와 서브에이전트들의 회의 ───────────────────── */
 .office-main { max-width: 1180px; }
