@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, DUET, FLOWS, SCENARIOS, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE, DUET, FLOWS, SCENARIOS, type JvScenario } from "./jayverse-scenarios";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -173,7 +173,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
 
   // 탭 바: Detail | Case | Scenario 1 … 4 | Duet | Flow 1 … 4 (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
-  // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
+  // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에. 맨 끝은 Compare(비교 표).
   const caseBoxes = [...new Set(CASES.map((c) => c.box!))].map((b) => tx(byId[b].title)).join(", ");
   const TABS = [
     { id: "detail", label: "Detail", title: t("고른 칸의 설명", "The selected box") },
@@ -181,7 +181,11 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     ...SCENARIOS.map((s, i) => ({ id: s.id, label: `Scenario ${i + 1}`, title: `${t("시나리오", "Scenario")} ${i + 1} · ${tx(s.title)}` })),
     { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     ...FLOWS.map((f, i) => ({ id: f.id, label: `Flow ${i + 1}`, title: `${t("흐름", "Flow")} ${i + 1} · ${f.boxName ? `${tx(f.boxName)} · ` : ""}${tx(f.title)}` })),
+    // 비교 표 (jay, 2026-12-11: "can you add a tab that show this table") — 시나리오와 흐름이 쓰는 계정 · 권한 · 결제망 · 어디서.
+    { id: "compare", label: "Compare", title: t("계정 · 권한 · 결제망 비교", "Accounts, permissions and payment rails side by side") },
   ];
+  // 비교 표의 이름 칸 — 그 행의 탭 이름(Scenario 2, Flow 1 …)
+  const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
   const tabOk = (id: string) => id !== "case" || boxCases.length > 0;
   const openTab = (id: string) => {
     if (!tabOk(id)) return;
@@ -240,7 +244,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 Scenario 1~4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's Scenario 1–4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, and the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 Scenario 1~4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's Scenario 1–4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; and the Compare tab puts their accounts, permissions and payment rails in one table.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -367,7 +371,26 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           })}
         </div>
         <div role="tabpanel" id="jv-tabpanel" aria-labelledby={`jv-tab-${tab}`} style={{ position: "relative" }}>
-        {group ? (
+        {tab === "compare" ? (
+          <>
+            <div className="stack-bubble-h">{t("계정 · 권한 · 결제망", "Accounts, permissions and rails")}</div>
+            <p>{t("시나리오와 흐름마다 어떤 계정과 권한으로, 어떤 결제망을 거쳐, 어디서 사는지 한눈에 봅니다. 이름을 누르면 그 탭이 열립니다.", "Which account and permission each scenario and flow uses, which payment rail it pays over, and where it buys. Press a name to open its tab.")}</p>
+            <table className="jv-table">
+              <thead>
+                <tr><th>{t("시나리오", "Scenario")}</th><th>{t("계정 / 권한", "Account / permission")}</th><th>{t("결제망 / 어디서", "Rail / where")}</th></tr>
+              </thead>
+              <tbody>
+                {COMPARE.map((r) => (
+                  <tr key={r.tab}>
+                    <td><button type="button" className="jv-link" onClick={() => openTab(r.tab)}>{tabLabel(r.tab)}</button><span className="jv-sub">{tx(r.name)}</span></td>
+                    <td>{r.account}<span className="jv-sub">{tx(r.permission)}</span></td>
+                    <td>{tx(r.rail)}<span className="jv-sub">{tx(r.where)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : group ? (
           !activeCase ? (
             <>
               {tab === "duet" ? (
