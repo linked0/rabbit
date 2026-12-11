@@ -21,6 +21,12 @@ import NewsPanel from "./NewsPanel";
 import JournalPanel from "./JournalPanel";
 import SchedulerPanel from "./SchedulerPanel";
 import RulePanel from "./RulePanel";
+import ScenarioPanel from "./ScenarioPanel";
+import styles from "./Console.module.css";
+import type { ScenarioPreset } from "@/lib/agent-test-scenarios";
+
+/// 시나리오 패널을 열어 두었는지 (plan S4, spec 6.3). 브라우저가 기억한다.
+const SCENARIOS_OPEN_KEY = "rabbit:agent-console:scenarios-open";
 
 type Market = { slug: string; title: string; status: string; outcomes: { label: string }[] };
 
@@ -44,6 +50,42 @@ export default function Console() {
 
   const bump = useCallback(() => setRefreshKey((n) => n + 1), []);
 
+  // 시나리오 패널 (2026-12-11). 열림 상태는 마운트 뒤에 읽는다 — 서버 렌더와 첫 화면이 같아야 하고,
+  // 저장소가 막힌 브라우저에서도 페이지가 돌아야 한다.
+  const [scenariosOpen, setScenariosOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setScenariosOpen(window.localStorage.getItem(SCENARIOS_OPEN_KEY) === "1");
+    } catch {
+      /* 닫힌 채로 시작 */
+    }
+  }, []);
+  const toggleScenarios = () =>
+    setScenariosOpen((open) => {
+      try {
+        window.localStorage.setItem(SCENARIOS_OPEN_KEY, open ? "0" : "1");
+      } catch {
+        /* 이 탭에서만 기억 */
+      }
+      return !open;
+    });
+
+  // 「값 채우기」. 전략과 손잡이는 여기서 바로 바꾸고, 규칙·위임·간격은 각 패널의 폼을 미리 채우는 값으로 넘긴다 —
+  // 패널의 상태를 끌어올리지 않는다(spec 6.3). 누를 때마다 새 객체라서 같은 시나리오를 다시 불러도 다시 채워진다.
+  const [rulePreset, setRulePreset] = useState<ScenarioPreset["rule"] | null>(null);
+  const [mandatePreset, setMandatePreset] = useState<ScenarioPreset["mandate"] | null>(null);
+  const [intervalPreset, setIntervalPreset] = useState<{ intervalSec: number } | null>(null);
+  const applyPreset = useCallback((p: ScenarioPreset) => {
+    if (p.strategy) setStrategy(p.strategy);
+    if (p.dials?.cooldownSec !== undefined) setCooldownSec(p.dials.cooldownSec);
+    if (p.dials?.edgeThreshold !== undefined) setEdgeThreshold(p.dials.edgeThreshold);
+    if (p.dials?.sizeJusd !== undefined) setSizeJusd(p.dials.sizeJusd);
+    if (p.dials?.newsWithinHours !== undefined) setNewsWithinHours(p.dials.newsWithinHours);
+    if (p.rule) setRulePreset({ ...p.rule });
+    if (p.mandate) setMandatePreset({ ...p.mandate });
+    if (p.intervalSec !== undefined) setIntervalPreset({ intervalSec: p.intervalSec });
+  }, []);
+
   useEffect(() => {
     fetchJson<{ error?: string; markets: Market[] }>("/api/agent/markets")
       .then((j) => {
@@ -58,6 +100,13 @@ export default function Console() {
 
   return (
     <>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        <button onClick={toggleScenarios} aria-expanded={scenariosOpen} aria-controls="agent-scenarios">
+          {scenariosOpen ? t("시나리오 닫기", "Hide scenarios") : t("시나리오", "Scenarios")}
+        </button>
+      </div>
+      <div className={`${styles.layout} ${scenariosOpen ? styles.open : ""}`}>
+      <div className={styles.main}>
       <Preflight owner={owner} refreshKey={refreshKey} />
 
       <ParticipantsPanel owner={owner} refreshKey={refreshKey} onChanged={bump} />
@@ -137,9 +186,9 @@ export default function Console() {
         )}
       </div>
 
-      <MandatePanel onOwner={setOwner} onChanged={bump} refreshKey={refreshKey} />
+      <MandatePanel onOwner={setOwner} onChanged={bump} refreshKey={refreshKey} preset={mandatePreset} />
       <NewsPanel marketSlug={slug} withinHours={newsWithinHours} onChanged={bump} />
-      <RulePanel marketSlug={slug} outcome={outcome} refreshKey={refreshKey} onChanged={bump} />
+      <RulePanel marketSlug={slug} outcome={outcome} refreshKey={refreshKey} onChanged={bump} preset={rulePreset} />
       <SchedulerPanel
         marketSlug={slug}
         outcome={outcome}
@@ -147,8 +196,16 @@ export default function Console() {
         onStrategy={setStrategy}
         settings={{ cooldownSec, edgeThreshold, sizeJusd, newsWithinHours }}
         onChanged={bump}
+        intervalPreset={intervalPreset}
       />
       <JournalPanel refreshKey={refreshKey} />
+      </div>
+      {scenariosOpen && (
+        <aside id="agent-scenarios" className={styles.side}>
+          <ScenarioPanel marketSlug={slug} outcome={outcome} onLoad={applyPreset} onChanged={bump} />
+        </aside>
+      )}
+      </div>
     </>
   );
 }

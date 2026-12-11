@@ -1,0 +1,23 @@
+/* 에이전트 콘솔의 시나리오 패널 배치 (plan S4, spec 6.3, 2026-12-11).
+   좁은 창에서는 패널이 콘솔 아래에 온다(그냥 블록 순서). 1100px 이상에서 열려 있으면 두 칸이 된다: 왼쪽은 기존 패널들,
+   오른쪽은 스스로 스크롤하는 고정 패널. main 의 960px 폭으로는 두 칸이 비좁아서, 열려 있을 때만 main 을 넓힌다.
+   globals.css 에 두지 않은 이유: 그 파일에 다른 작업의 커밋 전 수정이 있어 이 변경만 따로 검토·커밋하기 어렵다. */
+.layout { display: block; }
+.main { min-width: 0; }
+.side { min-width: 0; }
+
+@media (min-width: 1100px) {
+  .layout.open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+    align-items: start;
+  }
+  .layout.open .side {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  :global(main):has(.layout.open) { max-width: 1360px; }
+}

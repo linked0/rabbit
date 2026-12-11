@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { runAgentTick, type TickSettings } from "@/lib/agent-tick";
+import { stopInProgress } from "@/lib/agent-stop";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // "Stop and return" is running: a tick now could place an order after the stop cancelled the others.
+  if (stopInProgress()) return NextResponse.json({ error: "a stop is running — try again when it ends" }, { status: 409 });
   try {
     const s = ((await req.json().catch(() => ({}))) ?? {}) as TickSettings;
     const r = await runAgentTick(s);

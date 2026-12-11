@@ -4,6 +4,7 @@ import { startScheduler, stopScheduler, schedulerState } from "@/lib/agent-sched
 import type { TickSettings } from "@/lib/agent-tick";
 import { prisma } from "@/lib/db";
 import { agentAddress } from "@/lib/agent-wallet";
+import { stopInProgress } from "@/lib/agent-stop";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(schedulerState());
   }
   if (body?.action === "start") {
+    if (stopInProgress()) return NextResponse.json({ error: "a stop is running — try again when it ends" }, { status: 409 });
     if (body.strategy === "threshold") {
       // 기준값 전략은 시장을 규칙마다 들고 있다 — marketSlug 대신 "돌릴 규칙이 있는가"를 본다(2026-12-10, spec 4.5).
       // 시작부터 막는 이유: 규칙 없이 켜면 타이머가 15초마다 같은 에러만 남긴다.

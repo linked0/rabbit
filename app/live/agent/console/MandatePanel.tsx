@@ -106,16 +106,22 @@ type Mandate = {
   delegator: string | null;
 };
 
+/// `POST /api/agent/stop` 의 한 단계 (plan S5, spec 7.2).
+type StopStep = { step: string; ok: boolean; txHash?: string; detail: string };
+
 export default function MandatePanel({
   onOwner,
   onChanged,
   refreshKey,
+  preset,
 }: {
   onOwner: (a: string | null) => void;
   onChanged: () => void;
   /// 스케줄러가 이 탭 몰래 인출을 만든다 (jay, 2026-09-02) — 콘솔의 refreshKey 를 받아
   /// 저널과 같은 박자로 진행률을 다시 읽는다. 없으면 화면의 0.00 이 조용히 거짓말한다.
   refreshKey: number;
+  /// 시나리오 패널의 「값 채우기」(spec 6.3). 상한과 만료 칸만 채운다 — 부여는 사람이 버튼으로 한다.
+  preset?: { capJusd: number; expiresInMin: number } | null;
 }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -143,6 +149,14 @@ export default function MandatePanel({
     storePendingDisable(p);
   }, []);
   const [probe, setProbe] = useState<string | null>(null);
+  /// 마지막 「중지하고 반환」의 단계들. 늦게 정산된 체결분을 위해 「다시 반환」 버튼도 이것이 있을 때 보인다.
+  const [stopSteps, setStopSteps] = useState<StopStep[] | null>(null);
+
+  useEffect(() => {
+    if (!preset) return;
+    setCap(String(preset.capJusd));
+    setMinutes(String(preset.expiresInMin));
+  }, [preset]);
   // 만료가 **눈앞에서** 닫히는 걸 보여주려면 초 단위로 다시 그려야 한다.
   const [, tickNow] = useState(0);
 
@@ -428,6 +442,9 @@ export default function MandatePanel({
     setNote(null);
     // 닫기 전에 만료를 잡아 둔다 — reload() 뒤에는 이 행이 화면에서 사라진다.
     const revokedExpiresAt = mandate?.expiresAt ?? null;
+    // 만료된 위임은 체인이 이미 거절한다 — 행만 닫고 지갑에는 묻지 않는다. (취소 버튼은 만료 전에만 보이므로
+    // 이 경로는 「중지하고 반환」에서만 온다.)
+    const alreadyExpired = Boolean(mandate?.expired);
     try {
       // 1) DB 행을 닫는다 — 에이전트는 지금 멈춘다.
       const r = await fetchJson<{ error?: string; onChain?: OnChainRevoke | null; onChainNote?: string | null }>(
@@ -441,6 +458,15 @@ export default function MandatePanel({
         if (r.onChainNote) setNote(r.onChainNote);
         return;
       }
+      if (alreadyExpired) {
+        setNote(
+          t(
+            "만료된 위임이라 DB 행만 닫았습니다 — 체인은 이미 모든 인출을 거절합니다.",
+            "The mandate had expired, so only the DB row was closed — the chain already refuses every draw.",
+          ),
+        );
+        return;
+      }
       // 2) 위임이 체인에 있으면 U 가 지갑으로 끈다. 실패해도 다시 보낼 수 있게 남겨 둔다
       //    (localStorage 까지 — 새로고침해도 버튼이 돌아온다).
       setPending({ ...r.onChain, expiresAt: revokedExpiresAt });
@@ -450,6 +476,38 @@ export default function MandatePanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  /// 「중지하고 반환」(plan S5, spec 7.2): 서버가 스케줄러를 멈추고, 미체결 주문을 취소하고, 토큰과 쓰지 않은 jUSD 를
+  /// 소유자에게 보낸다. 모든 단계가 성공했을 때만 기존의 취소 흐름(DB 행 닫기 → 지갑으로 온체인 끄기)을 이어서 돌린다.
+  /// 한 단계라도 실패하면 위임을 그대로 두고 알린다 — 원인을 고친 뒤 다시 누를 수 있게.
+  /// 위임이 이미 닫혔으면(「다시 반환」) 서버는 그새 도착한 토큰만 보내고, 취소 흐름은 돌지 않는다.
+  async function stopAndReturn() {
+    setBusy(true);
+    setErr(null);
+    setNote(null);
+    const hadMandate = Boolean(mandate);
+    let allOk = false;
+    try {
+      const r = await fetchJson<{ error?: string; steps?: StopStep[] }>("/api/agent/stop", { method: "POST" });
+      if (r.steps) setStopSteps(r.steps);
+      onChanged();
+      if (r.error) throw new Error(r.error);
+      const failed = (r.steps ?? []).filter((s) => !s.ok);
+      allOk = Boolean(r.steps?.length) && failed.length === 0;
+      if (!allOk && hadMandate) {
+        setErr(
+          t(
+            `${failed.length}개 단계가 실패해서 위임은 그대로 두었습니다 — 아래 ✗ 줄을 보고 원인을 고친 뒤 다시 누르세요.`,
+            `${failed.length} step(s) failed, so the mandate was left as it is — check the ✗ lines below, fix the cause, and press again.`,
+          ),
+        );
+      }
+    } catch (e) {
+      setErr(String(e instanceof Error ? e.message : e));
+    }
+    setBusy(false);
+    if (hadMandate && allOk) await revoke();
   }
 
   async function retryDisable() {
@@ -522,7 +580,38 @@ export default function MandatePanel({
             {busy ? "…" : t("위임 부여", "Grant mandate")}
           </button>
         )}
+        {/* 중지와 반환 (plan S5). 살아 있는 위임 행이 있으면(만료됐어도) 누를 수 있고, 한 번 돌린 뒤에는 늦게 도착한
+            토큰을 위해 「다시 반환」이 된다. */}
+        {mandate ? (
+          <button onClick={stopAndReturn} disabled={busy} className="trash">
+            {busy ? "…" : t("중지하고 반환", "Stop and return")}
+          </button>
+        ) : (
+          stopSteps && (
+            <button onClick={stopAndReturn} disabled={busy}>
+              {busy ? "…" : t("다시 반환", "Return again")}
+            </button>
+          )
+        )}
       </div>
+
+      {stopSteps && (
+        <div style={{ marginTop: 12 }}>
+          <ul style={{ paddingLeft: 0, listStyle: "none", fontSize: 13 }}>
+            {stopSteps.map((s, i) => (
+              <li key={i} style={{ padding: "3px 0", fontFamily: "ui-monospace, monospace", fontSize: 12.5 }}>
+                <span style={{ color: s.ok ? "#166534" : "#991b1b" }}>{s.ok ? "✓" : "✗"}</span> {s.step} — {s.detail}
+              </li>
+            ))}
+          </ul>
+          <p className="sub" style={{ marginTop: 4, fontSize: 12 }}>
+            {t(
+              "체결은 주문이 맞은 직후 체인에서 정산됩니다. 아직 정산되지 않은 체결의 토큰은 에이전트 잔고에 없어서 이번에 보내지 못합니다 — 몇 초 뒤 「다시 반환」을 누르세요. 새로 온 것이 없으면 아무것도 보내지 않습니다.",
+              "A fill settles on chain a moment after it matches. Tokens of a fill that has not settled are not in the agent's balance yet and were not sent — press “Return again” in a few seconds. With nothing new, it sends nothing.",
+            )}
+          </p>
+        </div>
+      )}
 
       {agent && (
         <p className="sub" style={{ marginTop: 10, fontSize: 12 }}>
