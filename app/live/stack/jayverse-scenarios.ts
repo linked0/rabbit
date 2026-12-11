@@ -417,3 +417,114 @@ export const COMPARE: JvCompareRow[] = [
     account: "7702", permission: { ko: "AP2 (+ 7715)", en: "AP2 (+ 7715)" },
     rail: { ko: "x402", en: "x402" }, where: { ko: "상점", en: "the shop" } },
 ];
+
+// Compare 2 탭 (jay, 2026-12-11: x402 조합 넷 ① x402 + 7715 · ② x402 + 7702 · ③ x402 + AP2 · ④ x402 + AP2 + 7715 의 예시를 붙이고
+// "add this in the new compare 2 tab and make the tab section wider"). 내용은 그 예시 그대로이고, 공개 페이지라 "Jay"는 "사용자"로,
+// 주소는 "사용자 주소"로 바꿨다. 고정폭 코드 블록은 패널에 들어가지 않아 단계 목록(준비 · 구매 · 안전 + 표준 태그)으로 옮겼다.
+// "하루 1"은 설계의 예다 — 지금 rabbit 의 7715 상한은 기간이 아니라 총액이다(기간형은 7715 의 주기형 ERC-20 권한).
+export type JvComboLine = { phase: "setup" | "buy" | "guard"; text: Txt; tag?: Txt };
+export type JvCombo = {
+  id: string;
+  mark: string; // ① ② ③ ④
+  title: Txt;
+  tab?: string; // 관련된 탭 — 누르면 열린다
+  lead?: Txt[];
+  lines: JvComboLine[];
+  signs: Txt;
+  limit: Txt;
+  note?: Txt;
+  catches?: { wrong: Txt; ap2: Txt; p7715: Txt }[];
+};
+
+const tg = (s: string): Txt => ({ ko: s, en: s });
+
+export const COMPARE2 = {
+  intro: {
+    ko: "x402로 내는 네 가지 방법이에요. 이야기는 모두 같아요. 에이전트가 0.01 jUSD짜리 가격 견적을 사요. 다른 점은 누가 결제에 서명하고, 무엇이 그걸 제한하느냐예요.",
+    en: "Four ways to pay with x402, all told with the same story: an agent buys a 0.01 jUSD price quote. They differ in who signs the payment and what limits it.",
+  } as Txt,
+  combos: [
+    {
+      id: "c1", mark: "①", tab: "s3",
+      title: { ko: "x402 + 7715: 사용자가 준 예산에서 에이전트가 낸다", en: "x402 + 7715: the agent pays from a budget the user granted" },
+      lines: [
+        { phase: "setup", text: { ko: "사용자가 에이전트에게 7715 권한을 줘요. jUSD, 하루 1, 금요일까지.", en: "The user grants the agent a 7715 permission: jUSD, 1 a day, until Friday." } },
+        { phase: "buy", text: { ko: "에이전트 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "Agent → shop: GET /quote → 402 \"0.01 jUSD\"" } },
+        { phase: "buy", text: { ko: "에이전트 → DelegationManager.redeemDelegations: 사용자에게서 에이전트 키로 0.01 jUSD를 꺼내요.", en: "Agent → DelegationManager.redeemDelegations: draws 0.01 jUSD from the user to the agent's key." }, tag: tg("7710") },
+        { phase: "buy", text: { ko: "에이전트가 자기 키로 EIP-3009에 서명하고 다시 요청해요.", en: "The agent signs EIP-3009 with its own key and asks again." }, tag: tg("x402") },
+        { phase: "buy", text: { ko: "facilitator가 정산 → 200과 견적", en: "The facilitator settles → 200 and the quote." } },
+        { phase: "guard", text: { ko: "하루 1 jUSD를 넘는 인출은 체인이 거절해요.", en: "The chain refuses any draw past 1 jUSD a day." } },
+      ],
+      signs: { ko: "에이전트의 일반 키", en: "the agent's plain key" },
+      limit: { ko: "체인 위", en: "on chain" },
+      note: { ko: "7715를 주려면 사용자 계정에 7702가 필요하니, 7702가 밑에 깔려 있어요.", en: "7702 sits underneath: the user's account needs it to grant 7715." },
+    },
+    {
+      id: "c2", mark: "②",
+      title: { ko: "x402 + 7702 직접: 스마트 계정이 직접 낸다", en: "x402 + 7702 directly: the smart account itself pays" },
+      lines: [
+        { phase: "setup", text: { ko: "사용자 주소에 스마트 계정 코드(7702)가 있어요. 에이전트에게 위임한 것은 없어요.", en: "The user's address has smart-account code (7702). Nothing is delegated to an agent." } },
+        { phase: "buy", text: { ko: "사용자의 앱 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "The user's app → shop: GET /quote → 402 \"0.01 jUSD\"" } },
+        { phase: "buy", text: { ko: "사용자 주소가 EIP-3009에 서명해요(내는 쪽 = 계정 자신).", en: "The user's address signs EIP-3009 (the payer is the account itself)." }, tag: tg("x402") },
+        { phase: "buy", text: { ko: "facilitator가 내는 쪽에 코드가 있는 걸 보고 ERC-1271 isValidSignature로 검사해요.", en: "The facilitator sees code at the payer and checks with ERC-1271 isValidSignature." } },
+        { phase: "buy", text: { ko: "✓ 계정 코드가 받아들이면 → 정산 → 200", en: "✓ The account's code accepts it → settle → 200." } },
+        { phase: "buy", text: { ko: "✗ 아니면 → invalid_exact_evm_signature (2026-12-01 Jayverse 데브넷에서 실제로 난 경우)", en: "✗ It doesn't → invalid_exact_evm_signature (what the Jayverse devnet hit on 2026-12-01)." } },
+      ],
+      signs: { ko: "사용자의 스마트 계정 자체, 에이전트는 없음", en: "the user's own smart account, with no agent" },
+      limit: { ko: "없음, 사용자가 직접 내니까", en: "none, since the user pays directly" },
+      note: { ko: "에이전트가 아니라 사용자가 스마트 계정으로 x402를 내는 경우예요.", en: "This is the case where the user, not an agent, pays with x402 from a smart account." },
+    },
+    {
+      id: "c3", mark: "③",
+      title: { ko: "x402 + AP2: 사용자가 서명한 의도가 돈의 용도를 정한다", en: "x402 + AP2: the user's signed intent says what the money is for" },
+      lines: [
+        { phase: "setup", text: { ko: "사용자가 열린 AP2 mandate에 서명해요. 이 상점, 견적만, 한 번 0.05 이하, 하루 1.", en: "The user signs open AP2 mandates: this shop, quotes only, at most 0.05 a purchase, 1 a day." } },
+        { phase: "buy", text: { ko: "에이전트 → 상점: 장바구니 → 상점이 서명한 체크아웃을 돌려줘요(x402, 0.01 jUSD).", en: "Agent → shop: a cart → the shop returns a signed checkout (x402, 0.01 jUSD)." } },
+        { phase: "buy", text: { ko: "에이전트가 닫힌 mandate에 서명해요(체크아웃 해시, 0.01).", en: "The agent signs the closed mandates (checkout hash, 0.01)." }, tag: tg("AP2") },
+        { phase: "buy", text: { ko: "에이전트가 EIP-3009로 내고 닫힌 Checkout Mandate를 붙여요.", en: "The agent pays with EIP-3009 and attaches the closed Checkout Mandate." }, tag: tg("x402") },
+        { phase: "buy", text: { ko: "상점: mandate가 장바구니와 맞나? ✓  facilitator: 서명이 맞나? ✓ → 정산", en: "Shop: does the mandate match the cart? ✓ Facilitator: is the signature valid? ✓ → settle." } },
+        { phase: "guard", text: { ko: "AP2가 다른 상점이나 가격을 막아요. 누적 총액은 체인에서 막는 게 없어요.", en: "AP2 blocks a wrong shop or price; nothing on chain caps the total." } },
+      ],
+      signs: { ko: "에이전트의 키", en: "the agent's key" },
+      limit: { ko: "체인 밖에서만. 하루 1 예산을 지키려면 상태를 기억하는 검증자가 필요해요", en: "off chain only; the 1-a-day budget needs a verifier that keeps state" },
+    },
+    {
+      id: "c4", mark: "④", tab: "flow-ap2-x402",
+      title: { ko: "x402 + AP2 + 7715: 무엇을은 체인 밖, 얼마나는 체인 위", en: "x402 + AP2 + 7715: what off chain, how much on chain" },
+      lead: [
+        { ko: "둘 다 \"mandate\"라고 불리지만 지키는 대상이 달라요.", en: "Both are called a \"mandate\", but they guard different things." },
+        { ko: "AP2 mandate는 무엇을 살 수 있는지 정해요. 체인 밖에서 서명하고 상점이 검사해요. 이 상점에서, 견적만, 한 번에 0.05 이하로, 상점이 서명한 체크아웃에 묶여서.", en: "The AP2 mandate decides what may be bought. It is signed off chain and checked by the shop: this shop, quotes only, at most 0.05 a purchase, bound to the shop's signed checkout." },
+        { ko: "7715 권한은 돈이 얼마나 움직일 수 있는지 정해요. 돈이 움직이는 순간 체인이 강제해요. jUSD를, 하루 1까지, 금요일까지. 장바구니에 대해서는 아무것도 몰라요.", en: "The 7715 permission decides how much money may move. The chain enforces it when the money moves: jUSD, 1 a day, until Friday. It knows nothing about the cart." },
+      ],
+      lines: [
+        { phase: "setup", text: { ko: "지갑 팝업 한 번: 사용자가 AP2 열린 mandate에 서명하고 7715 권한을 줘요.", en: "One wallet popup: the user signs AP2 open mandates and grants a 7715 permission." } },
+        { phase: "buy", text: { ko: "에이전트 → 상점: 장바구니 → 상점이 서명한 체크아웃을 돌려줘요(x402, 0.01 jUSD).", en: "Agent → shop: a cart → the shop returns a signed checkout (x402, 0.01 jUSD)." } },
+        { phase: "buy", text: { ko: "에이전트가 닫힌 mandate에 서명해요(체크아웃 해시, 0.01).", en: "The agent signs the closed mandates (checkout hash, 0.01)." }, tag: { ko: "AP2: 무엇을", en: "AP2: what" } },
+        { phase: "buy", text: { ko: "에이전트 → DelegationManager.redeemDelegations: 0.01 jUSD를 꺼내고, 체인이 상한을 확인해요.", en: "Agent → DelegationManager.redeemDelegations: draws 0.01 jUSD, and the chain checks the cap." }, tag: { ko: "7715: 얼마나", en: "7715: how much" } },
+        { phase: "buy", text: { ko: "에이전트가 EIP-3009에 서명해 닫힌 Checkout Mandate와 함께 보내요.", en: "The agent signs EIP-3009 and sends it with the closed Checkout Mandate." }, tag: { ko: "x402: 결제", en: "x402: payment" } },
+        { phase: "buy", text: { ko: "상점이 mandate를 확인하고 facilitator가 정산 → 200과 견적", en: "The shop checks the mandate, and the facilitator settles → 200 and the quote." } },
+        { phase: "guard", text: { ko: "다른 상점이나 가격 → AP2가 막아요. 정상 구매 500번 → 7715가 막아요.", en: "A wrong shop or price → AP2 stops it. 500 valid purchases → 7715 stops it." } },
+      ],
+      catches: [
+        { wrong: { ko: "다른 상점, 다른 가격", en: "Wrong shop or wrong price" },
+          ap2: { ko: "✓ mandate가 맞지 않으면 상점이 거절", en: "✓ the shop refuses a mismatched mandate" },
+          p7715: { ko: "✗ \"에이전트에게 jUSD 송금\"만 보임", en: "✗ it only sees \"transfer jUSD to the agent\"" } },
+        { wrong: { ko: "맞는 견적을 500번", en: "The right quote, 500 times" },
+          ap2: { ko: "✗ 한 건씩 보면 모두 정상", en: "✗ each purchase looks valid on its own" },
+          p7715: { ko: "✓ 상한에 닿으면 체인이 거절", en: "✓ the chain refuses at the cap" } },
+      ],
+      signs: { ko: "에이전트의 키", en: "the agent's key" },
+      limit: { ko: "체인 밖(무엇을)과 체인 위(얼마나) 둘 다", en: "both: off chain (what) and on chain (how much)" },
+    },
+  ] as JvCombo[],
+  summary: [
+    { combo: "① + 7715", adds: { ko: "에이전트 지출에 체인 위 상한", en: "An on-chain cap on the agent's spending" }, missing: { ko: "\"무엇을 살 수 있나\" 규칙이 없음", en: "No rules for what may be bought" } },
+    { combo: "② + 7702", adds: { ko: "스마트 계정이 직접 낼 수 있음 (ERC-1271)", en: "A smart account can pay directly (ERC-1271)" }, missing: { ko: "에이전트도 한도도 없음", en: "No agent, no limits" } },
+    { combo: "③ + AP2", adds: { ko: "구매마다 무엇을, 어디서, 한 번에 얼마를 사용자가 서명", en: "What, where and how much per purchase, signed by the user" }, missing: { ko: "누적 총액을 체인에서 강제하지 않음", en: "Nothing on chain enforces the total" } },
+    { combo: "④ + AP2 + 7715", adds: { ko: "둘 다: 무엇을은 AP2, 얼마나는 7715", en: "Both: AP2 for what, 7715 for how much" }, missing: { ko: "큰 빈틈은 없음. 완성형 설계지만 아직 만들지 않음", en: "Nothing major; the full design, not built yet" } },
+  ],
+  closing: {
+    ko: "④가 완성형이에요. 바탕은 7702, 무엇을은 AP2, 얼마나는 7715, 결제는 x402예요.",
+    en: "④ is the full design: 7702 as the base, AP2 for what, 7715 for how much, and x402 for the payment.",
+  } as Txt,
+};
