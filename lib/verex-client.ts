@@ -1,4 +1,4 @@
-import { signOrder, Side, SignatureType, type Order as SignedOrder } from "@verex/sdk";
+import { signCancelOrder, signOrder, Side, SignatureType, type Order as SignedOrder } from "@verex/sdk";
 import { parseUnits } from "viem";
 import { randomBytes } from "node:crypto";
 import { agentAccount, agentAddress } from "./agent-wallet";
@@ -89,6 +89,67 @@ export const verex = {
       body: JSON.stringify({ slug, address, txHash }),
     }),
 };
+
+// ── 중지와 반환 (plan S5, spec 7.2 step 3, 2026-12-11) ────────────────────────
+//
+// 에이전트의 미체결 주문을 찾아 취소한다. 취소 서명의 EIP-712 정의는 SDK 의 것을 그대로 쓴다(`signCancelOrder`) —
+// rabbit 에서 다시 적으면 한 글자만 어긋나도 *틀린 메시지에 대한 유효한 서명*이 나온다(O1 과 같은 이유).
+
+/// `GET /orders?address=` 의 한 줄. Prisma Decimal 은 문자열로 온다.
+export type VerexOpenOrder = {
+  id: string;
+  side: "BUY" | "SELL";
+  price: string | number;
+  size: string | number;
+  sizeFilled: string | number;
+  status: string;
+  /// 주문이 서명된 거래소. 예전 줄은 비어 있고, 그때는 활성 거래소다.
+  exchange: string | null;
+  market: { slug: string };
+  outcome: { label: string };
+};
+
+export async function agentOpenOrders(address = agentAddress()): Promise<VerexOpenOrder[]> {
+  const r = await call<{ orders: VerexOpenOrder[] }>(`/orders?address=${address}`);
+  return r.orders;
+}
+
+/// 취소의 답. 200 은 취소됨, 409 는 남은 것이 없음(이미 체결·취소·만료) — 둘 다 "더 할 일 없음"이다.
+/// `httpStatus` 는 HTTP 상태, `status` 는 verex 가 적은 주문의 상태("CANCELLED", "FILLED" …)다 — 이름이 같아서
+/// 한 칸에 펼치면 주문 상태가 HTTP 상태를 덮어쓴다(2026-12-11 포크 확인에서 잡힘).
+export type CancelAnswer = {
+  httpStatus: number;
+  status?: string;
+  error?: string;
+  orderId?: string;
+  size?: number;
+  sizeFilled?: number;
+  cancelledSize?: number;
+  settlementPending?: boolean;
+};
+
+/// 에이전트 키로 `CancelOrder{orderId, deadline}` 에 서명해 `DELETE /orders/:id` 로 보낸다.
+/// deadline 은 지금부터 300초 — verex 는 600초보다 먼 것을 거절한다.
+export async function cancelAgentOrder(order: { id: string; exchange: string | null }): Promise<CancelAnswer> {
+  const cfg = await verex.config();
+  const exchange = (order.exchange ?? cfg.exchange) as `0x${string}` | null;
+  if (!exchange) throw new Error("verex has no exchange address configured — is it seeded?");
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+  const signature = await signCancelOrder(
+    { orderId: order.id, deadline },
+    { chainId: cfg.chainId, verifyingContract: exchange },
+    agentAccount(),
+  );
+  const res = await fetch(`${BASE}/orders/${encodeURIComponent(order.id)}`, {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ address: agentAddress(), signature, deadline: deadline.toString() }),
+  });
+  const text = await res.text();
+  const json = (text ? JSON.parse(text) : {}) as Omit<CancelAnswer, "httpStatus">;
+  return { ...json, httpStatus: res.status };
+}
 
 function randomSalt(): bigint {
   return BigInt("0x" + randomBytes(8).toString("hex"));

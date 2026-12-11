@@ -35,6 +35,7 @@ export default function SchedulerPanel({
   onStrategy,
   settings,
   onChanged,
+  intervalPreset,
 }: {
   marketSlug: string | null;
   outcome: string;
@@ -42,6 +43,8 @@ export default function SchedulerPanel({
   onStrategy: (s: Strategy) => void;
   settings: { cooldownSec: number; edgeThreshold: number; sizeJusd: number; newsWithinHours: number };
   onChanged: () => void;
+  /// 시나리오 패널의 「값 채우기」(spec 6.3). 돌고 있는 동안에는 칸이 잠겨 있으니 다음 시작부터 적용된다.
+  intervalPreset?: { intervalSec: number } | null;
 }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -49,6 +52,10 @@ export default function SchedulerPanel({
   const [intervalSec, setIntervalSec] = useState(60);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (intervalPreset) setIntervalSec(intervalPreset.intervalSec);
+  }, [intervalPreset]);
 
   const load = useCallback(() => {
     fetchJson<State & { error?: string }>("/api/agent/scheduler")

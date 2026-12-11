@@ -1,10 +1,35 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.ORDER_TYPES = void 0;
+exports.limitAmountsE6 = limitAmountsE6;
+exports.domainOf = domainOf;
+exports.orderTypedData = orderTypedData;
 exports.hashOrder = hashOrder;
 exports.signOrder = signOrder;
 exports.recoverOrderSigner = recoverOrderSigner;
 const viem_1 = require("viem");
 const accounts_1 = require("viem/accounts");
+const E6 = 1000000n;
+const ceilDiv = (a, b) => (a + b - 1n) / b;
+/// The maker/taker amounts a limit order at (`side`, `sizeE6`, `price`) must
+/// carry. One formula, used by verex to build its own orders, by the API to
+/// check a client's, and by an external wallet's client to build the order it
+/// signs — so a mismatch means the client signed *different terms* than the
+/// ones it is asking the book to record ("amounts do not match").
+///
+/// `sizeE6` is the share count in E6 fixed point. The API derives it from the
+/// request's `amount` as `parseUnits(amount.toFixed(6), 6)`; a client must do
+/// the same. A BUY rounds its jUSD up (it never under-pays at its own price),
+/// a SELL rounds down (it never asks for more than its price).
+function limitAmountsE6(side, sizeE6, price) {
+    const priceE6 = (0, viem_1.parseUnits)(price.toFixed(6), 6);
+    const jusdE6 = side === "BUY" ? ceilDiv(sizeE6 * priceE6, E6) : (sizeE6 * priceE6) / E6;
+    return {
+        jusdE6,
+        makerAmount: side === "BUY" ? jusdE6 : sizeE6,
+        takerAmount: side === "BUY" ? sizeE6 : jusdE6,
+    };
+}
 /// EIP-712 domain values fixed by Polymarket's CTFExchange constructor.
 /// `Hashing("Polymarket CTF Exchange", "1")` in CTFExchange.sol.
 const DOMAIN_NAME = "Polymarket CTF Exchange";
@@ -12,7 +37,7 @@ const DOMAIN_VERSION = "1";
 /// The Order struct used in the EIP-712 typed-data hash. Mirrors
 /// ORDER_TYPEHASH in Polymarket's OrderStructs.sol — fields 1..12 of the
 /// solidity struct (the `signature` field is not part of the hash).
-const ORDER_TYPES = {
+exports.ORDER_TYPES = {
     Order: [
         { name: "salt", type: "uint256" },
         { name: "maker", type: "address" },
@@ -28,6 +53,8 @@ const ORDER_TYPES = {
         { name: "signatureType", type: "uint8" },
     ],
 };
+/// Verex's EIP-712 domain. Also the domain of the off-chain CancelOrder
+/// message (cancel.ts), so a wallet shows one familiar domain for both.
 function domainOf(domain) {
     return {
         name: DOMAIN_NAME,
@@ -53,6 +80,19 @@ function messageOf(order) {
         signatureType: order.signatureType,
     };
 }
+/// The full EIP-712 typed data for an Order — what a browser wallet signs.
+/// Hand it to viem's `walletClient.signTypedData({ account, ...typed })`;
+/// over an EIP-1193 provider (MetaMask, Jayverse Wallet) viem sends it as
+/// `eth_signTypedData_v4`. Built from the same ORDER_TYPES and domain as
+/// `hashOrder` / `recoverOrderSigner`, so the client cannot sign a drifted copy.
+function orderTypedData(order, domain) {
+    return {
+        domain: domainOf(domain),
+        types: exports.ORDER_TYPES,
+        primaryType: "Order",
+        message: messageOf(order),
+    };
+}
 /// Compute the EIP-712 digest for an Order off-chain. Identical to
 /// `CTFExchange.hashOrder(order)` on-chain. Used as input for signing and
 /// for sanity-checking that the SDK's domain reconstruction matches the
@@ -60,7 +100,7 @@ function messageOf(order) {
 function hashOrder(order, domain) {
     return (0, viem_1.hashTypedData)({
         domain: domainOf(domain),
-        types: ORDER_TYPES,
+        types: exports.ORDER_TYPES,
         primaryType: "Order",
         message: messageOf(order),
     });
@@ -76,11 +116,19 @@ async function signOrder(order, domain, signer) {
             ? signer.account
             : signer;
     if (!account.signTypedData) {
+        // A JSON-RPC account — a browser wallet (MetaMask, Jayverse Wallet) behind
+        // an EIP-1193 provider — holds no key here. Let its WalletClient ask the
+        // wallet; viem sends `eth_signTypedData_v4`. Local accounts (every demo
+        // wallet) never reach this branch.
+        if ("request" in signer) {
+            const signature = await signer.signTypedData({ account, ...orderTypedData(order, domain) });
+            return { ...order, signature };
+        }
         throw new Error("signOrder: account does not support signTypedData");
     }
     const signature = await account.signTypedData({
         domain: domainOf(domain),
-        types: ORDER_TYPES,
+        types: exports.ORDER_TYPES,
         primaryType: "Order",
         message: messageOf(order),
     });
@@ -100,7 +148,7 @@ async function recoverOrderSigner(order, domain) {
     }
     return (0, viem_1.recoverTypedDataAddress)({
         domain: domainOf(domain),
-        types: ORDER_TYPES,
+        types: exports.ORDER_TYPES,
         primaryType: "Order",
         message: messageOf(order),
         signature: order.signature,

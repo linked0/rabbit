@@ -31,11 +31,14 @@ export default function RulePanel({
   outcome,
   refreshKey,
   onChanged,
+  preset,
 }: {
   marketSlug: string | null;
   outcome: string;
   refreshKey: number;
   onChanged: () => void;
+  /// 시나리오 패널의 「값 채우기」(spec 6.3). 폼만 채운다 — 규칙은 사람이 「추가」를 눌러야 생긴다.
+  preset?: { direction: "BELOW" | "ABOVE"; threshold: number; sizeJusd: number; maxBuys: number } | null;
 }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -49,6 +52,14 @@ export default function RulePanel({
   const [maxBuys, setMaxBuys] = useState(2);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!preset) return;
+    setDirection(preset.direction);
+    setThreshold(preset.threshold);
+    setSizeJusd(preset.sizeJusd);
+    setMaxBuys(preset.maxBuys);
+  }, [preset]);
 
   const reload = useCallback(async () => {
     try {

@@ -77,6 +77,11 @@ function createExchangeClient(args) {
         cancelOrder: (order) => exchange.cancelOrder(publicClient, requireWallet(), address, order),
         hashOrderViaContract: (order) => exchange.hashOrderViaContract(publicClient, address, order),
         getDomainSeparator: () => exchange.getDomainSeparator(publicClient, address),
+        nonces: (account) => exchange.nonces(publicClient, address, account),
+        validateOrder: (signedOrder) => exchange.validateOrder(publicClient, address, signedOrder),
+        getSafeAddress: (owner) => exchange.getSafeAddress(publicClient, address, owner),
+        getSafeFactory: () => exchange.getSafeFactory(publicClient, address),
+        isValidNonce: (account, nonce) => exchange.isValidNonce(publicClient, address, account, nonce),
     };
 }
 function createJusdClient(args) {

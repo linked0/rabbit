@@ -8,7 +8,8 @@ export declare enum Side {
 export declare enum SignatureType {
     EOA = 0,
     POLY_PROXY = 1,
-    POLY_GNOSIS_SAFE = 2
+    POLY_GNOSIS_SAFE = 2,
+    POLY_1271 = 3
 }
 export interface Order {
     salt: bigint;

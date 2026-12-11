@@ -31,6 +31,11 @@ export interface ExchangeClient {
     cancelOrder: (order: Order) => Promise<Hex>;
     hashOrderViaContract: (order: Order) => Promise<Hex>;
     getDomainSeparator: () => Promise<Hex>;
+    nonces: (account: Address) => Promise<bigint>;
+    validateOrder: (signedOrder: Order) => Promise<void>;
+    getSafeAddress: (owner: Address) => Promise<Address>;
+    getSafeFactory: () => Promise<Address>;
+    isValidNonce: (account: Address, nonce: bigint) => Promise<boolean>;
 }
 export declare function createExchangeClient(args: {
     address: Address;
