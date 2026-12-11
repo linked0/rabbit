@@ -194,7 +194,7 @@ export const DUET: JvScenario[] = [
         what: { ko: "Duet은 움직이기 전에 물어요. 소유자가 Slack에서 좋다고 답해요.", en: "Duet asks before it acts; the owner says yes in Slack." } },
       { path: ["duet", "github"], title: { ko: "이슈가 된다", en: "Filed as an issue" },
         what: { ko: "승인된 작업이 rabbit 저장소의 GitHub 이슈로 올라가요.", en: "The approved task becomes a GitHub issue on the rabbit repository." } },
-      { path: ["github", "llm"], title: { ko: "Claude Code가 고친다", en: "Claude Code makes the change" },
+      { path: ["github", "claudecode", "llm"], title: { ko: "Claude Code가 고친다", en: "Claude Code makes the change" },
         what: { ko: "Claude Code 세션이 저장소를 받아 페이지를 고치고, 타입 검사를 돌리고, 풀 리퀘스트를 열어요.", en: "A Claude Code session clones the repository, fixes the page, runs the typecheck and opens a pull request." } },
       { path: ["github"], actor: OWNER, title: { ko: "리뷰하고 머지한다", en: "Review and merge" },
         what: { ko: "소유자가 변경을 읽고 rebase 머지해요.", en: "The owner reads the diff and rebase-merges it." } },
@@ -309,8 +309,8 @@ export const FLOWS: JvScenario[] = [
     boxName: { ko: "MPP", en: "MPP" },
     title: { ko: "에이전트가 요청마다 값을 낸다", en: "The agent pays per request" },
     summary: {
-      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402(S3)의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC를 함께 내놓을 수 있어요.",
-      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 (S3) to many payment methods, so one challenge can offer a card through Stripe and USDC on Tempo side by side.",
+      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402(시나리오 3)의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC를 함께 내놓을 수 있어요.",
+      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 (Scenario 3) to many payment methods, so one challenge can offer a card through Stripe and USDC on Tempo side by side.",
     },
     basedOn: { text: { ko: "MPP 초안과 Stripe 문서 기준, 2026-03-18 공개", en: "Follows the MPP draft and Stripe's docs; launched 2026-03-18" }, url: "https://docs.stripe.com/payments/machine/mpp" },
     steps: [
@@ -365,8 +365,8 @@ export const FLOWS: JvScenario[] = [
     boxName: { ko: "미래 · AP2 + x402", en: "Future · AP2 + x402" },
     title: { ko: "한도에 한 번 서명하면, 에이전트가 jUSD로 낸다", en: "Sign the limits once, and the agent pays in jUSD" },
     summary: {
-      ko: "Jayverse가 따로따로 돌리는 세 조각을 잇는 앞으로의 흐름이에요. 사용자의 계정이 EIP-7702 스마트 계정이라, 지갑 팝업 한 번으로 AP2의 열린 mandate에 서명하면서 같은 한도의 ERC-7715 권한도 줄 수 있어요. 나중에 사용자가 없을 때 에이전트가 닫힌 mandate에 스스로 서명하고, S3처럼 x402로 상점에 jUSD를 내요. 장바구니는 AP2가 확인하고, 금액과 기한은 체인이 지켜요.",
-      en: "A future flow that joins three pieces Jayverse already runs separately. The user's account is an EIP-7702 smart account, so one wallet popup can sign AP2's open mandates and grant an ERC-7715 permission with the same limits. Later, while the user is away, the agent signs the closed mandates itself and pays the shop in jUSD over x402, as in S3. AP2 checks the cart, and the chain enforces the amount and the deadline.",
+      ko: "Jayverse가 따로따로 돌리는 세 조각을 잇는 앞으로의 흐름이에요. 사용자의 계정이 EIP-7702 스마트 계정이라, 지갑 팝업 한 번으로 AP2의 열린 mandate에 서명하면서 같은 한도의 ERC-7715 권한도 줄 수 있어요. 나중에 사용자가 없을 때 에이전트가 닫힌 mandate에 스스로 서명하고, 시나리오 3처럼 x402로 상점에 jUSD를 내요. 장바구니는 AP2가 확인하고, 금액과 기한은 체인이 지켜요.",
+      en: "A future flow that joins three pieces Jayverse already runs separately. The user's account is an EIP-7702 smart account, so one wallet popup can sign AP2's open mandates and grant an ERC-7715 permission with the same limits. Later, while the user is away, the agent signs the closed mandates itself and pays the shop in jUSD over x402, as in Scenario 3. AP2 checks the cart, and the chain enforces the amount and the deadline.",
     },
     basedOn: { text: { ko: "AP2의 A2A x402 확장과 ERC-7715 기준, 아직 설계", en: "Follows AP2's A2A x402 extension and ERC-7715; a design, not built yet" }, url: "https://github.com/google-agentic-commerce/a2a-x402" },
     steps: [
