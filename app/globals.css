@@ -1614,6 +1614,12 @@ main.stack-main { max-width: none; }
 .jv-dl dd { margin: 0; word-break: break-word; }
 .jv-list { margin: 8px 0 0; padding-left: 16px; }
 .jv-list li { margin: 3px 0; }
+/* Compare 탭의 표 (2026-12-11) — 세 칸, 칸마다 둘째 줄은 흐리게 */
+.jv-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; line-height: 1.4; }
+.jv-table th { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); padding: 0 6px 5px 0; border-bottom: 1px solid var(--border); }
+.jv-table td { vertical-align: top; text-align: left; padding: 7px 6px 7px 0; border-top: 1px solid var(--border); }
+.jv-table th:first-child { width: 40%; }
+.jv-table .jv-sub { display: block; color: var(--muted); }
 .jv-links { list-style: none; padding-left: 0; }
 .jv-links li { padding: 5px 0; border-top: 1px solid var(--border); }
 .jv-k { margin-top: 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
