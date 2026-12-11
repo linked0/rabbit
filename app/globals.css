@@ -1421,8 +1421,29 @@ a.ghost:hover {
 /* Bird View 아래의 시나리오 하위 메뉴 (2026-11-13) */
 .live-rail ol.live-rail-sub { margin: 2px 0 6px 14px; padding-left: 6px; border-left: 1px solid var(--border); gap: 1px; }
 .live-rail-sub a { padding: 5px 10px; font-size: 13px; }
-/* 두 번째 칸(POCS) 머리말 — JAYVERSE 와 같은 글꼴, 위에 여백만 (2026-11-30) */
-.live-rail-title.next { margin-top: 18px; }
+/* 칸 머리말을 또렷하게 (jay, 2026-12-02: "making more vivid for top sections like Jayverse, POCS VIEW with different color or
+   just adding horizontal line") — 칸마다 제 색(글자 + 왼쪽 작은 막대). 색은 data-sec 로 고른다 (LiveRail.tsx).
+   다크 모드에서는 밝은 쪽 색. 폰의 가로 띠에서는 머리말이 숨는다. */
+.live-rail-sec { --sec: #16a34a; }
+.live-rail-sec[data-sec="1"] { --sec: #2563eb; }
+.live-rail-sec[data-sec="2"] { --sec: #9333ea; }
+:root[data-theme="dark"] .live-rail-sec { --sec: #4ade80; }
+:root[data-theme="dark"] .live-rail-sec[data-sec="1"] { --sec: #60a5fa; }
+:root[data-theme="dark"] .live-rail-sec[data-sec="2"] { --sec: #c084fc; }
+.live-rail-title { display: flex; align-items: center; gap: 7px; color: var(--sec); font-weight: 700; }
+.live-rail-title::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--sec); flex: none; }
+.live-rail-sec + .live-rail-sec { margin-top: 18px; } /* 가로줄은 뺐다 (jay, 2026-12-02: "horizontal line we don't need") — 색만으로 충분 */
+/* 레일 닫기 (2026-12-01): × 는 레일 오른쪽 위, 닫으면 페이지가 전체 폭을 쓰고 왼쪽 끝의 › 로 다시 연다. 폰에서는 숨긴다. */
+.live-rail-close, .live-rail-open {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.live-rail-close:hover, .live-rail-open:hover { color: var(--text); border-color: var(--accent); }
+.live-rail-close { position: absolute; top: 14px; right: 10px; }
+.live-rail-open { position: fixed; top: 14px; left: 8px; z-index: 60; } /* 위 메뉴줄(z-index 50)보다 위 */
+.live-shell[data-rail="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
+.live-shell[data-rail="closed"] > .live-rail { display: none; }
 @media (max-width: 900px) {
   .live-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -1438,6 +1459,9 @@ a.ghost:hover {
     border-bottom: 1px solid var(--border);
   }
   .live-rail-title { display: none; }
+  .live-rail-close, .live-rail-open { display: none; }
+  .live-shell[data-rail="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .live-shell[data-rail="closed"] > .live-rail { display: flex; }
   /* 두 칸을 한 줄의 띠로 이어 붙인다 */
   .live-rail { display: flex; gap: 6px; }
   .live-rail-sec { display: contents; }
@@ -1574,6 +1598,13 @@ main.stack-main { max-width: none; }
 .jv-box { cursor: pointer; }
 .jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }
 .jv-box:focus-visible { outline: none; }
+/* 칸 오른쪽 위의 ↗ — 사이트를 새 탭으로 (2026-12-02, 제목 글자 링크를 대신한다) */
+.jv-site-link { cursor: pointer; }
+.jv-site-hit { fill: transparent; }
+.jv-site-arrow { stroke: var(--muted); }
+.jv-site-link:hover .jv-site-hit, .jv-site-link:focus-visible .jv-site-hit { fill: var(--muted-surface); }
+.jv-site-link:hover .jv-site-arrow, .jv-site-link:focus-visible .jv-site-arrow { stroke: var(--accent); }
+.jv-site-link:focus-visible { outline: none; }
 .jv-panel { position: sticky; top: 76px; box-sizing: border-box; background: var(--panel); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; max-height: calc(100vh - 96px); overflow: auto; }
 .jv-panel p { margin: 6px 0 0; }
 .jv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
@@ -1591,3 +1622,55 @@ main.stack-main { max-width: none; }
 .jv-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .jv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
 @media (max-width: 1100px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }
+
+/* ── Agent Office (/live/office, 2026-12-01) — Faye 와 서브에이전트들의 회의 ───────────────────── */
+.office-main { max-width: 1180px; }
+.office-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; margin-top: 14px; align-items: start; }
+.office-talk { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; min-width: 0; }
+.office-status { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.office-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; animation: office-pulse 1.6s ease-in-out infinite; }
+.office-status.paused .office-dot { background: var(--muted); animation: none; }
+.office-status.rest .office-dot { background: #d97706; animation: none; }
+@keyframes office-pulse { 50% { opacity: .35; } }
+.office-list { list-style: none; margin: 0; padding: 14px; height: min(64vh, 640px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.office-empty { color: var(--muted); font-size: 14px; }
+.office-turn { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; animation: office-in .35s ease-out; }
+.office-topic-break { grid-column: 1 / -1; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 4px; }
+.office-avatar { width: 32px; height: 32px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.office-avatar.sm { width: 24px; height: 24px; font-size: 12px; flex: none; }
+.office-bubble { min-width: 0; }
+.office-bubble p { margin: 2px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
+.office-who { font-size: 12.5px; font-weight: 700; }
+.office-minutes { border: 1px solid var(--border); border-radius: 10px; background: var(--muted-surface); padding: 10px 12px; animation: office-in .35s ease-out; }
+.office-minutes-h { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+.office-minutes pre, .office-min-text { margin: 0; white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+@keyframes office-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.office-label { margin: 0; padding: 8px 14px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+.office-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.office-card { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 12px 14px; }
+.office-k { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.office-topic { font-weight: 600; line-height: 1.4; margin-bottom: 4px; }
+.office-progress { height: 4px; border-radius: 2px; background: var(--muted-surface); margin-top: 8px; overflow: hidden; }
+.office-progress i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.office-team { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.office-team li { display: flex; gap: 8px; align-items: flex-start; }
+/* 주제 목록 (2026-12-02) — 고르면 그 주제로 10분. 저절로 넘어가지 않는다. */
+.office-left { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+.office-jump { display: none; margin-left: auto; flex: none; color: var(--accent); }
+.office-topics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.office-topic-btn { display: flex; gap: 8px; align-items: flex-start; justify-content: flex-start; white-space: normal; /* 전역 button 의 nowrap 을 끈다 — 긴 주제가 칸 밖으로 넘쳤다 (2026-12-02) */ width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.office-topic-btn:hover:not(:disabled) { border-color: var(--accent); }
+.office-topic-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.office-topic-btn:disabled { cursor: default; opacity: .6; }
+.office-topic-btn.cur { border-color: var(--accent); }
+.office-topic-btn.live { background: var(--muted-surface); }
+.office-topic-n { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--muted-surface); color: var(--muted); }
+.office-topic-btn.live .office-topic-n { background: var(--green); color: #fff; }
+.office-topic-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.office-topic-t .sub { font-size: 12px; margin: 0; } /* 전역 .sub 의 margin-bottom 24px 이 칸 아래에 빈자리를 만들었다 */
+.office-topic-note { font-size: 12px; margin: 10px 0 0; }
+@media (max-width: 900px) {
+  .office-wrap { grid-template-columns: minmax(0, 1fr); }
+  .office-list { height: 60vh; }
+  .office-jump { display: inline; }
+}

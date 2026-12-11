@@ -52,6 +52,9 @@ export type ChainDef = {
   roleKo: string;
   /** Seconds per block. Used for the cache TTL as much as for display. */
   blockTimeSec: number;
+  /** Shown instead of `${blockTimeSec}s` when the chain has no fixed interval (the local Anvil auto-mines). */
+  blockTimeLabel?: string;
+  blockTimeLabelKo?: string;
   /** The devnet's edge publishes a /status JSON the chain cannot report itself. */
   statusUrl?: string;
   faucet: string;
@@ -95,9 +98,14 @@ export const CHAINS: ChainDef[] = [
     chainId: 11155111,
     rpc: LOCAL_RPC, // see the note above — not ANVIL_RPC_URL in the cloud
     altRpc: `http://${TAILSCALE_HOST}:8545`,
+    ws: LOCAL_RPC.replace(/^http/, "ws"), // Anvil answers ws on the same port
     role: "The inner loop — a Sepolia fork that keeps Sepolia's id on purpose, so MetaMask's real delegation framework works here. Instant reset, snapshots, break it freely; just remember a tx signed here is also valid on real Sepolia.",
     roleKo: "개발 루프 — 일부러 Sepolia 아이디를 그대로 쓰는 Sepolia 포크라 MetaMask 의 실제 delegation framework 가 여기서 동작한다. 즉시 초기화, 스냅샷, 마음껏 망가뜨려도 되지만, 여기서 서명한 트랜잭션은 실제 Sepolia 에서도 유효하다는 점만 기억할 것.",
+    // Started without --block-time, so it auto-mines: a block only when a tx arrives (checked 2026-12-01:
+    // anvil_getAutomine = true, head = the fork block). 1 s stays as the cache TTL.
     blockTimeSec: 1,
+    blockTimeLabel: "auto-mine (a block only when a tx arrives)",
+    blockTimeLabelKo: "자동 채굴 (트랜잭션이 올 때만 블록)",
     faucet: "Anvil's ten accounts are prefunded with 10,000 ETH each.",
     faucetKo: "Anvil 이 주는 계정 10 개가 각각 10,000 ETH 를 들고 시작한다.",
   },
@@ -115,7 +123,7 @@ export const CHAINS: ChainDef[] = [
     explorerName: "Otterscan",
     role: "Shared state every cloud service targets. Always on, seeded with the whole Jayverse address book.",
     roleKo: "클라우드 서비스 전부가 바라보는 공유 상태. 상시 가동이고 Jayverse 주소록 전체가 시드돼 있다.",
-    blockTimeSec: 1,
+    blockTimeSec: 12, // measured 2026-12-01: 5 blocks in 60 s
     statusUrl: `${DEVNET_URL}/status`,
     faucet: `${DEVNET_URL}/faucet — budgeted, rate limited per address and per day.`,
     faucetKo: `${DEVNET_URL}/faucet — 예산제. 주소별·일별로 한도가 있다.`,
@@ -301,7 +309,7 @@ export const CAPABILITIES: CapabilityRow[] = [
   },
   {
     name: "History / transfers", nameKo: "히스토리 · 전송 내역",
-    local: none("only with a local Otterscan", "로컬에 Otterscan 을 띄웠을 때만"),
+    local: self("Anvil's built-in ots_* (no Otterscan UI)", "Anvil 내장 ots_* (Otterscan 화면은 없음)"),
     devnet: self("Otterscan ots_*", "Otterscan ots_*"),
     sepolia: vendor("Alchemy Transfers / Receipts", "Alchemy Transfers / Receipts"),
   },
@@ -343,7 +351,7 @@ export const CAPABILITIES: CapabilityRow[] = [
   },
   {
     name: "MetaMask ERC-7715 popup", nameKo: "MetaMask ERC-7715 팝업",
-    local: none("chain not in MetaMask's list", "MetaMask 네트워크 목록에 없음"),
+    local: vendor("yes — MetaMask treats it as Sepolia (grants worked 2026-08-31, 09-02)", "지원 — MetaMask 가 Sepolia 로 본다(2026-08-31, 09-02 권한 부여 성공)"),
     devnet: none("chain not in MetaMask's list", "MetaMask 네트워크 목록에 없음"),
     sepolia: vendor("yes", "지원"),
   },

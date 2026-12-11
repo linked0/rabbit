@@ -73,7 +73,7 @@ export const NODES: JvNode[] = [
     repo: { name: "rabbit", open: true },
     title: { ko: "Rabbit 포털", en: "Rabbit portal" },
     sub: { ko: "www.jaylabs.xyz — 이 사이트", en: "www.jaylabs.xyz — this site" },
-    role: { ko: "Jayverse 의 관문이자 지금 보고 있는 이 사이트. 프로필과 Jay Chat, 체인·서비스 상태(/chains), 그리고 레일의 데모들을 Next.js 앱 하나가 페이지와 API 라우트로 서빙한다. 아래 목록이 그 안의 페이지들이다.", en: "The Jayverse front door, and the site you are on. One Next.js app serves the profile and Jay Chat, chain and service status (/chains), and the demos on the rail, as pages and API routes. The list below is what lives inside it." },
+    role: { ko: "Jayverse 의 관문이자 지금 보고 있는 이 사이트. 프로필과 Jay Chat, 체인·서비스 상태(/live/chains), 그리고 레일의 데모들을 Next.js 앱 하나가 페이지와 API 라우트로 서빙한다. 아래 목록이 그 안의 페이지들이다.", en: "The Jayverse front door, and the site you are on. One Next.js app serves the profile and Jay Chat, chain and service status (/live/chains), and the demos on the rail, as pages and API routes. The list below is what lives inside it." },
     runs: { ko: "Cloud Run · 도쿄 · 인스턴스 최대 1, 안 쓰면 0", en: "Cloud Run · Tokyo · max one instance, scales to zero" },
     parts: [
       { ko: "Jay Chat — 중요한 서비스라 아래에 칸을 따로 그렸다", en: "Jay Chat — drawn as its own box below, as a key service" },
@@ -81,7 +81,7 @@ export const NODES: JvNode[] = [
       { ko: "정산 에이전트 콘솔 — 위임 · 틱 · 저널. 에이전트 키가 Verex 오더북에 지정가 주문을 서명(조작은 오너만)", en: "settlement agent console — mandate, ticks, journal; the agent key signs limit orders on the Verex book (owner-only actions)" },
       { ko: "Bird View · Metaverse View · Game View — 지출 한 건의 각본 판, 그리고 이 지도", en: "Bird View · Metaverse View · Game View — the one-spend scripts, and this map" },
       { ko: "/market · /xyz · /til — Hyperliquid 호가, MEV-Boost 릴레이 관찰, LMSR 노트", en: "/market · /xyz · /til — Hyperliquid book, MEV-Boost relay watching, the LMSR note" },
-      { ko: "/chains — 로컬 Anvil · 데브넷 · Sepolia 상태, 데브넷 주소록, 서비스 생존 점검", en: "/chains — local Anvil, devnet and Sepolia status, the devnet address book, service liveness" },
+      { ko: "/live/chains — 로컬 Anvil · 데브넷 · Sepolia 상태, 데브넷 주소록, 서비스 생존 점검", en: "/live/chains — local Anvil, devnet and Sepolia status, the devnet address book, service liveness" },
     ],
     note: { ko: "포털은 돈다. 안의 정산 에이전트 콘솔은 Verex 쪽 정산이 막혀 지금 일부만 된다.", en: "The portal runs; its settlement agent console only partly works while Verex settlement is blocked." },
   },
@@ -308,8 +308,8 @@ export const EDGES: JvEdge[] = [
   { a: "chat", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "매시간 체인 id 와 최신 블록 시각 점검(10분 넘게 멈추면 알림)", en: "hourly chain-id and head-block clock check (alerts if stalled over 10 minutes)" } },
   { a: "chat", b: "cloud", kind: "run", via: "Cloud SQL · Scheduler", what: { ko: "하루·주간 달러 상한 장부, 매시간 점검 호출", en: "the daily and weekly dollar-cap ledger, the hourly probe call" } },
   // Rabbit 이 부르는 것 — 안의 페이지들 몫을 한 줄씩으로 모았다
-  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /chains 주소록", en: "session-key jUSD spends, the agent's redeemDelegations, the /chains address book" } },
-  { a: "rabbit", b: "sepolia", kind: "run", via: "JSON-RPC · ERC-4337", what: { ko: "7702 지정자 읽기, thirdweb 스마트 계정 거래, /chains 최신 블록", en: "7702 designator read, thirdweb smart-account transactions, /chains head block" } },
+  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /live/chains 주소록", en: "session-key jUSD spends, the agent's redeemDelegations, the /live/chains address book" } },
+  { a: "rabbit", b: "sepolia", kind: "run", via: "JSON-RPC · ERC-4337", what: { ko: "7702 지정자 읽기, thirdweb 스마트 계정 거래, /live/chains 최신 블록", en: "7702 designator read, thirdweb smart-account transactions, /live/chains head block" } },
   { a: "agent", b: "llm", kind: "run", via: "Messages API", what: { ko: "정산 에이전트의 틱마다 확률 추정", en: "the settlement agent's per-tick probability estimate" } },
   { a: "rabbit", b: "apis", kind: "run", via: "HTTP API · OAuth", what: { ko: "토스 테스트 결제, thirdweb 번들러 · 페이마스터, Hyperliquid 호가와 시세, 릴레이 입찰, 오너 Google 로그인", en: "Toss test payments, thirdweb bundler · paymaster, Hyperliquid book and quotes, relay bids, owner Google sign-in" } },
   { a: "rabbit", b: "stripe", kind: "run", via: "Checkout API", what: { ko: "AP2 데모의 테스트 결제(Stripe Checkout 세션)", en: "the AP2 demo's test payment (a Stripe Checkout session)" } },

@@ -837,10 +837,11 @@ export const POC_CARDS: DemoCard[] = [
   },
   {
     key: "erc-7702",
-    title: "EIP-7702 — smart account, same address",
-    titleKo: "EIP-7702 — 주소 그대로 스마트 계정",
-    description: "Inspect an account's delegation designator live, plus what the spec is used for.",
-    descriptionKo: "계정의 위임 지정자를 직접 확인해 보고, 이 스펙의 활용 사례를 살펴봅니다.",
+    // 이름 바꿈 (jay, 2026-12-02: "rename the page title from EIP7702 to some other good proper name") — 7702 와 Polymarket식 Safe
+    title: "Smart Accounts — EIP-7702 and Safe",
+    titleKo: "스마트 계정 — EIP-7702와 Safe",
+    description: "Inspect an account's delegation designator live, see when its code runs, and compare EIP-7702 with a Polymarket-style Safe.",
+    descriptionKo: "계정의 위임 지정자를 직접 확인하고, 코드가 언제 실행되는지 보고, EIP-7702와 Polymarket식 Safe를 비교합니다.",
     status: "live",
     href: "/live/7702",
     date: "2026-08-05",

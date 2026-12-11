@@ -59,7 +59,7 @@ export const JAYVERSE: JayverseProject[] = [
       "Three networks, side by side — the local Anvil fork, our always-on devnet at chain id 313370, and Sepolia.",
     blurbKo:
       "세 네트워크를 나란히 — 로컬 Anvil 포크, 체인 아이디 313370의 상시 가동 데브넷, 그리고 Sepolia.",
-    url: "/chains",
+    url: "/live/chains",
   },
   {
     key: "token",

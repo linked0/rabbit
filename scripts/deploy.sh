@@ -93,6 +93,10 @@ upsert_secret rabbit-toss-secret   "${TOSS_SECRET_KEY:-}"
 # ANTHROPIC_API_KEY 는 노트북용 rabbit-local 키(30일 만료)라서, 그게 운영 시크릿을
 # 덮으면 운영이 jay 의 노트북 키로 조용히 돌다가 만료일에 죽는다.
 upsert_secret rabbit-anthropic-key "${CLOUD_ANTHROPIC_API_KEY:-}"
+# Agent Office 의 Faye (jay, 2026-12-01·02). Jay Chat 과 따로 된 키 — 역시 **CLOUD_ 접두어만**. 로컬 .env 의
+# FAYE_ANTHROPIC_API_KEY 는 노트북용(rabbit-faye-local)이라 운영에 올리지 않는다. 없으면 운영 페이지는
+# "Faye 의 키가 설정되지 않았습니다" 만 보이고 돈은 들지 않는다. 테이블은 엔진이 처음 쓸 때 스스로 만든다(lib/faye/engine.ts).
+upsert_secret rabbit-faye-key "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}"
 # Discord 봇 (T4, jay 2026-10-30). 토큰만 시크릿 — 공개 키와 애플리케이션 id 는 아래 PUBLIC_ENV.
 upsert_secret rabbit-discord-bot-token "${DISCORD_BOT_TOKEN:-}"
 
@@ -129,6 +133,7 @@ fi
 [ -n "${TOSS_SECRET_KEY:-}" ] && SECRETS="$SECRETS,TOSS_SECRET_KEY=rabbit-toss-secret:latest"
 SECRETS="$SECRETS,HEALTH_CHECK_SECRET=rabbit-health-secret:latest"
 [ -n "${CLOUD_ANTHROPIC_API_KEY:-}" ] && SECRETS="$SECRETS,ANTHROPIC_API_KEY=rabbit-anthropic-key:latest"
+[ -n "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}" ] && SECRETS="$SECRETS,FAYE_ANTHROPIC_API_KEY=rabbit-faye-key:latest"
 [ -n "${DISCORD_BOT_TOKEN:-}" ] && SECRETS="$SECRETS,DISCORD_BOT_TOKEN=rabbit-discord-bot-token:latest"
 
 # 공개 클라이언트 키는 시크릿이 아니라 평범한 env 로 넘긴다 — 어차피 브라우저로 전달되는 값이다.

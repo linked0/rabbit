@@ -7,15 +7,28 @@ import { pick } from "@/lib/i18n";
 // Each page still renders its own <Nav/> + <main>; .live-shell is a grid that puts the
 // rail beside both, so no page had to change. Cards whose page lives outside /live
 // (/market, /xyz, /til/…) are listed too, but the rail does not follow you there.
-// 레일의 JAYVERSE 칸: Bird View 와 같은 판의 두 보기. 나머지 데모와 "전체 보기"는 POCS 칸으로
-// (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text").
-const JAYVERSE = ["agent-stack", "agent-metaverse", "agent-game"];
+// 레일은 세 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
+// Jayverse ecosystem named Agent Office"):
+//   JAYVERSE   — Jayverse Ecosystem(시스템 지도), Agent Office(Faye 의 대화)
+//   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
+//   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
+const VIEWS = ["agent-stack", "agent-metaverse", "agent-game"];
 
 export default function LiveLayout({ children }: { children: React.ReactNode }) {
   const lang = getLang();
   // Jayverse Ecosystem(시스템 지도)은 Bird View 의 하위 판이 아니라 그 **위**의 독립 항목 (jay, 2026-11-30: "Bird View — Jayverse
   // 시스템 지도 should be top before Bird View"). 같은 /live/stack 페이지를 ?s=jayverse 로 연다 — 카드는 없다.
   const MAP = { key: "jayverse-map", href: "/live/stack?s=jayverse", label: "Jayverse Ecosystem" }; // 이름 (jay, 2026-11-30: "name it Jayverse Ecosystem")
+  // Agent Office — Faye 와 서브에이전트들이 Jayverse 기획·미래를 두고 나누는 대화 (lib/faye/spec.ts). 카드는 없다.
+  const OFFICE = { key: "agent-office", href: "/live/office", label: "Agent Office" };
+  // Chains — 상단 메뉴에서 옮겨 왔다 (jay, 2026-12-03: "Chain top menu move to the JAYVERSE section in Jayverse page").
+  // 세 체인(로컬 Anvil · 데브넷 · Sepolia)의 상태와 주소록. 레일이 따라오도록 라우트도 /chains → /live/chains.
+  const CHAINS = { key: "chains", href: "/live/chains", label: "Chains" };
+  // Autonomous Agent — PoCs 에서 옮겨 왔다 (jay, 2026-12-10: "we move the Autonomous Payment agent under JAYVERSE section").
+  // 카드(key "agent")는 lib/poc-cards.ts 와 "전체 보기" 그리드에 그대로 남고, 레일의 PoCs 목록에서만 빠진다.
+  // 조작판(/live/agent/console)은 이 항목이 아니라 PoCs 의 "agent-console" 카드(정산 에이전트)를 밝힌다 — LiveRail 은
+  // 가장 긴 href 접두사로 현재 항목을 고르고, 그 카드의 href 가 조작판이다. spec 5.5 는 "agent" 만 옮긴다.
+  const AGENT = { key: "agent", href: "/live/agent", label: "Autonomous Agent" };
   const items = liveCards().map((c) => ({
     key: c.key,
     href: c.href ?? `/poc/${c.key}`,
@@ -35,9 +48,16 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
       {children}
       <LiveRail
         label="Jayverse"
+        closeLabel={pick(lang, "패널 닫기", "Close panel")}
+        openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
-          { title: "Jayverse", items: [MAP, ...items.filter((i) => JAYVERSE.includes(i.key))] },
-          { title: "PoCs", all: pick(lang, "전체 보기", "All demos"), items: items.filter((i) => !JAYVERSE.includes(i.key)) },
+          { title: "Jayverse", items: [MAP, OFFICE, AGENT, CHAINS] },
+          { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
+          {
+            title: "PoCs",
+            all: pick(lang, "전체 보기", "All demos"),
+            items: items.filter((i) => !VIEWS.includes(i.key) && i.key !== "agent"),
+          },
         ]}
       />
     </div>

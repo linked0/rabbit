@@ -21,7 +21,10 @@
     "docs:html": "node scripts/sync-verex-docs.mjs && node scripts/generate-docs-html.mjs",
     "docs:pocs": "POCS_HTML=1 node scripts/generate-pocs-html.mjs",
     "docs:curriculum": "node scripts/generate-curriculum-html.mjs && POCS_HTML=1 node scripts/generate-pocs-html.mjs",
-    "docs:logs": "node scripts/generate-logs-html.mjs"
+    "docs:logs": "node scripts/generate-logs-html.mjs",
+    "facilitator": "node facilitator/server.mts",
+    "x402:buy": "node scripts/x402-buy.mts",
+    "cctp:bridge": "node scripts/cctp-bridge.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
