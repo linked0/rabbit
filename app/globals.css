@@ -1630,7 +1630,11 @@ main.stack-main { max-width: none; }
 .jv-flow li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 3px 0; }
 .jv-flow-phase { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); padding-top: 1px; }
 .jv-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 1.6; background: var(--muted-surface); color: var(--text); white-space: nowrap; }
-.jv-combo-who { font-size: 12px; }
+.jv-combo-who { font-size: 12px; word-break: keep-all; }
+.jv-fn { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; padding: 0 3px; border-radius: 4px; background: var(--muted-surface); overflow-wrap: anywhere; }
+.jv-fns th:first-child { width: 24%; }
+.jv-fns td { word-break: keep-all; }
+.jv-fns th:nth-child(2) { width: 38%; }
 .jv-links { list-style: none; padding-left: 0; }
 .jv-links li { padding: 5px 0; border-top: 1px solid var(--border); }
 .jv-k { margin-top: 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
