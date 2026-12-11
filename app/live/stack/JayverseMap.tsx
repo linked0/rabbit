@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
+import { CASES, DUET, FLOWS, SCENARIOS, type JvScenario } from "./jayverse-scenarios";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -98,6 +99,27 @@ const GEO: Record<string, Geo> = (() => {
 
 const textW = (s: string, size: number) => [...s].reduce((w, ch) => w + (/[ㄱ-힝]/.test(ch) ? size : size * 0.6), 0);
 
+// 시나리오 탭 (jay, 2026-12-10 — alice docs/tasks/plan-rabbit-ecosystem-scenarios.md, E1~E8).
+// 단계의 path 에서 이웃한 두 칸 사이의 선 = EDGES 에서 두 끝이 그 둘인 것(방향 무관). 선이 없을 수도 있다(E3: 선을 새로 긋지 않는다).
+const keyOf = (e: JvEdge) => `${e.a}-${e.b}`;
+const PAIR: Record<string, JvEdge> = {};
+for (const e of EDGES) { PAIR[`${e.a}|${e.b}`] = e; PAIR[`${e.b}|${e.a}`] = e; }
+const pairEdge = (a: JvId, b: JvId): JvEdge | undefined => PAIR[`${a}|${b}`];
+// 켜질 칸과 선. 칸 → 그 칸에 처음 닿는 단계 번호(배지), 선 → 라벨을 둘 칸(쌍의 뒤쪽 칸). only 를 주면 그 단계만.
+function lightOf(scn: JvScenario, only: number | null) {
+  const nodes = new Map<JvId, number>();
+  const edges = new Map<string, JvId>();
+  scn.steps.forEach((s, i) => {
+    if (only !== null && i !== only) return;
+    s.path.forEach((id, k) => {
+      if (!nodes.has(id)) nodes.set(id, i + 1);
+      const e = k > 0 ? pairEdge(s.path[k - 1], id) : undefined;
+      if (e && !edges.has(keyOf(e))) edges.set(keyOf(e), id);
+    });
+  });
+  return { nodes, edges };
+}
+
 export default function JayverseMap({ lang }: { lang: Lang }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
@@ -113,24 +135,113 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   // 이미 이 사이트인 칸(Rabbit 포털 · Jay Chat)은 링크로 만들지 않는다.
   const linkOf = (n: JvNode) => { const h = siteOf(n); return h && origin && new URL(h).origin !== origin ? h : undefined; };
 
-  const touches = (e: JvEdge) => sel !== null && (e.a === sel || e.b === sel);
-  const visible = EDGES.filter((e) => e.kind !== "host" || sel === "cloud");
+  // 패널의 탭: "detail" | "case" | 시나리오 id | "duet" | "flow". 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
+  const [tab, setTab] = useState<string>("detail");
+  const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
+  const [casePick, setCasePick] = useState<string | null>(null); // 목록이 있는 탭(Case 가 둘 이상일 때, Duet, Flow)에서 고른 것
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const boxCases = sel ? CASES.filter((c) => c.box === sel) : [];
+  // Case · Duet · Flow 는 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5 — Duet · Flow 도 같은 방식, 2026-12-11).
+  const group = tab === "case" ? boxCases : tab === "duet" ? DUET : tab === "flow" ? FLOWS : null;
+  const activeCase = group ? (group.length === 1 ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
+  const scn: JvScenario | null = tab === "detail" ? null : group ? activeCase : SCENARIOS.find((s) => s.id === tab) ?? null;
+  const lit = scn ? lightOf(scn, step) : null;
+  // 칸 고르기. Case 탭이 열린 채 사례가 없는 칸을 누르면(또는 선택을 풀면) Detail 로 (plan 3.5).
+  const pickBox = (id: JvId | null) => {
+    setSel(id);
+    if (tab === "case") {
+      if (!id || !CASES.some((c) => c.box === id)) setTab("detail");
+      setCasePick(null);
+      setStep(null);
+    }
+  };
+
+  const touches = (e: JvEdge) => (lit ? lit.edges.has(keyOf(e)) : sel !== null && (e.a === sel || e.b === sel));
+  const visible = EDGES.filter((e) => e.kind !== "host" || (lit ? lit.edges.has(keyOf(e)) : sel === "cloud"));
   // 흐린 선 먼저, 켜진 선은 위에
   const ordered = [...visible.filter((e) => !touches(e)), ...visible.filter(touches)];
+  const lighting = lit !== null || sel !== null; // 무언가 켜져 있으면 나머지를 흐린다
+  // 라벨: 칸을 골랐으면 그 칸의 선마다 **상대** 칸 가까이, 시나리오면 쌍의 **뒤쪽** 칸 가까이.
+  const labelled = lighting ? visible.filter(touches) : [];
+  const labelAt = (e: JvEdge): JvId => (lit ? lit.edges.get(keyOf(e))! : e.a === sel ? e.b : e.a);
   const node = sel ? byId[sel] : null;
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
+
+  // 탭 바: Detail | Case | S1 | S2 | … | Duet | Flow (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet"). 이름은 짧게, 전체 이름은 툴팁과 탭 안 제목에.
+  // 폭이 모자라면 두 줄로 접힌다 (jay, 2026-12-11: "The tabs area could be two lines").
+  const caseBoxes = [...new Set(CASES.map((c) => c.box!))].map((b) => tx(byId[b].title)).join(", ");
+  const TABS = [
+    { id: "detail", label: "Detail", title: t("고른 칸의 설명", "The selected box") },
+    { id: "case", label: "Case", title: boxCases.length ? t("이 칸의 실제 사례", "A real case for this box") : t(`사례가 있는 칸(${caseBoxes})을 고르면 열립니다`, `Opens when a box with a case (${caseBoxes}) is selected`) },
+    ...SCENARIOS.map((s, i) => ({ id: s.id, label: `S${i + 1}`, title: `${t("시나리오", "Scenario")} ${i + 1} · ${tx(s.title)}` })),
+    { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
+    { id: "flow", label: "Flow", title: t("사용자 → 에이전트 → 구매: AP2 · MPP · ACP", "User → agent → purchase over AP2, MPP and ACP") },
+  ];
+  const tabOk = (id: string) => id !== "case" || boxCases.length > 0;
+  const openTab = (id: string) => {
+    if (!tabOk(id)) return;
+    setTab(id);
+    setStep(null);
+    setCasePick(null);
+  };
+  const onTabKey = (ev: KeyboardEvent, i: number) => {
+    if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+    ev.preventDefault();
+    const d = ev.key === "ArrowRight" ? 1 : -1;
+    let j = i;
+    for (let k = 0; k < TABS.length; k++) { j = (j + d + TABS.length) % TABS.length; if (tabOk(TABS[j].id)) break; }
+    openTab(TABS[j].id);
+    tabRefs.current[j]?.focus();
+  };
+
+  // 시나리오(또는 사례) 하나: 제목, 요약, (사례면) 출처, 단계 목록. 단계는 버튼 — 누르면 설명이 펼쳐지고 지도의 빛이 그 단계로 좁혀진다.
+  const scenarioBody = (s: JvScenario, heading: string) => (
+    <>
+      <div className="stack-bubble-h">{heading}</div>
+      <p>{tx(s.summary)}</p>
+      {s.basedOn && (
+        <p className="sub" style={{ fontSize: 12 }}>
+          {s.basedOn.url ? <a href={s.basedOn.url} target="_blank" rel="noopener noreferrer">{tx(s.basedOn.text)}</a> : tx(s.basedOn.text)}
+        </p>
+      )}
+      <ol className="jv-steps">
+        {s.steps.map((st, i) => {
+          const open = step === i;
+          const gaps = st.path.slice(1).map((b, k) => [st.path[k], b] as const).filter(([a, b]) => !pairEdge(a, b));
+          return (
+            <li key={i} className={`jv-step${open ? " on" : ""}`}>
+              <button type="button" className="jv-step-btn" aria-expanded={open} onClick={() => setStep(open ? null : i)}>
+                <span className="jv-step-n">{i + 1}</span>
+                <span>{st.actor && <b>{tx(st.actor)} · </b>}{tx(st.title)}</span>
+              </button>
+              {open && (
+                <div className="jv-step-what">
+                  <p>{tx(st.what)}</p>
+                  {gaps.map(([a, b]) => (
+                    <p key={`${a}-${b}`} className="sub" style={{ fontSize: 12 }}>
+                      {t(`지도에는 ${tx(byId[a].title)} 와 ${tx(byId[b].title)} 사이에 선이 없습니다.`, `No line on the map between ${tx(byId[a].title)} and ${tx(byId[b].title)}.`)}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
 
   return (
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소).", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise).")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 S1~S4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 탭은 에이전트가 AP2 · MPP · ACP 로 대신 사는 흐름을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's S1–S4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, and the Flow tab shows an agent buying for a user over AP2, MPP and ACP.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
             aria-label={t("Jayverse Ecosystem 지도: 방문자, Rabbit 포털과 데모, 서비스, 체인과 인프라 사이의 연결", "Jayverse system map: connections between visitors, the Rabbit portal and demos, services, and chains and infra")}
-            onClick={() => setSel(null)}>
+            onClick={() => (scn ? setStep(null) : pickBox(null))}>
             {LANES.map((l, i) => (
               <text key={i} x={X[i]} y={46} textAnchor="middle" fontSize={11.5} fontWeight={700} letterSpacing=".04em" fill="var(--muted)">{tx(l).toUpperCase()}</text>
             ))}
@@ -139,9 +250,10 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
               const geo = GEO[`${e.a}-${e.b}`];
               const on = touches(e);
               const g = { d: geo.d };
-              const dim = sel !== null && !on;
+              const dim = lighting && !on;
               const dashed = e.kind === "plan" || e.kind === "host" || e.kind === "ops" || e.kind === "deploy";
-              const color = on ? (e.kind === "plan" ? "var(--muted)" : "var(--accent)") : "var(--border)";
+              // 시나리오는 이상적인 흐름이라 계획인 선도 강조색으로 켠다(점선은 그대로). 칸 선택일 때는 예전처럼 계획 선은 흐린 색.
+              const color = on ? (e.kind === "plan" && !lit ? "var(--muted)" : "var(--accent)") : "var(--border)";
               return (
                 <g key={`${e.a}-${e.b}`} style={{ opacity: dim ? 0.18 : 1, transition: "opacity 200ms" }}>
                   <path d={g.d} fill="none" stroke={color} strokeWidth={on ? 2.2 : 1.3} strokeDasharray={dashed ? "5 4" : undefined} />
@@ -150,18 +262,19 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
             })}
 
             {NODES.map((n) => {
-              const on = sel === n.id;
-              const linked = sel !== null && EDGES.some((e) => (e.kind !== "host" || sel === "cloud") && ((e.a === sel && e.b === n.id) || (e.b === sel && e.a === n.id)));
-              const dim = sel !== null && !on && !linked;
+              const isSel = sel === n.id;
+              const on = !lit && isSel; // 시나리오가 켜져 있으면 고른 칸의 테두리는 강조하지 않는다 — 지도는 시나리오를 보여 준다
+              const linked = lit ? lit.nodes.has(n.id) : sel !== null && EDGES.some((e) => (e.kind !== "host" || sel === "cloud") && ((e.a === sel && e.b === n.id) || (e.b === sel && e.a === n.id)));
+              const dim = lighting && !on && !linked;
               const cx = X[n.col], cy = y(n.row);
               const st = STATUS[n.status];
               const isPrivate = n.id === "operator";
               return (
-                <g key={n.id} className="jv-box" role="button" tabIndex={0} aria-pressed={on}
+                <g key={n.id} className="jv-box" role="button" tabIndex={0} aria-pressed={isSel}
                   aria-label={`${tx(n.title)} — ${t(st.ko, st.en)}`}
                   style={{ opacity: dim ? 0.35 : 1, transition: "opacity 200ms" }}
-                  onClick={(ev) => { ev.stopPropagation(); setSel(on ? null : n.id); }}
-                  onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setSel(on ? null : n.id); } }}>
+                  onClick={(ev) => { ev.stopPropagation(); pickBox(isSel ? null : n.id); }}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pickBox(isSel ? null : n.id); } }}>
                   <rect x={cx - W / 2} y={cy - H / 2} width={W} height={H} rx={9} fill={isPrivate ? "var(--muted-surface)" : "var(--panel)"}
                     stroke={on ? "var(--accent)" : "var(--border)"} strokeWidth={on ? 2.4 : 1.4}
                     strokeDasharray={n.status === "plan" || isPrivate ? "6 3" : undefined} />
@@ -191,12 +304,12 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
             })}
 
             {/* 켜진 선의 라벨은 칸 위에 — 칸보다 먼저 그리면 칸에 가린다. 자리는 고른 칸이 아니라 **상대** 칸 가까이라
-                고른 칸 둘레에 라벨이 몰리지 않는다. */}
-            {sel !== null && (() => {
+                고른 칸 둘레에 라벨이 몰리지 않는다. 시나리오면 쌍의 뒤쪽 칸 가까이. */}
+            {labelled.length > 0 && (() => {
               // 판 안에 들어오게 좌우를 묶고, 이미 놓인 라벨과 겹치면 위아래로 조금씩 비킨다.
               const placed: { x: number; y: number; w: number }[] = [];
-              return visible.filter(touches).map((e) => {
-                const p0 = GEO[`${e.a}-${e.b}`].near[e.a === sel ? e.b : e.a];
+              return labelled.map((e) => {
+                const p0 = GEO[`${e.a}-${e.b}`].near[labelAt(e)];
                 const w = textW(e.via, 11) + 12;
                 const x = Math.max(w / 2 + 4, Math.min(VB_W - w / 2 - 4, p0.x));
                 let yy = p0.y;
@@ -213,6 +326,16 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
                 );
               });
             })()}
+            {/* 시나리오 배지: 칸마다 그 칸에 처음 닿는 단계의 번호, 칸의 왼쪽 위 모서리에(오른쪽 위는 ↗ 자리). 맨 마지막에 그린다 — 칸에도 선 라벨에도 가리지 않게. */}
+            {lit && NODES.filter((n) => lit.nodes.has(n.id)).map((n) => {
+              const bx = X[n.col] - W / 2, by = y(n.row) - H / 2;
+              return (
+                <g key={`badge-${n.id}`} style={{ pointerEvents: "none" }} aria-hidden>
+                  <circle cx={bx} cy={by} r={10} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
+                  <text x={bx} y={by + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--primary-foreground)">{lit.nodes.get(n.id)}</text>
+                </g>
+              );
+            })}
           </svg>
         </div>
         <div className="jv-legend">
@@ -226,7 +349,53 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
       </div>
 
       <aside className="jv-panel" aria-live="polite">
-        {!node ? (
+        <div className="jv-tabs" role="tablist" aria-label={t("패널 보기", "Panel views")}>
+          {TABS.map((tb, i) => {
+            const cur = tab === tb.id, ok = tabOk(tb.id);
+            return (
+              <button key={tb.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`jv-tab-${tb.id}`}
+                aria-controls="jv-tabpanel" aria-selected={cur} aria-disabled={!ok || undefined} tabIndex={cur ? 0 : -1}
+                title={tb.title} className={`jv-tab${cur ? " on" : ""}`}
+                onClick={() => openTab(tb.id)} onKeyDown={(ev) => onTabKey(ev, i)}>
+                {tb.label}
+              </button>
+            );
+          })}
+        </div>
+        <div role="tabpanel" id="jv-tabpanel" aria-labelledby={`jv-tab-${tab}`} style={{ position: "relative" }}>
+        {group ? (
+          !activeCase ? (
+            <>
+              {tab === "duet" ? (
+                <>
+                  <div className="stack-bubble-h">Claude Duet</div>
+                  <p>{t("Slack 에서 시작한 일이 Claude Duet 을 거쳐 개발, 거래, 결제로 이어지는 흐름입니다. Duet 은 Anthropic 의 능동형 업무 에이전트로(2026년 10월 공개), 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 먼저 묻습니다. 아래는 Jayverse 의 설계이지 Duet 의 기능 목록이 아닙니다.", "Work that starts in Slack and goes through Claude Duet into development, trading and payments. Duet is Anthropic's proactive work agent (launched October 2026): it checks connected apps, sends a morning brief and asks before it acts. These flows are the Jayverse design, not a list of Duet's features.")}</p>
+                </>
+              ) : tab === "flow" ? (
+                <>
+                  <div className="stack-bubble-h">{t("에이전트 결제", "Agent payments")}</div>
+                  <p>{t("사용자가 에이전트에게 무언가를 사 달라고 하면, 에이전트가 에이전트 결제 프로토콜로 값을 냅니다. AP2(Google), MPP(Stripe · Tempo), ACP(OpenAI · Stripe)를 하나씩 그렸고, 마지막 흐름은 AP2와 x402를 잇는 앞으로의 설계입니다. x402만 쓰는 흐름은 S3에 있습니다. 단계는 각 프로토콜의 공개 스펙을 따르고, 어느 칸이 어느 역할을 맡는지는 Jayverse의 설계입니다.", "A user asks an agent to buy something, and the agent pays through an agent-payment protocol. There is one flow each for AP2 (Google), MPP (Stripe and Tempo) and ACP (OpenAI and Stripe), and a last, future one that joins AP2 with x402; x402 alone is S3. The steps follow each protocol's published spec; which Jayverse box plays which role is the Jayverse design.")}</p>
+                </>
+              ) : (
+                <div className="stack-bubble-h">{t("사례", "Cases")}{node ? ` · ${tx(node.title)}` : ""}</div>
+              )}
+              <ul className="jv-list">
+                {group.map((c) => (
+                  <li key={c.id}><button type="button" className="jv-link" onClick={() => { setCasePick(c.id); setStep(null); }}>{tab === "flow" && c.boxName ? `${tx(c.boxName)} · ` : ""}{tx(c.title)}</button></li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              {group.length > 1 && (
+                <button type="button" className="jv-link" style={{ fontSize: 12 }} onClick={() => { setCasePick(null); setStep(null); }}>← {tab === "duet" ? t("Duet 흐름 목록", "All Duet flows") : tab === "flow" ? t("결제 흐름 목록", "All payment flows") : t("사례 목록", "All cases")}</button>
+              )}
+              {scenarioBody(activeCase, tab === "duet" ? `Duet · ${tx(activeCase.title)}` : `${tx(activeCase.boxName ?? byId[activeCase.box!].title)} · ${tx(activeCase.title)}`)}
+            </>
+          )
+        ) : scn ? (
+          scenarioBody(scn, `${t("시나리오", "Scenario")} ${SCENARIOS.indexOf(scn) + 1} · ${tx(scn.title)}`)
+        ) : !node ? (
           <>
             <div className="stack-bubble-h">{t("Jayverse 한눈에", "Jayverse at a glance")}</div>
             <p>{t("왼쪽부터: 사람이 들어오는 입구와 이 사이트(Rabbit 포털 — 데모 · 에이전트 콘솔 · Bird View 가 모두 그 안에 있다), 따로 도는 서비스들, 그 아래의 체인과 인프라.", "Left to right: where people come in and this site (the Rabbit portal — the demos, the agent console and Bird View all live inside it), the services that run on their own, and the chains and infrastructure underneath.")}</p>
@@ -235,7 +404,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           </>
         ) : (
           <>
-            <button className="stack-bubble-x" aria-label={t("닫기", "Close")} onClick={() => setSel(null)}>×</button>
+            <button className="stack-bubble-x" aria-label={t("닫기", "Close")} onClick={() => pickBox(null)}>×</button>
             <div className="stack-bubble-h">
               <span className="jv-dot" style={{ background: STATUS[node.status].color }} />
               {tx(node.title)}
@@ -260,7 +429,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
                     const dir = e.a === node.id ? "→" : "←";
                     return (
                       <li key={`${e.a}-${e.b}`}>
-                        <button type="button" className="jv-link" onClick={() => setSel(other)}>{dir} {tx(byId[other].title)}</button>
+                        <button type="button" className="jv-link" onClick={() => pickBox(other)}>{dir} {tx(byId[other].title)}</button>
                         <span className="stack-chip" style={{ marginLeft: 6 }}>{e.via}</span>
                         {e.kind === "plan" && <span className="sub"> {t("계획", "planned")}</span>}
                         <div className="sub" style={{ fontSize: 12 }}>{tx(e.what)}</div>
@@ -272,6 +441,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
             )}
           </>
         )}
+        </div>
       </aside>
     </div>
   );

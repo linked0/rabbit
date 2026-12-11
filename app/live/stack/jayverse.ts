@@ -21,7 +21,8 @@ export type Status = "live" | "partial" | "down" | "plan";
 export type JvId =
   | "visitors" | "discord" | "rabbit" | "chat" | "agent" | "operator" | "gitboard"
   | "wallet" | "exchange" | "bridge" | "defi" | "verex" | "street" | "number" | "shop"
-  | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator";
+  | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
+  | "slack" | "duet" | "github";
 
 export type JvNode = {
   id: JvId;
@@ -208,6 +209,9 @@ export const NODES: JvNode[] = [
     sub: { ko: "견적 하나 0.01 jUSD", en: "one quote for 0.01 jUSD" },
     role: { ko: "에이전트가 돈을 내고 사는 API. JYVE/jUSD 가격 견적 하나를 0.01 jUSD 에 판다 — 값은 데브넷 Exchange 풀이 곧 가격이다. 돈을 안 내면 402 와 결제 조건을 돌려주고, 낸 서명은 우리 facilitator 가 검증 · 정산한다. 같은 결제를 다시 내면 체인의 nonce 를 보고 거절한다.", en: "An API agents pay for. It sells one JYVE/jUSD price quote for 0.01 jUSD — the devnet Exchange pool is the price. Without payment it answers 402 with the terms; the signed payment is verified and settled by our facilitator. A replayed payment is refused by its on-chain nonce." },
     runs: { ko: "Rabbit 안의 /api/x402/quote", en: "/api/x402/quote inside Rabbit" },
+    parts: [
+      { ko: "AP2 · MPP 로도 파는 것은 설계 — 패널의 Flow 탭", en: "selling over AP2 and MPP too is a design — the panel's Flow tab" },
+    ],
     note: { ko: "facilitator 가 운영자의 Mac(:4402)에만 있어서 지금은 로컬에서만 판다. 클라우드에서는 503.", en: "The facilitator lives only on the operator's Mac (:4402), so it sells locally only for now; in the cloud it answers 503." },
   },
 
@@ -270,6 +274,7 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "Rabbit /live/ap2 — Checkout 세션(/api/ap2/checkout)", en: "Rabbit /live/ap2 — Checkout session (/api/ap2/checkout)" },
       { ko: "Verex — 카드 충전 → jUSD 발행 웹훅(운영 사용은 미확인)", en: "Verex — card top-up → jUSD mint webhook (production use unverified)" },
+      { ko: "Shared Payment Token — 에이전트가 사용자의 카드로 값을 내는 AP2 · MPP · ACP 흐름은 설계(패널의 Flow 탭)", en: "Shared Payment Tokens — the AP2, MPP and ACP flows where an agent pays with the user's card are a design (the panel's Flow tab)" },
     ],
   },
   {
@@ -294,6 +299,30 @@ export const NODES: JvNode[] = [
     role: { ko: "x402 결제의 심판. 산 쪽이 서명한 EIP-3009 TransferWithAuthorization 이 조건에 맞는지 검증하고(/verify), 체인에 정산 트랜잭션을 보낸다(/settle) — jUSD 는 산 쪽에서 상점으로 바로 가고, facilitator 는 가스만 낸다. x402.org 의 공용 facilitator 는 데브넷(313370)과 jUSD 를 받지 않아서 직접 세웠다. 공식 x402 라이브러리를 그대로 쓴다.", en: "The referee of an x402 payment. It checks that the buyer's EIP-3009 TransferWithAuthorization matches the terms (/verify) and submits the settlement on chain (/settle) — the jUSD goes straight from buyer to shop; the facilitator only pays gas. Built because x402.org's public facilitator does not take the devnet (313370) or jUSD. It runs the official x402 library." },
     runs: { ko: "rabbit 저장소의 facilitator/server.mts · 운영자의 Mac :4402 (pnpm facilitator)", en: "facilitator/server.mts in the rabbit repo · the operator's Mac :4402 (pnpm facilitator)" },
     note: { ko: "로컬에서만 돈다. 클라우드에 올리려면 가스 지갑 키를 Secret Manager 에 두고 /settle 을 상점만 부르게 막아야 한다.", en: "Local only. Moving it to the cloud needs the gas wallet's key in Secret Manager and /settle locked to the shop." },
+  },
+  // Slack · Claude Duet · GitHub (jay, 2026-12-11: "add more scenario where something is done from slack to developing or
+  // trading or something through Claude Duet" → 탭 이름 "Duet"). Duet 탭의 시나리오가 지나가는 칸들. Slack 과 Duet 은 아직
+  // Jayverse 에 연결되지 않은 **계획**이라 점선 칸. Duet 의 사실은 2026-10 공개 보도(claude.com/duet, SiliconANGLE, 9to5Google) 기준.
+  {
+    id: "slack", col: 0, row: 7, status: "plan",
+    title: { ko: "Slack", en: "Slack" },
+    sub: { ko: "팀 채널 · 계획", en: "team channels · planned" },
+    role: { ko: "일이 대화로 시작되는 곳. 버그 제보, 시장 소식, 결제 문의가 채널에 올라오면 Claude Duet 이 읽고 소유자에게 묻는다. 아직 Jayverse 에 연결되지 않았다 — 패널의 Duet 탭이 그 설계를 그린다.", en: "Where work starts as conversation: bug reports, market news and payment questions land in channels, and Claude Duet reads them and asks the owner. Not connected to Jayverse yet; the panel's Duet tab draws the design." },
+    runs: { ko: "외부 SaaS — 아직 연결 안 됨", en: "external SaaS — not connected yet" },
+  },
+  {
+    id: "duet", col: 2, row: 7, status: "plan", url: "https://claude.com/duet",
+    title: { ko: "Claude Duet", en: "Claude Duet" },
+    sub: { ko: "능동형 업무 에이전트 · 계획", en: "proactive work agent · planned" },
+    role: { ko: "Anthropic 의 능동형 업무 에이전트(2026-10 공개). 연결된 앱(Slack, Stripe 등)을 몇 시간마다 살피고, 아침 브리핑을 보내고, 메시지를 보내거나 결제하기 전에는 먼저 묻는다. 증권 매매와 계좌 사이 송금은 하지 않는다고 알려졌다. Jayverse 에서 Duet 은 알아채고, 초안을 만들고, 묻는다 — 실제 일은 Jayverse 의 시스템(정산 에이전트, Claude Code, Verex)이 한다.", en: "Anthropic's proactive work agent (launched October 2026). It checks connected apps (Slack, Stripe and others) every few hours, sends a morning brief, and asks before it sends a message or makes a payment; reports say trading securities and moving money between accounts are off-limits. In Jayverse, Duet notices, drafts and asks; Jayverse's own systems (the settlement agent, Claude Code, Verex) do the work." },
+    runs: { ko: "Anthropic 의 앱 — 아직 연결 안 됨", en: "Anthropic's app — not connected yet" },
+  },
+  {
+    id: "github", col: 2, row: 8, status: "live",
+    title: { ko: "GitHub", en: "GitHub" },
+    sub: { ko: "저장소 · 풀 리퀘스트", en: "repos · pull requests" },
+    role: { ko: "저장소가 사는 곳. 앱 코드는 브랜치 → 풀 리퀘스트 → rebase 머지로 main 에 들어간다. 배포는 아직 손으로 한다.", en: "Where the repositories live. App code reaches main through a branch, a pull request and a rebase merge. Deploys are still run by hand." },
+    runs: { ko: "외부 SaaS", en: "external SaaS" },
   },
 ];
 
@@ -346,6 +375,18 @@ export const EDGES: JvEdge[] = [
   { a: "defi", b: "sepolia", kind: "run", via: "contract", what: { ko: "예치, 래핑, 출금", en: "deposit, wrap, withdraw" } },
   { a: "defi", b: "devnet", kind: "deploy", via: "seed", what: { ko: "데브넷 Registry 에도 배포됨", en: "also deployed in the devnet Registry" } },
   { a: "street", b: "verex", kind: "plan", via: "HTTP API", what: { ko: "게시판의 라이브 호가(계획)", en: "live quotes on the boards (planned)" } },
+  // Slack → Claude Duet → 개발 · 거래 · 결제 (2026-12-11, Duet 탭) — 모두 설계라 점선
+  { a: "slack", b: "duet", kind: "plan", via: "Slack connector", what: { ko: "연결된 채널을 읽고, 브리핑과 질문을 채널에 올린다(설계)", en: "reads the connected channels; posts its brief and questions there (design)" } },
+  { a: "duet", b: "stripe", kind: "plan", via: "Stripe connector", what: { ko: "실패한 결제를 살핀다 — 돈이 움직이기 전에는 묻는다(설계)", en: "watches failed payments; asks before any money moves (design)" } },
+  { a: "duet", b: "github", kind: "plan", via: "issue", what: { ko: "승인된 작업을 이슈로 올리고, 머지되면 알아챈다(설계)", en: "files an approved task as an issue and notices when it merges (design)" } },
+  { a: "duet", b: "rabbit", kind: "plan", via: "rules API", what: { ko: "승인된 규칙을 정산 에이전트의 규칙 API 로 보내고, 체결을 읽어 브리핑에 넣는다(설계)", en: "sends an approved rule to the settlement agent's rules API and reads the fills back for the brief (design)" } },
+  { a: "github", b: "llm", kind: "plan", via: "Claude Code", what: { ko: "Claude Code 세션이 저장소를 받아 고치고 풀 리퀘스트를 연다(설계)", en: "a Claude Code session clones the repo, makes the change and opens a pull request (design)" } },
+  { a: "github", b: "cloud", kind: "plan", via: "deploy", what: { ko: "머지된 커밋을 Cloud Run 에 배포한다(설계 — 지금은 손으로)", en: "deploys the merged commit to Cloud Run (design; by hand today)" } },
+  // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
+  { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
+  { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },
+  { a: "chat", b: "verex", kind: "plan", via: "ACP checkout", what: { ko: "Verex 의 체크아웃 세션을 만들고, 고치고, 완료한다(설계)", en: "creates, updates and completes a checkout session on Verex (design)" } },
+  { a: "chat", b: "stripe", kind: "plan", via: "SPT", what: { ko: "사용자의 저장된 카드로 Verex · 총액 · 짧은 만료에 묶인 Shared Payment Token 을 받는다(설계)", en: "gets a Shared Payment Token from the user's saved card, limited to Verex, the total and a short expiry (design)" } },
   // 체인
   { a: "devnet", b: "sepolia", kind: "run", via: "fork reads", what: { ko: "고정 블록의 Sepolia 상태를 필요할 때 읽어 온다(EntryPoint, USDC, Chainlink)", en: "lazily reads Sepolia state at the pinned block (EntryPoint, USDC, Chainlink)" } },
   // 운영자 쪽 — 연결만, 내용은 적지 않는다
