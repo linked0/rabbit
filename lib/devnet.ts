@@ -146,6 +146,11 @@ const VEREX_DEVNET = [
   { name: "ConditionalTokens", address: "0x8676ea7FcCf586fBaB48B36e635264C473651B40" },
   { name: "CTFExchange", address: "0xF9abc16a92BFfA62a83c697264Bb4C05167991b5" },
 ];
+// The local Anvil (a Sepolia fork, id 11155111, jay's Mac) has no Registry and the seed never runs there, so every
+// local address below is copied from a deploy record and was checked for code on the local node (2026-12-01).
+const LOCAL_SRC = "Code checked on the local node 2026-12-01; lost when the fork is re-made without the state file.";
+const LOCAL_SRC_KO = "2026-12-01 로컬 노드에서 코드 확인. 상태 파일 없이 포크를 다시 만들면 사라진다.";
+
 const VEREX_SEPOLIA = [
   { name: "jUSD", address: "0xAc0328f49c4ED8ea1B1C1AaBb86441dD9682b6B6" },
   { name: "ConditionalTokens", address: "0xEB100D76E2F3E3B5176593b5aAfbEB5a1d90Fb04" },
@@ -193,6 +198,27 @@ export const SERVICES: Service[] = [
           "위임에 걸린 한도를 온체인에서 실제로 강제하는 것들 — 에이전트 코드가 약속하는 예산과 체인이 강제하는 예산의 차이다.",
       },
       {
+        chain: "local",
+        title: "MetaMask Delegation Framework v1.3.0 (inherited from Sepolia)",
+        titleKo: "MetaMask Delegation Framework v1.3.0 (Sepolia 에서 물려받음)",
+        fixed: [
+          { name: "EntryPoint v0.7", address: "0x0000000071727De22E5E9d8BAf0edAc6f37da032" },
+          { name: "DelegationManager", address: "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3" },
+          { name: "SimpleFactory", address: "0x69Aa2f9fe1572F1B640E1bbc512f5c3a734fc77c" },
+          { name: "HybridDeleGatorImpl", address: "0x48dBe696A4D990079e039489bA2053B36E8FFEC4" },
+          { name: "MultiSigDeleGatorImpl", address: "0x56a9EdB16a0105eb5a4C54f4C062e2868844f3A7" },
+          { name: "EIP7702StatelessDeleGatorImpl", address: "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B" },
+          { name: "ERC20TransferAmountEnforcer", address: "0xf100b0819427117EcF76Ed94B358B1A5b5C6D2Fc" },
+          { name: "TimestampEnforcer", address: "0x1046bb45C8d673d4ea75321280DB34899413c069" },
+          { name: "AllowedMethodsEnforcer", address: "0x2c21fD0Cb9DC8445CB3fb0DC5E7Bb0Aca01842B5" },
+          { name: "AllowedTargetsEnforcer", address: "0x7F20f61b1f09b08D970938F6fa563634d65c4EeB" },
+          { name: "LimitedCallsEnforcer", address: "0x04658B29F6b82ed55274221a06Fc97D318E25416" },
+          { name: "ValueLteEnforcer", address: "0x92Bf12322527cAA612fd31a0e810472BBB106A8F" },
+        ],
+        note: "Why the local fork keeps Sepolia's id: MetaMask's real framework is already here at its canonical addresses (@metamask/delegation-deployments, DEPLOYMENTS_1_3_0, Sepolia) — lib/delegation.ts uses them on 11155111. Not the devnet seed's addresses. " + LOCAL_SRC,
+        noteKo: "로컬 포크가 Sepolia 아이디를 쓰는 이유 — MetaMask 의 실제 framework 가 정식 주소 그대로 이미 있다(@metamask/delegation-deployments, DEPLOYMENTS_1_3_0, Sepolia). lib/delegation.ts 가 11155111 에서 이 주소를 쓴다. 데브넷 시드의 주소가 아니다. " + LOCAL_SRC_KO,
+      },
+      {
         chain: "sepolia",
         title: "Base rails (inherited by the fork)",
         titleKo: "기본 레일 (포크가 물려받는 것)",
@@ -224,6 +250,20 @@ export const SERVICES: Service[] = [
           "Registry 가 아니라 verex 자체의 deployments.json 에 고정돼 있다 — 데브넷 시드가 아니라 verex 도구가 배포하기 때문이다. 손으로 옮겨 적은 값이라, 낡아도 페이지가 알아채지 못한다.",
       },
       {
+        chain: "local",
+        title: "CTF backbone (local, throwaway)",
+        titleKo: "CTF 백본 (로컬, 시험용)",
+        fixed: [
+          { name: "jUSD (collateral)", address: "0x9aAE996165b442F77405381fD520F5f5875a79eC" },
+          { name: "ConditionalTokens", address: "0xf959D7C9287432B73aC5AfA0e367a2D3895eF0Bc" },
+          { name: "CTFExchange", address: "0x5cdb61bbeb1251637811776dc336df5ae6893ce6" },
+          { name: "MockOptimisticOracleV2", address: "0x58f7aaecd0375dab40118619592d490011dcc70c" },
+          { name: "UmaCtfAdapter", address: "0x0f12fbc0dcf1963b661d9fae19269abda90b3308" },
+        ],
+        note: "From verex packages/contracts/broadcast (DeployCTF / DeployMockOracle, chain 11155111 = this fork). jUSD is called \"Mock USDC\" (mUSDC) on chain, like verex's devnet and Sepolia jUSD. The local Verex API trades on them (its /config reports 11155111 and this exchange since its DB got the jUSD migrations, 2026-12-01). On real Sepolia these addresses hold other contracts. " + LOCAL_SRC,
+        noteKo: "verex packages/contracts/broadcast(DeployCTF · DeployMockOracle, 체인 11155111 = 이 포크)에서 옮김. jUSD 는 체인 위 이름이 \"Mock USDC\"(mUSDC)다 — verex 의 데브넷·Sepolia jUSD 와 같다. 로컬 Verex API 가 이 주소로 거래한다(2026-12-01 DB 에 jUSD 마이그레이션을 적용한 뒤 /config 가 11155111 과 이 거래소를 보고한다). 진짜 Sepolia 의 같은 주소에는 다른 컨트랙트가 있다. " + LOCAL_SRC_KO,
+      },
+      {
         chain: "sepolia",
         title: "CTF backbone (prod)",
         titleKo: "CTF 백본 (운영)",
@@ -244,7 +284,7 @@ export const SERVICES: Service[] = [
     ],
   }),
   svc("token", {
-    chains: ["devnet"],
+    chains: ["devnet", "local"],
     contracts: [
       {
         chain: "devnet",
@@ -253,10 +293,20 @@ export const SERVICES: Service[] = [
         noteKo:
           "시드가 새로 배포한다 — 포크에서 물려받은 것이 아니다. jUSD 는 Jayverse 의 달러이고(Circle 의 USDC 가 아니다), Exchange 는 JYVE 를 그에 대해 가격 매기는 상수곱 풀이다 — 자체 토큰에는 오라클이 없기 때문이다.",
       },
+      {
+        chain: "local",
+        fixed: [
+          { name: "JYVE", address: "0x95A317D21d3a14339A92954A7416AFCf9910F2e9" },
+          { name: "jUSD", address: "0xeCEbCf428A85C32E4fB5019c3D25D5cc87970747" },
+          { name: "Exchange", address: "0xe985e0965ca41641fa44d5e9b6ced922b422671e" },
+        ],
+        note: "From jayverse-token contracts/broadcast/Deploy.s.sol/11155111 (this fork). The pool is JYVE / jUSD; this build predates the rename, so on chain the jUSD contract is still called \"Mock USD Coin\" (USDC, 6 decimals). " + LOCAL_SRC,
+        noteKo: "jayverse-token contracts/broadcast/Deploy.s.sol/11155111(이 포크)에서 옮김. 풀은 JYVE / jUSD 다. 이름을 바꾸기 전 빌드라 체인 위에서 jUSD 컨트랙트 이름은 아직 \"Mock USD Coin\"(USDC, 소수 6자리)이다. " + LOCAL_SRC_KO,
+      },
     ],
   }),
   svc("defi", {
-    chains: ["devnet"],
+    chains: ["devnet", "local"],
     contracts: [
       {
         chain: "devnet",
@@ -264,14 +314,32 @@ export const SERVICES: Service[] = [
         note: "The from-scratch EtherFi study: a rebasing vault and its non-rebasing wrapper.",
         noteKo: "EtherFi 를 처음부터 다시 만들어 본 것: 리베이싱 볼트와 비리베이싱 래퍼.",
       },
+      {
+        chain: "local",
+        fixed: [
+          { name: "LiquidityPool", address: "0x4be5b9a89fca31eee70d2cb8a443910687406f78" },
+          { name: "jeETH", address: "0x55f1b740d15c097ed1ffd0520540131a5b7127e6" },
+          { name: "jweETH", address: "0xfd7fcdf0e5fdd0d327744e0ce276a6f9aa289ad2" },
+          { name: "MockAVS", address: "0xbdba71188940652f558da777ebeb0ee7dff17714" },
+        ],
+        note: "From jayverse-defi/addresses.local.json (deployed 2026-10-06). " + LOCAL_SRC,
+        noteKo: "jayverse-defi/addresses.local.json 에서 옮김(2026-10-06 배포). " + LOCAL_SRC_KO,
+      },
     ],
   }),
   svc("wallet", {
     chains: ["devnet", "local"],
-    contracts: [],
-    note: "No contracts of its own. It lists this chain as a network and its simulate API forks from the devnet, so a preview and the real thing agree.",
+    contracts: [
+      {
+        chain: "local",
+        fixed: [{ name: "Jayverse Demo USD", address: "0x7f1bE4e38A890df4242AA62Df2efc655550B0515" }],
+        note: "Deployed on the fly by the wallet's /demo page (jayverse-wallet app/demo/page.tsx). " + LOCAL_SRC,
+        noteKo: "지갑의 /demo 페이지가 그때그때 배포한다(jayverse-wallet app/demo/page.tsx). " + LOCAL_SRC_KO,
+      },
+    ],
+    note: "No contracts of its own beyond a demo token on the local fork. It lists this chain as a network and its simulate API forks from the devnet, so a preview and the real thing agree.",
     noteKo:
-      "자체 컨트랙트는 없다. 이 체인을 네트워크로 등록해 두고, simulate API 가 데브넷을 포크하므로 미리보기와 실제가 일치한다.",
+      "로컬 포크의 데모 토큰 말고는 자체 컨트랙트가 없다. 이 체인을 네트워크로 등록해 두고, simulate API 가 데브넷을 포크하므로 미리보기와 실제가 일치한다.",
   }),
   svc("number", {
     chains: ["devnet"],

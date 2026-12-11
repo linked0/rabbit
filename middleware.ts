@@ -16,6 +16,8 @@ const PUBLIC_PATHS = new Set([
   "/api/indices", // /market 의 지수 카드용 — 공개 시세, 업스트림 60초 캐시
   "/api/orderbook", // /market 의 Hyperliquid L2 북용 — 공개 info API
   "/chains", // 세 체인의 상태 + 온체인 주소록 — 읽기 전용(키·서명·트랜잭션 없음), Nav pub (2026-09-16)
+  "/api/faye", // Agent Office 의 대화 (2026-12-01) — 돈이 드는 POST 는 주제를 고른 뒤 10분 창 + 45초 간격 + DB 잠금 + 장부 하루 상한으로 막힌다
+  "/api/x402/quote", // 에이전트가 사는 서비스 — x402 로 0.01 jUSD 를 내야 열린다. 돈이 문이다 (2026-12-01)
   // /devnet 은 /chains 로 리다이렉트되지만(next.config.js) 목록에 남겨 둔다 — 빼면
   // 공유된 옛 링크가 리다이렉트 대신 /login 으로 튄다.
   "/devnet",

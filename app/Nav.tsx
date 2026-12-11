@@ -40,7 +40,12 @@ const MENU: NavItem[] = [
   // 전부 Cloud Run env 로 넘기므로 배포 시 따라간다. `ALLOW_DEVNET` 은 배포가 확인될
   // 때까지 .env 에 남겨 둔다(어느 메뉴도 제어하지 않지만, 롤백 시 이 줄만 되돌리면
   // 되도록). /devnet 은 next.config.js 에서 /chains 로 리다이렉트된다.
-  { href: "/chains", ko: "체인", en: "Chains", code: "CHAINS", pub: true },
+  //
+  // **체인 메뉴 제거 → Jayverse 레일로 (2026-12-03, jay: "Chain top menu move to the JAYVERSE section in Jayverse
+  // page").** 페이지는 /live/chains 로 옮겨 레일(JAYVERSE 칸: Ecosystem · Agent Office · Chains)과 함께 뜬다.
+  // /chains 는 /live/chains 로 영구 이동(app/chains/page.tsx). 되살리려면 이 줄을 복원(href 는 새 주소로):
+  //   { href: "/live/chains", ko: "체인", en: "Chains", code: "CHAINS", pub: true },
+  // 단 그러면 상단 Jayverse 탭(match "/live")과 겹쳐 둘 다 켜진다 — 그때는 match 를 따로 줘야 한다.
   // 오너 전용이라, 방문자에겐 탭 자체가 없고 오너에게만 보이는 상태였다. 관전 전용이고
   // 서명도 지갑도 없는 화면이라 라우트 쪽 결정에 메뉴를 맞춘다.
   // 마켓·XYZ 는 별도 메뉴에서 PoCs 허브 카드로 통합 (2026-08-03, jay) — 라우트(/market, /xyz)는

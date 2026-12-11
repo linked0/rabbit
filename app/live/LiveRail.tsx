@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Left card list on every Demo page (jay, 2026-10-29, sketch: "Card list (panel)" beside the
 // agent console). Labels and hrefs come from the server layout; this component only needs the
@@ -14,11 +14,31 @@ export type RailItem = { key: string; href: string; label: string; subs?: RailSu
 // JAYVERSE — Bird View 와 그 두 보기, POCS — "전체 보기" 링크와 나머지 데모. 두 머리말은 같은 글꼴.
 export type RailSection = { title: string; items: RailItem[]; all?: string };
 
-export default function LiveRail({ label, sections }: { label: string; sections: RailSection[] }) {
+export default function LiveRail({ label, sections, closeLabel = "Close panel", openLabel = "Open panel" }: {
+  label: string; sections: RailSection[]; closeLabel?: string; openLabel?: string;
+}) {
   const items = sections.flatMap((x) => x.items);
   const path = usePathname();
   const sp = useSearchParams();
   const ref = useRef<HTMLElement>(null);
+  // 닫기 (jay, 2026-12-01: "add close button for the JAYVERSE pannel"). 데스크톱에서만 — 폰의 가로 띠는 그대로.
+  // 닫으면 .live-shell 에 data-rail="closed" 를 달아 페이지가 전체 폭을 쓰고, 왼쪽 끝의 › 로 다시 연다.
+  // 이 브라우저에 기억한다(localStorage, 실패해도 그냥 열린 채로).
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    try { setClosed(localStorage.getItem("live-rail-closed") === "1"); } catch {}
+  }, []);
+  useEffect(() => {
+    const shell = ref.current?.parentElement;
+    if (!shell) return;
+    if (closed) shell.setAttribute("data-rail", "closed");
+    else shell.removeAttribute("data-rail");
+  }, [closed]);
+  // 저장은 버튼을 누를 때만 — 마운트 때 기본값(열림)이 저장된 값을 덮어쓰지 않게.
+  const setRail = (v: boolean) => {
+    setClosed(v);
+    try { localStorage.setItem("live-rail-closed", v ? "1" : "0"); } catch {}
+  };
 
   // Longest-prefix match: /live/aa/scenarios/* lights AA, while /live/agent/console still
   // beats /live/agent because its href is longer. "All demos" stays an exact match on /live.
@@ -76,10 +96,13 @@ export default function LiveRail({ label, sections }: { label: string; sections:
   };
 
   return (
+    <>
     <aside className="live-rail" aria-label={label} ref={ref}>
+      <button type="button" className="live-rail-close" onClick={() => setRail(true)} aria-label={closeLabel} title={closeLabel}>×</button>
       {sections.map((sec, i) => (
-        <section key={sec.title} className="live-rail-sec">
-          <div className={`live-rail-title${i ? " next" : ""}`}>{sec.title}</div>
+        <section key={sec.title} className="live-rail-sec" data-sec={i % 3}>
+          {/* 칸마다 제 색 (2026-12-02) — globals.css 의 .live-rail-sec[data-sec] */}
+          <div className="live-rail-title">{sec.title}</div>
           <ol>
             {sec.all && (
               <li>
@@ -93,5 +116,9 @@ export default function LiveRail({ label, sections }: { label: string; sections:
         </section>
       ))}
     </aside>
+    {closed && (
+      <button type="button" className="live-rail-open" onClick={() => setRail(false)} aria-label={openLabel} title={openLabel}>›</button>
+    )}
+    </>
   );
 }
