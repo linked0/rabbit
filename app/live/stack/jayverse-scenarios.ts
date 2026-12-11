@@ -459,7 +459,7 @@ export const COMPARE2 = {
   combos: [
     {
       id: "c1", mark: "①", tab: "s3",
-      title: { ko: "x402 + 7715: 사용자가 준 예산에서 에이전트가 낸다", en: "x402 + 7715: the agent pays from a budget the user granted" },
+      title: { ko: "x402 + 위임(ERC-7710): 위임받은 예산에서 에이전트가 낸다", en: "x402 + delegation (ERC-7710): the agent pays from a delegated budget" },
       lines: [
         { phase: "setup", text: { ko: "사용자가 에이전트에게 7715 권한을 줘요. jUSD, 하루 1, 금요일까지.", en: "The user grants the agent a 7715 permission: jUSD, 1 a day, until Friday." } },
         { phase: "buy", text: { ko: "에이전트 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "Agent → shop: GET /quote → 402 \"0.01 jUSD\"" } },
@@ -476,7 +476,7 @@ export const COMPARE2 = {
     },
     {
       id: "c2", mark: "②",
-      title: { ko: "x402 + 7702 직접: 스마트 계정이 직접 낸다", en: "x402 + 7702 directly: the smart account itself pays" },
+      title: { ko: "x402 + 스마트 계정(EIP-7702): 사용자 계정이 직접 낸다", en: "x402 + smart account (EIP-7702): the user's account pays directly" },
       lines: [
         { phase: "setup", text: { ko: "사용자 주소에 스마트 계정 코드(7702)가 있어요. 에이전트에게 위임한 것은 없어요.", en: "The user's address has smart-account code (7702). Nothing is delegated to an agent." } },
         { phase: "buy", text: { ko: "사용자의 앱 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "The user's app → shop: GET /quote → 402 \"0.01 jUSD\"" } },
@@ -509,7 +509,7 @@ export const COMPARE2 = {
     },
     {
       id: "c4", mark: "④", tab: "flow-ap2-x402",
-      title: { ko: "x402 + AP2 + 7715: 무엇을은 체인 밖, 얼마나는 체인 위", en: "x402 + AP2 + 7715: what off chain, how much on chain" },
+      title: { ko: "x402 + AP2 + 위임: 무엇을은 체인 밖, 얼마나는 체인 위", en: "x402 + AP2 + delegation: what off chain, how much on chain" },
       lead: [
         { ko: "둘 다 \"mandate\"라고 불리지만 지키는 대상이 달라요.", en: "Both are called a \"mandate\", but they guard different things." },
         { ko: "AP2 mandate는 무엇을 살 수 있는지 정해요. 체인 밖에서 서명하고 상점이 검사해요. 이 상점에서, 견적만, 한 번에 0.05 이하로, 상점이 서명한 체크아웃에 묶여서.", en: "The AP2 mandate decides what may be bought. It is signed off chain and checked by the shop: this shop, quotes only, at most 0.05 a purchase, bound to the shop's signed checkout." },
@@ -539,7 +539,7 @@ export const COMPARE2 = {
     },
     {
       id: "c5", mark: "⑤",
-      title: { ko: "x402 + AP2 + 7715 + 4337: 역할이 다른 에이전트 여럿, 각자 자기 계정", en: "x402 + AP2 + 7715 + 4337: several agents, each with its own account" },
+      title: { ko: "x402 + AP2 + 위임 + 에이전트 계정(ERC-4337): 역할이 다른 에이전트 여럿, 각자 자기 계정", en: "x402 + AP2 + delegation + agent accounts (ERC-4337): several agents, each with its own account" },
       lead: [
         { ko: "④를 바탕으로 같은 이야기에 역할만 늘렸어요. 데이터 에이전트와 거래 에이전트가 각자 자기 4337 계정을 가져요.", en: "It builds on ④: the same story with more roles. A data agent and a trader agent each have their own 4337 account." },
         { ko: "역할 분리: 에이전트마다 7715 권한, 상한, 주소가 따로라서 한 역할이 다른 역할의 예산을 쓸 수 없어요.", en: "Separate roles: each agent has its own 7715 grant, cap and address, so one role can't spend another's budget." },
@@ -589,14 +589,14 @@ export const COMPARE2 = {
     ],
   },
   summary: [
-    { combo: "① + 7715", adds: { ko: "에이전트 지출에 체인 위 상한", en: "An on-chain cap on the agent's spending" }, missing: { ko: "\"무엇을 살 수 있나\" 규칙이 없음", en: "No rules for what may be bought" } },
-    { combo: "② + 7702", adds: { ko: "스마트 계정이 직접 낼 수 있음 (ERC-1271)", en: "A smart account can pay directly (ERC-1271)" }, missing: { ko: "에이전트도 한도도 없음", en: "No agent, no limits" } },
+    { combo: "① + delegation", adds: { ko: "에이전트 지출에 체인 위 상한", en: "An on-chain cap on the agent's spending" }, missing: { ko: "\"무엇을 살 수 있나\" 규칙이 없음", en: "No rules for what may be bought" } },
+    { combo: "② + smart account", adds: { ko: "스마트 계정이 직접 낼 수 있음 (ERC-1271)", en: "A smart account can pay directly (ERC-1271)" }, missing: { ko: "에이전트도 한도도 없음", en: "No agent, no limits" } },
     { combo: "③ + AP2", adds: { ko: "구매마다 무엇을, 어디서, 한 번에 얼마를 사용자가 서명", en: "What, where and how much per purchase, signed by the user" }, missing: { ko: "누적 총액을 체인에서 강제하지 않음", en: "Nothing on chain enforces the total" } },
-    { combo: "④ + AP2 + 7715", adds: { ko: "둘 다: 무엇을은 AP2, 얼마나는 7715", en: "Both: AP2 for what, 7715 for how much" }, missing: { ko: "에이전트가 하나뿐이고, 가스 처리가 필요", en: "Only one agent, and it needs gas" } },
-    { combo: "⑤ + AP2 + 7715 + 4337", adds: { ko: "역할이 나뉜 에이전트 여럿, paymaster 가스, 묶어서 실행하는 UserOp", en: "Several role-separated agents, a paymaster for gas, batched UserOps" }, missing: { ko: "움직이는 부품이 많음(번들러, paymaster, ERC-1271). 역할이 둘 이상일 때만 값어치가 있음", en: "More moving parts (bundler, paymaster, ERC-1271); worth it only with two or more roles" } },
+    { combo: "④ + AP2 + delegation", adds: { ko: "둘 다: 무엇을은 AP2, 얼마나는 위임", en: "Both: AP2 for what, delegation for how much" }, missing: { ko: "에이전트가 하나뿐이고, 가스 처리가 필요", en: "Only one agent, and it needs gas" } },
+    { combo: "⑤ + AP2 + delegation + agent accounts", adds: { ko: "역할이 나뉜 에이전트 여럿, paymaster 가스, 묶어서 실행하는 UserOp", en: "Several role-separated agents, a paymaster for gas, batched UserOps" }, missing: { ko: "움직이는 부품이 많음(번들러, paymaster, ERC-1271). 역할이 둘 이상일 때만 값어치가 있음", en: "More moving parts (bundler, paymaster, ERC-1271); worth it only with two or more roles" } },
   ],
   closing: {
-    ko: "에이전트가 하나면 ④가 완성형이에요. 바탕은 7702, 무엇을은 AP2, 얼마나는 7715, 결제는 x402예요. 역할이 둘 이상이면 ⑤처럼 에이전트마다 4337 계정을 줘요. 둘 다 아직 만들지 않은 설계예요.",
-    en: "With one agent, ④ is the full design: 7702 as the base, AP2 for what, 7715 for how much, and x402 for the payment. With two or more roles, ⑤ gives each agent its own 4337 account. Neither is built yet.",
+    ko: "에이전트가 하나면 ④가 완성형이에요. 바탕은 7702, 무엇을은 AP2, 얼마나는 위임(ERC-7710), 결제는 x402예요. 역할이 둘 이상이면 ⑤처럼 에이전트마다 4337 계정을 줘요. 둘 다 아직 만들지 않은 설계예요.",
+    en: "With one agent, ④ is the full design: 7702 as the base, AP2 for what, delegation (ERC-7710) for how much, and x402 for the payment. With two or more roles, ⑤ gives each agent its own 4337 account. Neither is built yet.",
   } as Txt,
 };
