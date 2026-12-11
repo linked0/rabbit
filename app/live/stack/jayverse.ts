@@ -22,7 +22,7 @@ export type JvId =
   | "visitors" | "discord" | "rabbit" | "chat" | "agent" | "operator" | "gitboard"
   | "wallet" | "exchange" | "bridge" | "defi" | "verex" | "street" | "number" | "shop"
   | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
-  | "slack" | "duet" | "github";
+  | "slack" | "duet" | "github" | "claudecode";
 
 export type JvNode = {
   id: JvId;
@@ -324,6 +324,16 @@ export const NODES: JvNode[] = [
     role: { ko: "저장소가 사는 곳. 앱 코드는 브랜치 → 풀 리퀘스트 → rebase 머지로 main 에 들어간다. 배포는 아직 손으로 한다.", en: "Where the repositories live. App code reaches main through a branch, a pull request and a rebase merge. Deploys are still run by hand." },
     runs: { ko: "외부 SaaS", en: "external SaaS" },
   },
+  // Claude Code (jay, 2026-12-11: "add the box whose entity are shown in Duet Flows in the ecosystem flow page"). Duet 흐름에 나오는
+  // 것 중 칸이 없던 하나. 예전엔 Duet 개발 흐름이 GitHub → Claude API 로 바로 갔다. 계획이 아니라 지금 도는 도구다 — Jayverse 의
+  // 코드 대부분이 Claude Code 세션에서 브랜치 → 풀 리퀘스트로 들어간다. 이슈가 세션을 시작하는 부분만 설계.
+  {
+    id: "claudecode", col: 1, row: 8, status: "live", url: "https://claude.com/claude-code",
+    title: { ko: "Claude Code", en: "Claude Code" },
+    sub: { ko: "코딩 에이전트", en: "coding agent" },
+    role: { ko: "Anthropic 의 코딩 에이전트. 저장소를 읽고 고치고, 타입 검사와 테스트를 돌리고, 브랜치를 올려 풀 리퀘스트를 연다. Jayverse 의 코드 대부분이 이렇게 들어간다. Duet 탭의 개발 흐름에서는 승인된 이슈를 받아 고친다(그 시작 부분은 설계).", en: "Anthropic's coding agent. It reads and changes the repositories, runs the typecheck and the tests, pushes a branch and opens a pull request; most of Jayverse's code arrives this way. In the Duet tab's development flow it picks up an approved issue (that trigger is a design)." },
+    runs: { ko: "운영자의 Mac(터미널) · 클라우드 세션", en: "the operator's Mac (terminal) · cloud sessions" },
+  },
 ];
 
 export const EDGES: JvEdge[] = [
@@ -380,7 +390,8 @@ export const EDGES: JvEdge[] = [
   { a: "duet", b: "stripe", kind: "plan", via: "Stripe connector", what: { ko: "실패한 결제를 살핀다 — 돈이 움직이기 전에는 묻는다(설계)", en: "watches failed payments; asks before any money moves (design)" } },
   { a: "duet", b: "github", kind: "plan", via: "issue", what: { ko: "승인된 작업을 이슈로 올리고, 머지되면 알아챈다(설계)", en: "files an approved task as an issue and notices when it merges (design)" } },
   { a: "duet", b: "rabbit", kind: "plan", via: "rules API", what: { ko: "승인된 규칙을 정산 에이전트의 규칙 API 로 보내고, 체결을 읽어 브리핑에 넣는다(설계)", en: "sends an approved rule to the settlement agent's rules API and reads the fills back for the brief (design)" } },
-  { a: "github", b: "llm", kind: "plan", via: "Claude Code", what: { ko: "Claude Code 세션이 저장소를 받아 고치고 풀 리퀘스트를 연다(설계)", en: "a Claude Code session clones the repo, makes the change and opens a pull request (design)" } },
+  { a: "claudecode", b: "github", kind: "run", via: "branch · pull request", what: { ko: "브랜치를 올리고 풀 리퀘스트를 연다 — 지금 Jayverse 가 만들어지는 길. Duet 흐름에서는 승인된 이슈가 세션을 시작한다(설계)", en: "pushes a branch and opens a pull request, which is how Jayverse is built today; in the Duet flow an approved issue starts the session (design)" } },
+  { a: "claudecode", b: "llm", kind: "run", via: "Claude models", what: { ko: "코드를 읽고 고치는 모델(Claude)", en: "the model (Claude) that reads and writes the code" } },
   { a: "github", b: "cloud", kind: "plan", via: "deploy", what: { ko: "머지된 커밋을 Cloud Run 에 배포한다(설계 — 지금은 손으로)", en: "deploys the merged commit to Cloud Run (design; by hand today)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
