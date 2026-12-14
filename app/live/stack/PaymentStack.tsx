@@ -60,10 +60,10 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
         <g fontSize={10} fontWeight={600} fill="var(--jv-call)">
           <text x={COL[1] + 6} y={61}>{t("쇼핑", "shop")}</text>
           <text x={COL[3] + 6} y={61}>{t("쇼핑", "shop")}</text>
-          <text x={36} y={132}>{t("쓸 때마다", "pay per")}</text>
-          <text x={36} y={145}>{t("결제", "use")}</text>
-          <text x={274} y={132} textAnchor="end">{t("쓸 때마다", "pay per")}</text>
-          <text x={274} y={145} textAnchor="end">{t("결제", "use")}</text>
+          <text x={36} y={162}>{t("쓸 때마다", "pay per")}</text>
+          <text x={36} y={175}>{t("결제", "use")}</text>
+          <text x={274} y={162} textAnchor="end">{t("쓸 때마다", "pay per")}</text>
+          <text x={274} y={175} textAnchor="end">{t("결제", "use")}</text>
         </g>
 
         {/* 프로토콜 사이의 연결 */}
@@ -77,7 +77,9 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
           <line x1={COL[3]} y1={bottom("checkout")} x2={COL[3]} y2={ROW.money} />
         </g>
         <g fontSize={10} fill="var(--muted)">
-          <text x={COL[1] + 6} y={129}>{t("선택", "optional")}</text>
+          {/* UCP 안의 AP2 는 결제 핸들러가 아니라 체크아웃 확장이다(ucp.dev "AP2 Mandates" extension) — 그래서 "AP2 확장" */}
+          <text x={COL[1] + 6} y={122}>{t("AP2 확장", "AP2 extension")}</text>
+          <text x={COL[1] + 6} y={134}>{t("(선택)", "(optional)")}</text>
           <text x={110} y={204}>{t("공식 확장", "official")}</text>
           <text x={226} y={194}>{t("이론상", "on paper")}</text>
           <text x={354} y={158} textAnchor="end">{t("AP2 · MPP를", "skips AP2")}</text>
@@ -138,7 +140,8 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
       <ul className="jv-combo-lead">
         <li>{t("402는 HTTP 상태 코드예요. x402와 MPP는 그 위에 따로 만든 형제 프로토콜이고, 헤더로 구별해요(x402는 PAYMENT-REQUIRED, MPP는 WWW-Authenticate: Payment). 결제 한 건에는 둘 중 하나만 써요.", "402 is an HTTP status code. x402 and MPP are sibling protocols built on it, told apart by their headers (PAYMENT-REQUIRED for x402, WWW-Authenticate: Payment for MPP). A single payment uses one or the other.")}</li>
         <li>{t("ACP는 AP2도 MPP도 거치지 않아요. complete 호출에 담은 Shared Payment Token을 Stripe가 바로 청구해요. MPP의 카드 수단과 같은 토큰이지만 402 단계는 없어요.", "ACP goes through neither AP2 nor MPP. Stripe charges the Shared Payment Token sent in the complete call. It's the same token MPP's card method uses, but with no 402 step.")}</li>
-        <li>{t("Stripe의 AP2 지원은 공개 자료에서 찾지 못했어요. 카드 쪽의 안전장치는 토큰의 한도(판매자 · 금액 · 만료), 사용자의 확인, Stripe의 검사예요. UCP는 Stripe 카드 핸들러로 AP2 없이 카드를 받을 수도 있어요(그림에는 없어요).", "We found no public sign that Stripe supports AP2. On the card side the safeguards are the token's limits (seller, amount, expiry), the user's confirmation and Stripe's own checks. UCP can also take cards through Stripe's handler without AP2 (not drawn here).")}</li>
+        <li>{t("UCP는 결제 수단을 결제 핸들러로 끼워 써요. Stripe(카드 · Apple Pay), Google Pay처럼 제공자마다 핸들러를 따로 내놓고, 이걸 쓰면 AP2 없이 카드로 내요(그림에는 없어요). AP2는 핸들러가 아니라 체크아웃에 사용자가 서명한 mandate를 붙이는 UCP 확장이에요. ACP에는 이런 자리가 없고, 결제는 늘 Shared Payment Token이에요.", "UCP plugs payment methods in as payment handlers. Each provider, such as Stripe (cards, Apple Pay) or Google Pay, publishes its own handler, and using one pays by card without AP2 (not drawn here). AP2 isn't a handler: it's a UCP extension that attaches a mandate the user signed to the checkout. ACP has no such slot; it always pays with a Shared Payment Token.")}</li>
+        <li>{t("Stripe의 AP2 지원은 공개 자료에서 찾지 못했어요. 카드 쪽의 안전장치는 토큰의 한도(판매자 · 금액 · 만료), 사용자의 확인, Stripe의 검사예요.", "We found no public sign that Stripe supports AP2. On the card side the safeguards are the token's limits (seller, amount, expiry), the user's confirmation and Stripe's own checks.")}</li>
       </ul>
 
       <p style={{ fontSize: 12 }}>
@@ -152,6 +155,8 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
       <p className="sub" style={{ fontSize: 12 }}>
         {t("2026-12-14 기준 공개 문서: ", "Public docs as of 2026-12-14: ")}
         <a href="https://developers.google.com/merchant/ucp/faq" target="_blank" rel="noopener noreferrer">UCP FAQ</a>
+        {" · "}
+        <a href="https://ucp.dev/latest/specification/ap2-mandates" target="_blank" rel="noopener noreferrer">{t("UCP AP2 확장", "UCP AP2 extension")}</a>
         {" · "}
         <a href="https://ap2-protocol.org/" target="_blank" rel="noopener noreferrer">AP2</a>
         {" · "}
