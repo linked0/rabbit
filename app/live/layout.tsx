@@ -10,7 +10,7 @@ import { pick } from "@/lib/i18n";
 // 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
 // Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
 //   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Agent Office(Faye 의 대화)
-//   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. 첫 장은 Payment Stack
+//   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. Payment Stack · Tokenization Stack
 //   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
 //   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
 const VIEWS = ["agent-stack", "agent-metaverse", "agent-game"];
@@ -33,8 +33,11 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // Protocol Stacks — Jayverse 지도가 jay 의 시스템이라면, 이 섹션은 그 바깥의 프로토콜과 회사들이 어떻게 이어지는지를 층으로 그린다
   // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse that will have other stack related this but
   // having a broader concept and relations of relevant entities and protocol" → 이름은 "I want more technical title because
-  // universe is so abstract"). 첫 장은 지도 패널의 탭이던 Payment Stack. 다음 후보는 Tokenization Stack(RWA).
+  // universe is so abstract"). 첫 장은 지도 패널의 탭이던 Payment Stack.
   const PAYMENT_STACK = { key: "payment-stack", href: "/live/protocols/payments", label: "Payment Stack" };
+  // 둘째 장: 한국 운용사의 ETF 가 토큰이 되는 길 — 한화자산운용 × 온도 파이낸스 MOU 에서 출발 (jay, 같은 날: "the new stack for Ondo
+  // and Hanwha", "add new stack item after Payment stack").
+  const TOKENIZATION_STACK = { key: "tokenization-stack", href: "/live/protocols/tokenization", label: "Tokenization Stack" };
   const items = liveCards().map((c) => ({
     key: c.key,
     href: c.href ?? `/poc/${c.key}`,
@@ -58,7 +61,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
           { title: "Jayverse", items: [MAP, OFFICE, AGENT, CHAINS] },
-          { title: "Protocol Stacks", items: [PAYMENT_STACK] },
+          { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {
             title: "PoCs",
