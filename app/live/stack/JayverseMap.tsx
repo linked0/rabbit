@@ -164,7 +164,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
 
-  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | Flow 1 … 4 (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
   // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
@@ -178,7 +178,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     // (① + 7702, ② + 7710 …) 견주는 탭이라 조합이라는 이름. id 는 그대로 둔다.
     // 자리는 Duet 바로 뒤 (jay, 2026-12-14: "move x402 combos after Duet").
     { id: "compare2", label: "x402 Combos", title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
-    ...FLOWS.map((f, i) => ({ id: f.id, label: `Flow ${i + 1}`, title: `${t("흐름", "Flow")} ${i + 1} · ${f.boxName ? `${tx(f.boxName)} · ` : ""}${tx(f.title)}` })),
+    ...FLOWS.map((f, i) => { const label = f.tabLabel ?? `Flow ${i + 1}`; return { id: f.id, label, title: `${label} · ${tx(f.title)}` }; }),
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
   const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), trade: t("거래", "Trade"), guard: t("안전", "Guard") } as const;
@@ -191,7 +191,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
         <span key={i}>{i > 0 && t(", 그다음 ", ", then ")}{tx(c.by)} → <code className="jv-fn">{c.fn}</code></span>
       ))
     );
-  // 탭 이름(Agent Team, Flow 4 …) — 제목과 x402 Combos 의 "→ Flow 4" 링크에 쓴다
+  // 탭 이름(Agent Team, MPP Data …) — 패널 제목과 x402 Combos 의 "→ 탭" 링크에 쓴다
   const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
   const openTab = (id: string) => {
     setTab(id);
@@ -248,7 +248,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -471,7 +471,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
             </>
           )
         ) : scn && flowAt >= 0 ? (
-          scenarioBody(scn, `${t("흐름", "Flow")} ${flowAt + 1} · ${scn.boxName ? `${tx(scn.boxName)} · ` : ""}${tx(scn.title)}`)
+          scenarioBody(scn, `${tabLabel(scn.id)} · ${tx(scn.title)}`)
         ) : scn ? (
           scenarioBody(scn, `${tabLabel(scn.id)} · ${tx(scn.title)}`)
         ) : !node ? (

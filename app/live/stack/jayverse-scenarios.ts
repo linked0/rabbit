@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | Flow 1 … 4 | Compare | Compare 2`. 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout`. 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -190,6 +190,8 @@ export const DUET: JvScenario[] = [
 
 // Flow 탭 (jay, 2026-12-11: "add a flow tab that explain from user to agent to buy something through MPP, AP2, or related
 // protocol", "It should be next to Duet"). 사용자 → 에이전트 → 구매를 프로토콜 하나에 흐름 하나씩 — AP2, MPP, ACP. x402 는 S3.
+// 2026-12-14 jay: "rmove Flow1 and Flow4 and chang the remaing Flows to proper name you wish" — AP2(Flow 1)와 미래 · AP2 + x402
+// (Flow 4)를 뺐고, 남은 둘은 탭 이름이 MPP Data · ACP Checkout 이다. 아래 AP2 메모는 그 흐름을 쓸 때 읽은 스펙 기록으로 남긴다.
 // 단계는 각 프로토콜의 공개 스펙을 따르고(2026-12-11 읽음), 어느 칸이 어느 역할인지만 Jayverse 의 설계다.
 // - AP2 v0.2(2026-04-28): mandate 는 Checkout Mandate 와 Payment Mandate(열린 · 닫힌 단계). 상점이 체크아웃 JWT 에 먼저 서명하고,
 //   사용자(또는 사람이 없는 흐름에서는 에이전트)가 그 해시에 묶인 닫힌 mandate 에 서명한다. 역할: 쇼핑 에이전트 · 자격 증명 제공자 ·
@@ -205,37 +207,8 @@ const USER: Txt = { ko: "사용자", en: "User" };
 
 export const FLOWS: JvScenario[] = [
   {
-    id: "flow-ap2",
-    boxName: { ko: "AP2", en: "AP2" },
-    title: { ko: "에이전트가 장바구니를 채우고, 사용자가 서명한다", en: "The agent fills the cart, the user signs it" },
-    summary: {
-      ko: "사용자가 정산 에이전트에게 상점의 시장 인사이트를 사 달라고 해요. AP2에서는 상점이 체크아웃에 먼저 서명하고, 사용자의 지갑이 거기에 묶인 Checkout Mandate와 Payment Mandate에 서명하며, Stripe는 그 묶임을 확인한 뒤에야 카드를 청구해요. 사용자가 한도를 담은 열린 mandate에 미리 서명해 두면, 사용자가 없을 때도 에이전트가 닫힌 mandate에 스스로 서명해 살 수 있어요.",
-      en: "A user asks the settlement agent to buy a market insight from the shop. Under AP2 the shop signs the checkout first, the user's wallet signs a Checkout Mandate and a Payment Mandate bound to it, and Stripe charges the card only after checking that binding. If the user signs open mandates with limits in advance, the agent can sign the closed ones itself and buy while the user is away.",
-    },
-    basedOn: { text: { ko: "AP2 v0.2 스펙(2026-04-28)의 사람이 있는 흐름 기준", en: "Follows the human-present flow in the AP2 v0.2 spec (2026-04-28)" }, url: "https://ap2-protocol.org/ap2/flows/" },
-    steps: [
-      { path: ["visitors", "rabbit", "agent"], actor: USER, title: { ko: "에이전트에게 부탁한다", en: "Ask the agent" },
-        what: { ko: "사용자가 정산 에이전트에게 프리미엄 시장 인사이트를 1 USD 안에서 사 달라고 해요.", en: "The user asks the settlement agent to buy the Premium Market Insight, for no more than 1 USD." } },
-      { path: ["agent", "shop"], title: { ko: "장바구니를 만든다", en: "Build the cart" },
-        what: { ko: "에이전트가 상점에서 인사이트(0.50 USD)를 장바구니에 담아요. 결제로 넘어가면 상점이 스스로 서명한 체크아웃을 돌려주고, mandate가 있어야 한다고 알려요.", en: "The agent puts the insight (0.50 USD) in a cart at the shop. At checkout the shop returns a checkout it has signed itself and says a mandate is required." } },
-      { path: ["agent", "stripe"], title: { ko: "결제 수단을 묻는다", en: "Ask for payment options" },
-        what: { ko: "에이전트가 사용자의 카드를 맡고 있는 자격 증명 제공자(이 설계에서는 Stripe)에게 쓸 수 있는 결제 수단을 물어요.", en: "The agent asks the credential provider that holds the user's card (Stripe, in this design) which payment methods it can use." } },
-      { path: ["agent", "rabbit", "visitors"], title: { ko: "사용자에게 보여 준다", en: "Show it to the user" },
-        what: { ko: "에이전트가 mandate 내용을 믿을 수 있는 화면, 여기서는 사용자의 지갑으로 보내요. 지갑은 상품, 가격, 카드를 그대로 보여 줘요.", en: "The agent sends the mandate contents to a trusted surface, here the user's own wallet, which shows the exact item, price and card." } },
-      { path: ["visitors"], actor: USER, title: { ko: "mandate 둘에 서명한다", en: "Sign two mandates" },
-        what: { ko: "사용자가 승인하면 지갑이 사용자의 키로 Checkout Mandate와 Payment Mandate에 서명해요. 둘 다 상점이 서명한 체크아웃의 해시를 담고 있어서 다른 장바구니에는 쓸 수 없어요.", en: "The user approves, and the wallet signs a Checkout Mandate and a Payment Mandate with the user's key. Both carry the hash of the shop's signed checkout, so neither works for another cart." } },
-      { path: ["agent", "stripe"], title: { ko: "결제 토큰을 받는다", en: "Get a payment token" },
-        what: { ko: "에이전트가 Payment Mandate를 자격 증명 제공자에게 넘기면, 제공자가 확인하고 결제 토큰을 돌려줘요.", en: "The agent hands the Payment Mandate to the credential provider, which checks it and returns a payment token." } },
-      { path: ["agent", "shop"], title: { ko: "결제를 요청한다", en: "Check out" },
-        what: { ko: "에이전트가 토큰과 Checkout Mandate를 상점에 보내요. 상점은 mandate가 지금 가진 장바구니와 맞는지 확인해요.", en: "The agent sends the token and the Checkout Mandate to the shop, which checks the mandate against the cart it holds now." } },
-      { path: ["shop", "stripe"], title: { ko: "청구한다", en: "Charge" },
-        what: { ko: "상점이 결제 처리사인 Stripe에 결제를 넘겨요. Stripe는 Payment Mandate가 같은 체크아웃에 묶여 있는지 확인한 뒤 카드를 청구해요.", en: "The shop starts the payment with its processor, Stripe, which checks that the Payment Mandate is bound to the same checkout and charges the card." } },
-      { path: ["shop", "agent", "rabbit", "visitors"], title: { ko: "영수증과 인사이트", en: "Receipts and the insight" },
-        what: { ko: "Stripe가 결제 영수증에, 상점이 체크아웃 영수증에 서명해요. 에이전트가 두 영수증과 함께 인사이트를 사용자에게 건네요.", en: "Stripe signs a payment receipt and the shop signs a checkout receipt. The agent delivers the insight to the user with both receipts." } },
-    ],
-  },
-  {
     id: "flow-mpp",
+    tabLabel: "MPP Data", // jay, 2026-12-14: "chang the remaing Flows to proper name you wish" — 에이전트가 데이터를 요청마다 산다
     boxName: { ko: "MPP", en: "MPP" },
     title: { ko: "에이전트가 요청마다 값을 낸다", en: "The agent pays per request" },
     summary: {
@@ -262,6 +235,7 @@ export const FLOWS: JvScenario[] = [
   },
   {
     id: "flow-acp",
+    tabLabel: "ACP Checkout", // 같은 요청 — Jay Chat 안의 ACP 체크아웃으로 jUSD 를 산다
     boxName: { ko: "ACP", en: "ACP" },
     title: { ko: "Jay Chat을 떠나지 않고 jUSD를 산다", en: "Buy jUSD without leaving Jay Chat" },
     summary: {
@@ -288,36 +262,6 @@ export const FLOWS: JvScenario[] = [
         what: { ko: "Verex가 1 USD = 1 jUSD로 사용자의 데브넷 주소에 20 jUSD를 발행해요.", en: "Verex mints 20 jUSD to the user's devnet address, 1 USD = 1 jUSD." } },
       { path: ["verex", "chat", "rabbit", "visitors"], title: { ko: "주문이 확인된다", en: "Order confirmed" },
         what: { ko: "Verex가 세션을 completed로 바꾸고 주문 소식을 Jay Chat에 보내면, Jay Chat이 사용자에게 jUSD가 들어왔다고 알려요.", en: "Verex marks the session completed and sends the order event back, and Jay Chat tells the user the jUSD has arrived." } },
-    ],
-  },
-  {
-    id: "flow-ap2-x402",
-    boxName: { ko: "미래 · AP2 + x402", en: "Future · AP2 + x402" },
-    title: { ko: "한도에 한 번 서명하면, 에이전트가 jUSD로 낸다", en: "Sign the limits once, and the agent pays in jUSD" },
-    summary: {
-      ko: "Jayverse가 따로따로 돌리는 세 조각을 잇는 앞으로의 흐름이에요. 사용자의 계정이 EIP-7702 스마트 계정이라, 지갑 팝업 한 번으로 AP2의 열린 mandate에 서명하면서 같은 한도의 ERC-7715 권한도 줄 수 있어요. 나중에 사용자가 없을 때 에이전트가 닫힌 mandate에 스스로 서명하고, x402로 상점에 jUSD를 내요. 장바구니는 AP2가 확인하고, 금액과 기한은 체인이 지켜요.",
-      en: "A future flow that joins three pieces Jayverse already runs separately. The user's account is an EIP-7702 smart account, so one wallet popup can sign AP2's open mandates and grant an ERC-7715 permission with the same limits. Later, while the user is away, the agent signs the closed mandates itself and pays the shop in jUSD over x402. AP2 checks the cart, and the chain enforces the amount and the deadline.",
-    },
-    basedOn: { text: { ko: "AP2의 A2A x402 확장과 ERC-7715 기준, 아직 설계", en: "Follows AP2's A2A x402 extension and ERC-7715; a design, not built yet" }, url: "https://github.com/google-agentic-commerce/a2a-x402" },
-    steps: [
-      { path: ["visitors", "rabbit"], actor: USER, title: { ko: "계정을 바꾼다", en: "Upgrade the account" },
-        what: { ko: "사용자의 지갑이 EIP-7702로 사용자 주소를 스마트 계정으로 바꿔요. 주소와 잔고는 그대로이고, 이제 이 계정은 권한을 줄 수 있어요.", en: "The user's wallet turns the user's address into a smart account with EIP-7702. The address and the funds stay where they are, and the account can now grant permissions." } },
-      { path: ["visitors", "rabbit", "agent"], actor: USER, title: { ko: "한도에 한 번 서명한다", en: "Sign the limits once" },
-        what: { ko: "지갑 팝업 한 번에서 사용자가 AP2의 열린 Checkout Mandate와 Payment Mandate(상점의 견적, 하루 1 jUSD까지, 금요일까지)에 서명하고, 같은 상한과 기한을 담은 ERC-7715 권한을 에이전트에게 줘요.", en: "In one wallet popup the user signs AP2's open Checkout and Payment Mandates (quotes from the shop, at most 1 jUSD a day, until Friday) and grants the agent an ERC-7715 permission with the same cap and deadline." } },
-      { path: ["agent", "shop"], title: { ko: "장바구니를 만든다", en: "Build the cart" },
-        what: { ko: "나중에 사용자가 없을 때 에이전트가 JYVE/jUSD 견적을 장바구니에 담아요. 상점이 스스로 서명한 체크아웃을 돌려주는데, 결제 조건은 x402로 데브넷의 상점 주소에 0.01 jUSD예요.", en: "Later, with the user away, the agent puts a JYVE/jUSD quote in a cart. The shop returns a checkout it has signed, with an x402 payment requirement: 0.01 jUSD to the shop's address on the devnet." } },
-      { path: ["agent"], title: { ko: "닫힌 mandate에 서명한다", en: "Sign the closed mandates" },
-        what: { ko: "에이전트가 닫힌 Checkout Mandate와 Payment Mandate에 스스로 서명해요. 둘 다 상점 체크아웃의 해시를 담고, 사용자가 서명한 열린 mandate 안에 들어가야 해요.", en: "The agent signs the closed Checkout and Payment Mandates itself. Both carry the hash of the shop's checkout, and both must fit inside the open mandates the user signed." } },
-      { path: ["agent", "devnet"], title: { ko: "권한으로 꺼내 쓴다", en: "Draw through the permission" },
-        what: { ko: "에이전트가 ERC-7715 권한으로 사용자 계정에서 0.01 jUSD만 꺼내요(redeemDelegations). 에이전트가 무엇에 서명하든, 하루 상한이나 기한을 넘는 인출은 체인이 거절해요.", en: "The agent uses the ERC-7715 permission to draw exactly 0.01 jUSD from the user's account (redeemDelegations). Whatever the agent signs, the chain refuses a draw past the daily cap or the deadline." } },
-      { path: ["agent", "shop"], title: { ko: "x402로 낸다", en: "Pay with x402" },
-        what: { ko: "에이전트가 0.01 jUSD짜리 EIP-3009 송금에 서명하고, 닫힌 Checkout Mandate와 함께 상점에 보내요. 가스는 필요 없어요.", en: "The agent signs an EIP-3009 transfer of 0.01 jUSD and sends it to the shop with the closed Checkout Mandate. It needs no gas." } },
-      { path: ["shop", "facilitator"], title: { ko: "둘 다 확인한다", en: "Check both" },
-        what: { ko: "상점은 mandate가 지금 가진 장바구니와 맞는지 보고, facilitator는 결제 서명이 조건과 맞는지 봐요.", en: "The shop checks the mandate against the cart it holds now, and the facilitator checks the payment signature against the terms." } },
-      { path: ["facilitator", "devnet"], title: { ko: "정산한다", en: "Settle" },
-        what: { ko: "facilitator가 체인에서 0.01 jUSD를 에이전트에서 상점으로 옮기고 가스를 내요. 같은 결제를 다시 내면 거절돼요.", en: "The facilitator moves the 0.01 jUSD from the agent to the shop on chain and pays the gas. A replayed payment is refused." } },
-      { path: ["shop", "agent", "rabbit", "visitors"], title: { ko: "영수증과 견적", en: "Receipt and the quote" },
-        what: { ko: "상점이 정산 tx 해시를 담은 체크아웃 영수증에 서명해요. 에이전트는 견적과 영수증을 사용자의 저널에 남기고, 사용자는 나중에 거기서 봐요.", en: "The shop signs a checkout receipt that carries the settlement tx hash. The agent files the quote and the receipt in the user's journal, where the user reads them later." } },
     ],
   },
 ];
@@ -415,7 +359,7 @@ export const COMPARE2 = {
       does: { ko: "AP2 mandate는 상점이 체인 밖에서 확인하고, 에이전트는 자기 키로 내요. 사용자 주소는 한 번도 불리지 않아요.", en: "The shop checks AP2 mandates off chain, and the agent pays from its own key. The user's address is never called." },
     },
     {
-      id: "c4", mark: "④", tab: "flow-ap2-x402",
+      id: "c4", mark: "④", // Flow 4 로 가던 링크는 그 탭과 함께 뺐다 (jay, 2026-12-14)
       title: { ko: "x402 + AP2 + 위임: 무엇을은 체인 밖, 얼마나는 체인 위", en: "x402 + AP2 + delegation: what off chain, how much on chain" },
       lead: [
         { ko: "둘 다 \"mandate\"라고 불리지만 지키는 대상이 달라요.", en: "Both are called a \"mandate\", but they guard different things." },

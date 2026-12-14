@@ -210,7 +210,7 @@ export const NODES: JvNode[] = [
     role: { ko: "에이전트가 돈을 내고 사는 API. JYVE/jUSD 가격 견적 하나를 0.01 jUSD 에 판다 — 값은 데브넷 Exchange 풀이 곧 가격이다. 돈을 안 내면 402 와 결제 조건을 돌려주고, 낸 서명은 우리 facilitator 가 검증 · 정산한다. 같은 결제를 다시 내면 체인의 nonce 를 보고 거절한다.", en: "An API agents pay for. It sells one JYVE/jUSD price quote for 0.01 jUSD — the devnet Exchange pool is the price. Without payment it answers 402 with the terms; the signed payment is verified and settled by our facilitator. A replayed payment is refused by its on-chain nonce." },
     runs: { ko: "Rabbit 안의 /api/x402/quote", en: "/api/x402/quote inside Rabbit" },
     parts: [
-      { ko: "AP2 · MPP 로도 파는 것은 설계 — 패널의 Flow 탭", en: "selling over AP2 and MPP too is a design — the panel's Flow tab" },
+      { ko: "AP2 · MPP 로도 파는 것은 설계 — MPP 는 패널의 MPP Data 탭", en: "selling over AP2 and MPP too is a design; MPP is in the panel's MPP Data tab" },
     ],
     note: { ko: "facilitator 가 운영자의 Mac(:4402)에만 있어서 지금은 로컬에서만 판다. 클라우드에서는 503.", en: "The facilitator lives only on the operator's Mac (:4402), so it sells locally only for now; in the cloud it answers 503." },
   },
@@ -274,7 +274,7 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "Rabbit /live/ap2 — Checkout 세션(/api/ap2/checkout)", en: "Rabbit /live/ap2 — Checkout session (/api/ap2/checkout)" },
       { ko: "Verex — 카드 충전 → jUSD 발행 웹훅(운영 사용은 미확인)", en: "Verex — card top-up → jUSD mint webhook (production use unverified)" },
-      { ko: "Shared Payment Token — 에이전트가 사용자의 카드로 값을 내는 AP2 · MPP · ACP 흐름은 설계(패널의 Flow 탭)", en: "Shared Payment Tokens — the AP2, MPP and ACP flows where an agent pays with the user's card are a design (the panel's Flow tab)" },
+      { ko: "Shared Payment Token — 에이전트가 사용자의 카드로 값을 내는 AP2 · MPP · ACP 흐름은 설계(MPP 와 ACP 는 패널의 MPP Data · ACP Checkout 탭)", en: "Shared Payment Tokens — the AP2, MPP and ACP flows where an agent pays with the user's card are a design (MPP and ACP are in the panel's MPP Data and ACP Checkout tabs)" },
     ],
   },
   {
