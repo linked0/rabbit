@@ -5,7 +5,6 @@ import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
 import { CASES, COMPARE2, DUET, FLOWS, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
-import PaymentStack from "./PaymentStack";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -121,7 +120,10 @@ function lightOf(scn: JvScenario, only: number | null) {
   return { nodes, edges };
 }
 
-export default function JayverseMap({ lang }: { lang: Lang }) {
+// ?tab= 으로 열 수 있는 탭 (2026-12-14) — Protocol Stacks 의 Payment Stack 이 "→ x402 Combos" 처럼 이 지도의 탭으로 링크한다.
+const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), "duet", "compare2", ...FLOWS.map((f) => f.id)]);
+
+export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialTab?: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
   const [sel, setSel] = useState<JvId | null>(null);
@@ -137,10 +139,16 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   const linkOf = (n: JvNode) => { const h = siteOf(n); return h && origin && new URL(h).origin !== origin ? h : undefined; };
 
   // 패널의 탭: "detail" | "uma" | 시나리오 id | "duet" | 흐름 id. 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
-  const [tab, setTab] = useState<string>("detail");
+  const [tab, setTab] = useState<string>(initialTab && TAB_IDS.has(initialTab) ? initialTab : "detail");
   const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
   const [casePick, setCasePick] = useState<string | null>(null); // 목록이 있는 탭(Case 가 둘 이상일 때, Duet, Flow)에서 고른 것
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // ?tab= 으로 들어왔을 때(Payment Stack 의 "→ x402 Combos" 등) 좁은 화면에서는 패널이 지도 아래에 있다 — 그 탭까지 내려 준다.
+  useEffect(() => {
+    if (!initialTab || !TAB_IDS.has(initialTab)) return;
+    const el = document.getElementById(`jv-tab-${initialTab}`);
+    if (el && el.getBoundingClientRect().top > window.innerHeight) el.scrollIntoView({ block: "center" });
+  }, [initialTab]);
   // UMA · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5). UMA 는 옛 Case 탭이다 — 고른 칸과 상관없이
   // 늘 열리고 사례를 모두 보인다 (jay, 2026-12-14: "change Case to UMA that should be always enabled"). Flow 는 흐름마다 탭 하나(Flow 1 …, jay, 2026-12-11:
   // "separate all the Flow case to tabs"), 시나리오 탭처럼 바로 열린다.
@@ -165,7 +173,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
 
-  // 탭 바: Detail | UMA | Agent Team | Duet | Payment Stack | x402 Combos | MPP Data | ACP Checkout (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
   // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
@@ -174,14 +182,13 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     { id: "uma", label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, label, title: `${label} · ${tx(s.title)}` }; }),
     { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
-    // 에이전트 결제 프로토콜의 층 그림 (jay, 2026-12-14: "can you add diagram in the tab named like what you think is proper").
-    // 뒤의 x402 Combos · MPP Data · ACP Checkout 을 한 장으로 묶는 개요라 그 셋 바로 앞에 둔다. 내용은 PaymentStack.tsx.
-    { id: "stack", label: "Payment Stack", title: t("에이전트 결제가 쌓이는 층", "How agent payments stack up") },
+    // Payment Stack 탭(에이전트 결제 프로토콜의 층 그림)은 같은 날 레일의 Protocol Stacks 섹션으로 옮겼다 — app/live/protocols/payments
+    // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse …").
     // x402 조합 넷 (jay, 2026-12-11: "add this in the new compare 2 tab and make the tab section wider")
     // 이름은 2026-12-14 jay: "Change compare 2 as proper name as you recommend" → "x402 Combos". 경우마다 x402 에 무엇을 더하는지
     // (① + 7702, ② + 7710 …) 견주는 탭이라 조합이라는 이름. id 는 그대로 둔다.
     // 자리는 Duet 바로 뒤 (jay, 2026-12-14: "move x402 combos after Duet").
-    { id: "compare2", label: "x402 Combos", title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
+    { id: "compare2", label: COMPARE2.tabLabel, title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
     ...FLOWS.map((f, i) => { const label = f.tabLabel ?? `Flow ${i + 1}`; return { id: f.id, label, title: `${label} · ${tx(f.title)}` }; }),
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
@@ -252,7 +259,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Payment Stack 탭은 에이전트 결제 프로토콜이 쌓이는 층을 한 장으로, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the Payment Stack tab shows how the agent payment protocols stack up in one picture, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -379,9 +386,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
           })}
         </div>
         <div role="tabpanel" id="jv-tabpanel" aria-labelledby={`jv-tab-${tab}`} style={{ position: "relative" }}>
-        {tab === "stack" ? (
-          <PaymentStack lang={lang} onOpenTab={openTab} tabLabel={tabLabel} />
-        ) : tab === "compare2" ? (
+        {tab === "compare2" ? (
           <>
             <div className="stack-bubble-h">{t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402")}</div>
             <p>{tx(COMPARE2.intro)}</p>

@@ -1,16 +1,22 @@
-"use client";
-
+import Link from "next/link";
 import type { Lang } from "@/lib/i18n";
+import { COMPARE2, FLOWS } from "../../stack/jayverse-scenarios";
 
-// Payment Stack 탭 (jay, 2026-12-14: "can you add diagram in the tab named like what you think is proper").
-// 에이전트 결제 프로토콜이 어느 층에 있고 어떻게 이어지는지 한 장으로 — x402 Combos · MPP Data · ACP Checkout 의 개요라
-// 그 세 탭 바로 앞에 둔다. 그림은 jay 가 그린 판(UCP → AP2 → x402 → 체인, MPP → Tempo · Stripe, ACP → Stripe)에
-// 에이전트를 얹은 것이다. 연결은 공개 문서 기준(2026-12-14): UCP 안의 AP2 는 Google UCP FAQ, AP2 의 x402 확장은
-// Coinbase 발표, Stripe 의 x402 · MPP 는 Stripe machine payments 문서, Stripe 의 AP2 지원은 찾지 못했다.
-// **공개 페이지다** — jayverse.ts 머리말이 금하는 것은 여기도 넣지 않는다.
+// Payment Stack (jay, 2026-12-14: "can you add diagram in the tab named like what you think is proper").
+// 에이전트 결제 프로토콜이 어느 층에 있고 어떻게 이어지는지 한 장으로. 그림은 jay 가 그린 판(UCP → AP2 → x402 → 체인,
+// MPP → Tempo · Stripe, ACP → Stripe)에 에이전트를 얹은 것이다. 연결은 공개 문서 기준(2026-12-14): UCP 안의 AP2 는 Google
+// UCP FAQ, AP2 의 x402 확장은 Coinbase 발표, Stripe 의 x402 · MPP 는 Stripe machine payments 문서, Stripe 의 AP2 지원은
+// 찾지 못했다. **공개 페이지다** — jayverse.ts 머리말이 금하는 것은 여기도 넣지 않는다.
 //
-// 그림은 패널 폭(440px, 안쪽 약 410px)에 맞춘 viewBox 410 이다. 색은 CSS 변수라 밝은 · 어두운 테마를 따른다. 에이전트가 직접 부르는
-// 선은 --jv-call(파랑) — --accent 는 이 테마에서 글자색과 같아 프로토콜 사이 선과 구별되지 않는다.
+// 처음에는 Jayverse 지도 패널의 탭이었다. 같은 날 레일의 새 섹션 **Protocol Stacks** 로 옮겼다 (jay: "I want the Payment
+// stack moved to some new title after Jayverse that will have other stack related this but having a broader concept and
+// relations of relevant entities and protocol" → "I want more technical title because universe is so abstract").
+// Jayverse 지도가 jay 의 시스템이라면 Protocol Stacks 는 그 바깥 — 프로토콜과 그 뒤의 회사들 — 이라서. 지도 탭이던
+// x402 Combos · MPP Data · ACP Checkout 은 jay 의 칸을 켜는 흐름이라 지도에 남고, 여기서는 ?tab= 링크로 연다.
+//
+// 그림은 원래 패널 폭(440px, 안쪽 약 410px)에 맞춘 viewBox 410 이다. 페이지에서는 .pstack 이 폭을 잡는다. 색은 CSS 변수라 밝은 ·
+// 어두운 테마를 따른다. 에이전트가 직접 부르는 선은 --jv-call(파랑) — --accent 는 이 테마에서 글자색과 같아 프로토콜 사이 선과
+// 구별되지 않는다.
 
 const BW = 92; // 칸 너비
 const BH = 40; // 칸 높이
@@ -19,7 +25,13 @@ const ROW = { agent: 6, checkout: 70, proof: 140, pay: 210, money: 280 } as cons
 
 type Box = { x: number; y: number; w?: number; title: [string, string]; sub: [string, string] };
 
-export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang; onOpenTab: (id: string) => void; tabLabel: (id: string) => string }) {
+// Jayverse 지도에서 이어 볼 탭 — 이름은 지도 탭과 같은 곳(jayverse-scenarios.ts)에서 가져온다.
+const MAP_TABS = [
+  { id: "compare2", label: COMPARE2.tabLabel },
+  ...FLOWS.filter((f) => f.id === "flow-mpp" || f.id === "flow-acp").map((f) => ({ id: f.id, label: f.tabLabel ?? f.id })),
+];
+
+export default function PaymentStack({ lang }: { lang: Lang }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const L = (p: [string, string]) => (lang === "ko" ? p[0] : p[1]);
 
@@ -37,7 +49,6 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
 
   return (
     <>
-      <div className="stack-bubble-h">{t("에이전트 결제가 쌓이는 층", "How agent payments stack up")}</div>
       <p>
         {t(
           "에이전트가 무언가를 살 때 쓰는 프로토콜은 층마다 하는 일이 달라요. 위에서 무엇을 살지 정하고, 가운데서 사용자가 승인했다는 걸 증명하고, 아래에서 돈을 옮겨요. 위 두 층은 고를 수 있는 층이라, 쓸 때마다 내는 요청은 에이전트가 x402나 MPP를 바로 불러요.",
@@ -145,10 +156,11 @@ export default function PaymentStack({ lang, onOpenTab, tabLabel }: { lang: Lang
       </ul>
 
       <p style={{ fontSize: 12 }}>
-        {["compare2", "flow-mpp", "flow-acp"].map((id, i) => (
-          <span key={id}>
+        {t("Jayverse 지도에서 이어 보기: ", "Continue on the Jayverse map: ")}
+        {MAP_TABS.map((m, i) => (
+          <span key={m.id}>
             {i > 0 && " · "}
-            <button type="button" className="jv-link" onClick={() => onOpenTab(id)}>→ {tabLabel(id)}</button>
+            <Link href={`/live/stack?s=jayverse&tab=${m.id}`} className="jv-link">→ {m.label}</Link>
           </span>
         ))}
       </p>

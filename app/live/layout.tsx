@@ -7,9 +7,10 @@ import { pick } from "@/lib/i18n";
 // Each page still renders its own <Nav/> + <main>; .live-shell is a grid that puts the
 // rail beside both, so no page had to change. Cards whose page lives outside /live
 // (/market, /xyz, /til/…) are listed too, but the rail does not follow you there.
-// 레일은 세 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
-// Jayverse ecosystem named Agent Office"):
-//   JAYVERSE   — Jayverse Ecosystem(시스템 지도), Agent Office(Faye 의 대화)
+// 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
+// Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
+//   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Agent Office(Faye 의 대화)
+//   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. 첫 장은 Payment Stack
 //   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
 //   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
 const VIEWS = ["agent-stack", "agent-metaverse", "agent-game"];
@@ -29,6 +30,11 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // 조작판(/live/agent/console)은 이 항목이 아니라 PoCs 의 "agent-console" 카드(정산 에이전트)를 밝힌다 — LiveRail 은
   // 가장 긴 href 접두사로 현재 항목을 고르고, 그 카드의 href 가 조작판이다. spec 5.5 는 "agent" 만 옮긴다.
   const AGENT = { key: "agent", href: "/live/agent", label: "Autonomous Agent" };
+  // Protocol Stacks — Jayverse 지도가 jay 의 시스템이라면, 이 섹션은 그 바깥의 프로토콜과 회사들이 어떻게 이어지는지를 층으로 그린다
+  // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse that will have other stack related this but
+  // having a broader concept and relations of relevant entities and protocol" → 이름은 "I want more technical title because
+  // universe is so abstract"). 첫 장은 지도 패널의 탭이던 Payment Stack. 다음 후보는 Tokenization Stack(RWA).
+  const PAYMENT_STACK = { key: "payment-stack", href: "/live/protocols/payments", label: "Payment Stack" };
   const items = liveCards().map((c) => ({
     key: c.key,
     href: c.href ?? `/poc/${c.key}`,
@@ -52,6 +58,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
           { title: "Jayverse", items: [MAP, OFFICE, AGENT, CHAINS] },
+          { title: "Protocol Stacks", items: [PAYMENT_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {
             title: "PoCs",
