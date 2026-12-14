@@ -1638,6 +1638,8 @@ main.stack-main { max-width: none; }
 .pstack { max-width: 680px; font-size: 14px; line-height: 1.6; margin-top: 14px; word-break: keep-all; overflow-wrap: anywhere; }
 .pstack p { margin: 8px 0 0; }
 .pstack .jv-stack-svg { margin: 16px auto 4px; }
+.pstack-h { font-size: 17px; margin: 26px 0 4px; }
+.pstack-h:first-child { margin-top: 4px; }
 .pstack-rel { margin: 6px 0 0; padding-left: 16px; }
 .pstack-rel li { margin: 8px 0; }
 .pstack-date { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
