@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | Payment Stack | x402 Combos | MPP Data | ACP Checkout` (Payment Stack 은 PaymentStack.tsx). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -303,6 +303,8 @@ const DM = tg("DelegationManager");
 const DRAW_CALLS: JvCall[] = [{ by: DM, fn: "isValidSignature" }, { by: DM, fn: "executeFromExecutor" }];
 
 export const COMPARE2 = {
+  // 탭 이름 — 지도의 탭 바와 Protocol Stacks 의 Payment Stack 이 함께 쓴다 (2026-12-14 jay: "Change compare 2 as proper name as you recommend").
+  tabLabel: "x402 Combos",
   intro: {
     ko: "x402로 내는 다섯 가지 방법이에요. 이야기는 모두 같아요. 에이전트가 0.01 jUSD짜리 가격 견적을 사요. 다른 점은 누가 결제에 서명하고, 무엇이 그걸 제한하느냐예요.",
     en: "Five ways to pay with x402, all told with the same story: an agent buys a 0.01 jUSD price quote. They differ in who signs the payment and what limits it.",

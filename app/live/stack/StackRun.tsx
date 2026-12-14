@@ -877,7 +877,7 @@ MessageTransmitterV2.receiveMessage(message, attestation)
 
   return (
     <div className="stack-board" style={{ marginTop: 16 }}>
-      {view === "jayverse" && <JayverseMap lang={lang} />}
+      {view === "jayverse" && <JayverseMap lang={lang} initialTab={sp.get("tab")} />}
       {view === "agentic" && (<>
         {/* ── 진행 + 초기화 ───────────────────────────────────────── */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 18 }}>
