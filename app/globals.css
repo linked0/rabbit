@@ -1591,8 +1591,8 @@ main.stack-main { max-width: none; }
 
 
 /* Bird View → Jayverse 시스템 지도 (jay, 2026-11-30). 판은 왼쪽, 설명 패널은 오른쪽 — 폰에서는 판 아래로. */
-:root { --jv-warn: #d97706; }
-:root[data-theme="dark"] { --jv-warn: #fbbf24; }
+:root { --jv-warn: #d97706; --jv-call: #2563eb; }
+:root[data-theme="dark"] { --jv-warn: #fbbf24; --jv-call: #60a5fa; }
 /* 패널 폭 320 → 440 (jay, 2026-12-11: "make the tab section wider") */
 .jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; margin-top: 18px; }
 .jv-svg { width: 100%; max-width: 920px; min-width: 640px; height: auto; display: block; }
@@ -1633,6 +1633,9 @@ main.stack-main { max-width: none; }
 .jv-combo-who { font-size: 12px; word-break: keep-all; }
 .jv-fn { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; padding: 0 3px; border-radius: 4px; background: var(--muted-surface); overflow-wrap: anywhere; }
 .jv-fns th:first-child { width: 24%; }
+.jv-stack-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 10px auto 0; }
+.jv-stack-table th:first-child { width: 22%; }
+.jv-stack-table td { word-break: keep-all; }
 .jv-fns td { word-break: keep-all; }
 .jv-fns th:nth-child(2) { width: 38%; }
 .jv-links { list-style: none; padding-left: 0; }
