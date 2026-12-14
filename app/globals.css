@@ -1635,9 +1635,12 @@ main.stack-main { max-width: none; }
 .jv-fns th:first-child { width: 24%; }
 .jv-stack-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 10px auto 0; }
 /* Protocol Stacks 페이지 (/live/protocols/…): 패널용으로 만든 그림과 표를 읽기 좋은 폭의 한 단으로 (2026-12-14) */
-.pstack { max-width: 680px; font-size: 14px; line-height: 1.6; margin-top: 14px; }
+.pstack { max-width: 680px; font-size: 14px; line-height: 1.6; margin-top: 14px; word-break: keep-all; overflow-wrap: anywhere; }
 .pstack p { margin: 8px 0 0; }
 .pstack .jv-stack-svg { margin: 16px auto 4px; }
+.pstack-rel { margin: 6px 0 0; padding-left: 16px; }
+.pstack-rel li { margin: 8px 0; }
+.pstack-date { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
 .jv-stack-table th:first-child { width: 22%; }
 .jv-stack-table td { word-break: keep-all; }
 .jv-fns td { word-break: keep-all; }
