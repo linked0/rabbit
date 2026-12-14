@@ -322,34 +322,9 @@ export const FLOWS: JvScenario[] = [
   },
 ];
 
-// Compare 탭 (jay, 2026-12-11: 표 "jay의 시나리오를 이 지도에 놓으면 — 시나리오 | 계정 | 권한 | 결제망 | 어디서" + "can you add a tab
-// that show this table"). 내용은 jay 의 표 그대로이고, 패널 폭에 맞춰 다섯 칸을 세 칸(시나리오 | 계정 / 권한 | 결제망 / 어디서)으로
-// 접었다(표는 세 칸까지). tab 은 이름을 누르면 열릴 탭 id. 앞의 두 행은 Scenario 2 · 3 으로 열렸는데, 그 탭을 빼서(jay, 2026-12-14)
-// 이제 tab 이 없고 이름만 보인다. 행 자체는 jay 의 표라 남긴다.
-export type JvCompareRow = { tab?: string; name: Txt; account: string; permission: Txt; rail: Txt; where: Txt };
+// Compare 탭(계정 · 권한 · 결제망 표, 2026-12-11)은 jay 가 2026-12-14 "remove Compare tab" 으로 뺐다. 표는 git 기록에 있다.
 
-export const COMPARE: JvCompareRow[] = [
-  { name: { ko: "자율 에이전트 거래", en: "Autonomous agent trading" },
-    account: "7702", permission: { ko: "7715/7710", en: "7715/7710" },
-    rail: { ko: "체인 위 jUSD", en: "jUSD on chain" }, where: { ko: "Verex", en: "Verex" } },
-  { name: { ko: "에이전트가 데이터 구매", en: "The agent buys data" },
-    account: "7702", permission: { ko: "7715", en: "7715" },
-    rail: { ko: "x402", en: "x402" }, where: { ko: "데이터 상점", en: "the data shop" } },
-  { tab: "flow-ap2", name: { ko: "AP2 (에이전트가 장바구니, 사용자가 서명)", en: "AP2 (the agent fills the cart, the user signs)" },
-    account: "—", permission: { ko: "AP2", en: "AP2" },
-    rail: { ko: "Stripe", en: "Stripe" }, where: { ko: "상점 체크아웃", en: "the shop's checkout" } },
-  { tab: "flow-mpp", name: { ko: "MPP (요청마다 결제)", en: "MPP (pay per request)" },
-    account: "—", permission: { ko: "하루 예산 (SPT 범위)", en: "a daily budget (SPT scope)" },
-    rail: { ko: "MPP (SPT 카드 또는 Tempo의 USDC)", en: "MPP (an SPT card or USDC on Tempo)" }, where: { ko: "데이터 API", en: "the data API" } },
-  { tab: "flow-acp", name: { ko: "ACP (Jay Chat 안에서 jUSD 구매)", en: "ACP (buy jUSD inside Jay Chat)" },
-    account: "—", permission: { ko: "ACP 체크아웃 세션", en: "an ACP checkout session" },
-    rail: { ko: "Stripe (SPT)", en: "Stripe (SPT)" }, where: { ko: "Jay Chat → Verex", en: "Jay Chat → Verex" } },
-  { tab: "flow-ap2-x402", name: { ko: "앞으로: AP2 + x402", en: "Future: AP2 + x402" },
-    account: "7702", permission: { ko: "AP2 (+ 7715)", en: "AP2 (+ 7715)" },
-    rail: { ko: "x402", en: "x402" }, where: { ko: "상점", en: "the shop" } },
-];
-
-// Compare 2 탭 (jay, 2026-12-11: x402 조합 넷 ① x402 + 7715 · ② x402 + 7702 · ③ x402 + AP2 · ④ x402 + AP2 + 7715 의 예시를 붙이고
+// x402 Combos 탭 — 처음 이름은 Compare 2 (jay, 2026-12-11: x402 조합 넷 ① x402 + 7715 · ② x402 + 7702 · ③ x402 + AP2 · ④ x402 + AP2 + 7715 의 예시를 붙이고
 // "add this in the new compare 2 tab and make the tab section wider"). 내용은 그 예시 그대로이고, 공개 페이지라 "Jay"는 "사용자"로,
 // 주소는 "사용자 주소"로 바꿨다. 고정폭 코드 블록은 패널에 들어가지 않아 단계 목록(준비 · 구매 · 안전 + 표준 태그)으로 옮겼다.
 // "하루 1"은 설계의 예다 — 지금 rabbit 의 7715 상한은 기간이 아니라 총액이다(기간형은 7715 의 주기형 ERC-20 권한).

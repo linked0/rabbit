@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE, COMPARE2, DUET, FLOWS, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE2, DUET, FLOWS, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -174,10 +174,11 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, label, title: `${label} · ${tx(s.title)}` }; }),
     { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     ...FLOWS.map((f, i) => ({ id: f.id, label: `Flow ${i + 1}`, title: `${t("흐름", "Flow")} ${i + 1} · ${f.boxName ? `${tx(f.boxName)} · ` : ""}${tx(f.title)}` })),
-    // 비교 표 (jay, 2026-12-11: "can you add a tab that show this table") — 시나리오와 흐름이 쓰는 계정 · 권한 · 결제망 · 어디서.
-    { id: "compare", label: "Compare", title: t("계정 · 권한 · 결제망 비교", "Accounts, permissions and payment rails side by side") },
+    // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
     // x402 조합 넷 (jay, 2026-12-11: "add this in the new compare 2 tab and make the tab section wider")
-    { id: "compare2", label: "Compare 2", title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
+    // 이름은 2026-12-14 jay: "Change compare 2 as proper name as you recommend" → "x402 Combos". 경우마다 x402 에 무엇을 더하는지
+    // (① + 7702, ② + 7710 …) 견주는 탭이라 조합이라는 이름. id 는 그대로 둔다.
+    { id: "compare2", label: "x402 Combos", title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
   ];
   const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), trade: t("거래", "Trade"), guard: t("안전", "Guard") } as const;
   // Compare 2: 사용자 주소에서 불리는 함수들 — "DelegationManager → isValidSignature, then DelegationManager → executeFromExecutor"
@@ -189,7 +190,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
         <span key={i}>{i > 0 && t(", 그다음 ", ", then ")}{tx(c.by)} → <code className="jv-fn">{c.fn}</code></span>
       ))
     );
-  // 비교 표의 이름 칸 — 그 행의 탭 이름(Agent Team, Flow 1 …)
+  // 탭 이름(Agent Team, Flow 4 …) — 제목과 x402 Combos 의 "→ Flow 4" 링크에 쓴다
   const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
   const openTab = (id: string) => {
     setTab(id);
@@ -246,7 +247,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로, Compare 2 탭은 x402로 내는 다섯 가지 방법을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; the Compare tab puts their accounts, permissions and payment rails in one table, and the Compare 2 tab shows five ways to pay with x402.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, x402 Combos 탭은 x402로 내는 다섯 가지 방법을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; and the x402 Combos tab shows five ways to pay with x402.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -442,25 +443,6 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
               </tbody>
             </table>
             <p><strong>{tx(COMPARE2.closing)}</strong></p>
-          </>
-        ) : tab === "compare" ? (
-          <>
-            <div className="stack-bubble-h">{t("계정 · 권한 · 결제망", "Accounts, permissions and rails")}</div>
-            <p>{t("시나리오와 흐름마다 어떤 계정과 권한으로, 어떤 결제망을 거쳐, 어디서 사는지 한눈에 봅니다. 이름을 누르면 그 탭이 열립니다.", "Which account and permission each scenario and flow uses, which payment rail it pays over, and where it buys. Press a name to open its tab.")}</p>
-            <table className="jv-table">
-              <thead>
-                <tr><th>{t("시나리오", "Scenario")}</th><th>{t("계정 / 권한", "Account / permission")}</th><th>{t("결제망 / 어디서", "Rail / where")}</th></tr>
-              </thead>
-              <tbody>
-                {COMPARE.map((r) => (
-                  <tr key={r.name.en}>
-                    <td>{r.tab ? <><button type="button" className="jv-link" onClick={() => openTab(r.tab!)}>{tabLabel(r.tab)}</button><span className="jv-sub">{tx(r.name)}</span></> : tx(r.name)}</td>
-                    <td>{r.account}<span className="jv-sub">{tx(r.permission)}</span></td>
-                    <td>{tx(r.rail)}<span className="jv-sub">{tx(r.where)}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </>
         ) : group ? (
           !activeCase ? (
