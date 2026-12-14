@@ -135,29 +135,22 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   // 이미 이 사이트인 칸(Rabbit 포털 · Jay Chat)은 링크로 만들지 않는다.
   const linkOf = (n: JvNode) => { const h = siteOf(n); return h && origin && new URL(h).origin !== origin ? h : undefined; };
 
-  // 패널의 탭: "detail" | "case" | 시나리오 id | "duet" | 흐름 id. 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
+  // 패널의 탭: "detail" | "uma" | 시나리오 id | "duet" | 흐름 id. 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
   const [tab, setTab] = useState<string>("detail");
   const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
   const [casePick, setCasePick] = useState<string | null>(null); // 목록이 있는 탭(Case 가 둘 이상일 때, Duet, Flow)에서 고른 것
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const boxCases = sel ? CASES.filter((c) => c.box === sel) : [];
-  // Case · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5). Flow 는 흐름마다 탭 하나(Flow 1 …, jay, 2026-12-11:
+  // UMA · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5). UMA 는 옛 Case 탭이다 — 고른 칸과 상관없이
+  // 늘 열리고 사례를 모두 보인다 (jay, 2026-12-14: "change Case to UMA that should be always enabled"). Flow 는 흐름마다 탭 하나(Flow 1 …, jay, 2026-12-11:
   // "separate all the Flow case to tabs"), 시나리오 탭처럼 바로 열린다.
-  const group = tab === "case" ? boxCases : tab === "duet" ? DUET : null;
+  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : null;
   const activeCase = group ? (group.length === 1 ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
     tab === "detail" ? null : group ? activeCase : flowAt >= 0 ? FLOWS[flowAt] : SCENARIOS.find((s) => s.id === tab) ?? null;
   const lit = scn ? lightOf(scn, step) : null;
-  // 칸 고르기. Case 탭이 열린 채 사례가 없는 칸을 누르면(또는 선택을 풀면) Detail 로 (plan 3.5).
-  const pickBox = (id: JvId | null) => {
-    setSel(id);
-    if (tab === "case") {
-      if (!id || !CASES.some((c) => c.box === id)) setTab("detail");
-      setCasePick(null);
-      setStep(null);
-    }
-  };
+  // 칸 고르기. 탭은 그대로 둔다 — UMA 탭도 이제 칸과 상관없이 열려 있다.
+  const pickBox = (id: JvId | null) => setSel(id);
 
   const touches = (e: JvEdge) => (lit ? lit.edges.has(keyOf(e)) : sel !== null && (e.a === sel || e.b === sel));
   const visible = EDGES.filter((e) => e.kind !== "host" || (lit ? lit.edges.has(keyOf(e)) : sel === "cloud"));
@@ -171,14 +164,14 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
 
-  // 탭 바: Detail | Case | Scenario 1 … 4 | Duet | Flow 1 … 4 (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 탭 바: Detail | UMA | Agent Team | Duet | Flow 1 … 4 (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에. 맨 끝은 Compare(비교 표).
-  const caseBoxes = [...new Set(CASES.map((c) => c.box!))].map((b) => tx(byId[b].title)).join(", ");
   const TABS = [
     { id: "detail", label: "Detail", title: t("고른 칸의 설명", "The selected box") },
-    { id: "case", label: "Case", title: boxCases.length ? t("이 칸의 실제 사례", "A real case for this box") : t(`사례가 있는 칸(${caseBoxes})을 고르면 열립니다`, `Opens when a box with a case (${caseBoxes}) is selected`) },
-    ...SCENARIOS.map((s, i) => ({ id: s.id, label: `Scenario ${i + 1}`, title: `${t("시나리오", "Scenario")} ${i + 1} · ${tx(s.title)}` })),
+    { id: "uma", label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
+    ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, label, title: `${label} · ${tx(s.title)}` }; }),
     { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     ...FLOWS.map((f, i) => ({ id: f.id, label: `Flow ${i + 1}`, title: `${t("흐름", "Flow")} ${i + 1} · ${f.boxName ? `${tx(f.boxName)} · ` : ""}${tx(f.title)}` })),
     // 비교 표 (jay, 2026-12-11: "can you add a tab that show this table") — 시나리오와 흐름이 쓰는 계정 · 권한 · 결제망 · 어디서.
@@ -196,11 +189,9 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
         <span key={i}>{i > 0 && t(", 그다음 ", ", then ")}{tx(c.by)} → <code className="jv-fn">{c.fn}</code></span>
       ))
     );
-  // 비교 표의 이름 칸 — 그 행의 탭 이름(Scenario 2, Flow 1 …)
+  // 비교 표의 이름 칸 — 그 행의 탭 이름(Agent Team, Flow 1 …)
   const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
-  const tabOk = (id: string) => id !== "case" || boxCases.length > 0;
   const openTab = (id: string) => {
-    if (!tabOk(id)) return;
     setTab(id);
     setStep(null);
     setCasePick(null);
@@ -209,8 +200,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
     ev.preventDefault();
     const d = ev.key === "ArrowRight" ? 1 : -1;
-    let j = i;
-    for (let k = 0; k < TABS.length; k++) { j = (j + d + TABS.length) % TABS.length; if (tabOk(TABS[j].id)) break; }
+    const j = (i + d + TABS.length) % TABS.length;
     openTab(TABS[j].id);
     tabRefs.current[j]?.focus();
   };
@@ -256,7 +246,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 Scenario 1~4 탭은 여러 시스템을 지나는 시나리오를 지도에 순서 번호와 함께 켜고, Case 탭은 고른 칸의 실제 사례를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로, Compare 2 탭은 x402로 내는 다섯 가지 방법을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's Scenario 1–4 tabs light up a scenario that runs across the systems, numbered in order; the Case tab shows a real case for the selected box, the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; the Compare tab puts their accounts, permissions and payment rails in one table, and the Compare 2 tab shows five ways to pay with x402.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, Flow 1~4 탭은 에이전트가 AP2 · MPP · ACP, 그리고 앞으로는 AP2 + x402 로 대신 사는 흐름을 하나씩, Compare 탭은 그 모두의 계정 · 권한 · 결제망을 한 표로, Compare 2 탭은 x402로 내는 다섯 가지 방법을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the Flow 1–4 tabs each show an agent buying for a user: over AP2, MPP and ACP, and, in the future, AP2 + x402; the Compare tab puts their accounts, permissions and payment rails in one table, and the Compare 2 tab shows five ways to pay with x402.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -371,10 +361,10 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
       <aside className="jv-panel" aria-live="polite">
         <div className="jv-tabs" role="tablist" aria-label={t("패널 보기", "Panel views")}>
           {TABS.map((tb, i) => {
-            const cur = tab === tb.id, ok = tabOk(tb.id);
+            const cur = tab === tb.id;
             return (
               <button key={tb.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`jv-tab-${tb.id}`}
-                aria-controls="jv-tabpanel" aria-selected={cur} aria-disabled={!ok || undefined} tabIndex={cur ? 0 : -1}
+                aria-controls="jv-tabpanel" aria-selected={cur} tabIndex={cur ? 0 : -1}
                 title={tb.title} className={`jv-tab${cur ? " on" : ""}`}
                 onClick={() => openTab(tb.id)} onKeyDown={(ev) => onTabKey(ev, i)}>
                 {tb.label}
@@ -463,8 +453,8 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
               </thead>
               <tbody>
                 {COMPARE.map((r) => (
-                  <tr key={r.tab}>
-                    <td><button type="button" className="jv-link" onClick={() => openTab(r.tab)}>{tabLabel(r.tab)}</button><span className="jv-sub">{tx(r.name)}</span></td>
+                  <tr key={r.name.en}>
+                    <td>{r.tab ? <><button type="button" className="jv-link" onClick={() => openTab(r.tab!)}>{tabLabel(r.tab)}</button><span className="jv-sub">{tx(r.name)}</span></> : tx(r.name)}</td>
                     <td>{r.account}<span className="jv-sub">{tx(r.permission)}</span></td>
                     <td>{tx(r.rail)}<span className="jv-sub">{tx(r.where)}</span></td>
                   </tr>
@@ -481,7 +471,7 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
                   <p>{t("Slack 에서 시작한 일이 Claude Duet 을 거쳐 개발, 거래, 결제로 이어지는 흐름입니다. Duet 은 Anthropic 의 능동형 업무 에이전트로(2026년 10월 공개), 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 먼저 묻습니다. 아래는 Jayverse 의 설계이지 Duet 의 기능 목록이 아닙니다.", "Work that starts in Slack and goes through Claude Duet into development, trading and payments. Duet is Anthropic's proactive work agent (launched October 2026): it checks connected apps, sends a morning brief and asks before it acts. These flows are the Jayverse design, not a list of Duet's features.")}</p>
                 </>
               ) : (
-                <div className="stack-bubble-h">{t("사례", "Cases")}{node ? ` · ${tx(node.title)}` : ""}</div>
+                <div className="stack-bubble-h">UMA</div>
               )}
               <ul className="jv-list">
                 {group.map((c) => (
@@ -494,13 +484,13 @@ export default function JayverseMap({ lang }: { lang: Lang }) {
               {group.length > 1 && (
                 <button type="button" className="jv-link" style={{ fontSize: 12 }} onClick={() => { setCasePick(null); setStep(null); }}>← {tab === "duet" ? t("Duet 흐름 목록", "All Duet flows") : t("사례 목록", "All cases")}</button>
               )}
-              {scenarioBody(activeCase, tab === "duet" ? `Duet · ${tx(activeCase.title)}` : `${tx(activeCase.boxName ?? byId[activeCase.box!].title)} · ${tx(activeCase.title)}`)}
+              {scenarioBody(activeCase, `${tab === "duet" ? "Duet" : "UMA"} · ${tx(activeCase.title)}`)}
             </>
           )
         ) : scn && flowAt >= 0 ? (
           scenarioBody(scn, `${t("흐름", "Flow")} ${flowAt + 1} · ${scn.boxName ? `${tx(scn.boxName)} · ` : ""}${tx(scn.title)}`)
         ) : scn ? (
-          scenarioBody(scn, `${t("시나리오", "Scenario")} ${SCENARIOS.indexOf(scn) + 1} · ${tx(scn.title)}`)
+          scenarioBody(scn, `${tabLabel(scn.id)} · ${tx(scn.title)}`)
         ) : !node ? (
           <>
             <div className="stack-bubble-h">{t("Jayverse 한눈에", "Jayverse at a glance")}</div>

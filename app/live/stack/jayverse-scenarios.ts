@@ -2,11 +2,13 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | Case | S1 | S2 | S3 | S4`. 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | Flow 1 … 4 | Compare | Compare 2`. 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
 // ecosystem that I will implement later" → "drop the chips"). 그래서 단계에 상태 칩, "today", "needs" 가 없다.
+// 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to
+// Agent Team" — S1(카드 → Sepolia의 JYVE), S2(에이전트가 대신 거래), S3(x402 데이터 구매)를 뺐다. 글은 git 기록과 alice plan §2 에 남아 있다.
 // 오늘 무엇이 돌고 무엇이 없는지는 페이지가 아니라 alice 의 2026-12-10 rabbit history("Ecosystem scenarios S0 · S4")에 있다.
 //
 // **공개 페이지다.** jayverse.ts 머리말이 금하는 것(운영자 쪽 내용, 클라우드 id, 시크릿 이름, 비용, 키, 오너 전용 경로)은 여기도 넣지 않는다.
@@ -19,10 +21,11 @@ export type JvStep = {
 };
 
 export type JvScenario = {
-  id: string; // "s1", "s2", … / 사례는 "verex-mislabel" 처럼
+  id: string; // "team" / 사례는 "verex-mislabel" 처럼
+  tabLabel?: string; // 패널 탭에 보이는 이름 (영어, 두 언어 공통) — 시나리오만
   title: Txt;
   summary: Txt;
-  box?: JvId; // 사례일 때만: 속한 칸. S1, S2 … 에는 없다
+  box?: JvId; // 사례일 때만: 속한 칸. 시나리오에는 없다
   boxName?: Txt; // 제목 앞에 붙는 짧은 이름 — 사례는 칸("Verex · The mislabeled wallet"), Flow 는 프로토콜("AP2 · …")
   basedOn?: { text: Txt; url?: string }; // 사례일 때만: 바탕이 된 실제 사건과 출처
   steps: JvStep[];
@@ -33,81 +36,8 @@ const RESEARCH: Txt = { ko: "조사 에이전트", en: "Research agent" };
 
 export const SCENARIOS: JvScenario[] = [
   {
-    id: "s1",
-    title: { ko: "카드 결제에서 Sepolia의 JYVE까지", en: "From a card payment to JYVE on Sepolia" },
-    summary: {
-      ko: "방문자가 카드로 결제해 Verex에서 jUSD를 받고, 시장에 걸고, 이긴 토큰을 정산받고, 그 jUSD를 JYVE로 바꿔 Sepolia로 브리지해요. 한 번의 여정이 Jayverse 시스템 열 개를 지나가요.",
-      en: "A visitor pays by card, gets jUSD in Verex, bets on a market, redeems the winning tokens, swaps the jUSD for JYVE, and bridges the JYVE to Sepolia. One journey crosses ten of Jayverse's systems.",
-    },
-    steps: [
-      { path: ["visitors", "rabbit"], title: { ko: "포털에 들어온다", en: "Arrive at the portal" },
-        what: { ko: "방문자가 브라우저 지갑을 갖고 www.jaylabs.xyz에 들어와요.", en: "A visitor opens www.jaylabs.xyz with a browser wallet." } },
-      { path: ["rabbit", "verex"], title: { ko: "Verex를 연다", en: "Open Verex" },
-        what: { ko: "포털에서 Verex 예측시장을 열어요.", en: "From the portal, the visitor opens the Verex prediction market." } },
-      { path: ["verex", "stripe"], title: { ko: "카드로 결제한다", en: "Pay by card" },
-        what: { ko: "Stripe Checkout으로 jUSD를 사고, Stripe가 웹훅으로 Verex에 결제를 확인해 줘요.", en: "The visitor buys jUSD through Stripe Checkout, and Stripe confirms the payment to Verex with a webhook." } },
-      { path: ["verex", "devnet"], title: { ko: "jUSD를 받는다", en: "Receive jUSD" },
-        what: { ko: "Verex가 1 USD = 1 jUSD로 같은 양의 jUSD를 데브넷의 방문자 지갑에 발행해요.", en: "Verex mints the same amount of jUSD to the visitor's wallet on the devnet, 1 USD = 1 jUSD." } },
-      { path: ["wallet", "devnet"], title: { ko: "서명 전에 미리 본다", en: "Preview before signing" },
-        what: { ko: "Jayverse 지갑이 주문을 풀어 보이고 거래를 시뮬레이션해서, 무엇을 내고 무엇을 받는지 보여 줘요.", en: "The Jayverse Wallet decodes the order and simulates the trade, showing what the visitor pays and gets." } },
-      { path: ["verex", "devnet"], title: { ko: "YES를 산다", en: "Buy YES" },
-        what: { ko: "Verex가 주문을 맞추고 체인에서 정산하면, YES 토큰이 방문자 지갑에 들어와요.", en: "Verex matches the order and settles it on chain, and the YES tokens land in the visitor's wallet." } },
-      { path: ["verex", "sepolia"], title: { ko: "시장이 해소된다", en: "The market resolves" },
-        what: { ko: "UMA 낙관적 오라클에 답이 제안되고, 아무도 이의를 걸지 않으면 어댑터가 그 결과를 시장에 적어요.", en: "An answer is proposed to UMA's optimistic oracle; when nobody disputes it, the adapter writes the result into the market." } },
-      { path: ["verex", "devnet"], title: { ko: "정산받는다", en: "Redeem" },
-        what: { ko: "이긴 YES 토큰 하나가 1 jUSD가 돼요.", en: "Each winning YES token pays 1 jUSD." } },
-      { path: ["verex", "exchange"], title: { ko: "JYVE로 바꾼다", en: "Swap for JYVE" },
-        what: { ko: "거래소 풀에서 jUSD를 JYVE로 스왑해요. 이 풀은 Verex와 같은 jUSD를 써요.", en: "The visitor swaps the jUSD for JYVE in the Exchange's pool, which uses the same jUSD as Verex." } },
-      { path: ["exchange", "bridge", "sepolia"], title: { ko: "Sepolia로 브리지한다", en: "Bridge to Sepolia" },
-        what: { ko: "브리지가 데브넷에서 JYVE를 잠그면 릴레이어가 Sepolia에서 같은 양을 발행해요.", en: "The bridge locks the JYVE on the devnet, and a relayer mints the same amount on Sepolia." } },
-    ],
-  },
-  {
-    id: "s2",
-    title: { ko: "에이전트가 대신 거래한다", en: "An agent trades for you" },
-    summary: {
-      ko: "소유자가 정산 에이전트에게 지출 한도를 줘요. 에이전트는 정해진 주기로 뉴스를 읽고, Claude에게 확률을 묻고, 그 한도 안에서 Verex에서 거래해요. 멈추면 가진 것을 모두 돌려줘요.",
-      en: "The owner gives the settlement agent a spending limit. On a schedule the agent reads the news, asks Claude for a probability, and trades on Verex inside that limit. When stopped, it hands back everything it holds.",
-    },
-    steps: [
-      { path: ["visitors", "rabbit"], title: { ko: "권한을 준다", en: "Grant a mandate" },
-        what: { ko: "소유자가 ERC-7715 권한에 서명해요. 정한 시각까지 정한 양의 jUSD만 쓸 수 있어요.", en: "The owner signs an ERC-7715 mandate: the agent may spend up to a set amount of jUSD until a set time." } },
-      { path: ["rabbit", "agent"], title: { ko: "주기마다 깨어난다", en: "Wake on schedule" },
-        what: { ko: "페이지를 열어 둔 사람이 없어도 스케줄러가 정해진 간격으로 에이전트를 깨워요.", en: "A scheduler wakes the agent at a fixed interval, whether or not anyone has the page open." } },
-      { path: ["agent", "llm"], title: { ko: "추정한다", en: "Estimate" },
-        what: { ko: "최근 뉴스를 Claude에게 보내 시장의 확률을 받아요.", en: "The agent sends recent news to Claude and gets a probability for the market." } },
-      { path: ["agent", "devnet"], title: { ko: "jUSD를 꺼낸다", en: "Draw jUSD" },
-        what: { ko: "가격이 추정과 충분히 벌어지면 소유자 계정에서 jUSD를 꺼내요. 권한이 허락한 양을 넘지는 않아요.", en: "When the price is far enough from its estimate, the agent draws jUSD from the owner's account, never more than the mandate allows." } },
-      { path: ["agent", "verex"], title: { ko: "주문을 낸다", en: "Place an order" },
-        what: { ko: "지정가 주문에 서명해 Verex에 올려요.", en: "The agent signs a limit order and posts it to Verex." } },
-      { path: ["verex", "devnet"], title: { ko: "정산한다", en: "Settle" },
-        what: { ko: "Verex가 주문을 맞추고 체결을 체인에서 정산해요.", en: "Verex matches the order and settles the fill on chain." } },
-      { path: ["agent", "devnet"], title: { ko: "멈추고 돌려준다", en: "Stop and return" },
-        what: { ko: "소유자가 멈추면 에이전트가 토큰과 쓰지 않은 jUSD를 돌려보내고, 권한은 거둬져요.", en: "When the owner stops the agent, it sends back its tokens and unused jUSD, and the mandate is revoked." } },
-    ],
-  },
-  {
-    id: "s3",
-    title: { ko: "에이전트가 x402로 데이터 값을 낸다", en: "An agent pays for data with x402" },
-    summary: {
-      ko: "에이전트가 x402 상점에서 JYVE/jUSD 가격 견적을 0.01 jUSD에 사요. 서명으로 내니 가스가 필요 없고, 우리 facilitator가 결제를 확인하고 정산해요.",
-      en: "The agent buys a JYVE/jUSD price quote from the x402 shop for 0.01 jUSD. It pays with a signature, so it needs no gas, and our facilitator verifies and settles the payment.",
-    },
-    steps: [
-      { path: ["agent", "shop"], title: { ko: "묻고 402를 받는다", en: "Ask, get a 402" },
-        what: { ko: "상점이 가격과 조건을 담아 402 Payment Required로 답해요.", en: "The shop answers 402 Payment Required with its price and terms." } },
-      { path: ["agent", "shop"], title: { ko: "서명으로 낸다", en: "Pay with a signature" },
-        what: { ko: "0.01 jUSD짜리 EIP-3009 송금에 서명해 요청과 함께 보내요.", en: "The agent signs an EIP-3009 transfer for 0.01 jUSD and sends it with the request." } },
-      { path: ["shop", "facilitator"], title: { ko: "확인한다", en: "Verify" },
-        what: { ko: "facilitator가 서명이 조건과 맞는지 봐요.", en: "The facilitator checks the signature against the terms." } },
-      { path: ["shop", "exchange"], title: { ko: "가격을 읽는다", en: "Read the price" },
-        what: { ko: "상점이 JYVE/jUSD 풀의 가격과 준비금을 읽어요. 그게 상점이 파는 물건이에요.", en: "The shop reads the JYVE/jUSD pool's price and reserves, which is what it sells." } },
-      { path: ["facilitator", "devnet"], title: { ko: "정산한다", en: "Settle" },
-        what: { ko: "facilitator가 체인에서 jUSD를 에이전트에서 상점으로 옮기고 가스를 내요. 같은 결제를 다시 내면 거절돼요.", en: "The facilitator moves the jUSD from the agent to the shop on chain and pays the gas; a replayed payment is refused." } },
-    ],
-  },
-  {
-    id: "s4",
+    id: "team",
+    tabLabel: "Agent Team", // jay, 2026-12-14: "change Make Scenario 4 to Agent Team"
     title: { ko: "에이전트 팀이 포지션 하나를 함께 굴린다", en: "A team of agents works one position" },
     summary: {
       ko: "역할이 다른 에이전트 다섯(조사, 매수, 위험 감시, 매도, 보고)이 소유자의 계정 하나로 포지션 하나를 굴려요. 저마다 역할에 맞게 제한된 키를 갖고, 소유자는 다른 에이전트를 멈추지 않고 키 하나만 거둘 수 있어요.",
@@ -309,8 +239,8 @@ export const FLOWS: JvScenario[] = [
     boxName: { ko: "MPP", en: "MPP" },
     title: { ko: "에이전트가 요청마다 값을 낸다", en: "The agent pays per request" },
     summary: {
-      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402(시나리오 3)의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC를 함께 내놓을 수 있어요.",
-      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 (Scenario 3) to many payment methods, so one challenge can offer a card through Stripe and USDC on Tempo side by side.",
+      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC를 함께 내놓을 수 있어요.",
+      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 to many payment methods, so one challenge can offer a card through Stripe and USDC on Tempo side by side.",
     },
     basedOn: { text: { ko: "MPP 초안과 Stripe 문서 기준, 2026-03-18 공개", en: "Follows the MPP draft and Stripe's docs; launched 2026-03-18" }, url: "https://docs.stripe.com/payments/machine/mpp" },
     steps: [
@@ -365,8 +295,8 @@ export const FLOWS: JvScenario[] = [
     boxName: { ko: "미래 · AP2 + x402", en: "Future · AP2 + x402" },
     title: { ko: "한도에 한 번 서명하면, 에이전트가 jUSD로 낸다", en: "Sign the limits once, and the agent pays in jUSD" },
     summary: {
-      ko: "Jayverse가 따로따로 돌리는 세 조각을 잇는 앞으로의 흐름이에요. 사용자의 계정이 EIP-7702 스마트 계정이라, 지갑 팝업 한 번으로 AP2의 열린 mandate에 서명하면서 같은 한도의 ERC-7715 권한도 줄 수 있어요. 나중에 사용자가 없을 때 에이전트가 닫힌 mandate에 스스로 서명하고, 시나리오 3처럼 x402로 상점에 jUSD를 내요. 장바구니는 AP2가 확인하고, 금액과 기한은 체인이 지켜요.",
-      en: "A future flow that joins three pieces Jayverse already runs separately. The user's account is an EIP-7702 smart account, so one wallet popup can sign AP2's open mandates and grant an ERC-7715 permission with the same limits. Later, while the user is away, the agent signs the closed mandates itself and pays the shop in jUSD over x402, as in Scenario 3. AP2 checks the cart, and the chain enforces the amount and the deadline.",
+      ko: "Jayverse가 따로따로 돌리는 세 조각을 잇는 앞으로의 흐름이에요. 사용자의 계정이 EIP-7702 스마트 계정이라, 지갑 팝업 한 번으로 AP2의 열린 mandate에 서명하면서 같은 한도의 ERC-7715 권한도 줄 수 있어요. 나중에 사용자가 없을 때 에이전트가 닫힌 mandate에 스스로 서명하고, x402로 상점에 jUSD를 내요. 장바구니는 AP2가 확인하고, 금액과 기한은 체인이 지켜요.",
+      en: "A future flow that joins three pieces Jayverse already runs separately. The user's account is an EIP-7702 smart account, so one wallet popup can sign AP2's open mandates and grant an ERC-7715 permission with the same limits. Later, while the user is away, the agent signs the closed mandates itself and pays the shop in jUSD over x402. AP2 checks the cart, and the chain enforces the amount and the deadline.",
     },
     basedOn: { text: { ko: "AP2의 A2A x402 확장과 ERC-7715 기준, 아직 설계", en: "Follows AP2's A2A x402 extension and ERC-7715; a design, not built yet" }, url: "https://github.com/google-agentic-commerce/a2a-x402" },
     steps: [
@@ -394,14 +324,15 @@ export const FLOWS: JvScenario[] = [
 
 // Compare 탭 (jay, 2026-12-11: 표 "jay의 시나리오를 이 지도에 놓으면 — 시나리오 | 계정 | 권한 | 결제망 | 어디서" + "can you add a tab
 // that show this table"). 내용은 jay 의 표 그대로이고, 패널 폭에 맞춰 다섯 칸을 세 칸(시나리오 | 계정 / 권한 | 결제망 / 어디서)으로
-// 접었다(표는 세 칸까지). tab 은 이름을 누르면 열릴 탭 id — "자율 에이전트 거래"는 Scenario 2.
-export type JvCompareRow = { tab: string; name: Txt; account: string; permission: Txt; rail: Txt; where: Txt };
+// 접었다(표는 세 칸까지). tab 은 이름을 누르면 열릴 탭 id. 앞의 두 행은 Scenario 2 · 3 으로 열렸는데, 그 탭을 빼서(jay, 2026-12-14)
+// 이제 tab 이 없고 이름만 보인다. 행 자체는 jay 의 표라 남긴다.
+export type JvCompareRow = { tab?: string; name: Txt; account: string; permission: Txt; rail: Txt; where: Txt };
 
 export const COMPARE: JvCompareRow[] = [
-  { tab: "s2", name: { ko: "자율 에이전트 거래", en: "Autonomous agent trading" },
+  { name: { ko: "자율 에이전트 거래", en: "Autonomous agent trading" },
     account: "7702", permission: { ko: "7715/7710", en: "7715/7710" },
     rail: { ko: "체인 위 jUSD", en: "jUSD on chain" }, where: { ko: "Verex", en: "Verex" } },
-  { tab: "s3", name: { ko: "에이전트가 데이터 구매", en: "The agent buys data" },
+  { name: { ko: "에이전트가 데이터 구매", en: "The agent buys data" },
     account: "7702", permission: { ko: "7715", en: "7715" },
     rail: { ko: "x402", en: "x402" }, where: { ko: "데이터 상점", en: "the data shop" } },
   { tab: "flow-ap2", name: { ko: "AP2 (에이전트가 장바구니, 사용자가 서명)", en: "AP2 (the agent fills the cart, the user signs)" },
@@ -476,7 +407,7 @@ export const COMPARE2 = {
       note: { ko: "에이전트가 아니라 사용자가 스마트 계정으로 x402를 내는 경우예요.", en: "This is the case where the user, not an agent, pays with x402 from a smart account." },
     },
     {
-      id: "c2", mark: "②", tab: "s3",
+      id: "c2", mark: "②", // Scenario 3 으로 가던 링크는 그 탭과 함께 뺐다 (jay, 2026-12-14)
       title: { ko: "x402 + 위임(ERC-7710): 위임받은 예산에서 에이전트가 낸다", en: "x402 + delegation (ERC-7710): the agent pays from a delegated budget" },
       lines: [
         { phase: "setup", text: { ko: "사용자가 에이전트에게 7715 권한을 줘요. jUSD, 하루 1, 금요일까지.", en: "The user grants the agent a 7715 permission: jUSD, 1 a day, until Friday." } },
