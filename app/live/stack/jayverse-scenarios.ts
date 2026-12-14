@@ -426,6 +426,7 @@ export const COMPARE: JvCompareRow[] = [
 // 고친 점 둘: 7715는 얼마를 꺼내는지만 정하고 어디에 쓰는지는 정하지 않으니 "데이터 에이전트는 거래를 못 한다"는
 // "한 역할이 다른 역할의 예산을 못 쓴다"로 썼다. 그리고 Verex 주문은 tx가 아니라 서명된 메시지라(lib/agent-rule-tick.ts:
 // redeemMandate 다음 placeSignedLimitOrder) UserOp에 묶이는 것은 인출과 다른 체인 작업이지 주문 자체가 아니다.
+// 순서 (jay, 2026-12-14: "swap the order"): ① 스마트 계정(7702)이 직접 내는 경우, ② 위임(7710)으로 에이전트가 내는 경우.
 export type JvComboLine = { phase: "setup" | "buy" | "trade" | "guard"; text: Txt; tag?: Txt };
 // 사용자 주소(7702 계정)에서 불리는 함수 하나 — 누가(by) 어떤 함수(fn)를 부르나.
 // (jay, 2026-12-11: "add also the function names to the compare2" — 코드는 같고 경우마다 부르는 함수가 다르다)
@@ -447,7 +448,7 @@ export type JvCombo = {
 
 const tg = (s: string): Txt => ({ ko: s, en: s });
 const DM = tg("DelegationManager");
-// ①, ④, ⑤가 같은 함수를 부른다: DelegationManager.redeemDelegations 가 위임자 주소에 코드가 있으면 ECDSA 대신
+// ②, ④, ⑤가 같은 함수를 부른다: DelegationManager.redeemDelegations 가 위임자 주소에 코드가 있으면 ECDSA 대신
 // ERC-1271 isValidSignature 로 서명을 확인하고, 그다음 executeFromExecutor 로 사용자 계정이 jUSD를 보내게 한다.
 const DRAW_CALLS: JvCall[] = [{ by: DM, fn: "isValidSignature" }, { by: DM, fn: "executeFromExecutor" }];
 
@@ -458,24 +459,7 @@ export const COMPARE2 = {
   } as Txt,
   combos: [
     {
-      id: "c1", mark: "①", tab: "s3",
-      title: { ko: "x402 + 위임(ERC-7710): 위임받은 예산에서 에이전트가 낸다", en: "x402 + delegation (ERC-7710): the agent pays from a delegated budget" },
-      lines: [
-        { phase: "setup", text: { ko: "사용자가 에이전트에게 7715 권한을 줘요. jUSD, 하루 1, 금요일까지.", en: "The user grants the agent a 7715 permission: jUSD, 1 a day, until Friday." } },
-        { phase: "buy", text: { ko: "에이전트 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "Agent → shop: GET /quote → 402 \"0.01 jUSD\"" } },
-        { phase: "buy", text: { ko: "에이전트 → DelegationManager.redeemDelegations: 사용자에게서 에이전트 키로 0.01 jUSD를 꺼내요.", en: "Agent → DelegationManager.redeemDelegations: draws 0.01 jUSD from the user to the agent's key." }, tag: tg("7710") },
-        { phase: "buy", text: { ko: "에이전트가 자기 키로 EIP-3009에 서명하고 다시 요청해요.", en: "The agent signs EIP-3009 with its own key and asks again." }, tag: tg("x402") },
-        { phase: "buy", text: { ko: "facilitator가 정산 → 200과 견적", en: "The facilitator settles → 200 and the quote." } },
-        { phase: "guard", text: { ko: "하루 1 jUSD를 넘는 인출은 체인이 거절해요.", en: "The chain refuses any draw past 1 jUSD a day." } },
-      ],
-      signs: { ko: "에이전트의 일반 키", en: "the agent's plain key" },
-      limit: { ko: "체인 위", en: "on chain" },
-      calls: DRAW_CALLS,
-      does: { ko: "먼저 사용자가 위임에 정말 서명했는지 확인하고, 그다음 사용자 계정으로서 에이전트에게 jUSD를 보내요.", en: "First checks that the user really signed the delegation, then sends the jUSD to the agent as the user's account." },
-      note: { ko: "7715를 주려면 사용자 계정에 7702가 필요하니, 7702가 밑에 깔려 있어요.", en: "7702 sits underneath: the user's account needs it to grant 7715." },
-    },
-    {
-      id: "c2", mark: "②",
+      id: "c1", mark: "①",
       title: { ko: "x402 + 스마트 계정(EIP-7702): 사용자 계정이 직접 낸다", en: "x402 + smart account (EIP-7702): the user's account pays directly" },
       lines: [
         { phase: "setup", text: { ko: "사용자 주소에 스마트 계정 코드(7702)가 있어요. 에이전트에게 위임한 것은 없어요.", en: "The user's address has smart-account code (7702). Nothing is delegated to an agent." } },
@@ -490,6 +474,23 @@ export const COMPARE2 = {
       calls: [{ by: tg("facilitator"), fn: "isValidSignature" }, { by: { ko: "jUSD 토큰", en: "the jUSD token" }, fn: "isValidSignature" }],
       does: { ko: "사용자의 EIP-3009 서명을 확인만 해요. facilitator가 정산 전에 읽기로 미리 검사하고, 정산할 때 jUSD 토큰이 한 번 더 확인한 뒤 잔액을 직접 옮겨요.", en: "Only verifies the user's EIP-3009 signature: the facilitator checks it read-only before settling, and the jUSD token checks it again at settlement, then moves the balance itself." },
       note: { ko: "에이전트가 아니라 사용자가 스마트 계정으로 x402를 내는 경우예요.", en: "This is the case where the user, not an agent, pays with x402 from a smart account." },
+    },
+    {
+      id: "c2", mark: "②", tab: "s3",
+      title: { ko: "x402 + 위임(ERC-7710): 위임받은 예산에서 에이전트가 낸다", en: "x402 + delegation (ERC-7710): the agent pays from a delegated budget" },
+      lines: [
+        { phase: "setup", text: { ko: "사용자가 에이전트에게 7715 권한을 줘요. jUSD, 하루 1, 금요일까지.", en: "The user grants the agent a 7715 permission: jUSD, 1 a day, until Friday." } },
+        { phase: "buy", text: { ko: "에이전트 → 상점: GET /quote → 402 \"0.01 jUSD\"", en: "Agent → shop: GET /quote → 402 \"0.01 jUSD\"" } },
+        { phase: "buy", text: { ko: "에이전트 → DelegationManager.redeemDelegations: 사용자에게서 에이전트 키로 0.01 jUSD를 꺼내요.", en: "Agent → DelegationManager.redeemDelegations: draws 0.01 jUSD from the user to the agent's key." }, tag: tg("7710") },
+        { phase: "buy", text: { ko: "에이전트가 자기 키로 EIP-3009에 서명하고 다시 요청해요.", en: "The agent signs EIP-3009 with its own key and asks again." }, tag: tg("x402") },
+        { phase: "buy", text: { ko: "facilitator가 정산 → 200과 견적", en: "The facilitator settles → 200 and the quote." } },
+        { phase: "guard", text: { ko: "하루 1 jUSD를 넘는 인출은 체인이 거절해요.", en: "The chain refuses any draw past 1 jUSD a day." } },
+      ],
+      signs: { ko: "에이전트의 일반 키", en: "the agent's plain key" },
+      limit: { ko: "체인 위", en: "on chain" },
+      calls: DRAW_CALLS,
+      does: { ko: "먼저 사용자가 위임에 정말 서명했는지 확인하고, 그다음 사용자 계정으로서 에이전트에게 jUSD를 보내요.", en: "First checks that the user really signed the delegation, then sends the jUSD to the agent as the user's account." },
+      note: { ko: "7715를 주려면 사용자 계정에 7702가 필요하니, 7702가 밑에 깔려 있어요.", en: "7702 sits underneath: the user's account needs it to grant 7715." },
     },
     {
       id: "c3", mark: "③",
@@ -535,7 +536,7 @@ export const COMPARE2 = {
       signs: { ko: "에이전트의 키", en: "the agent's key" },
       limit: { ko: "체인 밖(무엇을)과 체인 위(얼마나) 둘 다", en: "both: off chain (what) and on chain (how much)" },
       calls: DRAW_CALLS,
-      does: { ko: "①과 같아요. 사용자 주소에 닿는 체인 작업은 7715 인출뿐이에요.", en: "Same as ①: the 7715 draw is the only on-chain touch on the user's address." },
+      does: { ko: "②와 같아요. 사용자 주소에 닿는 체인 작업은 7715 인출뿐이에요.", en: "Same as ②: the 7715 draw is the only on-chain touch on the user's address." },
     },
     {
       id: "c5", mark: "⑤",
@@ -565,7 +566,7 @@ export const COMPARE2 = {
       limit: { ko: "④와 같고, 역할마다 상한이 따로", en: "as in ④, with a separate cap for each role" },
       calls: DRAW_CALLS,
       does: { ko: "④와 같아요. 사용자 주소에는 7715 인출만 닿아요. 새 호출은 에이전트 계정에서 일어나요. EntryPoint가 validateUserOp와 execute를, facilitator와 jUSD 토큰이 isValidSignature를 불러요.", en: "Same as ④: only the 7715 draws touch the user's address. The new calls land on the agent accounts: EntryPoint calls validateUserOp and execute, and the facilitator and the jUSD token call isValidSignature." },
-      note: { ko: "새 함정: 에이전트 계정에는 코드가 있어서 x402는 EIP-3009 서명을 ②처럼 ERC-1271로 검사해요. 에이전트 계정의 isValidSignature가 키의 서명을 받아들여야 해요. 대부분의 4337 지갑은 받아들이지만, 고른 계정에서 확인해야 해요. 거래 에이전트의 계정이 Verex 주문에 서명하면 Verex도 ERC-1271로 검사해야 해요.", en: "New gotcha: the agent's account has code, so x402 checks its EIP-3009 signature with ERC-1271, as in ②. The account's isValidSignature has to accept its key's signature. Most 4337 wallets do, but check the one you pick. If the trader's account signs Verex orders, Verex has to check them with ERC-1271 too." },
+      note: { ko: "새 함정: 에이전트 계정에는 코드가 있어서 x402는 EIP-3009 서명을 ①처럼 ERC-1271로 검사해요. 에이전트 계정의 isValidSignature가 키의 서명을 받아들여야 해요. 대부분의 4337 지갑은 받아들이지만, 고른 계정에서 확인해야 해요. 거래 에이전트의 계정이 Verex 주문에 서명하면 Verex도 ERC-1271로 검사해야 해요.", en: "New gotcha: the agent's account has code, so x402 checks its EIP-3009 signature with ERC-1271, as in ①. The account's isValidSignature has to accept its key's signature. Most 4337 wallets do, but check the one you pick. If the trader's account signs Verex orders, Verex has to check them with ERC-1271 too." },
     },
   ] as JvCombo[],
   // "사용자 주소에서 어떤 함수가 불리나" 표 — ①~④는 위 combos 의 calls/does 를 쓰고, 아래 둘은 참고로 덧붙인다.
@@ -589,8 +590,8 @@ export const COMPARE2 = {
     ],
   },
   summary: [
-    { combo: "① + delegation", adds: { ko: "에이전트 지출에 체인 위 상한", en: "An on-chain cap on the agent's spending" }, missing: { ko: "\"무엇을 살 수 있나\" 규칙이 없음", en: "No rules for what may be bought" } },
-    { combo: "② + smart account", adds: { ko: "스마트 계정이 직접 낼 수 있음 (ERC-1271)", en: "A smart account can pay directly (ERC-1271)" }, missing: { ko: "에이전트도 한도도 없음", en: "No agent, no limits" } },
+    { combo: "① + smart account", adds: { ko: "스마트 계정이 직접 낼 수 있음 (ERC-1271)", en: "A smart account can pay directly (ERC-1271)" }, missing: { ko: "에이전트도 한도도 없음", en: "No agent, no limits" } },
+    { combo: "② + delegation", adds: { ko: "에이전트 지출에 체인 위 상한", en: "An on-chain cap on the agent's spending" }, missing: { ko: "\"무엇을 살 수 있나\" 규칙이 없음", en: "No rules for what may be bought" } },
     { combo: "③ + AP2", adds: { ko: "구매마다 무엇을, 어디서, 한 번에 얼마를 사용자가 서명", en: "What, where and how much per purchase, signed by the user" }, missing: { ko: "누적 총액을 체인에서 강제하지 않음", en: "Nothing on chain enforces the total" } },
     { combo: "④ + AP2 + delegation", adds: { ko: "둘 다: 무엇을은 AP2, 얼마나는 위임", en: "Both: AP2 for what, delegation for how much" }, missing: { ko: "에이전트가 하나뿐이고, 가스 처리가 필요", en: "Only one agent, and it needs gas" } },
     { combo: "⑤ + AP2 + delegation + agent accounts", adds: { ko: "역할이 나뉜 에이전트 여럿, paymaster 가스, 묶어서 실행하는 UserOp", en: "Several role-separated agents, a paymaster for gas, batched UserOps" }, missing: { ko: "움직이는 부품이 많음(번들러, paymaster, ERC-1271). 역할이 둘 이상일 때만 값어치가 있음", en: "More moving parts (bundler, paymaster, ERC-1271); worth it only with two or more roles" } },
