@@ -6,21 +6,22 @@
 //   - 위: Topic 입력칸 + Start · Stop. 오른쪽에 지금까지의 Topics 목록(1. 2. 3. …).
 //   - participants (agents): "use default setting" 체크박스. 켜면 기본 참가자(coordinator · optimist · pessimist …), 끄면
 //     "이름 : 설명" 을 직접 적는다 — "it depends on the previous checkbox".
-//   - 가운데: 둥근 탁자에 에이전트들. 각자 말풍선에 previous 와 current 두 줄, 지금 차례의 current 는 빨간 빗금.
+//   - 가운데: 둥근 탁자에 에이전트들. 각자 말풍선에 previous 와 current 두 줄, 지금 차례는 빨간 테두리(그림의 빗금은 뺐다).
 //   - 아래: |◀ 처음 · ◀ 이전 · ▶ 다음 · ▶| 끝, 그리고 "conversation current position" 진행 막대.
-//   - #requirement 1. 백그라운드에서 에이전트마다 10분에 한 번 의견을 낸다.
-//                  2. 나는 보면서 다음 버튼으로 다시 돌려 본다.
+//   - #requirement 2. 나는 보면서 다음 버튼으로 다시 돌려 본다.
 //                  3. 지금 말이 맨 끝이면, 다음 버튼이 에이전트에게 의견을 내게 한다.
+//   - (requirement 1, "백그라운드에서 10분마다 한 마디씩"은 같은 날 뺐다: "We don't need to background conversation because the
+//     proceeding with the next button is enough … so that I can follow the conversation as my pace".)
 //
-// 그림에 없어서 정한 것 (2026-12-15):
-//   - **차례는 seq 로 정한다.** 의견 seq 번째의 화자는 agents[seq % 참가자 수]. 10분 라운드는 다음 차례부터 한 바퀴(참가자 수만큼)를
-//     한 번에 쓰고, 맨 끝의 "다음"은 다음 차례 한 명만 쓴다. 그래서 둘이 섞여도 차례가 꼬이지 않는다.
-//   - **running 인 주제는 하나.** Start 가 다른 주제를 멈춘다 — 둘을 함께 돌리면 돈이 두 배로 들고 화면은 하나만 본다.
-//   - **쓰기는 오너만** (Start · Stop · 맨 끝의 "다음"). 페이지는 공개라 방문자도 다시 돌려 볼 수 있지만, 자유 입력 주제로 돈을
-//     쓰게 둘 수는 없다. 10분 라운드는 오너 버튼이 아니라 시계가 돌린다(아래 "백그라운드").
-//   - **백그라운드**: 운영은 Cloud Scheduler 가 10분마다 POST {action:"tick"} (deploy.sh, X-Health-Secret). 로컬에는 스케줄러가
-//     없어서 페이지가 열려 있는 동안 폴링(GET)이 대신 깨운다. 둘 다 같은 조건(running + 마지막 라운드에서 10분)과 같은 DB
-//     잠금을 지나므로 라운드가 겹치지 않는다.
+// 그 뒤 정한 것 (2026-12-15, jay 와의 대화):
+//   - **버튼**: New = 새 대화 설정(왼쪽 칸을 비움), Start = 새 대화를 시작하거나 멈춘 대화를 다시, Stop = 대화를 멈춤.
+//     running 인 주제만 ▶ 로 이어 가고 Jay 가 말을 보탤 수 있다. 멈춘 주제는 다시 돌려 보기만.
+//   - **의견은 ▶ 로만 생긴다.** 새 주제의 Start 가 첫 차례 한 명을 부르고, 그 뒤로는 맨 끝에서 누른 ▶ 마다 다음 차례 한 명.
+//   - **차례는 에이전트 의견 수로 정한다.** 에이전트 의견 k 번째의 화자는 agents[k % 참가자 수] (Jay 의 말은 세지 않는다).
+//   - **Jay 도 탁자에 앉는다** — 비관론자 옆자리(그런 이름이 없으면 맨 끝). 입력칸은 말을 보태고 싶을 때만 연다.
+//   - **running 인 주제는 하나.** Start 가 다른 주제를 멈춘다 — 화면은 한 대화만 본다.
+//   - **쓰기는 오너만** (Start · Stop · ▶ 로 청하기 · Jay 의 말). 페이지는 공개라 방문자도 다시 돌려 볼 수 있지만, 자유 입력
+//     주제로 돈을 쓰게 둘 수는 없다.
 //   - 키·모델·하루 상한은 Faye 의 환경 변수를 그대로 쓴다(FAYE_ANTHROPIC_API_KEY · FAYE_MODEL · FAYE_CAP_DAY) — deploy.sh 의
 //     rabbit-faye-key 시크릿이 그대로 이어지게. 장부 줄만 새 이름 office:day:<KST>.
 //
@@ -77,8 +78,20 @@ export function modelLabel(id: string): string {
 /** 기본 참가자를 "이름: 설명" 줄로 — 체크박스를 끄면 입력칸이 이것으로 시작한다. */
 export const DEFAULT_AGENT_LINES = DEFAULT_AGENTS.map((a) => `${a.name}: ${a.desc}`).join("\n");
 
+// Jay (jay, 2026-12-15: "add a new participant as Jay(me) that I can add some information or something", "Jay beside Pessimist").
+// 사람 참가자 — 모든 주제의 탁자에 늘 앉아 있고(agents 에 저장하지 않는다), 차례를 돌지 않는다. 자리는 비관론자 옆. 그가 적은 말은 대화에 끼어 들어가고, 에이전트들은 다음
+// 차례부터 그것을 읽고 답한다. 에이전트의 차례는 Jay 의 말을 빼고 센다(speakerOf 에 넘기는 수가 에이전트 의견 수).
+export const JAY_KEY = "jay";
+export const JAY = {
+  name: "Jay",
+  nameKo: "Jay (나)",
+  desc: "The host. Adds information, facts or questions whenever he wants; the agents take them into account.",
+  descKo: "이 자리의 주인. 아무 때나 정보나 사실, 질문을 보태고, 에이전트들은 다음 차례부터 그것을 반영해요.",
+};
+export const SAY_MAX = 1000;
+
 export const MIN_AGENTS = 2;
-export const MAX_AGENTS = 6;
+export const MAX_AGENTS = 5; // + Jay = 탁자의 여섯 자리
 export const NAME_MAX = 24;
 export const DESC_MAX = 200;
 export const TITLE_MAX = 200;
@@ -96,6 +109,7 @@ export function parseAgentLines(text: string): { agents: Agent[] } | { error: st
     if (!name) return { error: `line ${i + 1}: a name before ":"` };
     if (name.length > NAME_MAX) return { error: `line ${i + 1}: name longer than ${NAME_MAX} characters` };
     if (agents.some((a) => a.name.toLowerCase() === name.toLowerCase())) return { error: `line ${i + 1}: "${name}" twice` };
+    if (name.toLowerCase() === JAY.name.toLowerCase()) return { error: `line ${i + 1}: Jay already sits at every table` };
     // 기본 참가자 이름이면 한국어 이름도 이어받는다 — 설명만 고쳐 쓴 경우 화면이 여전히 "조율자" 로 보이게.
     const known = DEFAULT_AGENTS.find((a) => a.name.toLowerCase() === name.toLowerCase());
     agents.push({ key: `a${i + 1}`, name, nameKo: known?.nameKo ?? name, desc: desc.slice(0, DESC_MAX) });
@@ -103,19 +117,19 @@ export function parseAgentLines(text: string): { agents: Agent[] } | { error: st
   return { agents };
 }
 
-export const ROUND_S = 10 * 60; // 10분마다 한 바퀴 (그림의 requirement 1: "each agent produce each opinion every 10 minutes")
 export const LOCK_S = 90; // 한 번 부르는 동안 같은 주제로 다른 요청이 끼지 못하게 — API 시간 제한(60초)보다 길게
 export const HISTORY_TURNS = 12; // 프롬프트에 넣는 최근 의견 수. Claude 는 호출 사이에 아무것도 기억하지 않는다
-export const TURNS_MAX = 2000; // 한 주제에서 화면이 받는 의견의 상한 — 하루 종일 돌려도 576개
+export const TURNS_MAX = 2000; // 한 주제에서 화면이 받는 말의 상한
 
 export const officeModel = () => process.env.FAYE_MODEL || "claude-haiku-5-5";
-// 하루 상한. Haiku 5.5 는 입력 $0.1/M · 출력 $0.5/M 라 네 명 한 바퀴가 약 $0.001, 24시간(144바퀴)이어도 약 $0.15.
+// 하루 상한. Haiku 5.5 는 입력 $0.1/M · 출력 $0.5/M 라 의견 하나가 약 $0.0002 — $0.3 이면 하루 천 번 넘게 ▶ 를 누를 수 있다.
 export const officeDayCap = () => Number(process.env.FAYE_CAP_DAY || 0.3);
 export const OUT_PER_TURN = 450; // 영어 + 한국어 한 마디의 출력 여유 (한국어가 토큰을 더 먹는다)
 export const EST_INPUT = 3000; // 예약용 입력 추정치 — 실제 사용량으로 정산한다
 
 export const agentName = (a: Agent, lang: "ko" | "en") => (lang === "ko" ? a.nameKo : a.name);
-export const speakerOf = (agents: Agent[], seq: number) => agents[seq % agents.length];
+/** k = 지금까지의 **에이전트** 의견 수(Jay 의 말은 빼고). 다음 차례는 agents[k % 참가자 수]. */
+export const speakerOf = (agents: Agent[], k: number) => agents[k % agents.length];
 
 // 자리 색 — 탁자 둘레 순서대로.
 export const SEAT_COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#d97706", "#0891b2"];

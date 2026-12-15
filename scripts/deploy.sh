@@ -237,22 +237,6 @@ else
     --headers "X-Health-Secret=$HEALTH_SECRET" --attempt-deadline 60s >/dev/null
 fi
 
-# Agent Office 의 10분 라운드 (jay, 2026-12-15: "In background, each agent produce each opinion every 10 minutes").
-# running 주제가 없거나 아직 10분이 안 됐으면 /api/office 가 DB UPDATE 한 번으로 끝낸다 — 모델을 부르지 않는다.
-# 비밀은 위의 Jay Chat 점검과 같은 rabbit-health-secret(Cloud Run 의 HEALTH_CHECK_SECRET). 하루 상한은 FAYE_CAP_DAY(기본 $0.3).
-echo "▶ Cloud Scheduler: rabbit-agent-office (10분마다)"
-if gcloud scheduler jobs describe rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" >/dev/null 2>&1; then
-  gcloud scheduler jobs update http rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" \
-    --schedule "*/10 * * * *" --time-zone "Asia/Seoul" --uri "$URL/api/office" --http-method POST \
-    --update-headers "X-Health-Secret=$HEALTH_SECRET,Content-Type=application/json" --message-body '{"action":"tick"}' \
-    --attempt-deadline 90s >/dev/null
-else
-  gcloud scheduler jobs create http rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" \
-    --schedule "*/10 * * * *" --time-zone "Asia/Seoul" --uri "$URL/api/office" --http-method POST \
-    --headers "X-Health-Secret=$HEALTH_SECRET,Content-Type=application/json" --message-body '{"action":"tick"}' \
-    --attempt-deadline 90s >/dev/null
-fi
-
 echo
 echo "✅ 배포 완료: $URL"
 echo "⚠️  Google Cloud Console > OAuth 클라이언트의 Authorized redirect URI에 추가하세요:"
