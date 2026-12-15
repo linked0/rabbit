@@ -470,7 +470,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
               ) : tab === "issuer" ? (
                 <>
                   <div className="stack-bubble-h">Issuer · STO</div>
-                  <p>{t("원화 스테이블코인(jKRW) 발행사와 토큰증권이 Jayverse 에서 움직이는 흐름입니다. 돈이 들어오고 나가는 길, 법적 명령으로 주소를 묶는 길, 그 동결을 나중에 검증하는 두 방법, 배당, 그리고 결제를 다섯 흐름으로 나눴습니다. 모두 설계이고, 아래 칸 일곱(감독기관부터 예탁결제원까지)은 점선입니다.", "How a won stablecoin (jKRW) issuer and tokenized securities would work in Jayverse, in five flows: money in and out, freezing an address on a lawful order, two ways to make that freeze checkable later, a dividend, and settlement. All of it is design, and the seven boxes at the bottom (from the regulator to the depository) are dashed.")}</p>
+                  <p>{t("원화 스테이블코인(jKRW) 발행사와 토큰증권이 Jayverse 에서 움직이는 흐름입니다. 돈이 들어오고 나가는 길, 법적 명령으로 주소를 묶는 길, 그 동결을 나중에 검증하는 두 방법, 배당, 그리고 결제를 다섯 흐름으로 나눴습니다. 모두 설계이고, 아래쪽의 점선 칸 열 개(감독기관부터 DvP 결제 컨트랙트까지)가 그 흐름에 나오는 기관과 기술입니다.", "How a won stablecoin (jKRW) issuer and tokenized securities would work in Jayverse, in five flows: money in and out, freezing an address on a lawful order, two ways to make that freeze checkable later, a dividend, and settlement. All of it is design, and the ten dashed boxes at the bottom (from the regulator to the DvP settlement contract) are the institutions and technologies these flows use.")}</p>
                 </>
               ) : (
                 <div className="stack-bubble-h">UMA</div>
