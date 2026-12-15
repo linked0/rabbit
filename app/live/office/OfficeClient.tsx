@@ -344,19 +344,32 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                 : t("주제는 오너만 시작할 수 있습니다", "Only the owner can start a topic")}
               disabled={draft && !isOwner}
             />
+            {/* 세 버튼의 몫 (jay, 2026-12-15: "new is for setting new conversation and stop is for stoping conversation and start is
+                for new start or restarting"). New = 새 대화를 설정(왼쪽 칸을 비움), Start = 새 대화를 시작하거나 멈춘 대화를 다시,
+                Stop = 대화를 멈춤. */}
             <button type="button" className={`${s.btn} ${s.ghost}`} onClick={onNew} disabled={!isOwner || !!busy}
-              title={t("왼쪽 칸을 비우고 새 주제를 적습니다", "Clear this section and write a new topic")}>
+              title={t("새 대화를 설정합니다 — 왼쪽 칸을 비웁니다", "Set up a new conversation — clears this section")}>
               New
             </button>
             <button type="button" className={s.btn} onClick={onStart} disabled={!canStart}
-              title={draft ? undefined : topic?.status === "stopped" ? t("이 주제를 다시 시작합니다", "Resume this topic") : t("이미 진행 중입니다", "Already running")}>
+              title={draft
+                ? t("새 대화를 시작합니다", "Start this new conversation")
+                : topic?.status === "stopped"
+                  ? t("멈춘 이 대화를 다시 시작합니다", "Restart this stopped conversation")
+                  : t("이미 진행 중입니다", "Already running")}>
               {busy === "start" ? t("시작하는 중…", "Starting…") : "Start"}
             </button>
             <button type="button" className={`${s.btn} ${s.ghost}`} onClick={onStop}
-              disabled={!isOwner || !!busy || draft || topic?.status !== "running"}>
+              disabled={!isOwner || !!busy || draft || topic?.status !== "running"}
+              title={t("이 대화를 멈춥니다", "Stop this conversation")}>
               {busy === "stop" ? t("멈추는 중…", "Stopping…") : "Stop"}
             </button>
           </div>
+          <p className={s.legend}>
+            <b>New</b> {t("새 대화 설정", "set up a new conversation")}
+            <span aria-hidden> · </span><b>Start</b> {t("새로 시작 또는 다시 시작", "new start or restart")}
+            <span aria-hidden> · </span><b>Stop</b> {t("대화 멈춤", "stop the conversation")}
+          </p>
 
           <div className={s.partsHead}>
             <span className={s.k}>Participants (agents)</span>
