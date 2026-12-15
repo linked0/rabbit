@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
-  DEFAULT_AGENTS, DEFAULT_AGENT_LINES, MAX_AGENTS, MIN_AGENTS, ROUND_S, SEAT_COLORS, TITLE_MAX,
+  DEFAULT_AGENTS, DEFAULT_AGENT_LINES, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
   agentName, isDefaultSet, modelLabel, parseAgentLines, speakerOf, type Agent,
 } from "@/lib/office/spec";
 import s from "./office.module.css";
@@ -16,6 +16,9 @@ import s from "./office.module.css";
 //     should be filled in the left section but if new button is clicked the contents are removed so that I can start new topic").
 //     주제를 고르면 그 제목과 참가자가 읽기 전용으로 차고, Start 는 멈춘 그 주제를 다시, Stop 은 도는 그 주제를 멈춘다.
 //     New 를 누르면 왼쪽이 비고(draft) 탁자에는 앉을 참가자만 미리 보인다. 목록에서 주제를 누르면 다시 그 주제로.
+//   - **Jay 자리** (jay, 2026-12-15: "add a new participant as Jay(me) that I can add some information or something" — "the input
+//     is added when I want to add some opinion sometimes", "Jay beside Pessimist"). 비관론자 옆자리에 늘 앉아 있고, 입력칸은 "+ 의견 보태기"를 눌렀을 때만
+//     열린다. 보낸 말은 대화의 다음 자리에 들어가고, ▶ 를 누르면 다음 차례 에이전트가 그 말에 답한다.
 //   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 말풍선이 빨간 테두리(그림의 빗금은 뺐다).
 //     다른 에이전트의 current 는 p 까지 그가 한 마지막 말, previous 는 그 앞의 말.
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
@@ -23,10 +26,10 @@ import s from "./office.module.css";
 //     새 의견이 들어와도 위치를 옮기지 않는다. 막대의 끝만 늘어난다.
 //   - 폴링(GET)은 20초마다, 탭이 보일 때만. 로컬에서는 이 폴링이 10분 라운드를 깨운다(API 주석 참고).
 
-type Turn = { seq: number; agent: string; text: string; ko: string | null; source: "round" | "next"; at: string };
+type Turn = { seq: number; agent: string; text: string; ko: string | null; source: "round" | "next" | "jay"; at: string };
 type TopicRow = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number; createdAt: string };
 type TopicInfo = {
-  id: number; no: number; title: string; status: "running" | "stopped"; agents: Agent[]; total: number; nextRoundS: number | null; busy: boolean;
+  id: number; no: number; title: string; status: "running" | "stopped"; agents: Agent[]; total: number; busy: boolean;
 };
 type Snap = {
   topics: TopicRow[];
@@ -40,10 +43,9 @@ type Snap = {
 };
 
 const POLL_MS = 20_000;
-const ROUND_MIN = Math.round(ROUND_S / 60);
 const posKey = (id: number) => `office:pos:${id}`;
 
-// 참가자 수에 따른 탁자 둘레 자리 (시계 방향, 위에서 시작). 3×3 격자의 이름 칸.
+// 자리 수(에이전트 + Jay)에 따른 탁자 둘레 자리 (시계 방향, 위에서 시작). 3×3 격자의 이름 칸.
 const LAYOUT: Record<number, { areas: string; seats: string[] }> = {
   2: { areas: `"t t t" ". c ." "b b b"`, seats: ["t", "b"] },
   3: { areas: `"t t t" ". c ." "bl . br"`, seats: ["t", "br", "bl"] },
@@ -62,11 +64,11 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pos, setPos] = useState(0);
   const [meta, setMeta] = useState<Pick<Snap, "budget" | "status" | "error" | "model"> | null>(null);
-  const [nextAt, setNextAt] = useState<number | null>(null); // 다음 라운드, 이 브라우저 시계로
-  const [now, setNow] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
   const [netErr, setNetErr] = useState(false);
-  const [busy, setBusy] = useState<"start" | "stop" | "next" | null>(null);
+  const [busy, setBusy] = useState<"start" | "stop" | "next" | "say" | null>(null);
+  const [sayOpen, setSayOpen] = useState(false); // Jay 의 입력칸 — 보탤 말이 있을 때만 연다
+  const [sayText, setSayText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   const [draft, setDraft] = useState(false); // New 를 눌러 새 주제를 적는 중 — 왼쪽 칸과 탁자가 고른 주제 대신 초안을 보인다
@@ -84,7 +86,6 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const absorb = useCallback((snap: Snap, reset: boolean) => {
     setTopics(snap.topics);
     setMeta({ budget: snap.budget, status: snap.status, error: snap.error, model: snap.model });
-    setNow(Date.now());
     const tp = snap.topic;
     if (!tp) {
       if (reset) setDraft(true); // 주제가 하나도 없으면 바로 새 주제 칸으로
@@ -93,7 +94,6 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (!reset && selRef.current != null && tp.id !== selRef.current) return;
     selRef.current = tp.id;
     setTopic(tp);
-    setNextAt(tp.nextRoundS == null ? null : Date.now() + tp.nextRoundS * 1000);
     if (reset) {
       setTurns(snap.turns);
       // 이 주제를 보던 곳부터 (처음 보는 주제면 첫 의견부터 — 다음을 눌러 가며 본다).
@@ -140,11 +140,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     const id = setInterval(() => {
       if (document.visibilityState === "visible") void pull(selRef.current, false);
     }, POLL_MS);
-    const clock = setInterval(() => setNow(Date.now()), 5_000);
-    return () => {
-      clearInterval(id);
-      clearInterval(clock);
-    };
+    return () => clearInterval(id);
   }, [pull]);
 
   // 위치 기억.
@@ -180,7 +176,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
       "no-key": t("API 키가 설정되지 않아 의견을 만들 수 없습니다.", "The API key is not set, so no opinion can be made."),
       busy: t("다른 요청이 지금 의견을 만드는 중입니다. 잠시 뒤에 다시 눌러 주세요.", "Another request is making opinions right now. Try again in a moment."),
       error: `${t("의견을 만들지 못했습니다", "Could not make an opinion")}: ${r.error ?? ""}`,
-      "not-due": t(`다시 시작했습니다. 다음 라운드는 마지막 라운드 ${ROUND_MIN}분 뒤에 돕니다.`, `Resumed. The next round runs ${ROUND_MIN} minutes after the last one.`),
+      stopped: t("멈춘 대화입니다. Start 를 눌러 다시 시작하면 이어 갈 수 있어요.", "This conversation is stopped. Press Start to restart it, then continue."),
     };
     if (m[r.reason]) setNotice(m[r.reason]);
   }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,7 +242,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const n = viewTurns.length;
   const atEnd = n === 0 || pos >= n - 1;
   const agents = draft ? draftAgents : topic?.agents ?? [];
-  const nextSpeaker = !draft && agents.length ? speakerOf(agents, (turns.at(-1)?.seq ?? -1) + 1) : null;
+  // 다음 차례 = 에이전트 의견 수(Jay 의 말은 빼고) — 서버의 claim() 과 같은 셈.
+  const agentTurns = useMemo(() => turns.filter((x) => x.agent !== JAY_KEY).length, [turns]);
+  const nextSpeaker = !draft && agents.length ? speakerOf(agents, agentTurns) : null;
 
   async function onNext() {
     if (draft) return;
@@ -259,6 +257,27 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
       absorb(snap, false);
       if (snap.turns.length) setPos(before > 0 ? before : 0); // 새로 온 첫 의견으로 (has-more 면 그 사이 라운드의 첫 의견)
       if (snap.result?.reason !== "made" && snap.result?.reason !== "has-more") explain(snap.result);
+    }
+    setBusy(null);
+  }
+
+  /** Jay 의 말을 대화에 넣는다 (모델을 부르지 않는다). 넣은 말로 위치를 옮긴다 — 그다음 ▶ 가 다음 차례의 답을 청한다. */
+  async function onSay() {
+    const text = sayText.trim();
+    if (!isOwner || busy || !topic || draft || !text) return;
+    setBusy("say");
+    const snap = await post({ action: "say", topicId: topic.id, text, after: turns.at(-1)?.seq ?? -1 });
+    if (snap) {
+      if (snap.result?.reason === "made") {
+        const before = turnsRef.current.length;
+        absorb(snap, false);
+        setPos(before + Math.max(0, snap.turns.length - 1)); // 마지막에 들어간 것이 Jay 의 말
+        setSayText("");
+        setSayOpen(false);
+      } else {
+        absorb(snap, false);
+        explain(snap.result);
+      }
     }
     setBusy(null);
   }
@@ -287,6 +306,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const seatLines = useMemo(() => {
     const out = new Map<string, { cur: Turn | null; prev: Turn | null }>();
     for (const a of agents) out.set(a.key, { cur: null, prev: null });
+    out.set(JAY_KEY, { cur: null, prev: null });
     for (let i = 0; i <= Math.min(pos, n - 1); i++) {
       const x = viewTurns[i];
       const slot = out.get(x.agent);
@@ -298,8 +318,22 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     return out;
   }, [agents, viewTurns, pos, n]);
 
-  const layout = LAYOUT[Math.min(MAX_AGENTS, Math.max(MIN_AGENTS, agents.length || 4))];
-  const leftMin = nextAt == null ? null : Math.max(0, Math.ceil((nextAt - now) / 60_000));
+  // 탁자 자리 — 에이전트 순서대로, Jay 는 비관론자 바로 옆 (jay, 2026-12-15: "Jay beside Pessimist"). 비관론자가 없으면 맨 끝.
+  const seats = useMemo(() => {
+    const list: Array<{ jay: true } | { jay: false; a: Agent; color: string }> =
+      agents.map((a, i) => ({ jay: false as const, a, color: SEAT_COLORS[i % SEAT_COLORS.length] }));
+    const p = agents.findIndex((a) => a.key === "pessimist" || /pessimist/i.test(a.name));
+    list.splice(p >= 0 ? p + 1 : list.length, 0, { jay: true });
+    return list;
+  }, [agents]);
+  const layout = LAYOUT[Math.min(MAX_AGENTS + 1, Math.max(MIN_AGENTS + 1, seats.length))];
+  // 지금 위치의 라운드 — Jay 의 말은 세지 않는다.
+  const roundNo = useMemo(() => {
+    if (!cur || cur.agent === JAY_KEY || !agents.length) return null;
+    let k = 0;
+    for (let i = 0; i < pos; i++) if (viewTurns[i]?.agent !== JAY_KEY) k++;
+    return Math.floor(k / agents.length) + 1;
+  }, [cur, pos, viewTurns, agents.length]);
 
   const statusLine = (() => {
     if (!loaded) return { cls: s.idle, text: t("불러오는 중…", "Loading…") };
@@ -308,14 +342,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 쓸 수 있는 돈을 다 써서 쉬는 중입니다. 자정(KST)이 지나면 다시 돕니다.", "Resting: today's budget is used up. It resumes after midnight KST.") };
     if (draft) return { cls: s.idle, text: t("새 주제 — 위에 주제를 적고 Start 를 누르세요. 탁자에는 앉을 참가자가 미리 보입니다.", "New topic — write it above and press Start. The table shows who will sit down.") };
     if (!topic) return { cls: s.idle, text: t("아직 주제가 없습니다.", "No topics yet.") };
-    if (topic.status === "stopped") return { cls: s.idle, text: t("멈춤 — 돌려 보기만 됩니다.", "Stopped — replay only.") };
-    if (topic.busy || busy === "start") return { cls: s.live, text: t("에이전트들이 의견을 쓰는 중…", "The agents are writing their opinions…") };
-    return {
-      cls: s.live,
-      text: leftMin
-        ? t(`진행 중 — 다음 라운드까지 약 ${leftMin}분`, `Running — next round in about ${leftMin} min`)
-        : t("진행 중 — 다음 라운드를 곧 만듭니다", "Running — the next round is due"),
-    };
+    if (topic.status === "stopped") return { cls: s.idle, text: t("멈춤 — 돌려 보기만 됩니다. Start 를 누르면 다시 이어 갈 수 있어요.", "Stopped — replay only. Press Start to continue it.") };
+    if (topic.busy || busy === "start" || busy === "next") return { cls: s.live, text: t("에이전트가 의견을 쓰는 중…", "An agent is writing…") };
+    return { cls: s.live, text: t("진행 중 — 맨 끝에서 ▶ 를 누를 때마다 한 마디씩 이어 가요", "Running — each ▶ at the end adds one more opinion") };
   })();
 
   return (
@@ -386,6 +415,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               {(draft ? DEFAULT_AGENTS : topic?.agents ?? []).map((a) => (
                 <li key={a.key}><b>{agentName(a, lang)}</b> : {lang === "ko" && a.descKo ? a.descKo : a.desc}</li>
               ))}
+              <li className={s.jayLine}><b>{lang === "ko" ? JAY.nameKo : JAY.name}</b> : {lang === "ko" ? JAY.descKo : JAY.desc}</li>
             </ul>
           ) : (
             <>
@@ -407,8 +437,8 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           <p className={s.hint}>
             {draft
               ? t(
-                  `참가자는 새 주제를 시작할 때 정해집니다. 진행 중인 주제는 ${ROUND_MIN}분마다 모두가 한 마디씩 보탭니다. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.`,
-                  `Participants are fixed when a new topic starts. While a topic runs, every participant adds one opinion every ${ROUND_MIN} minutes. This page is public: visitors can see the topics and the discussion.`,
+                  "참가자는 새 주제를 시작할 때 정해집니다. Start 를 누르면 첫 차례가 대화를 열고, 그 뒤로는 맨 끝에서 ▶ 를 누를 때마다 다음 차례가 한 마디씩 보탭니다. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.",
+                  "Participants are fixed when a new topic starts. Start lets the first speaker open the discussion; after that, each ▶ at the end adds the next speaker's opinion. This page is public: visitors can see the topics and the discussion.",
                 )
               : t(
                   "목록에서 고른 주제의 제목과 참가자입니다. 새 주제는 New 를 눌러 적으세요. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.",
@@ -454,17 +484,26 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
 
         {draft || topic ? (
           <div className={s.table} style={{ gridTemplateAreas: layout.areas }}>
-            {agents.map((a, i) => {
+            {seats.map((seat, i) => {
               const area = layout.seats[i] ?? "c";
-              const line = seatLines.get(a.key);
-              const speaking = cur?.agent === a.key;
-              const thinking = busy === "next" && nextSpeaker?.key === a.key;
+              const key = seat.jay ? JAY_KEY : seat.a.key;
+              const line = seatLines.get(key);
+              const speaking = cur?.agent === key;
+              const thinking = !seat.jay && busy === "next" && nextSpeaker?.key === key;
+              const canSay = seat.jay && isOwner && !draft && topic?.status === "running";
               return (
-                <div key={a.key} className={`${s.seat} ${WIDE.has(area) ? s.wide : ""}`} style={{ gridArea: area }}>
+                <div key={key} className={`${s.seat} ${WIDE.has(area) ? s.wide : ""}`} style={{ gridArea: area }}>
                   <div className={s.who}>
-                    <span className={s.avatar} style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }}>{a.name.slice(0, 1).toUpperCase()}</span>
-                    <b>{agentName(a, lang)}</b>
+                    {seat.jay
+                      ? <span className={`${s.avatar} ${s.jayAvatar}`}>J</span>
+                      : <span className={s.avatar} style={{ background: seat.color }}>{seat.a.name.slice(0, 1).toUpperCase()}</span>}
+                    <b>{seat.jay ? (lang === "ko" ? JAY.nameKo : JAY.name) : agentName(seat.a, lang)}</b>
                     {speaking && <span className={s.speaking}>{t("지금 차례", "speaking")}</span>}
+                    {canSay && !sayOpen && (
+                      <button type="button" className={s.sayBtn} onClick={() => setSayOpen(true)} disabled={!!busy}>
+                        {t("+ 의견 보태기", "+ Add a line")}
+                      </button>
+                    )}
                   </div>
                   <div className={`${s.bubble} ${speaking ? s.on : ""}`}>
                     <div className={`${s.row} ${s.prevRow}`}>
@@ -478,6 +517,31 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                         : <p key={line?.cur?.seq ?? "none"} className={speaking ? s.pop : undefined}>{line?.cur ? say(line.cur) : "—"}</p>}
                     </div>
                   </div>
+                  {canSay && sayOpen && (
+                    <div className={s.sayBox}>
+                      <textarea
+                        className={s.area}
+                        value={sayText}
+                        maxLength={SAY_MAX}
+                        rows={3}
+                        autoFocus
+                        onChange={(e) => setSayText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) void onSay();
+                          if (e.key === "Escape") setSayOpen(false);
+                        }}
+                        placeholder={t("대화에 보탤 정보나 의견, 질문을 적으세요 (⌘↵ 보내기)", "Add information, an opinion or a question (⌘↵ to send)")}
+                        aria-label={t("Jay 의 말", "Jay's line")}
+                      />
+                      <div className={s.sayRow}>
+                        <span className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 답해요.", "After sending, ▶ gets the next agent's reply to it.")}</span>
+                        <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => setSayOpen(false)} disabled={busy === "say"}>{t("취소", "Cancel")}</button>
+                        <button type="button" className={s.btn} onClick={() => void onSay()} disabled={!!busy || !sayText.trim()}>
+                          {busy === "say" ? t("보내는 중…", "Sending…") : t("보내기", "Send")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -485,8 +549,10 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               <div className={s.roundIn}>
                 <span className={s.roundNo}>{draft ? t("새 주제", "New topic") : `#${topic?.no}`}</span>
                 <span className={s.roundTitle}>{draft ? title.trim() || "…" : topic?.title}</span>
-                {cur && agents.length ? (
-                  <span className={s.roundMeta}>{t(`${Math.floor(cur.seq / agents.length) + 1}라운드`, `round ${Math.floor(cur.seq / agents.length) + 1}`)}</span>
+                {cur?.agent === JAY_KEY ? (
+                  <span className={s.roundMeta}>{t("Jay 의 말", "Jay's line")}</span>
+                ) : roundNo ? (
+                  <span className={s.roundMeta}>{t(`${roundNo}바퀴째`, `lap ${roundNo}`)}</span>
                 ) : null}
               </div>
             </div>
@@ -500,12 +566,12 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           <button type="button" className={s.ctl} onClick={() => setPos((p) => Math.max(0, p - 1))} disabled={!n || pos === 0} aria-label={t("이전", "Previous")} title={t("이전 (←)", "Previous (←)")}>◀</button>
           <button
             type="button"
-            className={`${s.ctl} ${atEnd && isOwner && topic ? s.ask : ""}`}
+            className={`${s.ctl} ${atEnd && isOwner && topic?.status === "running" ? s.ask : ""}`}
             onClick={() => void onNext()}
-            disabled={!topic || !!busy || (atEnd && !isOwner)}
+            disabled={!topic || draft || !!busy || (atEnd && (!isOwner || topic.status !== "running"))}
             aria-label={t("다음", "Next")}
             title={atEnd
-              ? (isOwner && nextSpeaker ? t(`${agentName(nextSpeaker, lang)}에게 다음 의견을 청합니다 (→)`, `Ask ${agentName(nextSpeaker, lang)} for the next opinion (→)`) : t("맨 끝입니다", "This is the end"))
+              ? (isOwner && topic?.status === "running" && nextSpeaker ? t(`${agentName(nextSpeaker, lang)}에게 다음 의견을 청합니다 (→)`, `Ask ${agentName(nextSpeaker, lang)} for the next opinion (→)`) : t("맨 끝입니다", "This is the end"))
               : t("다음 (→)", "Next (→)")}
           >▶</button>
           <button type="button" className={s.ctl} onClick={() => setPos(Math.max(0, n - 1))} disabled={!n || pos >= n - 1} aria-label={t("끝", "Last")} title={t("끝", "Last")}>▶|</button>
@@ -525,16 +591,18 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
         <p className={s.hint}>
           {draft || !topic
             ? ""
-            : n === 0
+            : atEnd && topic.status === "stopped"
               ? (isOwner
-                  ? t("아직 의견이 없습니다. Start 를 누르면 첫 라운드가 돌고, ▶ 를 누르면 첫 차례만 말합니다.", "No opinions yet. Start runs the first round; ▶ asks only the first speaker.")
+                  ? t(`${n ? "맨 끝입니다. " : ""}멈춘 대화라 ▶ 로 이어 가려면 먼저 Start 를 누르세요.`, `${n ? "This is the end. " : ""}The conversation is stopped; press Start to continue it with ▶.`)
+                  : t(n ? "맨 끝입니다." : "아직 의견이 없습니다.", n ? "This is the end." : "No opinions yet."))
+            : n === 0
+              ? (isOwner && nextSpeaker
+                  ? t(`아직 의견이 없습니다. ▶ 를 누르면 ${agentName(nextSpeaker, lang)}가 대화를 엽니다.`, `No opinions yet. Press ▶ and ${agentName(nextSpeaker, lang)} opens the discussion.`)
                   : t("아직 의견이 없습니다.", "No opinions yet."))
             : atEnd
-              ? (isOwner
-                  ? (nextSpeaker ? t(`맨 끝입니다. ▶ 를 누르면 ${agentName(nextSpeaker, lang)}가 다음 의견을 냅니다.`, `This is the end. Press ▶ and ${agentName(nextSpeaker, lang)} gives the next opinion.`) : "")
-                  : (topic.status === "running" && leftMin != null
-                      ? t(`맨 끝입니다. 다음 라운드는 약 ${leftMin}분 뒤에 옵니다.`, `This is the end. The next round comes in about ${leftMin} min.`)
-                      : t("맨 끝입니다.", "This is the end.")))
+              ? (isOwner && nextSpeaker
+                  ? t(`맨 끝입니다. ▶ 를 누르면 ${agentName(nextSpeaker, lang)}가 다음 의견을 냅니다.`, `This is the end. Press ▶ and ${agentName(nextSpeaker, lang)} gives the next opinion.`)
+                  : t("맨 끝입니다.", "This is the end."))
               : t(`${n - 1 - pos}개 더 있습니다. ▶ 나 → 키로 넘겨 보세요.`, `${n - 1 - pos} more to go. Use ▶ or the → key.`)}
         </p>
         <p className={s.label}>{t("AI 가 만든 대화입니다. 사실과 다를 수 있습니다.", "AI-generated discussion. It may be wrong.")}</p>
