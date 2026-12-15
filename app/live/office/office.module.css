@@ -63,7 +63,9 @@
 .bubble.on { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
 .row { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 7px 10px; }
 .row + .row { border-top: 1px solid var(--border); }
-.row p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.row p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Jay 의 말은 2만 자까지 — 탁자가 몇 화면으로 늘어나지 않게 말풍선 안에서 스크롤해 끝까지 읽는다 */
+.curRow p { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
 .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 .prevRow p { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* 지금 차례는 빨간 테두리와 CURRENT 글자만 — 그림의 빨간 빗금은 jay 가 빼라고 했다 (2026-12-15: "red border is enough") */
@@ -75,7 +77,13 @@
 .empty { color: var(--muted); font-size: 14px; margin: 18px 0; }
 /* Jay 자리 — 비관론자 옆, 사람 참가자. 입력칸은 늘 보인다 */
 .jayAvatar { background: var(--accent); color: var(--primary-foreground); }
-.sayBox { display: flex; gap: 8px; margin: 0; }
+.sayBox { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+/* field-sizing: 쓰는 만큼 자라다가 360px 부터 안에서 스크롤. 모르는 브라우저는 세 줄 + 손잡이로 */
+.sayInput { display: block; width: 100%; box-sizing: border-box; min-height: 76px; max-height: 360px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; field-sizing: content; }
+.sayInput:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sayInput[aria-invalid] { border-color: var(--red); }
+.sayFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.over { color: var(--red); font-weight: 600; }
 .jayLine { border-top: 1px dashed var(--border); padding-top: 6px; }
 
 /* ── 재생 버튼 · 위치 막대 ── */
