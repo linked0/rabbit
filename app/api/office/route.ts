@@ -1,4 +1,4 @@
-import { auth, isOwnerEmail } from "@/auth";
+import { auth, isListedOwner } from "@/auth";
 import { addJayTurn, createTopic, generate, resumeTopic, setTopicModel, snapshot, stopTopic } from "@/lib/office/engine";
 import { DEFAULT_AGENTS, SAY_MAX, TITLE_MAX, isEffort, isOfficeModel, parseAgentLines } from "@/lib/office/spec";
 
@@ -13,7 +13,7 @@ import { DEFAULT_AGENTS, SAY_MAX, TITLE_MAX, isEffort, isOfficeModel, parseAgent
 //   POST /api/office {action:"model", topicId, model?, effort?}        이 주제의 모델 · effort 를 바꾼다 (다음 ▶ 부터). 목록(spec)에 있는 것만.
 //   POST /api/office {action:"next", topicId, after}                   맨 끝의 ▶ — 다음 차례 한 명의 의견.
 //   POST /api/office {action:"say", topicId, text, after}              Jay 의 말 한 줄을 대화에. 모델을 부르지 않는다.
-// POST 는 모두 오너만, 답은 그 주제의 GET 과 같은 스냅숏 + { result }.
+// POST 는 모두 오너만 (jay, 2026-12-15: 방문자는 지난 대화 보기만 — 토큰비 때문에. ALLOWED_EMAILS 가 비면 아무도 못 한다). 답은 그 주제의 GET 과 같은 스냅숏 + { result }.
 export const dynamic = "force-dynamic";
 
 const intOf = (v: unknown): number | null => {
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
 
   const session = await auth();
   if (!session?.user?.email) return Response.json({ error: "sign in as the owner" }, { status: 401 });
-  if (!isOwnerEmail(session.user.email)) return Response.json({ error: "owner only" }, { status: 403 });
+  if (!isListedOwner(session.user.email)) return Response.json({ error: "owner only" }, { status: 403 });
 
   // 모델은 목록에 있는 것만 — 화면이 보낸 아무 이름이나 부르지 않게.
   if (body.model != null && !isOfficeModel(body.model)) return Response.json({ error: "unknown model" }, { status: 400 });

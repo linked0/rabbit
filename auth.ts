@@ -21,6 +21,12 @@ export function isOwnerEmail(email?: string | null): boolean {
   return ALLOWED.includes(email.toLowerCase());
 }
 
+// 돈이 드는 일(모델 호출)을 시킬 수 있는 오너인가. isOwnerEmail 과 달리 allowlist 가 비어 있으면 **아무도** 아니다 —
+// 배포에서 ALLOWED_EMAILS 가 빠져도 구글 로그인한 아무나 토큰비를 쓰지 못하게 (2026-12-15, jay: "토큰비가 과다로 나갈수도 있으니").
+export function isListedOwner(email?: string | null): boolean {
+  return ALLOWED.length > 0 && isOwnerEmail(email);
+}
+
 // Google 로그인 가능 여부 — OAuth 자격증명이 있으면 로컬에서도 쓴다 (2026-07-25, jay).
 // 예전엔 cloud 모드에서만 Google 을 켰는데, 그러면 로컬에서 실제 구글 로그인 흐름
 // (allowlist·오너 판정 포함)을 그대로 재현할 수가 없었다. 로컬에서 쓰려면 OAuth 클라이언트에
