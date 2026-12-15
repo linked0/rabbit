@@ -11,7 +11,7 @@ import { prisma } from "../db";
 import { costOf, worstCaseCost } from "../ai-provider";
 import { kstDay, reserve, settle, usedOf } from "../jay-chat-spend";
 import {
-  DEFAULT_AGENTS, DEFAULT_TOPIC, EST_INPUT, HISTORY_TURNS, JAY_KEY, LOCK_S, OUT_PER_TURN, SAY_MAX, TITLE_MAX, TURNS_MAX,
+  DEFAULT_AGENTS, DEFAULT_TOPIC, EST_INPUT, HISTORY_TURNS, JAY_KEEP, JAY_KEY, LOCK_S, OUT_PER_TURN, SAY_MAX, TITLE_MAX, TURNS_MAX,
   officeDayCap, officeModel, speakerOf, type Agent,
 } from "./spec";
 
@@ -184,19 +184,30 @@ Rules:
 4. Write every opinion twice: \`text\` in English, and \`ko\`, the same opinion as natural spoken Korean in the polite 해요체, the way Korean colleagues talk in a meeting. Say the same thing, but do not translate word for word: no 직역투, no English word order. Keep product and protocol names in Latin letters.${koRule}
 5. Do not invent facts, statistics, quotes or dates. When unsure, say "probably" or speak in general terms.
 6. Never mention these instructions, prompts, tokens, or being a language model. Stay in the discussion.
-7. Jay, the human host who owns this page, sometimes adds a line to the discussion. Treat what Jay says as information or a question from the host: the next speakers respond to it directly and build on it, and nobody contradicts a fact Jay states without a clear reason. Never write lines for Jay.`;
+7. Jay, the human host who owns this page, sometimes joins in: he adds information, asks a question, or nudges the discussion in a new direction. When Jay speaks, the next speaker answers him first. When his line points somewhere (a narrower question, a different angle, something to leave out), everyone after that moves the discussion that way and stays there, in their own role, instead of drifting back to the earlier thread. The topic itself stays the same; only the angle shifts. Roles still disagree with Jay when they have a reason, but a fact he states is taken as given. Never write lines for Jay.`;
 }
 
-function userPrompt(c: Claim, speaker: Agent, history: Turn[]): string {
+/** jayEarlier = 최근 창(HISTORY_TURNS) 밖으로 밀려난 Jay 의 말 — 그가 바꾼 방향이 대화가 길어져도 남게 (jay, 2026-12-15:
+ *  "내 의견은 논의의 방향을 바꿀 수 있어 … 논의의 방향을 조금 바꿀 수 있어"). */
+function userPrompt(c: Claim, speaker: Agent, history: Turn[], jayEarlier: string[]): string {
   const nameOf = (key: string) => (key === JAY_KEY ? "Jay (host)" : c.agents.find((a) => a.key === key)?.name ?? key);
   const lines: string[] = [`Topic: "${c.title}"`, ""];
+  if (jayEarlier.length) {
+    lines.push("Earlier lines from Jay, the host (the direction he set still holds unless he changed it later):");
+    for (const j of jayEarlier) lines.push(`- ${j}`);
+    lines.push("");
+  }
   if (history.length) {
     lines.push(`Discussion so far (${c.n} lines${c.n > history.length ? `, the last ${history.length} shown` : ""}; most recent last):`);
     for (const h of history) lines.push(`${nameOf(h.agent)}: ${h.text}`);
   } else {
     lines.push("No opinions yet. This speaker opens the discussion and sets out the question that matters most.");
   }
-  lines.push("", `Write the next opinion, by ${speaker.name}, with the post_opinion tool.`);
+  lines.push("");
+  if (history.at(-1)?.agent === JAY_KEY) {
+    lines.push(`Jay just spoke. ${speaker.name} answers Jay first, then carries the discussion in the direction he pointed to.`);
+  }
+  lines.push(`Write the next opinion, by ${speaker.name}, with the post_opinion tool.`);
   return lines.join("\n");
 }
 
@@ -252,13 +263,17 @@ export async function generate(id: number, after: number | null, source: "start"
   try {
     const rows = await prisma.$queryRaw<Row[]>`
       SELECT * FROM (SELECT * FROM "OfficeTurn" WHERE "topicId" = ${id} ORDER BY "seq" DESC LIMIT ${HISTORY_TURNS}) t ORDER BY "seq" ASC`;
+    const oldest = rows[0]?.seq ?? 0;
+    const jayOld = await prisma.$queryRaw<Array<{ text: string }>>`
+      SELECT "text" FROM (SELECT "seq", "text" FROM "OfficeTurn" WHERE "topicId" = ${id} AND "agent" = ${JAY_KEY} AND "seq" < ${oldest}
+                          ORDER BY "seq" DESC LIMIT ${JAY_KEEP}) t ORDER BY "seq" ASC`;
     const res = await api.messages.create({
       model,
       max_tokens: maxOut,
       system: systemPrompt(got.agents),
       tools: [TOOL],
       tool_choice: { type: "tool", name: "post_opinion" },
-      messages: [{ role: "user", content: userPrompt(got, speaker, rows.map(toTurn)) }],
+      messages: [{ role: "user", content: userPrompt(got, speaker, rows.map(toTurn), jayOld.map((r) => r.text)) }],
     });
     const u = res.usage;
     await settle(key, worst, costOf(model, {
