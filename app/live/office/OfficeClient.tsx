@@ -25,7 +25,9 @@ import s from "./office.module.css";
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
 //   - 위치는 주제마다 이 브라우저에 기억한다 — 다시 열면 보던 곳부터 이어서 "다음"을 누르면 된다 (requirement 2).
 //     새 의견이 들어와도 위치를 옮기지 않는다. 막대의 끝만 늘어난다.
-//   - 폴링(GET)은 20초마다, 탭이 보일 때만. 로컬에서는 이 폴링이 10분 라운드를 깨운다(API 주석 참고).
+//   - 폴링(GET)은 20초마다, 탭이 보일 때만. 읽기만 하고 모델은 부르지 않는다.
+//   - **방문자는 지난 대화 보기만** (jay, 2026-12-15: "외부 사용자는 일단 대화의 전개는 못시키고, 지난 대화만 확인할 수 있도록" — 토큰비 때문에).
+//     주제 고르기와 |◀ ◀ ▶ ▶| · 막대만 남기고 New · Start · Stop, 모델 · effort, Jay 입력칸, 쓴 돈은 보이지 않는다. 막는 것은 API 의 오너 검사.
 
 type Turn = { seq: number; agent: string; text: string; ko: string | null; model?: string | null; effort?: string | null; source: "round" | "next" | "jay"; at: string };
 type TopicRow = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number; createdAt: string };
@@ -92,7 +94,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     setMeta({ budget: snap.budget, status: snap.status, error: snap.error, model: snap.model });
     const tp = snap.topic;
     if (!tp) {
-      if (reset) setDraft(true); // 주제가 하나도 없으면 바로 새 주제 칸으로
+      if (reset && isOwner) setDraft(true); // 주제가 하나도 없으면 바로 새 주제 칸으로
       return;
     }
     if (!reset && selRef.current != null && tp.id !== selRef.current) return;
@@ -115,7 +117,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
         return add.length ? [...cur, ...add] : cur;
       });
     }
-  }, []);
+  }, [isOwner]);
 
   const pull = useCallback(async (topicId: number | null, reset: boolean) => {
     const after = reset ? null : turnsRef.current.at(-1)?.seq ?? null;
@@ -364,7 +366,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   // 테두리 색 (jay, 2026-12-15: "이전턴은 연한 레드, 그 이전은 더 연한 레드, 하지만 다음 턴은 파란색으로"). 지금 = 빨강, 한 마디 전 = 연한
   // 빨강, 두 마디 전 = 더 연한 빨강, 다음 = 파랑. 맨 끝에서는 ▶ 를 누르면 말할 사람이 다음. 한 사람이 둘에 걸리면(참가자가 둘·셋이거나
   // Jay 가 끼었을 때) 지금 > 다음 > 이전 순으로 하나만.
-  const nextKey = !atEnd ? viewTurns[pos + 1]?.agent : topic?.status === "running" ? nextSpeaker?.key : undefined;
+  const nextKey = !atEnd ? viewTurns[pos + 1]?.agent : isOwner && topic?.status === "running" ? nextSpeaker?.key : undefined;
   const toneOf = (key: string): { cls: string; title?: string } =>
     cur?.agent === key ? { cls: s.on }
     : nextKey === key ? { cls: s.next, title: t("다음 차례", "Next turn") }
@@ -375,6 +377,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const statusLine = (() => {
     if (!loaded) return { cls: s.idle, text: t("불러오는 중…", "Loading…") };
     if (netErr) return { cls: s.warn, text: t("서버에 닿지 않습니다. 다시 시도하는 중…", "Can't reach the server. Retrying…") };
+    if (!isOwner) return topic
+      ? { cls: s.idle, text: t("지난 대화 보기 — ▶ 로 한 마디씩 넘겨 보세요", "Past conversation — step through it with ▶") }
+      : { cls: s.idle, text: t("아직 대화가 없습니다.", "No conversations yet.") };
     if (meta?.status === "no-key") return { cls: s.warn, text: t("API 키가 설정되지 않아 새 의견은 생기지 않습니다. 지난 대화는 돌려 볼 수 있습니다.", "The API key is not set, so no new opinions are made. You can still replay.") };
     if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 남은 돈으로는 이 모델의 의견 하나를 부를 수 없어 쉬는 중입니다. 더 싼 모델이나 낮은 effort 로 바꾸거나, 자정(KST)이 지나면 이어 갈 수 있어요.", "Resting: today's remaining budget can't cover one opinion from this model. Pick a cheaper model or a lower effort, or continue after midnight KST.") };
     if (meta?.status === "over-cap" && !draft) return { cls: s.warn, text: overCap };
@@ -406,11 +411,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) void onStart();
               }}
-              placeholder={isOwner
-                ? t("에이전트들이 이야기할 주제를 적으세요", "Write a topic for the agents to discuss")
-                : t("주제는 오너만 시작할 수 있습니다", "Only the owner can start a topic")}
-              disabled={draft && !isOwner}
+              placeholder={isOwner ? t("에이전트들이 이야기할 주제를 적으세요", "Write a topic for the agents to discuss") : undefined}
             />
+            {isOwner && <>
             {/* 세 버튼의 몫 (jay, 2026-12-15: "new is for setting new conversation and stop is for stoping conversation and start is
                 for new start or restarting"). New = 새 대화를 설정(왼쪽 칸을 비움), Start = 새 대화를 시작하거나 멈춘 대화를 다시,
                 Stop = 대화를 멈춤. */}
@@ -431,7 +434,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               title={t("이 대화를 멈춥니다", "Stop this conversation")}>
               {busy === "stop" ? t("멈추는 중…", "Stopping…") : "Stop"}
             </button>
+            </>}
           </div>
+          {isOwner && <>
           <p className={s.legend}>
             <b>New</b> {t("새 대화 설정", "set up a new conversation")}
             <span aria-hidden> · </span><b>Start</b> {t("새로 시작 또는 다시 시작", "new start or restart")}
@@ -461,18 +466,21 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           </div>
           <p className={s.legend}>
             {t("effort 가 높을수록 더 생각하고 답해서, 느려지고 돈이 더 들어요.", "Higher effort thinks longer before answering: slower, and it costs more.")}
-            {!draft && topic && isOwner ? ` ${t("바꾸면 다음 ▶ 부터 적용돼요.", "Changes apply from the next ▶.")}` : ""}
+            {!draft && topic ? ` ${t("바꾸면 다음 ▶ 부터 적용돼요.", "Changes apply from the next ▶.")}` : ""}
           </p>
+          </>}
 
           <div className={s.partsHead}>
             <span className={s.k}>Participants (agents)</span>
-            <label className={s.check}>
-              <input type="checkbox"
-                checked={draft ? useDefault : topic ? isDefaultSet(topic.agents) : true}
-                onChange={(e) => setUseDefault(e.target.checked)}
-                disabled={!draft || !isOwner} />
-              use default setting
-            </label>
+            {isOwner && (
+              <label className={s.check}>
+                <input type="checkbox"
+                  checked={draft ? useDefault : topic ? isDefaultSet(topic.agents) : true}
+                  onChange={(e) => setUseDefault(e.target.checked)}
+                  disabled={!draft} />
+                use default setting
+              </label>
+            )}
           </div>
           {!draft || useDefault ? (
             <ul className={s.parts}>
@@ -499,7 +507,12 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             </>
           )}
           <p className={s.hint}>
-            {draft
+            {!isOwner
+              ? t(
+                  "목록에서 주제를 고르면 그 대화를 처음부터 넘겨 볼 수 있습니다. 새 대화를 시작하거나 이어 가는 것은 사이트 주인만 할 수 있습니다.",
+                  "Pick a topic from the list to step through its conversation from the start. Only the site owner can start or continue a conversation.",
+                )
+              : draft
               ? t(
                   "참가자는 새 주제를 시작할 때 정해집니다. Start 를 누르면 첫 차례가 대화를 열고, 그 뒤로는 맨 끝에서 ▶ 를 누를 때마다 다음 차례가 한 마디씩 보탭니다. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.",
                   "Participants are fixed when a new topic starts. Start lets the first speaker open the discussion; after that, each ▶ at the end adds the next speaker's opinion. This page is public: visitors can see the topics and the discussion.",
@@ -529,7 +542,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               ))}
             </ol>
           ) : (
-            <p className={s.hint}>{t("아직 없습니다. 왼쪽에 주제를 적고 Start 를 누르세요.", "None yet. Write a topic on the left and press Start.")}</p>
+            <p className={s.hint}>{isOwner ? t("아직 없습니다. 왼쪽에 주제를 적고 Start 를 누르세요.", "None yet. Write a topic on the left and press Start.") : t("아직 없습니다.", "None yet.")}</p>
           )}
         </aside>
       </div>
@@ -541,7 +554,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           {meta && (
             <span className={s.money}>
               <span title={model}>{t("모델", "Model")} <b>{modelLabel(model)}</b>{isOfficeModel(model) ? ` · effort ${effort}` : ""}</span>
-              {" · "}${meta.budget.used.toFixed(3)} / ${meta.budget.cap.toFixed(2)} {t("오늘", "today")}
+              {isOwner && <>{" · "}${meta.budget.used.toFixed(3)} / ${meta.budget.cap.toFixed(2)} {t("오늘", "today")}</>}
             </span>
           )}
         </div>
@@ -581,7 +594,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                   </div>
                   {/* Jay 의 입력칸은 늘 보인다 (jay, 2026-12-15: "There is no input for me to add" — 접어 둔 "+ 의견 보태기"는 못 찾았다).
                       Jay 는 차례를 돌지 않고, 적고 싶을 때만 적는다. 쓸 수 없으면 왜인지 한 줄로. */}
-                  {seat.jay && !draft && (canSay ? (
+                  {seat.jay && isOwner && !draft && (canSay ? (
                     <form className={s.sayBox} onSubmit={(e) => { e.preventDefault(); void onSay(); }}>
                       {/* 여러 줄 — 기사나 메모를 통째로 붙여도 줄바꿈이 남는다. maxLength 를 걸지 않는 이유: 넘친 붙여넣기를 말없이 자른다.
                           대신 글자 수를 보이고, 넘으면 보내기를 막는다. */}
@@ -615,9 +628,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                     </form>
                   ) : (
                     <p className={s.hint}>
-                      {!isOwner
-                        ? t("오너로 로그인하면 여기서 대화에 말을 보탤 수 있어요.", "Sign in as the owner to add lines here.")
-                        : t("멈춘 대화예요. Start 를 누르면 여기서 말을 보탤 수 있어요.", "This conversation is stopped. Press Start to add lines here.")}
+                      {t("멈춘 대화예요. Start 를 누르면 여기서 말을 보탤 수 있어요.", "This conversation is stopped. Press Start to add lines here.")}
                     </p>
                   ))}
                   {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례부터 이 말을 받아 함께 이야기를 이어 가요.", "After sending, ▶: the agents pick it up and carry the discussion on from there.")}</p>}
@@ -637,7 +648,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             </div>
           </div>
         ) : (
-          <p className={s.empty}>{loaded ? t("주제를 시작하면 여기 탁자에 에이전트들이 앉습니다.", "Start a topic and the agents take their seats here.") : ""}</p>
+          <p className={s.empty}>{loaded && isOwner ? t("주제를 시작하면 여기 탁자에 에이전트들이 앉습니다.", "Start a topic and the agents take their seats here.") : ""}</p>
         )}
 
         <div className={s.controls}>
