@@ -58,8 +58,7 @@
 .row p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
 .prevRow p { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-/* 그림의 빨간 빗금 — 지금 차례의 current 줄 */
-.bubble.on .curRow { background: repeating-linear-gradient(135deg, rgb(220 38 38 / .13) 0 6px, rgb(220 38 38 / .04) 6px 12px); }
+/* 지금 차례는 빨간 테두리와 CURRENT 글자만 — 그림의 빨간 빗금은 jay 가 빼라고 했다 (2026-12-15: "red border is enough") */
 .bubble.on .curRow .lbl { color: var(--red); }
 .pop { animation: pop .3s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
