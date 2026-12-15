@@ -20,6 +20,12 @@
 .btn { flex: none; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--primary-foreground); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .btn.ghost { background: transparent; color: inherit; border-color: var(--border); }
 .btn:disabled { opacity: .45; cursor: default; }
+.modelRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pick .k { margin-bottom: 0; }
+/* 화살표는 globals.css 의 select 배경 그림 — background 를 통째로 쓰면 지워지므로 background-color 만 */
+.select { width: auto; max-width: 100%; padding: 6px 30px 6px 10px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); font-size: 13px; }
+.select:disabled { background-color: var(--muted-surface); cursor: default; opacity: 1; }
 .partsHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .partsHead .k { margin-bottom: 0; }
 .check { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; cursor: pointer; }
@@ -59,8 +65,15 @@
 .who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .avatar { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; flex: none; }
 .speaking { font-size: 11px; font-weight: 700; color: var(--red); border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; line-height: 18px; }
+.by { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .bubble { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); overflow: hidden; transition: border-color .2s, box-shadow .2s; }
-.bubble.on { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+/* 차례의 흐름을 테두리 색으로 (jay, 2026-12-15): 두 마디 전 → 한 마디 전 → 지금이 점점 진한 빨강, 다음은 파랑. 바탕도 칠해 봤다가 "보더로 충분할 것
+   같아" 로 뺐다. */
+.bubble.on, .bubble.prev1, .bubble.prev2, .bubble.next { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone); }
+.bubble.on { --tone: var(--red); }
+.bubble.prev1 { --tone: color-mix(in srgb, var(--red) 50%, var(--panel)); }
+.bubble.prev2 { --tone: color-mix(in srgb, var(--red) 22%, var(--panel)); }
+.bubble.next { --tone: #2563eb; }
 .row { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 7px 10px; }
 .row + .row { border-top: 1px solid var(--border); }
 .row p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
