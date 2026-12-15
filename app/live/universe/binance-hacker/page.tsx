@@ -1,0 +1,242 @@
+import { Suspense } from "react";
+import Nav from "../../../Nav";
+import BackLink from "../../../BackLink";
+import AutoRefresh from "../../chains/AutoRefresh";
+import TrackerChart from "./TrackerChart";
+import s from "./tracker.module.css";
+import { getLang } from "@/lib/lang";
+import { pick, type Lang } from "@/lib/i18n";
+import { HISTORY } from "@/lib/hacker-history";
+import { FBI_WALLETS, SPLIT_WALLETS } from "@/lib/hacker-wallets";
+import {
+  currentBlock, dailyTotals, ethPrice, kstDate, readHoldings, readMoves,
+  type DayPoint, type Holdings, type WalletRow,
+} from "@/lib/hacker-tracker";
+
+// 바이낸스 해커 지갑 추적 — Markets 의 하위 페이지 (jay, 2026-12-15: "market의 sub item으로 이 주소의 변화량이나 트랜잭션을
+// 추적하는 페이지를 하나 만들어줘"). 출발점은 Lookonchain 의 그날 글(24시간에 26,487 ETH 매도).
+// 주소는 lib/hacker-wallets.ts, 체인을 읽는 코드는 lib/hacker-tracker.ts, 지난 날의 합계는 lib/hacker-history.ts.
+// 여기서 센 것은 "추적 지갑을 떠난 ETH"다. 팔렸는지는 이 데이터로 알 수 없으므로 화면에서도 팔았다고 쓰지 않는다.
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Binance hacker wallets",
+  description: "How much ETH is left in the wallets behind the October 2026 Binance hack, how much leaves each day, and the latest transactions, read from Ethereum.",
+};
+
+const T0 = "2026-11-02"; // 들어오던 ETH 가 멈춘 날 (합계가 가장 컸던 자정)
+const MOVED = -1; // 1 ETH 넘게 줄었을 때만 "빠졌다"로 본다
+
+const scan = (kind: "address" | "tx", id: string) => `https://etherscan.io/${kind}/${id}`;
+const short = (a: string) => `${a.slice(0, 8)}…${a.slice(-4)}`;
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+const n1 = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const signed = (x: number) => (Math.abs(x) < 0.5 ? "0" : `${x < 0 ? "−" : "+"}${n0(Math.abs(x))}`);
+const usd = (x: number, lang: Lang) =>
+  lang === "ko"
+    ? x >= 1e8 ? `${n1(x / 1e8)}억 달러` : `${n0(x / 1e4)}만 달러`
+    : x >= 1e6 ? `$${n1(x / 1e6)}M` : `$${n0(x)}`;
+const kstTime = (sec: number) => {
+  const d = new Date((sec + 9 * 3600) * 1000).toISOString();
+  return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} ${d.slice(11, 16)}`;
+};
+
+function Address({ a }: { a: string }) {
+  return <a className={s.mono} href={scan("address", a)} target="_blank" rel="noreferrer" title={a}>{short(a)}</a>;
+}
+
+const Failed = ({ children }: { children: React.ReactNode }) => <section className="panel"><p className={s.note}>{children}</p></section>;
+
+async function Board({ lang }: { lang: Lang }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  let h: Holdings, days: DayPoint[], block: number;
+  try {
+    block = await currentBlock();
+    h = await readHoldings(block);
+    days = await dailyTotals(HISTORY[HISTORY.length - 1].date, { block, at: h.at });
+  } catch (e) {
+    console.error("[binance-hacker] holdings", e);
+    return <Failed>{t("지금은 이더리움 노드가 응답하지 않아 잔액을 읽지 못했습니다. 잠시 뒤 자동으로 다시 읽습니다.", "The Ethereum nodes aren't answering, so the balances couldn't be read. The page tries again by itself.")}</Failed>;
+  }
+  const price = await ethPrice(block).catch(() => null);
+
+  // 남은 양 ÷ 속도. 24시간과 7일 평균이 서로 많이 달라 하나로 줄이지 않고 범위로 보인다.
+  const left = [h.day, h.week / 7].filter((v) => v < MOVED).map((v) => Math.max(1, Math.round(h.total / -v))).sort((a, b) => a - b);
+  const range = !left.length ? "—" : left[0] === left[left.length - 1] ? `${left[0]}` : `${left[0]}${lang === "ko" ? "~" : "–"}${left[left.length - 1]}`;
+
+  const points = [...HISTORY, ...days].filter((d) => d.date >= T0).map((d) => ({ date: d.date, eth: d.eth }));
+
+  return (
+    <>
+      <p className={s.asof}>
+        {t(`${kstTime(h.at)} (한국 시간) 기준 · 블록 ${n0(block)} · 약 5분마다 새로 읽습니다`, `As of ${kstTime(h.at)} KST · block ${n0(block)} · re-read about every 5 minutes`)}
+      </p>
+      <div className={s.tiles}>
+        <div className="kpi">
+          <div className="label">{t("지금 남은 ETH", "ETH left now")}</div>
+          <div className="value">{n0(h.total)}</div>
+          <div className={s.under}>{price ? t(`약 ${usd(h.total * price, lang)} · 1 ETH ${n0(price)}달러`, `About ${usd(h.total * price, lang)} · 1 ETH $${n0(price)}`) : t("가격을 읽지 못했습니다", "Price unavailable")}</div>
+        </div>
+        <div className="kpi">
+          <div className="label">{t("24시간 변화", "Change in 24 hours")}</div>
+          <div className="value">{signed(h.day)}</div>
+          <div className={s.under}>{price && h.day < MOVED ? t(`약 ${usd(-h.day * price, lang)}어치`, `About ${usd(-h.day * price, lang)}`) : " "}</div>
+        </div>
+        <div className="kpi">
+          <div className="label">{t("7일 변화", "Change in 7 days")}</div>
+          <div className="value">{signed(h.week)}</div>
+          <div className={s.under}>{t(`하루 평균 ${signed(h.week / 7)}`, `${signed(h.week / 7)} a day on average`)}</div>
+        </div>
+        <div className="kpi">
+          <div className="label">{t("이 속도라면 다 빠지기까지", "At this pace, empty in")}</div>
+          <div className="value">{range === "—" ? range : t(`${range}일`, `${range} days`)}</div>
+          <div className={s.under}>{t("24시간 속도와 7일 평균으로 나눈 단순 계산", "Simple division by the 24-hour and 7-day pace")}</div>
+        </div>
+      </div>
+
+      <section className="panel">
+        <h2>{t("날마다 얼마나 빠졌나", "How much goes out each day")}</h2>
+        <TrackerChart ko={lang === "ko"} points={points} now={{ at: h.at, date: kstDate(h.at), eth: h.total }} />
+      </section>
+
+      <Wallets lang={lang} wallets={h.wallets} />
+
+      <Suspense fallback={<Failed>{t("보낸 거래를 불러오는 중입니다.", "Loading the transactions.")}</Failed>}>
+        <Moves lang={lang} block={block} wallets={h.wallets} />
+      </Suspense>
+    </>
+  );
+}
+
+function Wallets({ lang, wallets }: { lang: Lang; wallets: WalletRow[] }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  const rank = (w: WalletRow) => (w.day < MOVED ? 0 : 1);
+  const shown = wallets.filter((w) => w.now >= 1000 || w.day < MOVED).sort((a, b) => rank(a) - rank(b) || b.now - a.now).slice(0, 15);
+  const rest = wallets.filter((w) => !shown.includes(w) && w.now >= 1);
+  const add = (k: "now" | "day" | "week") => rest.reduce((x, w) => x + w[k], 0);
+  return (
+    <section className="panel">
+      <h2>{t("어느 지갑에 남아 있나", "Which wallets still hold it")}</h2>
+      <div className={s.scroll}>
+        <table className={s.table}>
+          <thead>
+            <tr><th>{t("지갑", "Wallet")}</th><th className={s.num}>{t("남은 ETH", "ETH left")}</th><th className={s.num}>{t("24시간 / 7일", "24 hours / 7 days")}</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((w) => (
+              <tr key={w.address}>
+                <td>
+                  <Address a={w.address} />{" "}
+                  <span className={s.chip} data-on={(w.day < MOVED && w.now >= 1) || undefined}>
+                    {w.now < 1 ? t("다 비움", "Emptied") : w.day < MOVED ? t("빠지는 중", "Moving out") : w.week < MOVED ? t("이번 주에 움직임", "Moved this week") : t("7일째 그대로", "Still for 7 days")}
+                  </span>
+                  <span className={s.under}>{w.from ? <>{t("", "Split from ")}<Address a={w.from} />{t("에서 갈라져 나온 지갑", "")}</> : t("FBI 목록에 있는 지갑", "On the FBI list")}</span>
+                </td>
+                <td className={s.num}>{n0(w.now)}</td>
+                <td className={s.num}>{signed(w.day)} / {signed(w.week)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td>{t(`1 ETH 이상 남은 다른 지갑 ${n0(rest.length)}개`, `${n0(rest.length)} other wallets with 1 ETH or more`)}</td>
+              <td className={s.num}>{n0(add("now"))}</td>
+              <td className={s.num}>{signed(add("day"))} / {signed(add("week"))}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+async function Moves({ lang, block, wallets }: { lang: Lang; block: number; wallets: WalletRow[] }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  let moves;
+  try {
+    moves = await readMoves(block, wallets);
+  } catch (e) {
+    console.error("[binance-hacker] moves", e);
+    return <Failed>{t("거래 기록을 주는 Blockscout 가 응답하지 않습니다. 잠시 뒤 자동으로 다시 읽습니다.", "Blockscout, which serves the transactions, isn't answering. The page tries again by itself.")}</Failed>;
+  }
+  const still = Array.from(new Map(moves.filter((m) => !m.inside).map((m) => [m.to, m.left])).values()).reduce((a, b) => a + b, 0);
+  return (
+    <section className="panel">
+      <h2>{t("최근에 보낸 거래", "Latest transactions sent")}</h2>
+      {!moves.length ? <p className={s.note}>{t("최근 7일 동안 1 ETH 넘게 보낸 거래가 없습니다.", "No transaction over 1 ETH in the last 7 days.")}</p> : (
+        <>
+          <p className={s.note}>
+            {t(
+              `최근 7일에 잔액이 줄어든 지갑이 보낸 거래 가운데 새것 ${moves.length}건입니다. 이 돈을 받은 지갑들에는 지금 모두 ${n0(still)} ETH가 남아 있고, 나머지는 이미 다른 곳으로 옮겨 갔습니다.`,
+              `The ${moves.length} newest transactions from wallets that shrank in the last 7 days. The receiving wallets hold ${n0(still)} ETH between them now; the rest has already moved on.`,
+            )}
+          </p>
+          <div className={s.scroll}>
+            <table className={s.table}>
+              <thead>
+                <tr><th>{t("시각 · 보낸 지갑", "Time · sender")}</th><th className={s.num}>ETH</th><th>{t("받은 지갑 · 지금 남은 ETH", "Receiver · ETH there now")}</th></tr>
+              </thead>
+              <tbody>
+                {moves.map((m) => (
+                  <tr key={m.hash}>
+                    <td><a href={scan("tx", m.hash)} target="_blank" rel="noreferrer">{kstTime(m.at)}</a><span className={s.under}><Address a={m.from} /></span></td>
+                    <td className={s.num}>{n1(m.eth)}</td>
+                    <td><Address a={m.to} /><span className={s.under}>{m.inside ? t("추적 중인 해커 지갑", "Also a tracked wallet") : m.left >= 1 ? t(`${n0(m.left)} ETH 남음`, `${n0(m.left)} ETH left`) : t("비었음", "Empty")}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+const SOURCES: { href: string; ko: string; en: string }[] = [
+  { href: "https://www.fbi.gov/investigate/cyber/alerts/2026/north-korea-responsible-for-6-billion-binance-attack", ko: "FBI 경보, 2026-10-31 (주소 목록)", en: "FBI alert, 2026-10-31 (the address list)" },
+  { href: "https://www.justice.gov/opa/pr/justice-department-announces-actions-disrupt-north-koreas-massive-theft-cryptocurrency", ko: "미국 법무부, 2026-11-12", en: "US Department of Justice, 2026-11-12" },
+  { href: "https://www.chaincatcher.com/en/article/2313025", ko: "ChainCatcher가 옮긴 Lookonchain 글, 2026-12-15", en: "Lookonchain's post via ChainCatcher, 2026-12-15" },
+];
+
+export default function BinanceHackerPage() {
+  const lang = getLang();
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  return (
+    <>
+      <Nav />
+      <main className="stack-main">
+        <AutoRefresh seconds={120} />
+        <BackLink lang={lang} href="/live/universe" ko="Markets" en="Markets" />
+        <h1>{t("바이낸스 해커 지갑", "Binance hacker wallets")}</h1>
+        <p className="sub">
+          {t(
+            "2026년 10월 29일 무렵 바이낸스에서 60억 달러 넘는 코인이 털렸고, FBI는 북한 소행이라고 발표했습니다. 그 돈이 담긴 이더리움 지갑에서 ETH가 얼마나, 어디로 빠지는지 체인에서 직접 읽어 보여 줍니다.",
+            "More than $6 billion in crypto was stolen from Binance around October 29, 2026, and the FBI attributed it to North Korea. This page reads Ethereum directly to show how much ETH is leaving the wallets that hold it, and where it goes.",
+          )}
+        </p>
+        <Suspense fallback={<Failed>{t("이더리움에서 잔액을 읽는 중입니다. 몇 초 걸립니다.", "Reading the balances from Ethereum. This takes a few seconds.")}</Failed>}>
+          <Board lang={lang} />
+        </Suspense>
+        <section className="panel">
+          <h2>{t("숫자를 읽을 때 알아 둘 것", "How to read these numbers")}</h2>
+          <ul className={s.notes}>
+            <li>{t(
+              "빠져나간 ETH가 모두 팔린 것은 아닙니다. 추적 지갑을 떠난 양을 셀 뿐이고, 해커가 아직 알려지지 않은 새 지갑으로 옮겨도 똑같이 줄어듭니다.",
+              "ETH that left was not necessarily sold. The page counts what leaves the tracked wallets, and a move to a new wallet nobody has listed yet looks the same.",
+            )}</li>
+            <li>{t(
+              `지갑 ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)}개만 봅니다. FBI가 공개한 이더리움 주소 ${FBI_WALLETS.length}개와, 거기서 큰돈을 나눠 받은 지갑 ${SPLIT_WALLETS.length}개입니다. Lookonchain은 12월 15일에 158,872 ETH가 남았다고 했으니, 여기에 잡히지 않는 지갑이 더 있습니다.`,
+              `It covers ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)} wallets: the ${FBI_WALLETS.length} Ethereum addresses the FBI published, and ${SPLIT_WALLETS.length} wallets that received large amounts from them. Lookonchain counted 158,872 ETH left on December 15, so some wallets are missing here.`,
+            )}</li>
+            <li>{t("비트코인과 토큰, 다른 체인에 있는 돈은 세지 않습니다.", "Bitcoin, tokens and funds on other chains are not counted.")}</li>
+            <li>{t("정보일 뿐 투자 조언이 아닙니다.", "This is information, not investment advice.")}</li>
+          </ul>
+          <p className={s.note}>
+            {t("출처: ", "Sources: ")}
+            {SOURCES.map((x, i) => <span key={x.href}>{i > 0 && " · "}<a href={x.href} target="_blank" rel="noreferrer">{t(x.ko, x.en)}</a></span>)}
+            {t(" · 잔액은 공개 이더리움 노드, 거래는 Blockscout, 가격은 CoinGecko", " · balances from public Ethereum nodes, transactions from Blockscout, price from CoinGecko")}
+          </p>
+        </section>
+      </main>
+    </>
+  );
+}

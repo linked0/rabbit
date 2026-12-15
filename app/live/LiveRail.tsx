@@ -76,14 +76,15 @@ export default function LiveRail({ label, sections, closeLabel = "Close panel", 
         <Link href={`${it.href}${it.href.includes("?") ? "&" : "?"}from=live`} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
           {it.label}
         </Link>
-        {/* 하위 메뉴 — 지금은 Bird View 의 판들뿐. 어느 것이 열렸는지는 ?s= 로 안다. */}
+        {/* 하위 메뉴. Bird View 의 판들은 ?s= 로, 제 주소가 있는 페이지(Markets 아래, 2026-12-15)는 경로로 어느 것이 열렸는지 안다. */}
         {it.subs && (
           <ol className="live-rail-sub">
             {it.subs.map((sub) => {
-              const on = active && (sp.get("s") ?? it.subs![0].key) === sub.key; // s 가 없으면 첫 항목이 열린 판
+              const query = sub.href.includes("?");
+              const on = active && (query ? (sp.get("s") ?? it.subs![0].key) === sub.key : path === sub.href); // s 가 없으면 첫 항목이 열린 판
               return (
                 <li key={sub.key}>
-                  <Link href={`${sub.href}&from=live`} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
+                  <Link href={`${sub.href}${query ? "&" : "?"}from=live`} className={on ? "active" : undefined} aria-current={on ? "page" : undefined}>
                     {sub.label}
                   </Link>
                 </li>
