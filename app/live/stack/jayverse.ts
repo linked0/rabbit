@@ -35,7 +35,7 @@ export type JvNode = {
   role: Txt;
   runs: Txt;
   url?: string;
-  local?: string; // 이 판을 로컬(localhost)에서 열었을 때 칸이 가는 주소 — 클라우드에서 열면 url 로 간다
+  local?: string; // 이 판을 로컬(localhost · Tailscale)에서 열었을 때 칸이 가는 주소. 호스트는 지금 브라우저의 것으로 바꿔 쓴다 — 클라우드에서 열면 url 로 간다
   repo?: { name: string; open: boolean };
   parts?: Txt[];
   note?: Txt; // 상태에 대한 한 줄 (일부만 · 멈춤의 이유)
@@ -163,7 +163,7 @@ export const NODES: JvNode[] = [
     note: { ko: "아직 설계만 있다. /bridge 화면은 비활성 자리표시.", en: "Design only so far; the /bridge screen is an inactive placeholder." },
   },
   {
-    id: "defi", col: 1, row: 3, status: "live", url: "https://defi.jaylabs.xyz", local: "http://localhost:5183",
+    id: "defi", col: 1, row: 3, status: "live", url: "https://defi.jaylabs.xyz", local: "http://localhost:3030",
     repo: { name: "jayverse-defi", open: false },
     title: { ko: "DeFi — jeETH", en: "DeFi — jeETH" },
     sub: { ko: "EtherFi 다시 만들기", en: "EtherFi, rebuilt" },
