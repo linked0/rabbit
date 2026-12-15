@@ -169,6 +169,9 @@ const EXAMPLES: Record<string, Record<Lang, Text>[]> = {
   ],
 };
 
+// 2026 마켓은 정산이 끝나 거래가 안 된다. 같은 질문의 2027 마켓(2026-12-15 에 만듦)이 같은 예시를 쓴다.
+EXAMPLES["eth-above-10k-2027"] = EXAMPLES["eth-above-10k-2026"];
+
 export function newsExamples(marketSlug: string | null, lang: Lang): Text[] {
   return (marketSlug ? EXAMPLES[marketSlug] ?? [] : []).map((x) => x[lang]);
 }
