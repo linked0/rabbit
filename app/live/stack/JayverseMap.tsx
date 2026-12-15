@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE2, DUET, FLOWS, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE2, DUET, FLOWS, ISSUER, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -121,7 +121,7 @@ function lightOf(scn: JvScenario, only: number | null) {
 }
 
 // ?tab= 으로 열 수 있는 탭 (2026-12-14) — Protocol Stacks 의 Payment Stack 이 "→ x402 Combos" 처럼 이 지도의 탭으로 링크한다.
-const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), "duet", "compare2", ...FLOWS.map((f) => f.id)]);
+const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer"]);
 
 export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialTab?: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
@@ -152,7 +152,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // UMA · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5). UMA 는 옛 Case 탭이다 — 고른 칸과 상관없이
   // 늘 열리고 사례를 모두 보인다 (jay, 2026-12-14: "change Case to UMA that should be always enabled"). Flow 는 흐름마다 탭 하나(Flow 1 …, jay, 2026-12-11:
   // "separate all the Flow case to tabs"), 시나리오 탭처럼 바로 열린다.
-  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : null;
+  // Issuer · STO (2026-12-15)도 Duet 처럼 목록 탭이다 — 흐름 다섯 중 하나를 고른다.
+  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : null;
   const activeCase = group ? (group.length === 1 ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
@@ -173,7 +174,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
 
-  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
   // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
@@ -190,6 +191,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     // 자리는 Duet 바로 뒤 (jay, 2026-12-14: "move x402 combos after Duet").
     { id: "compare2", label: COMPARE2.tabLabel, title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
     ...FLOWS.map((f, i) => { const label = f.tabLabel ?? `Flow ${i + 1}`; return { id: f.id, label, title: `${label} · ${tx(f.title)}` }; }),
+    // 원화 스테이블코인 발행사와 토큰증권 (jay, 2026-12-15: "여기에 박스도 만들고 그 시나리오 테이블에 연계된 시나리오를 설명해줘")
+    { id: "issuer", label: "Issuer · STO", title: t("원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름", "How a won stablecoin issuer and tokenized securities work") },
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
   const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), trade: t("거래", "Trade"), guard: t("안전", "Guard") } as const;
@@ -259,7 +262,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className="jv-wrap">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켜고, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩, Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP, and the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -464,6 +467,11 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
                   <div className="stack-bubble-h">Claude Duet</div>
                   <p>{t("Slack 에서 시작한 일이 Claude Duet 을 거쳐 개발, 거래, 결제로 이어지는 흐름입니다. Duet 은 Anthropic 의 능동형 업무 에이전트로(2026년 10월 공개), 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 먼저 묻습니다. 아래는 Jayverse 의 설계이지 Duet 의 기능 목록이 아닙니다.", "Work that starts in Slack and goes through Claude Duet into development, trading and payments. Duet is Anthropic's proactive work agent (launched October 2026): it checks connected apps, sends a morning brief and asks before it acts. These flows are the Jayverse design, not a list of Duet's features.")}</p>
                 </>
+              ) : tab === "issuer" ? (
+                <>
+                  <div className="stack-bubble-h">Issuer · STO</div>
+                  <p>{t("원화 스테이블코인(jKRW) 발행사와 토큰증권이 Jayverse 에서 움직이는 흐름입니다. 돈이 들어오고 나가는 길, 법적 명령으로 주소를 묶는 길, 그 동결을 나중에 검증하는 두 방법, 배당, 그리고 결제를 다섯 흐름으로 나눴습니다. 모두 설계이고, 아래 칸 일곱(감독기관부터 예탁결제원까지)은 점선입니다.", "How a won stablecoin (jKRW) issuer and tokenized securities would work in Jayverse, in five flows: money in and out, freezing an address on a lawful order, two ways to make that freeze checkable later, a dividend, and settlement. All of it is design, and the seven boxes at the bottom (from the regulator to the depository) are dashed.")}</p>
+                </>
               ) : (
                 <div className="stack-bubble-h">UMA</div>
               )}
@@ -476,9 +484,9 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
           ) : (
             <>
               {group.length > 1 && (
-                <button type="button" className="jv-link" style={{ fontSize: 12 }} onClick={() => { setCasePick(null); setStep(null); }}>← {tab === "duet" ? t("Duet 흐름 목록", "All Duet flows") : t("사례 목록", "All cases")}</button>
+                <button type="button" className="jv-link" style={{ fontSize: 12 }} onClick={() => { setCasePick(null); setStep(null); }}>← {tab === "duet" ? t("Duet 흐름 목록", "All Duet flows") : tab === "issuer" ? t("Issuer · STO 흐름 목록", "All Issuer · STO flows") : t("사례 목록", "All cases")}</button>
               )}
-              {scenarioBody(activeCase, `${tab === "duet" ? "Duet" : "UMA"} · ${tx(activeCase.title)}`)}
+              {scenarioBody(activeCase, `${tab === "duet" ? "Duet" : tab === "issuer" ? "Issuer · STO" : "UMA"} · ${tx(activeCase.title)}`)}
             </>
           )
         ) : scn && flowAt >= 0 ? (

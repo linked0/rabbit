@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -262,6 +262,170 @@ export const FLOWS: JvScenario[] = [
         what: { ko: "Verex가 1 USD = 1 jUSD로 사용자의 데브넷 주소에 20 jUSD를 발행해요.", en: "Verex mints 20 jUSD to the user's devnet address, 1 USD = 1 jUSD." } },
       { path: ["verex", "chat", "rabbit", "visitors"], title: { ko: "주문이 확인된다", en: "Order confirmed" },
         what: { ko: "Verex가 세션을 completed로 바꾸고 주문 소식을 Jay Chat에 보내면, Jay Chat이 사용자에게 jUSD가 들어왔다고 알려요.", en: "Verex marks the session completed and sends the order event back, and Jay Chat tells the user the jUSD has arrived." } },
+    ],
+  },
+];
+
+// Issuer · STO 탭 (jay, 2026-12-15: 한 핀테크 연구실 학부생의 연구 · 저장소 목록 — 스테이블코인 발행사의 블랙리스트 · 동결 권한,
+// 동결 절차의 Commit-Reveal 대 ZKP(Circom) 비용 비교, 원화 스테이블코인 발행사(멀티시그), 토큰증권 백오피스(명부 + 온체인 잔고 →
+// 배당), 주문 · 체결 · T+2 결제 — 를 보고 "직접 구현보다는 ecosystem에 흐름상 플로우 추가해서 어떻게 동작하는지 머리로 이해하는게
+// 나을 듯해" → "여기에 박스도 만들고 그 시나리오 테이블에 연계된 시나리오를 설명해줘"). Duet 처럼 목록 탭이고 흐름 다섯. 모두 설계다.
+// 계획 문서: alice docs/tasks/ 의 Task 마스터(#5004). 사실 확인(2026-12-15, 원문을 읽은 것):
+// - Groth16 검증: 페어링 precompile 34,000 × k + 45,000 가스(EIP-1108) — snarkjs 검증기는 4쌍이라 181,000, 공개 입력 하나에
+//   ECMUL + ECADD 6,150 더. 커뮤니티 정리는 207,700 + 7,160 × 입력 수. https://eips.ethereum.org/EIPS/eip-1108 ,
+//   https://hackmd.io/@Orbiter-Research/S1nat__m0 . 검증기는 `snarkjs zkey export solidityverifier` 로 만든다(github.com/iden3/snarkjs).
+// - commit-reveal 의 대표 예는 ENS 등록(멤풀에서 가로채기 막기, 커밋 뒤 최소 60초) https://docs.ens.domains/registry/eth —
+//   여기서는 가로채기가 아니라 **나중의 검증**에 쓴다(동결 순간 명령의 해시를 남기고, 사건이 끝나면 공개).
+// - W3C VC Data Model 2.0 권고안 2025-05-15 https://www.w3.org/TR/vc-data-model-2.0/
+// - USDC: Blacklistable(blacklister 역할, blacklist/unBlacklist) — 묶인 주소는 보내기 · 받기 모두 막히고, 잔액을 없애는 함수는 없다
+//   (github.com/circlefin/stablecoin-evm, 메인넷 구현 FiatTokenV2_2). USDT: addBlackList · removeBlackList · destroyBlackFunds 모두 onlyOwner,
+//   보내기만 막는다, owner 는 3-of-6 MultiSigWallet(etherscan 0xdAC17F95…1ec7 · 0xC6CDE7C3…a828, 2026-12-15 eth_call).
+// - 동결 직전 유출: USDT 제재 주소의 7.3% 이상, USDC 의 18.7% 가 동결 시점에 이미 0. USDT 멀티시그의 제안 → 실행 틈에서 116건,
+//   중간값 5.3시간(Wu et al., arXiv 2603.27739, 2026 preprint — 발행사 공식 자료 아님).
+// - GENIUS 법 Sec. 4(a)(6)(B): 법적 명령(동결 · 몰수 · 소각 · 이전 차단)을 따를 기술적 능력 https://www.govinfo.gov/content/pkg/BILLS-119s1582enr/html/BILLS-119s1582enr.htm
+// - 한국 원화 스테이블코인: 「디지털자산업의 혁신과 이용자 보호에 관한 법률」 정부안 2026-11-24 발표, 11-26 발의, 2026-12-14 현재 정무위
+//   법안소위(fnnews https://www.fnnews.com/news/202612141056499320). 준비금 100% 이상 예치 · 신탁, 자기자본 50억 원, 은행 과반 컨소시엄부터.
+//   발행사의 동결 의무는 법안에서 못 찾았다(FIU 의 2026-02 계획에만 "동결 · 소각 기능").
+// - 예탁결제원: 모든 분산원장에 총량관리 노드로 참여(법률신문 2026-09-10 https://www.lawtimes.co.kr/news/articleView.html?idxno=226174),
+//   기준일 소유자명세 → 발행회사가 명부 작성(전자증권법 제37조). 시행 2027-02-04(FSC https://www.fsc.go.kr/eng/pr010101/87834).
+//   백오피스가 주소별 잔고를 명부와 맞춘다는 한국 자료는 못 찾았다 — 그 단계는 설계다.
+// - 한국 주식 T+2, 이르면 2028년 T+1(2026-11-02 로드맵 초안, 서울신문 https://m.seoul.co.kr/news/economy/2026/11/02/20261102500159).
+// - 원자적 DvP: 한국은행 Project Hangang 논문(2026-07-01) https://www.ecb.europa.eu/pub/pdf/sintra/ecb.forumcentbankpub2026_Shin_paper.en.pdf
+const ISSUER_OPS: Txt = { ko: "발행사", en: "Issuer" };
+
+export const ISSUER: JvScenario[] = [
+  {
+    id: "issuer-mint",
+    boxName: { ko: "jKRW", en: "jKRW" },
+    title: { ko: "원화가 들어오고 jKRW가 나간다 — 발행과 상환", en: "Won in, jKRW out: mint and redeem" },
+    summary: {
+      ko: "사용자가 원화를 은행 신탁 계좌에 넣으면 발행사가 입금을 확인하고 같은 양의 jKRW를 발행해요. 상환은 거꾸로, jKRW를 소각하고 원화를 돌려줘요. 하루가 끝나면 발행사는 체인 위 총발행량과 신탁 잔액이 같은지 맞춰 봐요.",
+      en: "A user pays won into the bank trust account, and the issuer, once the deposit is confirmed, mints the same amount of jKRW. Redemption runs the other way: the jKRW is burned and the won goes back. At the end of each day the issuer checks that the supply on chain equals the trust balance.",
+    },
+    basedOn: { text: { ko: "USDC 같은 법정화폐 담보 스테이블코인의 발행 · 소각 구조를 따른 설계", en: "A design that follows how fiat-backed stablecoins such as USDC mint and burn" }, url: "https://github.com/circlefin/stablecoin-evm" },
+    steps: [
+      { path: ["visitors", "bank"], actor: USER, title: { ko: "원화를 넣는다", en: "Pay in won" },
+        what: { ko: "KYC를 마친 사용자가 100만 원을 발행사의 신탁 계좌로 보내요. 계정에는 사용자의 지갑 주소가 묶여 있어요.", en: "A user who has passed KYC sends 1,000,000 won to the issuer's trust account. The account is tied to the user's wallet address." } },
+      { path: ["bank", "issuer"], title: { ko: "입금을 확인한다", en: "Confirm the deposit" },
+        what: { ko: "은행이 입금을 확인해 주면 발행사가 이 사용자 몫의 발행을 허락해요. 확인 전에는 아무것도 발행되지 않아요.", en: "Once the bank confirms the deposit, the issuer allows this user's mint. Nothing is minted before that." } },
+      { path: ["issuer", "devnet"], actor: ISSUER_OPS, title: { ko: "발행한다", en: "Mint" },
+        what: { ko: "발행 권한을 가진 역할만 jKRW 컨트랙트의 mint를 부를 수 있어요. 1,000,000 jKRW가 사용자 주소로 발행돼요.", en: "Only a role with minting rights can call the jKRW contract's mint. 1,000,000 jKRW is minted to the user's address." } },
+      { path: ["devnet", "wallet"], title: { ko: "지갑에 보인다", en: "It shows in the wallet" },
+        what: { ko: "사용자의 Jayverse 지갑에 jKRW 잔고가 보여요. 이제 보내고, 결제하고, 증권 대금으로 쓸 수 있어요.", en: "The user's Jayverse wallet shows the jKRW balance. It can now be sent, spent, or used to pay for securities." } },
+      { path: ["wallet", "devnet", "issuer"], actor: USER, title: { ko: "상환을 청한다", en: "Ask to redeem" },
+        what: { ko: "사용자가 30만 jKRW를 상환하겠다며 발행사의 상환 주소로 보내요.", en: "The user sends 300,000 jKRW to the issuer's redemption address to redeem it." } },
+      { path: ["issuer", "devnet"], actor: ISSUER_OPS, title: { ko: "소각한다", en: "Burn" },
+        what: { ko: "발행사가 받은 30만 jKRW를 소각(burn)해요. 시장에 도는 jKRW가 그만큼 줄어요.", en: "The issuer burns the 300,000 jKRW it received, so that much less jKRW is in circulation." } },
+      { path: ["issuer", "bank", "visitors"], title: { ko: "원화를 돌려준다", en: "Pay the won back" },
+        what: { ko: "발행사가 은행에 지급을 지시하고, 30만 원이 사용자의 은행 계좌로 나가요.", en: "The issuer instructs the bank to pay, and 300,000 won goes to the user's bank account." } },
+      { path: ["bank", "issuer"], title: { ko: "준비금을 맞춘다", en: "Match the reserve" },
+        what: { ko: "하루가 끝나면 발행사가 체인 위 총발행량(totalSupply)과 신탁 잔액을 맞춰 보고 보고서를 내요. 둘이 어긋나면 발행을 멈추고 원인부터 찾아요.", en: "At the end of the day the issuer compares the on-chain totalSupply with the trust balance and publishes the report. If they differ, it stops minting and finds out why first." } },
+    ],
+  },
+  {
+    id: "issuer-freeze",
+    boxName: { ko: "동결", en: "Freeze" },
+    title: { ko: "동결 명령이 체인에 닿기까지", en: "A freeze order, from paper to chain" },
+    summary: {
+      ko: "해킹으로 빼돌린 돈이 jKRW로 바뀌어 한 주소에 있어요. 법원 명령이 오면 발행사가 확인하고, 서명자 둘의 승인으로 그 주소를 바로 묶어요. 묶인 돈을 어떻게 할지는 법원이 정하고, 그 결정에 따른 소각과 재발행은 더 많은 서명과 타임락을 거쳐요. 빨라야 하는 일과 되돌리기 어려운 일의 문턱을 다르게 둔 설계예요.",
+      en: "Stolen money, swapped into jKRW, sits at one address. When a court order arrives, the issuer checks it and freezes the address at once with two signers' approval. The court decides what happens to the frozen money, and the burn and re-mint that follow take more signatures and a timelock. The design sets one bar for what must be fast and a higher one for what is hard to undo.",
+    },
+    basedOn: { text: { ko: "USDC(blacklist) · USDT(addBlackList, destroyBlackFunds)의 동결 함수와, 동결 직전의 자금 유출을 잰 연구(arXiv 2603.27739, 2026)를 바탕으로 한 설계", en: "A design based on the freeze functions of USDC (blacklist) and USDT (addBlackList, destroyBlackFunds) and a 2026 study measuring funds that escaped just before a freeze (arXiv 2603.27739)" }, url: "https://arxiv.org/abs/2603.27739" },
+    steps: [
+      { path: ["regulator", "issuer"], title: { ko: "명령이 온다", en: "The order arrives" },
+        what: { ko: "법원이 한 주소의 jKRW를 묶으라고 명령해요. 명령에는 주소, 금액, 사건 번호가 적혀 있어요.", en: "A court orders the jKRW at one address to be frozen. The order names the address, the amount and the case number." } },
+      { path: ["issuer"], actor: ISSUER_OPS, title: { ko: "범위를 확인한다", en: "Check the scope" },
+        what: { ko: "발행사의 준법 담당이 명령이 진짜인지, 대상과 범위가 맞는지 확인하고 동결 트랜잭션 초안을 만들어요.", en: "The issuer's compliance officer checks that the order is genuine and that the target and scope are right, then drafts the freeze transaction." } },
+      { path: ["signers", "issuer"], title: { ko: "빠르게 승인한다", en: "Approve fast" },
+        what: { ko: "동결이 늦으면 그사이 돈이 빠져나가요. USDT의 3-of-6 멀티시그는 첫 서명자의 제안이 체인에 먼저 올라가서, 나머지 승인을 기다리는 동안(중간값 5.3시간) 대상이 그걸 보고 돈을 옮긴 일이 116건 있었어요. 그래서 jKRW는 서명을 체인 밖에서 모으고, 셋 중 둘이 모이면 완성된 트랜잭션 하나만 보내요.", en: "A slow freeze lets the money leave in the meantime. USDT's 3-of-6 multisig puts the first signer's proposal on chain, and in 116 cases the target saw it and moved the money while the other approvals were pending (median 5.3 hours). So jKRW collects signatures off chain and sends one finished transaction once two of the three have signed." } },
+      { path: ["signers", "devnet"], title: { ko: "주소를 묶는다", en: "Freeze the address" },
+        what: { ko: "승인된 트랜잭션이 jKRW 컨트랙트의 동결 목록에 주소를 올려요. 대기 중인 동결을 보고 대상이 먼저 돈을 옮기지 못하게, 공개 대기열이 아닌 비공개 경로로 보내요. 이제 그 주소는 보내지도 받지도 못해요.", en: "The approved transaction adds the address to the jKRW contract's freeze list. It goes by a private route, not the public queue, so the target can't see the pending freeze and move the money first. From now on the address can neither send nor receive." } },
+      { path: ["devnet", "wallet"], title: { ko: "지갑이 알린다", en: "The wallet says so" },
+        what: { ko: "대상의 송금은 되돌려지고(revert), 다른 사용자가 이 주소로 보내려 하면 Jayverse 지갑의 서명 전 시뮬레이션이 실패를 미리 보여 줘요.", en: "The target's transfers revert, and when anyone else tries to send to the address, the Jayverse wallet's simulate-before-sign shows the failure in advance." } },
+      { path: ["regulator", "issuer"], title: { ko: "법원이 정한다", en: "The court decides" },
+        what: { ko: "재판이 끝나면 법원이 묶인 돈을 피해자에게 돌려주라고 정해요. 동결을 풀라는 결정이면 같은 빠른 길로 해제해요.", en: "When the case ends, the court orders the frozen money returned to the victim. If it orders a release instead, the same fast path lifts the freeze." } },
+      { path: ["signers", "devnet"], title: { ko: "느린 길: 소각하고 다시 발행한다", en: "The slow path: burn and mint again" },
+        what: { ko: "되돌리기 어려운 일이라 서명자 셋 모두의 승인을 받고 타임락(예: 48시간)을 기다려요. 그다음 동결된 잔액을 소각하고 같은 양을 피해자 주소로 발행해요. 기다리는 동안 누구나 대기 중인 실행을 볼 수 있어요.", en: "Because this is hard to undo, it takes all three signers and waits out a timelock (48 hours, say). Then the frozen balance is burned and the same amount is minted to the victim's address. Anyone can see the queued action while it waits." } },
+    ],
+  },
+  {
+    id: "issuer-proof",
+    boxName: { ko: "검증", en: "Proof" },
+    title: { ko: "동결을 나중에 검증하기 — commit-reveal 대 ZK 증명", en: "Checking a freeze later: commit-reveal vs a ZK proof" },
+    summary: {
+      ko: "동결 권한은 잘못 쓰일 수 있어요. 그래서 \"이 동결은 진짜 명령에 따른 것\"을 나중에 누구나 확인할 수 있게 남기는 방법이 둘 있어요. commit-reveal은 동결할 때 명령의 해시만 올리고 사건이 끝나면 명령을 공개해 맞춰 보게 해요. ZK 증명은 명령을 끝까지 감춘 채 \"정당한 명령이 있고 서명자들이 승인했다\"는 사실만 체인이 확인하게 해요. 앞의 것은 싸고 결국 다 드러나고, 뒤의 것은 비싸지만 끝까지 감춰요.",
+      en: "A freeze power can be misused, so there are two ways to leave a record that anyone can later check: \"this freeze followed a real order\". Commit-reveal posts only a hash of the order at freeze time and publishes the order when the case ends, so anyone can compare. A ZK proof keeps the order hidden for good and lets the chain check just one fact: a valid order exists and the signers approved it. The first is cheap and everything comes out in the end; the second costs more and keeps the secret.",
+    },
+    basedOn: { text: { ko: "가스는 EIP-1108의 페어링 가격과 snarkjs Groth16 검증기 기준", en: "Gas from EIP-1108's pairing price and the snarkjs Groth16 verifier" }, url: "https://eips.ethereum.org/EIPS/eip-1108" },
+    steps: [
+      { path: ["issuer"], actor: ISSUER_OPS, title: { ko: "명령의 지문을 만든다", en: "Fingerprint the order" },
+        what: { ko: "발행사가 명령 문서, 대상 주소, 비밀 난수를 묶어 해시를 만들어요. 해시만 봐서는 대상도 사유도 알 수 없어요.", en: "The issuer hashes the order document, the target address and a secret random number together. The hash alone reveals neither the target nor the reason." } },
+      { path: ["signers", "devnet"], title: { ko: "commit: 동결과 함께 해시를 남긴다", en: "Commit: record the hash with the freeze" },
+        what: { ko: "동결 트랜잭션이 그 해시를 함께 저장해요. 저장 칸 하나(약 2만 가스)가 더 들 뿐이라 비용이 거의 늘지 않아요.", en: "The freeze transaction stores the hash as well. That is one more storage slot (about 20,000 gas), so the cost barely changes." } },
+      { path: ["regulator", "issuer"], title: { ko: "reveal: 사건이 끝나면 공개한다", en: "Reveal: publish when the case ends" },
+        what: { ko: "공개해도 되는 때가 오면 발행사가 명령과 난수를 공개해요.", en: "When disclosure is allowed, the issuer publishes the order and the random number." } },
+      { path: ["visitors", "devnet"], title: { ko: "누구나 맞춰 본다", en: "Anyone can compare" },
+        what: { ko: "누구든 공개된 명령을 해시해 체인의 기록과 같은지 봐요. 같으면 이 동결은 그날 이미 있던 명령에 따른 것이고, 나중에 꾸민 근거가 아니에요.", en: "Anyone hashes the published order and compares it with the on-chain record. If they match, the freeze followed an order that existed that day, not a reason made up later." } },
+      { path: ["issuer"], actor: ISSUER_OPS, title: { ko: "ZK: 증명을 만든다", en: "ZK: build the proof" },
+        what: { ko: "끝까지 공개할 수 없는 사건이면, 발행사가 Circom 회로로 증명을 만들어요. \"감독기관 키로 서명된 명령이 있고, 대상이 이 주소이며, 서명자 k명이 승인했다\"를 명령의 내용 없이 증명해요. 회로마다 한 번의 신뢰 설정이 먼저 필요해요.", en: "If the case can never be disclosed, the issuer builds a proof with a Circom circuit: \"an order signed with the regulator's key exists, its target is this address, and k signers approved it\", without the order's contents. Each circuit needs a one-time trusted setup first." } },
+      { path: ["signers", "devnet"], title: { ko: "체인이 증명을 검증한다", en: "The chain checks the proof" },
+        what: { ko: "동결 트랜잭션이 증명을 함께 내고, snarkjs가 만들어 준 Groth16 검증 컨트랙트가 통과시켜야만 동결이 실행돼요. 검증에만 약 21만 가스 넘게 들어 commit보다 열 배쯤 비싸요(페어링 18만 1천 + 공개 입력 하나에 약 7천).", en: "The freeze transaction carries the proof, and the freeze runs only if the Groth16 verifier contract generated by snarkjs accepts it. Verification alone costs over about 210,000 gas, roughly ten times the commit (181,000 for the pairing plus about 7,000 per public input)." } },
+      { path: ["issuer"], title: { ko: "무엇을 고를까", en: "Which one" },
+        what: { ko: "나중의 공개가 허락되면 commit-reveal로 충분하고 싸요. 대상이나 사유, 승인자를 끝까지 감춰야 하면 ZK예요. 먼저 도망가는 문제는 따로예요. USDT의 멀티시그처럼 동결 제안을 평문으로 먼저 올리면 그 자체가 예고가 되니, 여기서는 해시든 증명이든 동결과 한 트랜잭션에 묶어 비공개로 보내요.", en: "If later disclosure is allowed, commit-reveal is enough and cheap. If the target, the reason or the approvers must stay hidden for good, use ZK. Fleeing first is a separate problem: posting a plain freeze proposal first, as USDT's multisig does, is itself a warning, so here the hash or the proof travels in the same private transaction as the freeze." } },
+    ],
+  },
+  {
+    id: "sto-dividend",
+    boxName: { ko: "배당", en: "Dividend" },
+    title: { ko: "토큰증권 배당 — 기준일 잔고에서 jKRW 지급까지", en: "A dividend on a tokenized security: record date to jKRW payout" },
+    summary: {
+      ko: "부동산 수익증권 토큰을 가진 사람들에게 배당이 나가요. 백오피스가 기준일의 체인 위 잔고를 찍고, 예탁결제원이 만든 소유자명세와 한 줄씩 맞춘 뒤, 세금을 떼고 jKRW로 보내요. 동결된 주소의 몫은 보내지 않고 따로 둬요.",
+      en: "Holders of a real-estate beneficiary-certificate token get a dividend. The back office snapshots on-chain balances at the record date, matches them line by line with the owner list the depository produces, withholds tax and pays in jKRW. A frozen address's share is held back.",
+    },
+    basedOn: { text: { ko: "예탁결제원의 총량관리 노드와 기준일 소유자명세는 토큰증권 제도(2027-02-04 시행)와 전자증권법 기준, 한 줄씩 맞추는 백오피스는 설계", en: "The depository's total-quantity node and record-date owner list follow the tokenized-securities regime (effective 2027-02-04) and the Electronic Securities Act; the line-by-line back-office check is a design" }, url: "https://www.lawtimes.co.kr/news/articleView.html?idxno=226174" },
+    steps: [
+      { path: ["backoffice"], title: { ko: "기준일을 블록으로 바꾼다", en: "Turn the record date into a block" },
+        what: { ko: "발행 회사가 배당과 기준일을 정하면, 백오피스가 그날 마지막 블록 번호를 기준으로 정해 둬요.", en: "When the issuing company sets the dividend and the record date, the back office fixes the last block of that day as the reference." } },
+      { path: ["backoffice", "devnet"], title: { ko: "잔고를 찍는다", en: "Snapshot the balances" },
+        what: { ko: "그 블록 기준으로 모든 보유 주소의 토큰 잔고를 읽어요. 블록이 고정돼 있으니 기준일 뒤의 거래는 섞이지 않아요.", en: "It reads every holder's token balance as of that block. Because the block is fixed, trades after the record date don't leak in." } },
+      { path: ["backoffice", "ksd"], title: { ko: "소유자명세와 맞춘다", en: "Match the owner list" },
+        what: { ko: "체인에는 실명 없이 수량만 있고, 이름은 체인 밖 장부에 있어요. 예탁결제원이 기준일의 소유자명세를 만들어 발행 회사에 넘기면 회사가 그걸로 명부를 쓰고, 백오피스는 자기 스냅숏을 그 명세와 한 줄씩 맞춰요. 잔고의 합은 예탁결제원의 총량과 같아야 해요. 하나라도 어긋나면 지급을 멈춰요.", en: "The chain holds quantities without names; the names live in an off-chain book. The depository produces the owner list as of the record date and hands it to the issuing company, which writes its register from it, and the back office matches its own snapshot against that list line by line. The balances must add up to the depository's total. If anything differs, the payout stops." } },
+      { path: ["backoffice"], title: { ko: "명세를 만든다", en: "Build the statements" },
+        what: { ko: "사람마다 배당금, 원천징수 세금, 실제로 받을 금액을 계산해 명세를 만들어요.", en: "For each holder it computes the dividend, the tax withheld and the net amount, and writes the statement." } },
+      { path: ["backoffice", "issuer"], title: { ko: "jKRW를 마련한다", en: "Get the jKRW" },
+        what: { ko: "회사가 보낸 배당 재원 원화가 jKRW로 발행되어 백오피스의 지급 주소로 와요.", en: "The won the company sends for the dividend is minted as jKRW to the back office's payout address." } },
+      { path: ["backoffice", "devnet", "wallet"], title: { ko: "한 번에 보낸다", en: "Pay everyone at once" },
+        what: { ko: "백오피스가 받을 사람 모두에게 jKRW를 보내요. 동결된 주소의 몫은 보내지 않고, 법원의 결정이 나올 때까지 따로 둬요.", en: "The back office sends jKRW to every holder. A frozen address's share is not sent; it waits until a court decides." } },
+      { path: ["backoffice", "visitors"], actor: USER, title: { ko: "명세를 본다", en: "Read the statement" },
+        what: { ko: "투자자가 자기 배당 명세를 보고 지갑에 들어온 jKRW와 맞춰 봐요.", en: "The investor reads the dividend statement and checks it against the jKRW in the wallet." } },
+    ],
+  },
+  {
+    id: "sto-dvp",
+    boxName: { ko: "결제", en: "Settlement" },
+    title: { ko: "토큰증권 사기 — T+2 대 같은 블록 DvP", en: "Buying a tokenized security: T+2 vs same-block DvP" },
+    summary: {
+      ko: "같은 주문이 두 길로 결제될 수 있어요. 기존 길은 체결 이틀 뒤(T+2)에 예탁결제원 장부에서 증권과 대금이 옮겨 가고, 그동안 양쪽이 상대의 결제 실패 위험을 안아요. 체인 위 길은 증권 토큰과 jKRW가 한 트랜잭션에서 맞바뀌어, 한쪽만 넘어가는 일이 없어요.",
+      en: "The same order can settle two ways. The usual way moves the security and the cash on the depository's books two days after the trade (T+2), and until then each side carries the risk that the other fails to settle. On chain, the security token and jKRW swap in one transaction, so one leg can never move without the other.",
+    },
+    basedOn: { text: { ko: "원자적 결제의 뜻은 한국은행의 Project Hangang 논문(2026-07) 기준", en: "Atomic settlement as defined in the Bank of Korea's Project Hangang paper (July 2026)" }, url: "https://www.ecb.europa.eu/pub/pdf/sintra/ecb.forumcentbankpub2026_Shin_paper.en.pdf" },
+    steps: [
+      { path: ["kyc", "wallet"], actor: USER, title: { ko: "자격 증명을 받는다", en: "Get a credential" },
+        what: { ko: "사용자가 KYC를 마치고 적격 투자자 자격 증명을 지갑에 받아요. 체인에는 이 주소가 허용됐다는 표시만 남아요.", en: "The user passes KYC and receives an eligible-investor credential in the wallet. Only a mark that this address is allowed reaches the chain." } },
+      { path: ["visitors", "backoffice"], actor: USER, title: { ko: "주문한다", en: "Place the order" },
+        what: { ko: "사용자가 토큰증권 10개를 하나에 1만 원에 사겠다고 주문해요.", en: "The user orders 10 units of a tokenized security at 10,000 won each." } },
+      { path: ["kyc", "backoffice"], title: { ko: "자격을 본다", en: "Check eligibility" },
+        what: { ko: "백오피스가 증명이 아직 유효하고 이 증권을 살 수 있는 투자자인지 확인해요.", en: "The back office checks that the credential is still valid and that this investor may buy this security." } },
+      { path: ["backoffice"], title: { ko: "체결한다", en: "Match" },
+        what: { ko: "매도 주문과 맞으면 체결돼요. 여기까지는 두 길이 같아요.", en: "It matches against a sell order. Up to here both ways are the same." } },
+      { path: ["backoffice", "ksd"], title: { ko: "기존 길: 이틀 뒤 결제", en: "The usual way: settle two days later" },
+        what: { ko: "기존 주식처럼 결제하면 체결 이틀 뒤에 예탁결제원 장부에서 증권과 대금이 함께 옮겨 가요. 그 이틀 동안 증권사는 결제 실패 위험에 대비해 담보를 쌓아 둬요. 한국은 이르면 2028년부터 다음 날 결제(T+1)로 줄일 계획이에요(2026-11 로드맵 초안).", en: "Settled like ordinary shares, the security and the cash move together on the depository's books two days after the trade. For those two days the securities firms hold collateral against a failed settlement. Korea plans to cut this to next-day settlement (T+1) from 2028 at the earliest (a draft roadmap of November 2026)." } },
+      { path: ["backoffice", "devnet"], title: { ko: "체인 위 길: DvP", en: "On chain: delivery versus payment" },
+        what: { ko: "결제 컨트랙트가 한 트랜잭션에서 매도자의 증권 토큰 10개를 사용자에게, 사용자의 10만 jKRW를 매도자에게 옮겨요. 둘 중 하나라도 실패하면 둘 다 되돌려져요. 증권 토큰은 받는 주소에 자격 증명 표시가 있을 때만 옮겨 가요. 한국 제도에서 스테이블코인으로 대금을 치르는 건 아직 날짜가 없는 다음 단계라, 이 길은 그때를 위한 설계예요.", en: "A settlement contract moves the seller's 10 security tokens to the user and the user's 100,000 jKRW to the seller in one transaction. If either leg fails, both revert. The security token moves only to an address marked as holding a credential. Paying for securities in a stablecoin is a later phase of Korea's regime with no date yet, so this path is a design for that day." } },
+      { path: ["backoffice", "ksd"], title: { ko: "총량을 맞춘다", en: "Reconcile the total" },
+        what: { ko: "체인 위에서 주인이 바뀌어도 발행 총량은 그대로예요. 백오피스는 하루가 끝나면 명부와 총량을 예탁결제원 기록과 맞춰요.", en: "Owners change on chain but the total issued does not. At the end of the day the back office reconciles the register and the total with the depository's record." } },
+      { path: ["devnet", "wallet"], title: { ko: "지갑에 둘 다 보인다", en: "Both legs show in the wallet" },
+        what: { ko: "사용자의 지갑에 증권 토큰 10개가 들어오고 jKRW가 10만 줄어요.", en: "The user's wallet gains 10 security tokens and has 100,000 fewer jKRW." } },
     ],
   },
 ];
