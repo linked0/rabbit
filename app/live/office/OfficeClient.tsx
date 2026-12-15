@@ -12,7 +12,7 @@ import s from "./office.module.css";
 //
 //   - 위 왼쪽: Topic 입력 + Start · Stop, 그 아래 참가자("use default setting" 체크박스에 따라 목록 또는 입력칸).
 //     위 오른쪽: Topics 목록. 누르면 그 주제를 다시 돌려 본다.
-//   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 current 가 빨간 빗금.
+//   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 말풍선이 빨간 테두리(그림의 빗금은 뺐다).
 //     다른 에이전트의 current 는 p 까지 그가 한 마지막 말, previous 는 그 앞의 말.
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
 //   - 위치는 주제마다 이 브라우저에 기억한다 — 다시 열면 보던 곳부터 이어서 "다음"을 누르면 된다 (requirement 2).
