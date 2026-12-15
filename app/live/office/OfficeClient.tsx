@@ -523,7 +523,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); // 한글 조합 중 Enter 는 보내지 않는다
                         }}
-                        placeholder={t("대화에 보탤 정보나 의견, 질문 (Enter 로 보내기)", "Add information, an opinion or a question (Enter to send)")}
+                        placeholder={t("정보나 의견을 보태거나, 논의 방향을 바꿔 보세요 (Enter 로 보내기)", "Add information or an opinion, or steer the discussion (Enter to send)")}
                         aria-label={t("Jay 의 말", "Jay's line")}
                       />
                       <button type="submit" className={s.btn} disabled={!!busy || !sayText.trim()}>
@@ -537,7 +537,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                         : t("멈춘 대화예요. Start 를 누르면 여기서 말을 보탤 수 있어요.", "This conversation is stopped. Press Start to add lines here.")}
                     </p>
                   ))}
-                  {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 답해요.", "After sending, ▶ gets the next agent's reply to it.")}</p>}
+                  {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 먼저 답하고, 대화가 그 방향으로 움직여요.", "After sending, ▶: the next agent answers you first, and the discussion moves your way.")}</p>}
                 </div>
               );
             })}

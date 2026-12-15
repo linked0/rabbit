@@ -85,10 +85,11 @@ export const JAY_KEY = "jay";
 export const JAY = {
   name: "Jay",
   nameKo: "Jay (나)",
-  desc: "The host. Adds information, facts or questions whenever he wants; the agents take them into account.",
-  descKo: "이 자리의 주인. 아무 때나 정보나 사실, 질문을 보태고, 에이전트들은 다음 차례부터 그것을 반영해요.",
+  desc: "The host. Joins in whenever he wants with information or a question, and can nudge the discussion in a new direction.",
+  descKo: "이 자리의 주인. 아무 때나 끼어들어 정보나 질문을 보태고, 논의의 방향도 조금 바꿀 수 있어요.",
 };
 export const SAY_MAX = 1000;
+export const JAY_KEEP = 5; // 최근 HISTORY_TURNS 밖으로 밀려나도 프롬프트에 남기는 Jay 의 말 수 — 그가 바꾼 방향을 잊지 않게
 
 export const MIN_AGENTS = 2;
 export const MAX_AGENTS = 5; // + Jay = 탁자의 여섯 자리
