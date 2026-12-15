@@ -171,7 +171,8 @@ function systemPrompt(agents: Agent[]): string {
   const team = agents.map((a) => `- ${a.name}: ${a.desc || "Gives an honest opinion from their own angle."}`).join("\n");
   // 한국어 줄에서 서로를 부를 이름 — 없으면 "옵티미스트" 처럼 음차한다 (2026-12-15 첫 시험에서 본 것).
   const koNames = agents.filter((a) => a.nameKo && a.nameKo !== a.name).map((a) => `${a.nameKo} (${a.name})`);
-  const koRule = koNames.length ? ` In \`ko\`, call the participants by their Korean names: ${koNames.join(", ")}.` : "";
+  const koRule = (koNames.length ? ` In \`ko\`, call the participants by their Korean names: ${koNames.join(", ")}.` : "")
+    + " In `ko`, always write the host's name as \"Jay 님\", in Latin letters, never spelled in Hangul."; // "재익 님" 으로 쓴 적이 있다 (2026-12-15)
   return `You run a small panel discussion on Agent Office, a page on Jay's site (www.jaylabs.xyz). A few AI participants, each with a fixed role, discuss one topic, taking turns in a fixed order. The discussion moves one opinion at a time, whenever the host asks for the next one. You write the next opinion for the participant named in the request.
 
 Participants:
