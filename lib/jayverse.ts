@@ -97,6 +97,7 @@ export const JAYVERSE: JayverseProject[] = [
     blurb: "Maths and investment research notes, kept private.",
     blurbKo: "수학과 투자 리서치 노트 — 비공개.",
     url: "https://number.jaylabs.xyz",
+    localPort: 3090,
   },
   {
     key: "game",
@@ -108,6 +109,7 @@ export const JAYVERSE: JayverseProject[] = [
     // zone — the chip had been a dead link. The in-app /game embed is gone with
     // the submodule it was built from.
     url: "https://game.jaylabs.xyz",
+    localPort: 3050,
   },
   {
     // A ninth card rather than a second URL on the one above (jay, 2026-09-23:
@@ -181,4 +183,19 @@ export function projectUrl(p: JayverseProject, host?: string | null): string | u
   if (!p.url.startsWith("http")) return p.url;
   if (!p.localPort || !isLocalHost(host)) return p.url;
   return `http://${hostname(host!)}:${p.localPort}`;
+}
+
+/**
+ * A `http://localhost:PORT/path` address, moved to the host the browser is on.
+ * The Jayverse map keeps full local addresses (some carry a path), so it needs
+ * this rather than projectUrl: over Tailscale, "localhost" would be the phone.
+ *
+ * An address written as 127.0.0.1 is a server that listens on this machine only
+ * (the x402 facilitator), so from any other device there is nothing to link to.
+ */
+export function localUrlOn(local: string, host: string): string | undefined {
+  const u = new URL(local);
+  const name = hostname(host);
+  if (u.hostname === "127.0.0.1" && name !== "localhost" && name !== "127.0.0.1") return undefined;
+  return `${u.protocol}//${name}:${u.port}${u.pathname === "/" ? "" : u.pathname}`;
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Lang } from "@/lib/i18n";
+import { isLocalHost, localUrlOn } from "@/lib/jayverse";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
 import { CASES, COMPARE2, DUET, FLOWS, ISSUER, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
@@ -129,9 +130,11 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const [sel, setSel] = useState<JvId | null>(null);
   // 칸을 누르면 그 칸의 사이트가 열린다 (jay, 2026-12-01): 이 판을 로컬에서 열었으면 로컬 서버로, 클라우드에서 열었으면
   // 클라우드 주소로. 서버 렌더와 어긋나지 않게 마운트 뒤에 정한다.
-  const [isLocal, setIsLocal] = useState(false);
-  useEffect(() => { setIsLocal(/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)); }, []);
-  const siteOf = (n: JvNode) => (isLocal && n.local ? n.local : n.url);
+  // Tailscale 로 연 것도 로컬이다 (2026-12-15) — 그때 localhost 는 폰 자신이라, 지금 연 호스트에 포트만 붙인다.
+  const [host, setHost] = useState("");
+  useEffect(() => { setHost(window.location.host); }, []);
+  const isLocal = isLocalHost(host);
+  const siteOf = (n: JvNode) => ((isLocal && n.local && localUrlOn(n.local, host)) || n.url);
   const [origin, setOrigin] = useState("");
   useEffect(() => { setOrigin(window.location.origin); }, []);
   // 링크는 제목 옆의 **↗ 에만** 건다 (jay, 2026-12-01: 제목 글자에만 → 2026-12-02: 글자 대신 ↗). 칸의 나머지는 선택만.
