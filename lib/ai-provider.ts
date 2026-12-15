@@ -180,6 +180,8 @@ const PRICES: Record<string, ModelPrice> = {
   // 공개: $4 / $20, 캐시 읽기 $0.20. cacheWrite 파생.
   "claude-opus-5-5": { input: 4.0, cacheWrite: 5.0, cacheRead: 0.2, output: 20.0 },
   "claude-opus-5": { input: 5.0, cacheWrite: 6.25, cacheRead: 0.5, output: 25.0 },
+  // 공개: $8 / $40, 캐시 쓰기 $10, 캐시 읽기 $0.20 (2026-12-15 요금 페이지에서 확인 — Agent Office 의 모델 고르기에 쓴다).
+  "claude-fable-5-2": { input: 8.0, cacheWrite: 10.0, cacheRead: 0.2, output: 40.0 },
 };
 
 // 모르는 모델은 **가장 비싼 값**으로 친다. 모르는 쪽으로 틀릴 때 돈이 새지 않는 방향.

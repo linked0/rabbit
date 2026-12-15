@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
-  DEFAULT_AGENTS, DEFAULT_AGENT_LINES, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
-  agentName, isDefaultSet, modelLabel, parseAgentLines, speakerOf, type Agent,
+  DEFAULT_AGENTS, DEFAULT_AGENT_LINES, DEFAULT_EFFORT, EFFORTS, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, OFFICE_MODELS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
+  agentName, isDefaultSet, isOfficeModel, modelLabel, parseAgentLines, speakerOf, type Agent, type Effort,
 } from "@/lib/office/spec";
 import s from "./office.module.css";
 
@@ -19,7 +19,7 @@ import s from "./office.module.css";
 //   - **Jay 자리** (jay, 2026-12-15: "add a new participant as Jay(me) that I can add some information or something" — "the input
 //     is added when I want to add some opinion sometimes", "Jay beside Pessimist"). 비관론자 옆자리에 늘 앉아 있고, 차례를 돌지 않는다.
 //     입력칸은 그 자리에 늘 보인다(처음엔 버튼 뒤에 접어 두었다가 "There is no input for me to add" 로 바꿨다). 보낸 말은 대화의 다음
-//     자리에 들어가고, ▶ 를 누르면 다음 차례 에이전트가 그 말에 답한다.
+//     자리에 들어가고, ▶ 를 누르면 다음 차례부터 그 말을 받아 함께 이야기를 이어 간다.
 //   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 말풍선이 빨간 테두리(그림의 빗금은 뺐다).
 //     다른 에이전트의 current 는 p 까지 그가 한 마지막 말, previous 는 그 앞의 말.
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
@@ -27,10 +27,10 @@ import s from "./office.module.css";
 //     새 의견이 들어와도 위치를 옮기지 않는다. 막대의 끝만 늘어난다.
 //   - 폴링(GET)은 20초마다, 탭이 보일 때만. 로컬에서는 이 폴링이 10분 라운드를 깨운다(API 주석 참고).
 
-type Turn = { seq: number; agent: string; text: string; ko: string | null; source: "round" | "next" | "jay"; at: string };
+type Turn = { seq: number; agent: string; text: string; ko: string | null; model?: string | null; effort?: string | null; source: "round" | "next" | "jay"; at: string };
 type TopicRow = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number; createdAt: string };
 type TopicInfo = {
-  id: number; no: number; title: string; status: "running" | "stopped"; agents: Agent[]; total: number; busy: boolean;
+  id: number; no: number; title: string; status: "running" | "stopped"; agents: Agent[]; total: number; busy: boolean; model: string; effort: Effort;
 };
 type Snap = {
   topics: TopicRow[];
@@ -38,7 +38,7 @@ type Snap = {
   turns: Turn[];
   model: string;
   budget: { used: number; cap: number };
-  status: "ok" | "resting" | "no-key" | "error";
+  status: "ok" | "resting" | "over-cap" | "no-key" | "error";
   error?: string;
   result?: { added: number; reason: string; error?: string } | null;
 };
@@ -58,6 +58,7 @@ const WIDE = new Set(["t", "b"]); // 가로 세 칸을 차지하는 자리 — �
 
 export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: boolean }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
+  const overCap = t("이 모델과 effort 로는 한 마디에 들 수 있는 돈이 하루 상한보다 커서 부를 수 없습니다. effort 를 낮추거나 더 싼 모델을 골라 주세요.", "One opinion at this model and effort could cost more than the daily cap, so it can't run. Lower the effort or pick a cheaper model.");
   const say = (x: Turn) => (lang === "ko" && x.ko ? x.ko : x.text);
 
   const [topics, setTopics] = useState<TopicRow[]>([]);
@@ -67,13 +68,15 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [meta, setMeta] = useState<Pick<Snap, "budget" | "status" | "error" | "model"> | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [netErr, setNetErr] = useState(false);
-  const [busy, setBusy] = useState<"start" | "stop" | "next" | "say" | null>(null);
+  const [busy, setBusy] = useState<"start" | "stop" | "next" | "say" | "model" | null>(null);
   const [sayText, setSayText] = useState("");
   const sayLen = sayText.trim().length; // 서버도 trim 한 길이로 잰다
   const [notice, setNotice] = useState<string | null>(null);
 
   const [draft, setDraft] = useState(false); // New 를 눌러 새 주제를 적는 중 — 왼쪽 칸과 탁자가 고른 주제 대신 초안을 보인다
   const [title, setTitle] = useState("");
+  const [draftModel, setDraftModel] = useState<string | null>(null); // 새 주제의 모델 — 고르기 전에는 기본 모델
+  const [draftEffort, setDraftEffort] = useState<Effort>(DEFAULT_EFFORT);
   const [useDefault, setUseDefault] = useState(true);
   const [agentLines, setAgentLines] = useState(DEFAULT_AGENT_LINES);
 
@@ -173,7 +176,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const explain = useCallback((r: Snap["result"]) => {
     if (!r) return;
     const m: Record<string, string> = {
-      budget: t("오늘 쓸 수 있는 돈을 다 써서 쉽니다. 자정(KST)이 지나면 다시 돕니다.", "Today's budget is used up. It resumes after midnight KST."),
+      budget: t("오늘 남은 돈으로는 이 모델의 의견 하나를 부를 수 없습니다. 더 싼 모델이나 낮은 effort 로 바꾸거나, 자정(KST)이 지나면 이어 갈 수 있어요.", "Today's remaining budget can't cover one opinion from this model. Pick a cheaper model or a lower effort, or continue after midnight KST."),
+      "over-cap": overCap,
+      refused: t("이 모델이 답을 거절했습니다. 다른 모델을 골라 ▶ 를 다시 눌러 보세요.", "This model declined to answer. Pick another model and press ▶ again."),
       "no-key": t("API 키가 설정되지 않아 의견을 만들 수 없습니다.", "The API key is not set, so no opinion can be made."),
       busy: t("다른 요청이 지금 의견을 만드는 중입니다. 잠시 뒤에 다시 눌러 주세요.", "Another request is making opinions right now. Try again in a moment."),
       error: `${t("의견을 만들지 못했습니다", "Could not make an opinion")}: ${r.error ?? ""}`,
@@ -194,7 +199,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     setBusy("start");
     const fresh = draft;
     const snap = await post(fresh
-      ? { action: "start", title: title.trim(), useDefault, agentLines }
+      ? { action: "start", title: title.trim(), useDefault, agentLines, effort: draftEffort, ...(draftModel ? { model: draftModel } : {}) }
       : { action: "start", topicId: topic?.id });
     if (snap) {
       if (fresh) {
@@ -224,9 +229,30 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (!isOwner || busy) return;
     setDraft(true);
     setTitle("");
+    setDraftModel(null);
+    setDraftEffort(DEFAULT_EFFORT);
     setUseDefault(true);
     setAgentLines(DEFAULT_AGENT_LINES);
     setNotice(null);
+  }
+
+  // 지금 보이는 모델 · effort — 초안이면 고른 것(없으면 기본), 아니면 그 주제의 것.
+  const model = (draft ? draftModel : topic?.model) ?? meta?.model ?? OFFICE_MODELS[0].id;
+
+  const effort = draft ? draftEffort : topic?.effort ?? DEFAULT_EFFORT;
+
+  /** 모델이나 effort 를 바꾼다. 초안이면 Start 할 때 함께 보내고, 주제면 바로 저장해 다음 ▶ 부터 쓴다. */
+  async function onModel(change: { model: string } | { effort: Effort }) {
+    if (!isOwner || busy) return;
+    if (draft || !topic) {
+      if ("model" in change) setDraftModel(change.model);
+      else setDraftEffort(change.effort);
+      return;
+    }
+    setBusy("model");
+    const snap = await post({ action: "model", topicId: topic.id, ...change, after: turns.at(-1)?.seq ?? -1 });
+    if (snap) absorb(snap, false);
+    setBusy(null);
   }
 
   function openTopic(id: number) {
@@ -335,11 +361,23 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     return Math.floor(k / agents.length) + 1;
   }, [cur, pos, viewTurns, agents.length]);
 
+  // 테두리 색 (jay, 2026-12-15: "이전턴은 연한 레드, 그 이전은 더 연한 레드, 하지만 다음 턴은 파란색으로"). 지금 = 빨강, 한 마디 전 = 연한
+  // 빨강, 두 마디 전 = 더 연한 빨강, 다음 = 파랑. 맨 끝에서는 ▶ 를 누르면 말할 사람이 다음. 한 사람이 둘에 걸리면(참가자가 둘·셋이거나
+  // Jay 가 끼었을 때) 지금 > 다음 > 이전 순으로 하나만.
+  const nextKey = !atEnd ? viewTurns[pos + 1]?.agent : topic?.status === "running" ? nextSpeaker?.key : undefined;
+  const toneOf = (key: string): { cls: string; title?: string } =>
+    cur?.agent === key ? { cls: s.on }
+    : nextKey === key ? { cls: s.next, title: t("다음 차례", "Next turn") }
+    : viewTurns[pos - 1]?.agent === key ? { cls: s.prev1, title: t("바로 전 차례", "Previous turn") }
+    : viewTurns[pos - 2]?.agent === key ? { cls: s.prev2, title: t("두 차례 전", "Two turns ago") }
+    : { cls: "" };
+
   const statusLine = (() => {
     if (!loaded) return { cls: s.idle, text: t("불러오는 중…", "Loading…") };
     if (netErr) return { cls: s.warn, text: t("서버에 닿지 않습니다. 다시 시도하는 중…", "Can't reach the server. Retrying…") };
     if (meta?.status === "no-key") return { cls: s.warn, text: t("API 키가 설정되지 않아 새 의견은 생기지 않습니다. 지난 대화는 돌려 볼 수 있습니다.", "The API key is not set, so no new opinions are made. You can still replay.") };
-    if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 쓸 수 있는 돈을 다 써서 쉬는 중입니다. 자정(KST)이 지나면 다시 돕니다.", "Resting: today's budget is used up. It resumes after midnight KST.") };
+    if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 남은 돈으로는 이 모델의 의견 하나를 부를 수 없어 쉬는 중입니다. 더 싼 모델이나 낮은 effort 로 바꾸거나, 자정(KST)이 지나면 이어 갈 수 있어요.", "Resting: today's remaining budget can't cover one opinion from this model. Pick a cheaper model or a lower effort, or continue after midnight KST.") };
+    if (meta?.status === "over-cap" && !draft) return { cls: s.warn, text: overCap };
     if (draft) return { cls: s.idle, text: t("새 주제 — 위에 주제를 적고 Start 를 누르세요. 탁자에는 앉을 참가자가 미리 보입니다.", "New topic — write it above and press Start. The table shows who will sit down.") };
     if (!topic) return { cls: s.idle, text: t("아직 주제가 없습니다.", "No topics yet.") };
     if (topic.status === "stopped") return { cls: s.idle, text: t("멈춤 — 돌려 보기만 됩니다. Start 를 누르면 다시 이어 갈 수 있어요.", "Stopped — replay only. Press Start to continue it.") };
@@ -398,6 +436,32 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             <b>New</b> {t("새 대화 설정", "set up a new conversation")}
             <span aria-hidden> · </span><b>Start</b> {t("새로 시작 또는 다시 시작", "new start or restart")}
             <span aria-hidden> · </span><b>Stop</b> {t("대화 멈춤", "stop the conversation")}
+          </p>
+
+          {/* 모델과 effort 고르기 (jay, 2026-12-15: "모델과 Effort를 따로 선택할 수 있게 해줘") — 주제마다 저장되고, 대화 중에 바꾸면 다음 ▶ 부터.
+              effort 는 화면 언어와 상관없이 영어 이름 그대로 둔다. */}
+          <div className={s.modelRow}>
+            <span className={s.pick}>
+              <label className={s.k} htmlFor="office-model">Model</label>
+              <select id="office-model" className={s.select} value={model} disabled={!isOwner || !!busy}
+                onChange={(e) => void onModel({ model: e.target.value })}>
+                {!isOfficeModel(model) && <option value={model}>{modelLabel(model)}</option>}
+                {OFFICE_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{modelLabel(m.id)} · {t(`한 마디 $${m.usd}부터`, `from $${m.usd} each`)}</option>
+                ))}
+              </select>
+            </span>
+            <span className={s.pick}>
+              <label className={s.k} htmlFor="office-effort">Effort</label>
+              <select id="office-effort" className={s.select} value={effort} disabled={!isOwner || !!busy || !isOfficeModel(model)}
+                onChange={(e) => void onModel({ effort: e.target.value as Effort })}>
+                {EFFORTS.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </span>
+          </div>
+          <p className={s.legend}>
+            {t("effort 가 높을수록 더 생각하고 답해서, 느려지고 돈이 더 들어요.", "Higher effort thinks longer before answering: slower, and it costs more.")}
+            {!draft && topic && isOwner ? ` ${t("바꾸면 다음 ▶ 부터 적용돼요.", "Changes apply from the next ▶.")}` : ""}
           </p>
 
           <div className={s.partsHead}>
@@ -476,7 +540,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           <span>{statusLine.text}</span>
           {meta && (
             <span className={s.money}>
-              <span title={meta.model}>{t("모델", "Model")} <b>{modelLabel(meta.model)}</b></span>
+              <span title={model}>{t("모델", "Model")} <b>{modelLabel(model)}</b>{isOfficeModel(model) ? ` · effort ${effort}` : ""}</span>
               {" · "}${meta.budget.used.toFixed(3)} / ${meta.budget.cap.toFixed(2)} {t("오늘", "today")}
             </span>
           )}
@@ -489,6 +553,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               const key = seat.jay ? JAY_KEY : seat.a.key;
               const line = seatLines.get(key);
               const speaking = cur?.agent === key;
+              const tone = toneOf(key);
               const thinking = !seat.jay && busy === "next" && nextSpeaker?.key === key;
               const canSay = seat.jay && isOwner && !draft && topic?.status === "running";
               return (
@@ -499,8 +564,10 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                       : <span className={s.avatar} style={{ background: seat.color }}>{seat.a.name.slice(0, 1).toUpperCase()}</span>}
                     <b>{seat.jay ? (lang === "ko" ? JAY.nameKo : JAY.name) : agentName(seat.a, lang)}</b>
                     {speaking && <span className={s.speaking}>{t("지금 차례", "speaking")}</span>}
+                    {/* 이 말을 쓴 모델과 effort — 대화 중에 바꾸면 자리마다 다를 수 있다 */}
+                    {line?.cur?.model && <span className={s.by} title={line.cur.model}>{modelLabel(line.cur.model).replace("Claude ", "")}{line.cur.effort ? ` · ${line.cur.effort}` : ""}</span>}
                   </div>
-                  <div className={`${s.bubble} ${speaking ? s.on : ""}`}>
+                  <div className={`${s.bubble} ${tone.cls}`} title={tone.title}>
                     <div className={`${s.row} ${s.prevRow}`}>
                       <span className={s.lbl}>previous</span>
                       <p>{line?.prev ? say(line.prev) : "—"}</p>
@@ -553,7 +620,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                         : t("멈춘 대화예요. Start 를 누르면 여기서 말을 보탤 수 있어요.", "This conversation is stopped. Press Start to add lines here.")}
                     </p>
                   ))}
-                  {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 먼저 답하고, 대화가 그 방향으로 움직여요.", "After sending, ▶: the next agent answers you first, and the discussion moves your way.")}</p>}
+                  {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례부터 이 말을 받아 함께 이야기를 이어 가요.", "After sending, ▶: the agents pick it up and carry the discussion on from there.")}</p>}
                 </div>
               );
             })}

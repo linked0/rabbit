@@ -122,17 +122,44 @@ export function parseAgentLines(text: string): { agents: Agent[] } | { error: st
   return { agents };
 }
 
-export const LOCK_S = 90; // 한 번 부르는 동안 같은 주제로 다른 요청이 끼지 못하게 — API 시간 제한(60초)보다 길게
+export const LOCK_S = 200; // 한 번 부르는 동안 같은 주제로 다른 요청이 끼지 못하게 — API 시간 제한(API_TIMEOUT_MS)보다 길게
+export const API_TIMEOUT_MS = 180_000; // effort 가 높으면 한 마디에 1분 넘게 생각할 수 있다
 export const HISTORY_TURNS = 12; // 프롬프트에 넣는 최근 의견 수. Claude 는 호출 사이에 아무것도 기억하지 않는다
 export const TURNS_MAX = 2000; // 한 주제에서 화면이 받는 말의 상한
 
+// 고를 수 있는 모델과 effort (jay, 2026-12-15: "모델을 선택할 수 있도록 해줘" → "모델과 Effort를 따로 선택할 수 있게 해줘"). 주제마다 저장하고
+// (OfficeTopic.model · effort), 대화 중에도 바꿀 수 있다 — 다음 ▶ 부터. 무엇으로 한 말인지는 말마다 남는다(OfficeTurn.model · effort).
+//   usd: effort low 로 의견 하나에 든 값(2026-12-15 에 잰 것) — 고르는 칸에 "부터" 로 보인다. effort 를 올리거나 Jay 의 긴 글이 있으면 더 든다.
+export type OfficeModel = { id: string; usd: number };
+export const OFFICE_MODELS: OfficeModel[] = [
+  { id: "claude-haiku-5-5", usd: 0.0003 },
+  { id: "claude-sonnet-5-5", usd: 0.005 },
+  { id: "claude-opus-5-5", usd: 0.013 },
+  { id: "claude-fable-5-2", usd: 0.027 },
+];
+export const isOfficeModel = (id: unknown): id is string => OFFICE_MODELS.some((m) => m.id === id);
+
+// effort = 답하기 전에 얼마나 생각하나. 이름은 화면 언어와 상관없이 영어 그대로 (jay: "Effort 부분은 영어로 써줘. 헤깔리거든").
+// 값 = 그 effort 의 max_tokens. 생각도 여기에 들어가므로 높을수록 넉넉히 — 예약도 이 값으로 하니, 크게 잡으면 비싼 모델이 하루 상한에 먼저 막힌다.
+// "max" 는 뺐다: Haiku 로 세 번 불러 두 번을 생각만 하다 잘렸다(6000 에서도, 16000 에서도 — 64초, 답 없이 돈만). 60단어 한 마디에는 과하다.
+// 비싼 모델의 최대 비용이 하루 상한을 넘으면(지금은 Fable 의 xhigh) "over-cap" 으로 막고 그렇게 알린다.
+export const EFFORT_OUT = { low: 2000, medium: 4000, high: 6000, xhigh: 8000 } as const;
+export type Effort = keyof typeof EFFORT_OUT;
+export const EFFORTS = Object.keys(EFFORT_OUT) as Effort[];
+export const DEFAULT_EFFORT: Effort = "low"; // 한 마디는 60단어 안팎이라 얕은 생각이면 된다
+/** low 에서는 생각을 끈다 — 끌 수 있는 모델만, 끄는 법도 모델마다 다르다(Opus 5.5 · Fable 5.2 는 끌 수 없다). 켜 두면 Haiku 가 긴 기사가
+ *  든 대화에서 low 로도 생각만 하다 잘린다 (2026-12-15). */
+export const noThinking = (model: string, effort: Effort): { type: "disabled" } | { type: "between_tools" } | null =>
+  effort !== "low" ? null : model === "claude-haiku-5-5" ? { type: "disabled" } : model === "claude-sonnet-5-5" ? { type: "between_tools" } : null;
+export const isEffort = (x: unknown): x is Effort => typeof x === "string" && Object.hasOwn(EFFORT_OUT, x);
+
+/** 기본 모델 — 모델을 고르지 않은 주제가 쓴다. */
 export const officeModel = () => process.env.FAYE_MODEL || "claude-haiku-5-5";
-// 하루 상한. Haiku 5.5 는 입력 $0.1/M · 출력 $0.5/M 라 의견 하나가 약 $0.0002 — $0.3 이면 하루 천 번 넘게 ▶ 를 누를 수 있다.
+// 하루 상한. $0.3 이면 effort low 로 Haiku 5.5 는 천 번쯤, Opus 5.5 는 스무 번쯤, Fable 5.2 는 여덟 번쯤 ▶ 를 누를 수 있다.
 export const officeDayCap = () => Number(process.env.FAYE_CAP_DAY || 0.3);
-export const OUT_PER_TURN = 450; // 영어 + 한국어 한 마디의 출력 여유 (한국어가 토큰을 더 먹는다)
 export const EST_INPUT = 3000; // 예약용 입력 추정치(Jay 의 긴 글은 빼고) — 실제 사용량으로 정산한다
 
-export const TOKENS_PER_CHAR = 1.5; // Jay 의 글 한 글자의 토큰 추정(넉넉히) — 예약에만 쓴다
+export const TOKENS_PER_CHAR = 1.2; // Jay 의 글 한 글자의 토큰 추정(한국어 2만 자를 재 보니 1.1 안팎) — 예약에만 쓴다
 
 export const agentName = (a: Agent, lang: "ko" | "en") => (lang === "ko" ? a.nameKo : a.name);
 /** k = 지금까지의 **에이전트** 의견 수(Jay 의 말은 빼고). 다음 차례는 agents[k % 참가자 수]. */
