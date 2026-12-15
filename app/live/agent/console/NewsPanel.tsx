@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "../../../LangContext";
 import { pick } from "@/lib/i18n";
+import { EXAMPLE_SOURCE, newsExamples } from "@/lib/agent-news-examples";
 import { fetchJson } from "./fetchJson";
 
 type NewsRow = {
@@ -94,6 +95,8 @@ export default function NewsPanel({
     }
   }
 
+  const examples = newsExamples(marketSlug, lang);
+
   const cutoff = Date.now() - withinHours * 3_600_000;
   const inWindow = rows.filter((r) => new Date(r.publishedAt).getTime() >= cutoff).length;
 
@@ -126,6 +129,39 @@ export default function NewsPanel({
             <span>{t("본문 또는 URL (선택)", "Body or URL (optional)")}</span>
             <input value={body} onChange={(e) => setBody(e.target.value)} style={{ width: "100%" }} />
           </label>
+
+          {/* 예시 호재 (jay, 2026-12-15). 누르면 입력칸만 채운다 — 저장소에 들어가는 순간 에이전트가 읽고 거래할 수 있으므로,
+              넣는 것은 사람이 「추가」로 한다. */}
+          {examples.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <p className="sub" style={{ margin: 0, fontSize: 13 }}>
+                <strong>{t("예시 호재", "Example good news")}</strong>{" "}
+                {t(
+                  "— 이 마켓의 Yes 쪽으로 기우는 지어낸 소식입니다. 누르면 입력칸에 채워지고, 「추가」를 눌러야 저장됩니다.",
+                  "— made-up items that lean towards Yes on this market. Click one to fill the form; it is saved only when you press “Add”.",
+                )}
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                {examples.map((x) => (
+                  <button
+                    key={x.headline}
+                    type="button"
+                    className="ghost"
+                    style={{ whiteSpace: "normal", textAlign: "left", fontSize: 13, padding: "6px 10px" }}
+                    title={x.body}
+                    disabled={busy}
+                    onClick={() => {
+                      setHeadline(x.headline);
+                      setSource(EXAMPLE_SOURCE);
+                      setBody(x.body);
+                    }}
+                  >
+                    {x.headline}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>
             {/* 저장된 수가 아니라 추정이 볼 수를 강조한다. */}
