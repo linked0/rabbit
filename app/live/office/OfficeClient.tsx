@@ -17,8 +17,9 @@ import s from "./office.module.css";
 //     주제를 고르면 그 제목과 참가자가 읽기 전용으로 차고, Start 는 멈춘 그 주제를 다시, Stop 은 도는 그 주제를 멈춘다.
 //     New 를 누르면 왼쪽이 비고(draft) 탁자에는 앉을 참가자만 미리 보인다. 목록에서 주제를 누르면 다시 그 주제로.
 //   - **Jay 자리** (jay, 2026-12-15: "add a new participant as Jay(me) that I can add some information or something" — "the input
-//     is added when I want to add some opinion sometimes", "Jay beside Pessimist"). 비관론자 옆자리에 늘 앉아 있고, 입력칸은 "+ 의견 보태기"를 눌렀을 때만
-//     열린다. 보낸 말은 대화의 다음 자리에 들어가고, ▶ 를 누르면 다음 차례 에이전트가 그 말에 답한다.
+//     is added when I want to add some opinion sometimes", "Jay beside Pessimist"). 비관론자 옆자리에 늘 앉아 있고, 차례를 돌지 않는다.
+//     입력칸은 그 자리에 늘 보인다(처음엔 버튼 뒤에 접어 두었다가 "There is no input for me to add" 로 바꿨다). 보낸 말은 대화의 다음
+//     자리에 들어가고, ▶ 를 누르면 다음 차례 에이전트가 그 말에 답한다.
 //   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 말풍선이 빨간 테두리(그림의 빗금은 뺐다).
 //     다른 에이전트의 current 는 p 까지 그가 한 마지막 말, previous 는 그 앞의 말.
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
@@ -67,7 +68,6 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [loaded, setLoaded] = useState(false);
   const [netErr, setNetErr] = useState(false);
   const [busy, setBusy] = useState<"start" | "stop" | "next" | "say" | null>(null);
-  const [sayOpen, setSayOpen] = useState(false); // Jay 의 입력칸 — 보탤 말이 있을 때만 연다
   const [sayText, setSayText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -273,7 +273,6 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
         absorb(snap, false);
         setPos(before + Math.max(0, snap.turns.length - 1)); // 마지막에 들어간 것이 Jay 의 말
         setSayText("");
-        setSayOpen(false);
       } else {
         absorb(snap, false);
         explain(snap.result);
@@ -499,11 +498,6 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                       : <span className={s.avatar} style={{ background: seat.color }}>{seat.a.name.slice(0, 1).toUpperCase()}</span>}
                     <b>{seat.jay ? (lang === "ko" ? JAY.nameKo : JAY.name) : agentName(seat.a, lang)}</b>
                     {speaking && <span className={s.speaking}>{t("지금 차례", "speaking")}</span>}
-                    {canSay && !sayOpen && (
-                      <button type="button" className={s.sayBtn} onClick={() => setSayOpen(true)} disabled={!!busy}>
-                        {t("+ 의견 보태기", "+ Add a line")}
-                      </button>
-                    )}
                   </div>
                   <div className={`${s.bubble} ${speaking ? s.on : ""}`}>
                     <div className={`${s.row} ${s.prevRow}`}>
@@ -517,31 +511,33 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                         : <p key={line?.cur?.seq ?? "none"} className={speaking ? s.pop : undefined}>{line?.cur ? say(line.cur) : "—"}</p>}
                     </div>
                   </div>
-                  {canSay && sayOpen && (
-                    <div className={s.sayBox}>
-                      <textarea
-                        className={s.area}
+                  {/* Jay 의 입력칸은 늘 보인다 (jay, 2026-12-15: "There is no input for me to add" — 접어 둔 "+ 의견 보태기"는 못 찾았다).
+                      Jay 는 차례를 돌지 않고, 적고 싶을 때만 적는다. 쓸 수 없으면 왜인지 한 줄로. */}
+                  {seat.jay && !draft && (canSay ? (
+                    <form className={s.sayBox} onSubmit={(e) => { e.preventDefault(); void onSay(); }}>
+                      <input
+                        className={s.input}
                         value={sayText}
                         maxLength={SAY_MAX}
-                        rows={3}
-                        autoFocus
                         onChange={(e) => setSayText(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) void onSay();
-                          if (e.key === "Escape") setSayOpen(false);
+                          if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); // 한글 조합 중 Enter 는 보내지 않는다
                         }}
-                        placeholder={t("대화에 보탤 정보나 의견, 질문을 적으세요 (⌘↵ 보내기)", "Add information, an opinion or a question (⌘↵ to send)")}
+                        placeholder={t("대화에 보탤 정보나 의견, 질문 (Enter 로 보내기)", "Add information, an opinion or a question (Enter to send)")}
                         aria-label={t("Jay 의 말", "Jay's line")}
                       />
-                      <div className={s.sayRow}>
-                        <span className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 답해요.", "After sending, ▶ gets the next agent's reply to it.")}</span>
-                        <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => setSayOpen(false)} disabled={busy === "say"}>{t("취소", "Cancel")}</button>
-                        <button type="button" className={s.btn} onClick={() => void onSay()} disabled={!!busy || !sayText.trim()}>
-                          {busy === "say" ? t("보내는 중…", "Sending…") : t("보내기", "Send")}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                      <button type="submit" className={s.btn} disabled={!!busy || !sayText.trim()}>
+                        {busy === "say" ? t("보내는 중…", "Sending…") : t("보내기", "Send")}
+                      </button>
+                    </form>
+                  ) : (
+                    <p className={s.hint}>
+                      {!isOwner
+                        ? t("오너로 로그인하면 여기서 대화에 말을 보탤 수 있어요.", "Sign in as the owner to add lines here.")
+                        : t("멈춘 대화예요. Start 를 누르면 여기서 말을 보탤 수 있어요.", "This conversation is stopped. Press Start to add lines here.")}
+                    </p>
+                  ))}
+                  {canSay && <p className={s.hint}>{t("보낸 뒤 ▶ 를 누르면 다음 차례가 이 말에 답해요.", "After sending, ▶ gets the next agent's reply to it.")}</p>}
                 </div>
               );
             })}
