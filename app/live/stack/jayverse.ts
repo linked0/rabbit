@@ -22,7 +22,8 @@ export type JvId =
   | "visitors" | "discord" | "rabbit" | "chat" | "agent" | "operator" | "gitboard"
   | "wallet" | "exchange" | "bridge" | "defi" | "verex" | "street" | "number" | "shop"
   | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
-  | "slack" | "duet" | "github" | "claudecode";
+  | "slack" | "duet" | "github" | "claudecode"
+  | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd";
 
 export type JvNode = {
   id: JvId;
@@ -334,6 +335,64 @@ export const NODES: JvNode[] = [
     role: { ko: "Anthropic 의 코딩 에이전트. 저장소를 읽고 고치고, 타입 검사와 테스트를 돌리고, 브랜치를 올려 풀 리퀘스트를 연다. Jayverse 의 코드 대부분이 이렇게 들어간다. Duet 탭의 개발 흐름에서는 승인된 이슈를 받아 고친다(그 시작 부분은 설계).", en: "Anthropic's coding agent. It reads and changes the repositories, runs the typecheck and the tests, pushes a branch and opens a pull request; most of Jayverse's code arrives this way. In the Duet tab's development flow it picks up an approved issue (that trigger is a design)." },
     runs: { ko: "운영자의 Mac(터미널) · 클라우드 세션", en: "the operator's Mac (terminal) · cloud sessions" },
   },
+  // 원화 스테이블코인 발행사와 토큰증권 (jay, 2026-12-15: "직접 구현보다는 ecosystem에 흐름상 플로우 추가해서 어떻게 동작하는지
+  // 머리로 이해하는게 나을 듯해" → "여기에 박스도 만들고 그 시나리오 테이블에 연계된 시나리오를 설명해줘"). 패널의 Issuer · STO 탭이
+  // 지나가는 칸들. 모두 **설계**라 점선 칸이고, Jayverse 에 아직 컨트랙트도 서비스도 없다. 사실의 출처는 jayverse-scenarios.ts 의
+  // ISSUER 머리말에.
+  {
+    id: "regulator", col: 0, row: 8, status: "plan",
+    title: { ko: "감독기관 · 법원", en: "Regulator · court" },
+    sub: { ko: "동결 · 해제 명령", en: "freeze and release orders" },
+    role: { ko: "동결이 시작되는 곳. 법원 명령이나 수사기관 · 감독기관의 요청이 공식 경로로 발행사에 온다. 발행사는 스스로 판단해서가 아니라 이 명령을 근거로 움직이고, 그 근거를 나중에 보일 수 있어야 한다.", en: "Where a freeze starts. A court order or a request from law enforcement or a supervisor reaches the issuer through an official channel. The issuer acts on that order, not on its own judgment, and must be able to show it later." },
+    runs: { ko: "바깥 기관 — 설계", en: "an outside authority — design" },
+  },
+  {
+    id: "kyc", col: 0, row: 9, status: "plan",
+    title: { ko: "KYC · DID 발급자", en: "KYC · DID issuer" },
+    sub: { ko: "검증 가능한 자격 증명", en: "verifiable credentials" },
+    role: { ko: "신원을 확인한 뒤 \"이 주소의 주인은 실명 확인을 마친 적격 투자자다\" 같은 자격 증명을 발급한다. 증명은 사용자의 지갑이 들고 다니고, 체인에는 개인정보 대신 허용 여부만 남는다. 토큰증권은 이 증명이 있는 주소로만 옮겨 갈 수 있다.", en: "After checking identity, it issues a credential such as \"the owner of this address passed KYC and is an eligible investor\". The user's wallet carries it, and only an allowed or not-allowed mark reaches the chain, never the personal data. Security tokens can move only to addresses that hold one." },
+    runs: { ko: "설계", en: "design" },
+  },
+  {
+    id: "signers", col: 0, row: 10, status: "plan",
+    title: { ko: "발행사 서명자", en: "Issuer signers" },
+    sub: { ko: "멀티시그 · 타임락", en: "multisig · timelock" },
+    role: { ko: "발행사의 권한(발행, 동결, 소각, 역할 변경)은 키 하나가 아니라 여러 사람의 서명으로 움직인다. 동결처럼 빨라야 하는 일은 적은 서명으로 바로, 소각이나 역할 변경처럼 되돌리기 어려운 일은 더 많은 서명을 모으고 타임락을 기다린 뒤에 실행된다.", en: "The issuer's powers (mint, freeze, burn, change roles) move with several people's signatures, not one key. Work that must be fast, like a freeze, takes fewer signatures and runs at once; work that is hard to undo, like burning or changing a role, takes more signatures and waits out a timelock." },
+    runs: { ko: "설계 — Safe 같은 멀티시그 지갑과 타임락 컨트랙트", en: "design — a multisig wallet such as Safe and a timelock contract" },
+  },
+  {
+    id: "issuer", col: 1, row: 9, status: "plan",
+    title: { ko: "jKRW 발행사", en: "jKRW issuer" },
+    sub: { ko: "원화 스테이블코인 · 계획", en: "KRW stablecoin · planned" },
+    role: { ko: "원화 1원마다 1 jKRW 를 발행하는 스테이블코인 발행사. 은행 신탁에 원화가 들어온 것을 확인하고 발행하며, 상환 때는 소각하고 원화를 돌려준다. 법적 명령이 오면 주소를 동결하고, 법원의 결정에 따라 묶인 잔액을 소각해 정당한 주인에게 다시 발행한다. 실제 발행사도 동결을 컨트랙트에 둔다: USDC 는 묶인 주소가 보내지도 받지도 못하게 하고, USDT 는 보내기만 막는 대신 묶인 잔액을 없애는 함수(destroyBlackFunds)까지 있다. 미국 GENIUS 법은 발행사에게 법적 명령대로 동결 · 몰수 · 소각할 기술적 능력을 요구한다. 한국의 원화 스테이블코인 법안(2026-11-26 발의)은 2026-12 현재 국회 소위에 있다.", en: "A stablecoin issuer that mints 1 jKRW for every won. It mints once the won has reached the bank trust, and on redemption it burns the tokens and pays the won back. On a lawful order it freezes an address, and on a court's decision it burns the frozen balance and mints it again to the rightful owner. Real issuers put the freeze in their contracts: USDC stops a frozen address from sending or receiving, while USDT blocks only sending but can also wipe the frozen balance (destroyBlackFunds). The US GENIUS Act requires issuers to have the technical ability to seize, freeze or burn on a lawful order. Korea's won stablecoin bill (introduced 2026-11-26) is still in a National Assembly subcommittee as of December 2026." },
+    runs: { ko: "설계 — 아직 컨트랙트 없음", en: "design — no contract yet" },
+    parts: [
+      { ko: "발행 · 소각 — 준비금이 확인된 만큼만", en: "mint · burn — only as much as the reserve confirms" },
+      { ko: "동결(블랙리스트) — 묶인 주소는 보내지도 받지도 못한다", en: "freeze (blacklist) — a frozen address can neither send nor receive" },
+      { ko: "준비금 보고 — 발행량과 신탁 잔액을 맞춘다", en: "reserve report — supply matched against the trust balance" },
+    ],
+  },
+  {
+    id: "backoffice", col: 1, row: 10, status: "plan",
+    title: { ko: "증권 백오피스", en: "Securities back office" },
+    sub: { ko: "명부 · 배당 · 결제", en: "register · dividends · settlement" },
+    role: { ko: "토큰증권을 다루는 증권사의 뒷단. 투자자 명부(DB)와 체인 위 잔고를 맞춰 보고, 기준일 잔고로 배당 명세를 만들고, 주문을 받아 체결하고 결제한다. 기존 주식은 체결 이틀 뒤(T+2)에 결제되지만, 체인 위에서는 증권 토큰과 jKRW 를 한 트랜잭션에서 맞바꿀 수 있다(DvP).", en: "The back end of a securities firm that handles tokenized securities. It reconciles the investor register (a database) with on-chain balances, builds dividend statements from record-date balances, and takes, matches and settles orders. Ordinary shares settle two days after the trade (T+2); on chain, the security token and jKRW can swap in one transaction (delivery versus payment)." },
+    runs: { ko: "설계", en: "design" },
+  },
+  {
+    id: "bank", col: 2, row: 9, status: "plan",
+    title: { ko: "은행 · 신탁", en: "Bank · trust" },
+    sub: { ko: "준비금 · 원화 입출금", en: "reserves · won in and out" },
+    role: { ko: "jKRW 의 준비금이 있는 곳. 사용자가 원화를 신탁 계좌에 넣으면 발행사가 그만큼 발행하고, 상환하면 여기서 원화가 나간다. 발행된 jKRW 총량과 신탁 잔액이 맞는지가 매일의 점검이다.", en: "Where jKRW's reserve sits. When a user pays won into the trust account the issuer mints that much, and on redemption the won leaves from here. The daily check is that the jKRW in circulation matches the trust balance." },
+    runs: { ko: "바깥 기관 — 설계", en: "an outside institution — design" },
+  },
+  {
+    id: "ksd", col: 2, row: 10, status: "plan",
+    title: { ko: "예탁결제원", en: "Securities depository" },
+    sub: { ko: "전자등록 · 총량 관리", en: "e-register · total quantity" },
+    role: { ko: "한국에서 전자증권의 등록을 맡는 곳(한국예탁결제원). 2027-02-04 시행되는 토큰증권 제도에서 예탁결제원은 모든 분산원장에 총량관리 노드로 참여해, 체인 위 발행량이 등록된 총량과 늘 같게 지킨다. 배당 기준일에는 소유자명세를 만들어 발행 회사에 넘기고, 회사는 그걸로 명부를 쓴다. 기존 주식의 T+2 결제도 여기서 일어난다.", en: "The registry for electronic securities in Korea (the Korea Securities Depository). Under the tokenized-securities regime that takes effect on 2027-02-04, it joins every distributed ledger as a total-quantity node and keeps the on-chain supply equal to the registered total. On a dividend record date it produces the list of owners and hands it to the issuing company, which writes its register from it. The T+2 settlement of ordinary shares also happens here." },
+    runs: { ko: "바깥 기관 — 설계", en: "an outside institution — design" },
+  },
 ];
 
 export const EDGES: JvEdge[] = [
@@ -398,6 +457,19 @@ export const EDGES: JvEdge[] = [
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },
   { a: "chat", b: "verex", kind: "plan", via: "ACP checkout", what: { ko: "Verex 의 체크아웃 세션을 만들고, 고치고, 완료한다(설계)", en: "creates, updates and completes a checkout session on Verex (design)" } },
   { a: "chat", b: "stripe", kind: "plan", via: "SPT", what: { ko: "사용자의 저장된 카드로 Verex · 총액 · 짧은 만료에 묶인 Shared Payment Token 을 받는다(설계)", en: "gets a Shared Payment Token from the user's saved card, limited to Verex, the total and a short expiry (design)" } },
+  // 원화 스테이블코인 발행사 · 토큰증권 (2026-12-15, Issuer · STO 탭) — 모두 설계라 점선
+  { a: "visitors", b: "bank", kind: "plan", via: "bank transfer", what: { ko: "원화를 신탁 계좌에 넣고, 상환한 원화를 받는다(설계)", en: "pays won into the trust account and receives won on redemption (design)" } },
+  { a: "bank", b: "issuer", kind: "plan", via: "reserve check", what: { ko: "입금 확인 → 발행, 상환 → 원화 지급, 매일 발행량과 신탁 잔액 대조(설계)", en: "deposit confirmed → mint, redemption → won paid out, supply matched against the trust balance daily (design)" } },
+  { a: "issuer", b: "devnet", kind: "plan", via: "mint · burn · freeze", what: { ko: "jKRW 컨트랙트의 발행, 소각, 동결과 그 기록(설계)", en: "the jKRW contract's mint, burn and freeze, and their records (design)" } },
+  { a: "regulator", b: "issuer", kind: "plan", via: "order", what: { ko: "동결 · 해제 · 몰수 명령과 그 근거 문서(설계)", en: "freeze, release and seizure orders with the documents behind them (design)" } },
+  { a: "signers", b: "issuer", kind: "plan", via: "k-of-n", what: { ko: "발행사 권한을 쓰기 전 여러 서명자의 승인(설계)", en: "several signers approve before an issuer power is used (design)" } },
+  { a: "signers", b: "devnet", kind: "plan", via: "multisig · timelock", what: { ko: "승인된 트랜잭션 실행 — 동결은 바로, 소각과 역할 변경은 타임락 뒤(설계)", en: "executes approved transactions: a freeze at once, a burn or a role change after the timelock (design)" } },
+  { a: "kyc", b: "wallet", kind: "plan", via: "verifiable credential", what: { ko: "적격 투자자 자격 증명을 지갑에 넣는다(설계)", en: "puts an eligible-investor credential in the wallet (design)" } },
+  { a: "kyc", b: "backoffice", kind: "plan", via: "eligibility", what: { ko: "주문 전에 적격 투자자인지, 증명이 아직 유효한지 확인(설계)", en: "checks before an order that the investor is eligible and the credential still valid (design)" } },
+  { a: "visitors", b: "backoffice", kind: "plan", via: "orders · statements", what: { ko: "주문을 넣고 배당 명세를 본다(설계)", en: "places orders and reads dividend statements (design)" } },
+  { a: "backoffice", b: "devnet", kind: "plan", via: "snapshot · DvP", what: { ko: "기준일 잔고 스냅숏, 배당 지급, 증권 토큰과 jKRW 의 맞교환(설계)", en: "record-date balance snapshot, dividend payout, the security-token-for-jKRW swap (design)" } },
+  { a: "backoffice", b: "ksd", kind: "plan", via: "register", what: { ko: "기준일 소유자명세와 발행 총량 대조, 기존 주식의 T+2 결제(설계)", en: "the record-date owner list and the total-quantity check; T+2 settlement of ordinary shares (design)" } },
+  { a: "backoffice", b: "issuer", kind: "plan", via: "jKRW", what: { ko: "배당금과 결제 대금을 jKRW 로 받는다(설계)", en: "gets dividend and settlement cash as jKRW (design)" } },
   // 체인
   { a: "devnet", b: "sepolia", kind: "run", via: "fork reads", what: { ko: "고정 블록의 Sepolia 상태를 필요할 때 읽어 온다(EntryPoint, USDC, Chainlink)", en: "lazily reads Sepolia state at the pinned block (EntryPoint, USDC, Chainlink)" } },
   // 운영자 쪽 — 연결만, 내용은 적지 않는다
