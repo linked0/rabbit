@@ -88,7 +88,11 @@ export const JAY = {
   desc: "The host. Joins in whenever he wants with information or a question, and can nudge the discussion in a new direction.",
   descKo: "이 자리의 주인. 아무 때나 끼어들어 정보나 질문을 보태고, 논의의 방향도 조금 바꿀 수 있어요.",
 };
-export const SAY_MAX = 1000;
+export const SAY_MAX = 20000; // Jay 의 말 하나의 최대 글자 수 — 기사나 메모를 통째로 붙여 넣을 수 있게 (jay, 2026-12-15: "20000자까지")
+// 한 번 부를 때 프롬프트에 온전히 싣는 Jay 의 글자 합계. 새 말부터 채우므로 방금 한 말은 늘 전부 들어간다. 넘치는 옛말은 앞 JAY_STUB 자만.
+// 이 상한이 없으면 긴 글 열일곱 개(최근 12 + 옛말 5)가 ▶ 한 번마다 다시 실려 간다.
+export const JAY_PROMPT_MAX = 40000;
+export const JAY_STUB = 400;
 export const JAY_KEEP = 5; // 최근 HISTORY_TURNS 밖으로 밀려나도 프롬프트에 남기는 Jay 의 말 수 — 그가 바꾼 방향을 잊지 않게
 
 export const MIN_AGENTS = 2;
@@ -126,7 +130,9 @@ export const officeModel = () => process.env.FAYE_MODEL || "claude-haiku-5-5";
 // 하루 상한. Haiku 5.5 는 입력 $0.1/M · 출력 $0.5/M 라 의견 하나가 약 $0.0002 — $0.3 이면 하루 천 번 넘게 ▶ 를 누를 수 있다.
 export const officeDayCap = () => Number(process.env.FAYE_CAP_DAY || 0.3);
 export const OUT_PER_TURN = 450; // 영어 + 한국어 한 마디의 출력 여유 (한국어가 토큰을 더 먹는다)
-export const EST_INPUT = 3000; // 예약용 입력 추정치 — 실제 사용량으로 정산한다
+export const EST_INPUT = 3000; // 예약용 입력 추정치(Jay 의 긴 글은 빼고) — 실제 사용량으로 정산한다
+
+export const TOKENS_PER_CHAR = 1.5; // Jay 의 글 한 글자의 토큰 추정(넉넉히) — 예약에만 쓴다
 
 export const agentName = (a: Agent, lang: "ko" | "en") => (lang === "ko" ? a.nameKo : a.name);
 /** k = 지금까지의 **에이전트** 의견 수(Jay 의 말은 빼고). 다음 차례는 agents[k % 참가자 수]. */

@@ -69,6 +69,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [netErr, setNetErr] = useState(false);
   const [busy, setBusy] = useState<"start" | "stop" | "next" | "say" | null>(null);
   const [sayText, setSayText] = useState("");
+  const sayLen = sayText.trim().length; // 서버도 trim 한 길이로 잰다
   const [notice, setNotice] = useState<string | null>(null);
 
   const [draft, setDraft] = useState(false); // New 를 눌러 새 주제를 적는 중 — 왼쪽 칸과 탁자가 고른 주제 대신 초안을 보인다
@@ -264,7 +265,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   /** Jay 의 말을 대화에 넣는다 (모델을 부르지 않는다). 넣은 말로 위치를 옮긴다 — 그다음 ▶ 가 다음 차례의 답을 청한다. */
   async function onSay() {
     const text = sayText.trim();
-    if (!isOwner || busy || !topic || draft || !text) return;
+    if (!isOwner || busy || !topic || draft || !text || text.length > SAY_MAX) return;
     setBusy("say");
     const snap = await post({ action: "say", topicId: topic.id, text, after: turns.at(-1)?.seq ?? -1 });
     if (snap) {
@@ -515,20 +516,35 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
                       Jay 는 차례를 돌지 않고, 적고 싶을 때만 적는다. 쓸 수 없으면 왜인지 한 줄로. */}
                   {seat.jay && !draft && (canSay ? (
                     <form className={s.sayBox} onSubmit={(e) => { e.preventDefault(); void onSay(); }}>
-                      <input
-                        className={s.input}
+                      {/* 여러 줄 — 기사나 메모를 통째로 붙여도 줄바꿈이 남는다. maxLength 를 걸지 않는 이유: 넘친 붙여넣기를 말없이 자른다.
+                          대신 글자 수를 보이고, 넘으면 보내기를 막는다. */}
+                      <textarea
+                        className={s.sayInput}
+                        rows={3}
                         value={sayText}
-                        maxLength={SAY_MAX}
                         onChange={(e) => setSayText(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); // 한글 조합 중 Enter 는 보내지 않는다
+                          // 한글 조합 중 Enter 는 보내지 않는다 (229 = Safari 의 조합 중 키)
+                          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                          e.preventDefault();
+                          e.currentTarget.form?.requestSubmit();
                         }}
-                        placeholder={t("정보나 의견을 보태거나, 논의 방향을 바꿔 보세요 (Enter 로 보내기)", "Add information or an opinion, or steer the discussion (Enter to send)")}
+                        placeholder={t("정보나 의견을 보태거나, 긴 글을 붙여 넣거나, 논의 방향을 바꿔 보세요", "Add information or an opinion, paste a long text, or steer the discussion")}
                         aria-label={t("Jay 의 말", "Jay's line")}
+                        aria-describedby="office-say-count"
+                        aria-invalid={sayLen > SAY_MAX || undefined}
                       />
-                      <button type="submit" className={s.btn} disabled={!!busy || !sayText.trim()}>
-                        {busy === "say" ? t("보내는 중…", "Sending…") : t("보내기", "Send")}
-                      </button>
+                      <div className={s.sayFoot}>
+                        <span id="office-say-count" className={sayLen > SAY_MAX ? s.over : undefined}>
+                          {sayLen.toLocaleString("en-US")} / {SAY_MAX.toLocaleString("en-US")}{t("자", " characters")}
+                          {sayLen > SAY_MAX
+                            ? t(` · ${(sayLen - SAY_MAX).toLocaleString("en-US")}자를 줄여 주세요`, ` · ${(sayLen - SAY_MAX).toLocaleString("en-US")} too many`)
+                            : t(" · Enter 보내기, Shift+Enter 줄바꿈", " · Enter to send, Shift+Enter for a new line")}
+                        </span>
+                        <button type="submit" className={s.btn} disabled={!!busy || !sayLen || sayLen > SAY_MAX}>
+                          {busy === "say" ? t("보내는 중…", "Sending…") : t("보내기", "Send")}
+                        </button>
+                      </div>
                     </form>
                   ) : (
                     <p className={s.hint}>
