@@ -6,6 +6,7 @@ import {
   DEFAULT_AGENTS, DEFAULT_AGENT_LINES, DEFAULT_EFFORT, EFFORTS, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, OFFICE_MODELS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
   agentName, isDefaultSet, isOfficeModel, modelLabel, parseAgentLines, speakerOf, type Agent, type Effort,
 } from "@/lib/office/spec";
+import { transcriptName, transcriptText } from "@/lib/office/transcript";
 import s from "./office.module.css";
 
 // Agent Office 의 화면 (2026-12-15, jay 의 손그림 그대로 — 명세는 lib/office/spec.ts).
@@ -25,6 +26,8 @@ import s from "./office.module.css";
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
 //   - 위치는 주제마다 이 브라우저에 기억한다 — 다시 열면 보던 곳부터 이어서 "다음"을 누르면 된다 (requirement 2).
 //     새 의견이 들어와도 위치를 옮기지 않는다. 막대의 끝만 늘어난다.
+//   - **텍스트로 저장** (jay, 2026-12-15) — 고른 주제의 대화 전체를 .txt 하나로, 보고 있는 언어로. 이미 받아 둔 말로 브라우저에서 만들어
+//     모델도 서버도 부르지 않는다. 어차피 공개된 대화라 방문자에게도 보인다. 모양은 lib/office/transcript.ts.
 //   - 폴링(GET)은 20초마다, 탭이 보일 때만. 읽기만 하고 모델은 부르지 않는다.
 //   - **방문자는 지난 대화 보기만** (jay, 2026-12-15: "외부 사용자는 일단 대화의 전개는 못시키고, 지난 대화만 확인할 수 있도록" — 토큰비 때문에).
 //     주제 고르기와 |◀ ◀ ▶ ▶| · 막대만 남기고 New · Start · Stop, 모델 · effort, Jay 입력칸, 쓴 돈은 보이지 않는다. 막는 것은 API 의 오너 검사.
@@ -310,6 +313,36 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     setBusy(null);
   }
 
+  /** 고른 주제의 대화 전체를 .txt 로 내려받는다 — 지금 위치가 아니라 처음부터 끝까지, 화면과 같은 언어로. */
+  function onSave() {
+    if (!topic || draft || !turns.length) return;
+    const savedAt = new Date().toISOString();
+    const nameOf = new Map(topic.agents.map((a) => [a.key, agentName(a, lang)]));
+    nameOf.set(JAY_KEY, JAY.name);
+    const text = transcriptText({
+      lang, no: topic.no, title: topic.title, running: topic.status === "running", savedAt,
+      startedAt: topics.find((x) => x.id === topic.id)?.createdAt ?? null,
+      people: [
+        ...topic.agents.map((a) => ({ name: agentName(a, lang), desc: lang === "ko" && a.descKo ? a.descKo : a.desc })),
+        { name: JAY.name, desc: lang === "ko" ? JAY.descKo : JAY.desc },
+      ],
+      lines: turns.map((x) => ({
+        who: nameOf.get(x.agent) ?? x.agent, at: x.at, text: say(x),
+        by: x.model ? `${modelLabel(x.model)}${x.effort ? ` · effort ${x.effort}` : ""}` : null,
+      })),
+      missing: Math.max(0, topic.total - turns.length),
+    });
+    // 맨 앞의 BOM — 없으면 아이폰 미리 보기와 옛 메모장이 한글을 깨뜨린다.
+    const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = transcriptName(topic.no, topic.title, savedAt);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
   // ← → 키로 이전 · 다음 (입력칸에 있을 때는 빼고).
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
@@ -399,6 +432,14 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             {draft
               ? <span className={`${s.chip} ${s.chipNew}`}>{t("새 주제", "new")}</span>
               : topic && <span className={s.chip}>#{topic.no} · {topic.status === "running" ? t("진행 중", "running") : t("멈춤", "stopped")}</span>}
+            {!draft && topic && (
+              <button type="button" className={s.save} onClick={onSave} disabled={!turns.length}
+                title={turns.length
+                  ? t(`이 대화 ${turns.length}마디를 텍스트 파일(.txt)로 내려받습니다`, `Download all ${turns.length} turns of this conversation as a text file (.txt)`)
+                  : t("아직 저장할 말이 없습니다", "Nothing to save yet")}>
+                <span aria-hidden>↓ </span>{t("텍스트로 저장", "Save as text")}
+              </button>
+            )}
           </div>
           <div className={s.topicRow}>
             <input
