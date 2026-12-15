@@ -12,7 +12,7 @@ import { prisma } from "../db";
 import { costOf, worstCaseCost } from "../ai-provider";
 import { kstDay, reserve, settle, usedOf } from "../jay-chat-spend";
 import {
-  EST_INPUT, HISTORY_TURNS, LOCK_S, OUT_PER_TURN, ROUND_S, TITLE_MAX, TURNS_MAX,
+  DEFAULT_AGENTS, DEFAULT_TOPIC, EST_INPUT, HISTORY_TURNS, LOCK_S, OUT_PER_TURN, ROUND_S, TITLE_MAX, TURNS_MAX,
   officeDayCap, officeModel, speakerOf, type Agent,
 } from "./spec";
 
@@ -31,6 +31,7 @@ export type Snapshot = {
     busy: boolean; // 지금 누가 만드는 중
   } | null;
   turns: Turn[];
+  model: string; // 의견을 쓰는 모델 id (jay, 2026-12-15: "add the information what model does the page use")
   budget: { used: number; cap: number };
   status: "ok" | "resting" | "no-key" | "error";
   error?: string;
@@ -93,6 +94,15 @@ let schemaReady: Promise<void> | null = null;
 function ensureSchema(): Promise<void> {
   return (schemaReady ??= (async () => {
     for (const sql of DDL) await prisma.$executeRawUnsafe(sql);
+    // 표가 비어 있으면 기본 주제 하나를 멈춘 채로 (spec.ts DEFAULT_TOPIC). 인스턴스 둘이 동시에 처음 떠도 하나만 생기게
+    // 트랜잭션 잠금(pg_advisory_xact_lock)을 잡는다. 잠금 결과가 void 라 $queryRaw 대신 $executeRaw 로.
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(4207001)`);
+      await tx.$executeRaw`
+        INSERT INTO "OfficeTopic" ("title", "agents", "status")
+        SELECT ${DEFAULT_TOPIC}, ${JSON.stringify(DEFAULT_AGENTS)}::jsonb, 'stopped'
+        WHERE NOT EXISTS (SELECT 1 FROM "OfficeTopic")`;
+    });
   })().catch((e) => {
     schemaReady = null;
     throw e;
@@ -367,5 +377,5 @@ export async function snapshot(topicId: number | null, after: number | null): Pr
   // 쉬는 중 = generate() 의 reserve() 가 한 바퀴를 거절할 때와 같은 기준.
   const resting = used + worstCaseCost(officeModel(), EST_INPUT, OUT_PER_TURN * n + 200) > cap;
   const status: Snapshot["status"] = !process.env.FAYE_ANTHROPIC_API_KEY ? "no-key" : resting ? "resting" : lastError ? "error" : "ok";
-  return { topics, topic, turns, budget: { used, cap }, status, ...(lastError ? { error: lastError } : {}) };
+  return { topics, topic, turns, model: officeModel(), budget: { used, cap }, status, ...(lastError ? { error: lastError } : {}) };
 }
