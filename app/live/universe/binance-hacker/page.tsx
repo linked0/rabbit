@@ -26,6 +26,10 @@ export const metadata = {
 
 const T0 = "2026-11-02"; // 들어오던 ETH 가 멈춘 날 (합계가 가장 컸던 자정)
 const MOVED = -1; // 1 ETH 넘게 줄었을 때만 "빠졌다"로 본다
+const PEAK = Math.max(...HISTORY.map((d) => d.eth));
+// Lookonchain(Arkham 목록)이 우리보다 더 세는 양. 11월 17일 매도 직전에는 602,402 − 551,613 = 50,789, 12월 15일 13:45(한국 시간)에는
+// 158,872 − 107,971 = 50,901 이었다. 한 달 내내 거의 같으니 우리 목록에 없는 지갑에 그대로 있는 양으로 본다. 추정이라 천 단위로만 쓴다.
+const ARKHAM_EXTRA = 51_000;
 
 const scan = (kind: "address" | "tx", id: string) => `https://etherscan.io/${kind}/${id}`;
 const short = (a: string) => `${a.slice(0, 8)}…${a.slice(-4)}`;
@@ -94,6 +98,8 @@ async function Board({ lang }: { lang: Lang }) {
         </div>
       </div>
 
+      <Remaining lang={lang} h={h} price={price} />
+
       <section className="panel">
         <h2>{t("날마다 얼마나 빠졌나", "How much goes out each day")}</h2>
         <TrackerChart ko={lang === "ko"} points={points} now={{ at: h.at, date: kstDate(h.at), eth: h.total }} />
@@ -105,6 +111,69 @@ async function Board({ lang }: { lang: Lang }) {
         <Moves lang={lang} block={block} wallets={h.wallets} />
       </Suspense>
     </>
+  );
+}
+
+/** 남은 양을 한 표로 정리한다 (jay, 2026-12-15: "현재 남아 있을 것으로 추정되는 탈취된 이더리엄 갯수는 몇개야 … 정리해서 해당 페이지에 넣어줄래"). */
+function Remaining({ lang, h, price }: { lang: Lang; h: Holdings; price: number | null }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  const add = (split: boolean, k: "now" | "day" | "week") => h.wallets.reduce((x, w) => x + (!!w.from === split ? w[k] : 0), 0);
+  const state = (split: boolean) =>
+    add(split, "day") < MOVED ? t(`24시간 동안 ${signed(add(split, "day"))}`, `${signed(add(split, "day"))} in 24 hours`)
+    : add(split, "week") < MOVED ? t(`7일 동안 ${signed(add(split, "week"))}`, `${signed(add(split, "week"))} in 7 days`)
+    : t("7일째 그대로", "Still for 7 days");
+  const high = Math.round((h.total + ARKHAM_EXTRA) / 1000) * 1000;
+  const worth = (x: number) => (price ? t(`약 ${usd(x * price, lang)}`, `About ${usd(x * price, lang)}`) : "—");
+  return (
+    <section className="panel">
+      <h2>{t("지금 얼마나 남았나", "How much is left")}</h2>
+      <p className={s.note}>
+        {t(
+          `확인된 것만 ${n0(h.total)} ETH, 크게 잡으면 약 ${n0(high)} ETH입니다. 확인된 양은 가장 많았던 11월 초(${n0(PEAK)} ETH)의 ${Math.round((h.total / PEAK) * 100)}%입니다.`,
+          `${n0(h.total)} ETH confirmed, or about ${n0(high)} on the high estimate. The confirmed amount is ${Math.round((h.total / PEAK) * 100)}% of the early-November peak (${n0(PEAK)} ETH).`,
+        )}
+      </p>
+      <div className={s.scroll}>
+        <table className={s.table}>
+          <thead>
+            <tr><th>{t("어디에 있나", "Where it is")}</th><th className={s.num}>ETH</th><th>{t("움직임 · 금액", "Movement · value")}</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{t("나눠 담은 새 지갑", "New wallets it was split into")}<span className={s.under}>{t("FBI 목록의 큰 지갑에서 옮겨 온 돈이고, 한 지갑씩 차례로 비워집니다", "Moved from big wallets on the FBI list, and emptied one after another")}</span></td>
+              <td className={s.num}>{n0(add(true, "now"))}</td>
+              <td>{state(true)}</td>
+            </tr>
+            <tr>
+              <td>{t("FBI 목록에 있는 지갑", "Wallets on the FBI list")}<span className={s.under}>{t("언제 나올지, 나오기는 할지 알 수 없습니다", "Nobody can say when, or if, it will move")}</span></td>
+              <td className={s.num}>{n0(add(false, "now"))}</td>
+              <td>{state(false)}</td>
+            </tr>
+            <tr>
+              <td><b>{t("확인된 합계", "Confirmed total")}</b></td>
+              <td className={s.num}><b>{n0(h.total)}</b></td>
+              <td>{worth(h.total)}</td>
+            </tr>
+            <tr>
+              <td>{t("Lookonchain이 더 세는 양", "Extra counted by Lookonchain")}<span className={s.under}>{t("11월 17일과 12월 15일의 차이가 거의 같아서, 이 목록에 없는 지갑에 그대로 있는 양으로 봅니다", "The gap was nearly the same on November 17 and December 15, so it is probably sitting still in wallets missing from this list")}</span></td>
+              <td className={s.num}>{t("약 ", "~")}{n0(ARKHAM_EXTRA)}</td>
+              <td>{t("추정", "Estimate")}</td>
+            </tr>
+            <tr>
+              <td><b>{t("크게 잡은 합계", "High estimate")}</b></td>
+              <td className={s.num}><b>{t("약 ", "~")}{n0(high)}</b></td>
+              <td>{worth(high)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className={s.note} style={{ marginTop: 10 }}>
+        {t(
+          `${n0(PEAK)} ETH가 전부 ETH로 털린 것은 아닙니다. 바이낸스에서 ETH 그대로 빠져나간 것은 200,630 ETH이고, 나머지에는 훔친 USDT로 산 약 122,300 ETH와 Aave에서 빌린 약 19,760 ETH가 들어 있습니다(TRM Labs). 그래서 남은 ETH 가운데 얼마가 처음부터 ETH였는지는 나눌 수 없습니다.`,
+          `Not all of the ${n0(PEAK)} ETH was stolen as ETH. 200,630 ETH left Binance as ETH; the rest includes about 122,300 ETH bought with stolen USDT and about 19,760 ETH borrowed on Aave (TRM Labs). So there is no way to say how much of what is left was ETH from the start.`,
+        )}
+      </p>
+    </section>
   );
 }
 
@@ -193,8 +262,10 @@ async function Moves({ lang, block, wallets }: { lang: Lang; block: number; wall
 
 const SOURCES: { href: string; ko: string; en: string }[] = [
   { href: "https://www.fbi.gov/investigate/cyber/alerts/2026/north-korea-responsible-for-6-billion-binance-attack", ko: "FBI 경보, 2026-10-31 (주소 목록)", en: "FBI alert, 2026-10-31 (the address list)" },
+  { href: "https://www.trmlabs.com/resources/blog/north-korea-steals-usd-6-36-billion-from-binance-in-the-largest-hack-in-history", ko: "TRM Labs, 2026-10-30", en: "TRM Labs, 2026-10-30" },
   { href: "https://www.justice.gov/opa/pr/justice-department-announces-actions-disrupt-north-koreas-massive-theft-cryptocurrency", ko: "미국 법무부, 2026-11-12", en: "US Department of Justice, 2026-11-12" },
   { href: "https://bitquery.io/investigations/binance-hack", ko: "Bitquery 조사, 2026-12-01 기준", en: "Bitquery's investigation, as of 2026-12-01" },
+  { href: "https://www.altcoinbuzz.io/binance-hacker-142-million-eth-thorchain-bitcoin", ko: "Altcoin Buzz가 옮긴 Lookonchain 글, 2026-11-17 (602,402 ETH)", en: "Lookonchain's post via Altcoin Buzz, 2026-11-17 (602,402 ETH)" },
   { href: "https://www.chaincatcher.com/en/article/2313025", ko: "ChainCatcher가 옮긴 Lookonchain 글, 2026-12-15", en: "Lookonchain's post via ChainCatcher, 2026-12-15" },
 ];
 
@@ -225,8 +296,8 @@ export default function BinanceHackerPage() {
               "ETH that left was not necessarily sold. The page counts what leaves the tracked wallets, and a move to a new wallet nobody has listed yet looks the same.",
             )}</li>
             <li>{t(
-              `지갑 ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)}개만 봅니다. FBI가 공개한 이더리움 주소 ${FBI_WALLETS.length}개와, 거기서 큰돈을 나눠 받은 지갑 ${SPLIT_WALLETS.length}개입니다. 같은 시각(12월 1일 21시)의 합계가 이 목록은 314,909 ETH, Bitquery는 319,800 ETH로 비슷했습니다. 다만 Lookonchain은 12월 15일에 158,872 ETH가 남았다고 해서 여기보다 많습니다.`,
-              `It covers ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)} wallets: the ${FBI_WALLETS.length} Ethereum addresses the FBI published, and ${SPLIT_WALLETS.length} wallets that received large amounts from them. At the same moment (December 1, 21:00 KST) this list held 314,909 ETH and Bitquery counted 319,800. Lookonchain, though, counted 158,872 ETH left on December 15, which is more than this page shows.`,
+              `지갑 ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)}개만 봅니다. FBI가 공개한 이더리움 주소 ${FBI_WALLETS.length}개와, 거기서 큰돈을 나눠 받은 지갑 ${SPLIT_WALLETS.length}개입니다. 같은 시각(12월 1일 21시)의 합계가 이 목록은 314,909 ETH, Bitquery는 319,800 ETH로 비슷했습니다. Lookonchain은 12월 15일 13:45에 158,872 ETH가 남았다고 했는데, 같은 시각 이 목록은 107,971 ETH였습니다.`,
+              `It covers ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)} wallets: the ${FBI_WALLETS.length} Ethereum addresses the FBI published, and ${SPLIT_WALLETS.length} wallets that received large amounts from them. At the same moment (December 1, 21:00 KST) this list held 314,909 ETH and Bitquery counted 319,800. Lookonchain counted 158,872 ETH left on December 15 at 13:45 KST, when this list held 107,971.`,
             )}</li>
             <li>{t("비트코인과 토큰, 다른 체인에 있는 돈은 세지 않습니다.", "Bitcoin, tokens and funds on other chains are not counted.")}</li>
             <li>{t("정보일 뿐 투자 조언이 아닙니다.", "This is information, not investment advice.")}</li>
