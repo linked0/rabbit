@@ -60,6 +60,20 @@ export const DEFAULT_AGENTS: Agent[] = [
   },
 ];
 
+// 기본 주제 (jay, 2026-12-15: "You can add one default topic like …"). 주제 표가 비어 있으면 엔진이 이것을 멈춘 채로 하나 넣는다 —
+// 페이지가 빈 채로 열리지 않게. 멈춘 채인 이유: 배포만으로 돈이 나가지 않게. 오너가 고르고 Start 를 누르면 그때 돈다.
+export const DEFAULT_TOPIC = "AI에 대한 과도한 투자는 향후 2년 동안 어떻게 전개될 것인가?";
+
+/** 기본 참가자 그대로인가 — 왼쪽 칸의 "use default setting" 체크를 주제에 맞춰 보이려고. */
+export const isDefaultSet = (agents: Agent[]) =>
+  agents.length === DEFAULT_AGENTS.length && agents.every((a, i) => a.key === DEFAULT_AGENTS[i].key);
+
+/** "claude-haiku-5-5" → "Claude Haiku 5.5". 모르는 꼴이면 그대로. */
+export function modelLabel(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id);
+  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : id;
+}
+
 /** 기본 참가자를 "이름: 설명" 줄로 — 체크박스를 끄면 입력칸이 이것으로 시작한다. */
 export const DEFAULT_AGENT_LINES = DEFAULT_AGENTS.map((a) => `${a.name}: ${a.desc}`).join("\n");
 

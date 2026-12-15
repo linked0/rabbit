@@ -4,14 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
   DEFAULT_AGENTS, DEFAULT_AGENT_LINES, MAX_AGENTS, MIN_AGENTS, ROUND_S, SEAT_COLORS, TITLE_MAX,
-  agentName, parseAgentLines, speakerOf, type Agent,
+  agentName, isDefaultSet, modelLabel, parseAgentLines, speakerOf, type Agent,
 } from "@/lib/office/spec";
 import s from "./office.module.css";
 
 // Agent Office 의 화면 (2026-12-15, jay 의 손그림 그대로 — 명세는 lib/office/spec.ts).
 //
-//   - 위 왼쪽: Topic 입력 + Start · Stop, 그 아래 참가자("use default setting" 체크박스에 따라 목록 또는 입력칸).
+//   - 위 왼쪽: Topic 입력 + New · Start · Stop, 그 아래 참가자("use default setting" 체크박스에 따라 목록 또는 입력칸).
 //     위 오른쪽: Topics 목록. 누르면 그 주제를 다시 돌려 본다.
+//   - **왼쪽 칸은 고른 주제를 보인다** (jay, 2026-12-15: "when one topic is selected from the right table, the related content
+//     should be filled in the left section but if new button is clicked the contents are removed so that I can start new topic").
+//     주제를 고르면 그 제목과 참가자가 읽기 전용으로 차고, Start 는 멈춘 그 주제를 다시, Stop 은 도는 그 주제를 멈춘다.
+//     New 를 누르면 왼쪽이 비고(draft) 탁자에는 앉을 참가자만 미리 보인다. 목록에서 주제를 누르면 다시 그 주제로.
 //   - 가운데: 탁자 둘레의 에이전트. 말풍선마다 previous · current 두 줄. 위치 p 의 화자는 말풍선이 빨간 테두리(그림의 빗금은 뺐다).
 //     다른 에이전트의 current 는 p 까지 그가 한 마지막 말, previous 는 그 앞의 말.
 //   - 아래: |◀ ◀ ▶ ▶| 와 위치 막대. 맨 끝에서 ▶ 를 누르면(오너) 다음 차례 에이전트가 의견을 낸다.
@@ -28,6 +32,7 @@ type Snap = {
   topics: TopicRow[];
   topic: TopicInfo | null;
   turns: Turn[];
+  model: string;
   budget: { used: number; cap: number };
   status: "ok" | "resting" | "no-key" | "error";
   error?: string;
@@ -56,7 +61,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [topic, setTopic] = useState<TopicInfo | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pos, setPos] = useState(0);
-  const [meta, setMeta] = useState<Pick<Snap, "budget" | "status" | "error"> | null>(null);
+  const [meta, setMeta] = useState<Pick<Snap, "budget" | "status" | "error" | "model"> | null>(null);
   const [nextAt, setNextAt] = useState<number | null>(null); // 다음 라운드, 이 브라우저 시계로
   const [now, setNow] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
@@ -64,6 +69,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   const [busy, setBusy] = useState<"start" | "stop" | "next" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [draft, setDraft] = useState(false); // New 를 눌러 새 주제를 적는 중 — 왼쪽 칸과 탁자가 고른 주제 대신 초안을 보인다
   const [title, setTitle] = useState("");
   const [useDefault, setUseDefault] = useState(true);
   const [agentLines, setAgentLines] = useState(DEFAULT_AGENT_LINES);
@@ -77,10 +83,13 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   /** 스냅숏을 받는다. reset = 주제를 새로 열었을 때(의견 전체가 온다), 아니면 after 뒤의 것만 이어 붙인다. */
   const absorb = useCallback((snap: Snap, reset: boolean) => {
     setTopics(snap.topics);
-    setMeta({ budget: snap.budget, status: snap.status, error: snap.error });
+    setMeta({ budget: snap.budget, status: snap.status, error: snap.error, model: snap.model });
     setNow(Date.now());
     const tp = snap.topic;
-    if (!tp) return;
+    if (!tp) {
+      if (reset) setDraft(true); // 주제가 하나도 없으면 바로 새 주제 칸으로
+      return;
+    }
     if (!reset && selRef.current != null && tp.id !== selRef.current) return;
     selRef.current = tp.id;
     setTopic(tp);
@@ -178,18 +187,21 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
 
   // ── 조작 ──
   const parsed = useMemo(() => parseAgentLines(agentLines), [agentLines]);
-  const running = topics.find((x) => x.status === "running") ?? null;
-  const canStart = isOwner && !busy && (title.trim() ? useDefault || !("error" in parsed) : topic?.status === "stopped");
+  // 초안이면 새 주제 만들기(제목과 참가자가 맞아야), 아니면 고른 주제가 멈춰 있을 때 다시 시작.
+  const canStart = isOwner && !busy && (draft
+    ? !!title.trim() && (useDefault || !("error" in parsed))
+    : topic?.status === "stopped");
 
   async function onStart() {
     if (!canStart) return;
     setBusy("start");
-    const fresh = !!title.trim();
+    const fresh = draft;
     const snap = await post(fresh
       ? { action: "start", title: title.trim(), useDefault, agentLines }
       : { action: "start", topicId: topic?.id });
     if (snap) {
       if (fresh) {
+        setDraft(false);
         setTitle("");
         try {
           if (snap.topic) localStorage.removeItem(posKey(snap.topic.id));
@@ -203,29 +215,41 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   }
 
   async function onStop() {
-    const id = topic?.status === "running" ? topic.id : running?.id;
-    if (!isOwner || busy || id == null) return;
+    if (!isOwner || busy || draft || topic?.status !== "running") return;
     setBusy("stop");
-    const snap = await post({ action: "stop", topicId: id });
+    const snap = await post({ action: "stop", topicId: topic.id });
     if (snap) absorb(snap, false);
-    // 다른 주제를 보는 중에 멈췄으면 목록만 바뀐다 — 지금 주제의 상태도 다시 읽는다.
-    if (snap && topic && topic.id !== id) await pull(topic.id, false);
     setBusy(null);
   }
 
+  /** New — 왼쪽 칸을 비우고 새 주제를 적는다. 고르던 주제의 데이터는 그대로 두어, 목록에서 누르면 바로 돌아간다. */
+  function onNew() {
+    if (!isOwner || busy) return;
+    setDraft(true);
+    setTitle("");
+    setUseDefault(true);
+    setAgentLines(DEFAULT_AGENT_LINES);
+    setNotice(null);
+  }
+
   function openTopic(id: number) {
+    setDraft(false);
+    setNotice(null);
     if (id === topic?.id) return;
     selRef.current = id;
-    setNotice(null);
     void pull(id, true);
   }
 
-  const n = turns.length;
+  // 탁자와 재생은 초안이면 앉을 참가자만(의견 없음), 아니면 고른 주제.
+  const draftAgents = useMemo(() => (useDefault || "error" in parsed ? DEFAULT_AGENTS : parsed.agents), [useDefault, parsed]);
+  const viewTurns = useMemo(() => (draft ? [] : turns), [draft, turns]);
+  const n = viewTurns.length;
   const atEnd = n === 0 || pos >= n - 1;
-  const agents = topic?.agents ?? [];
-  const nextSpeaker = agents.length ? speakerOf(agents, (turns.at(-1)?.seq ?? -1) + 1) : null;
+  const agents = draft ? draftAgents : topic?.agents ?? [];
+  const nextSpeaker = !draft && agents.length ? speakerOf(agents, (turns.at(-1)?.seq ?? -1) + 1) : null;
 
   async function onNext() {
+    if (draft) return;
     if (!atEnd) return setPos((p) => Math.min(n - 1, p + 1));
     if (!isOwner || busy || !topic) return;
     setBusy("next");
@@ -247,7 +271,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (e.key === "ArrowRight") {
       e.preventDefault();
       void onNext();
-    } else if (e.key === "ArrowLeft") {
+    } else if (e.key === "ArrowLeft" && !draft) {
       e.preventDefault();
       setPos((p) => Math.max(0, p - 1));
     }
@@ -259,12 +283,12 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   }, []);
 
   // ── 자리마다 previous · current ──
-  const cur = turns[pos] ?? null;
+  const cur = viewTurns[pos] ?? null;
   const seatLines = useMemo(() => {
     const out = new Map<string, { cur: Turn | null; prev: Turn | null }>();
     for (const a of agents) out.set(a.key, { cur: null, prev: null });
     for (let i = 0; i <= Math.min(pos, n - 1); i++) {
-      const x = turns[i];
+      const x = viewTurns[i];
       const slot = out.get(x.agent);
       if (slot) {
         slot.prev = slot.cur;
@@ -272,7 +296,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
       }
     }
     return out;
-  }, [agents, turns, pos, n]);
+  }, [agents, viewTurns, pos, n]);
 
   const layout = LAYOUT[Math.min(MAX_AGENTS, Math.max(MIN_AGENTS, agents.length || 4))];
   const leftMin = nextAt == null ? null : Math.max(0, Math.ceil((nextAt - now) / 60_000));
@@ -282,6 +306,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (netErr) return { cls: s.warn, text: t("서버에 닿지 않습니다. 다시 시도하는 중…", "Can't reach the server. Retrying…") };
     if (meta?.status === "no-key") return { cls: s.warn, text: t("API 키가 설정되지 않아 새 의견은 생기지 않습니다. 지난 대화는 돌려 볼 수 있습니다.", "The API key is not set, so no new opinions are made. You can still replay.") };
     if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 쓸 수 있는 돈을 다 써서 쉬는 중입니다. 자정(KST)이 지나면 다시 돕니다.", "Resting: today's budget is used up. It resumes after midnight KST.") };
+    if (draft) return { cls: s.idle, text: t("새 주제 — 위에 주제를 적고 Start 를 누르세요. 탁자에는 앉을 참가자가 미리 보입니다.", "New topic — write it above and press Start. The table shows who will sit down.") };
     if (!topic) return { cls: s.idle, text: t("아직 주제가 없습니다.", "No topics yet.") };
     if (topic.status === "stopped") return { cls: s.idle, text: t("멈춤 — 돌려 보기만 됩니다.", "Stopped — replay only.") };
     if (topic.busy || busy === "start") return { cls: s.live, text: t("에이전트들이 의견을 쓰는 중…", "The agents are writing their opinions…") };
@@ -296,14 +321,20 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
   return (
     <div className={s.office}>
       <div className={s.top}>
-        <section className={s.setup} aria-label={t("새 주제", "New topic")}>
-          <label className={s.k} htmlFor="office-topic">Topic</label>
+        <section className={s.setup} aria-label={draft ? t("새 주제", "New topic") : t("고른 주제", "Selected topic")}>
+          <div className={s.topicHead}>
+            <label className={s.k} htmlFor="office-topic">Topic</label>
+            {draft
+              ? <span className={`${s.chip} ${s.chipNew}`}>{t("새 주제", "new")}</span>
+              : topic && <span className={s.chip}>#{topic.no} · {topic.status === "running" ? t("진행 중", "running") : t("멈춤", "stopped")}</span>}
+          </div>
           <div className={s.topicRow}>
             <input
               id="office-topic"
               className={s.input}
-              value={title}
+              value={draft ? title : topic?.title ?? ""}
               maxLength={TITLE_MAX}
+              readOnly={!draft}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) void onStart();
@@ -311,14 +342,18 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               placeholder={isOwner
                 ? t("에이전트들이 이야기할 주제를 적으세요", "Write a topic for the agents to discuss")
                 : t("주제는 오너만 시작할 수 있습니다", "Only the owner can start a topic")}
-              disabled={!isOwner}
+              disabled={draft && !isOwner}
             />
+            <button type="button" className={`${s.btn} ${s.ghost}`} onClick={onNew} disabled={!isOwner || !!busy}
+              title={t("왼쪽 칸을 비우고 새 주제를 적습니다", "Clear this section and write a new topic")}>
+              New
+            </button>
             <button type="button" className={s.btn} onClick={onStart} disabled={!canStart}
-              title={title.trim() ? undefined : t("입력칸이 비어 있으면, 목록에서 고른 멈춘 주제를 다시 시작합니다", "With an empty box, Start resumes the stopped topic picked in the list")}>
+              title={draft ? undefined : topic?.status === "stopped" ? t("이 주제를 다시 시작합니다", "Resume this topic") : t("이미 진행 중입니다", "Already running")}>
               {busy === "start" ? t("시작하는 중…", "Starting…") : "Start"}
             </button>
             <button type="button" className={`${s.btn} ${s.ghost}`} onClick={onStop}
-              disabled={!isOwner || !!busy || (topic?.status !== "running" && !running)}>
+              disabled={!isOwner || !!busy || draft || topic?.status !== "running"}>
               {busy === "stop" ? t("멈추는 중…", "Stopping…") : "Stop"}
             </button>
           </div>
@@ -326,13 +361,16 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           <div className={s.partsHead}>
             <span className={s.k}>Participants (agents)</span>
             <label className={s.check}>
-              <input type="checkbox" checked={useDefault} onChange={(e) => setUseDefault(e.target.checked)} disabled={!isOwner} />
+              <input type="checkbox"
+                checked={draft ? useDefault : topic ? isDefaultSet(topic.agents) : true}
+                onChange={(e) => setUseDefault(e.target.checked)}
+                disabled={!draft || !isOwner} />
               use default setting
             </label>
           </div>
-          {useDefault ? (
+          {!draft || useDefault ? (
             <ul className={s.parts}>
-              {DEFAULT_AGENTS.map((a) => (
+              {(draft ? DEFAULT_AGENTS : topic?.agents ?? []).map((a) => (
                 <li key={a.key}><b>{agentName(a, lang)}</b> : {lang === "ko" && a.descKo ? a.descKo : a.desc}</li>
               ))}
             </ul>
@@ -354,10 +392,15 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             </>
           )}
           <p className={s.hint}>
-            {t(
-              `참가자는 새 주제를 시작할 때 정해집니다. 진행 중인 주제는 ${ROUND_MIN}분마다 모두가 한 마디씩 보탭니다. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.`,
-              `Participants are fixed when a new topic starts. While a topic runs, every participant adds one opinion every ${ROUND_MIN} minutes. This page is public: visitors can see the topics and the discussion.`,
-            )}
+            {draft
+              ? t(
+                  `참가자는 새 주제를 시작할 때 정해집니다. 진행 중인 주제는 ${ROUND_MIN}분마다 모두가 한 마디씩 보탭니다. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.`,
+                  `Participants are fixed when a new topic starts. While a topic runs, every participant adds one opinion every ${ROUND_MIN} minutes. This page is public: visitors can see the topics and the discussion.`,
+                )
+              : t(
+                  "목록에서 고른 주제의 제목과 참가자입니다. 새 주제는 New 를 눌러 적으세요. 이 페이지는 공개라 주제와 대화를 방문자도 볼 수 있습니다.",
+                  "The title and participants of the topic picked in the list. Press New to write a new topic. This page is public: visitors can see the topics and the discussion.",
+                )}
           </p>
           {notice && <p className={s.bad} role="status">{notice}</p>}
         </section>
@@ -369,8 +412,8 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               {topics.map((x) => (
                 <li key={x.id}>
                   <button type="button" onClick={() => openTopic(x.id)}
-                    className={`${s.topicBtn} ${x.id === topic?.id ? s.sel : ""} ${x.status === "running" ? s.run : ""}`}
-                    aria-current={x.id === topic?.id ? "true" : undefined}>
+                    className={`${s.topicBtn} ${!draft && x.id === topic?.id ? s.sel : ""} ${x.status === "running" ? s.run : ""}`}
+                    aria-current={!draft && x.id === topic?.id ? "true" : undefined}>
                     <span className={s.no}>{x.no}.</span>
                     <span className={s.ttl}>{x.title}</span>
                     <span className={s.cnt}>{x.status === "running" ? <i className={s.dot} aria-label="running" /> : null}{x.turns}</span>
@@ -388,10 +431,15 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
         <div className={`${s.status} ${statusLine.cls}`}>
           <i className={s.dot} />
           <span>{statusLine.text}</span>
-          {meta && <span className={s.money}>${meta.budget.used.toFixed(3)} / ${meta.budget.cap.toFixed(2)} {t("오늘", "today")}</span>}
+          {meta && (
+            <span className={s.money}>
+              <span title={meta.model}>{t("모델", "Model")} <b>{modelLabel(meta.model)}</b></span>
+              {" · "}${meta.budget.used.toFixed(3)} / ${meta.budget.cap.toFixed(2)} {t("오늘", "today")}
+            </span>
+          )}
         </div>
 
-        {topic ? (
+        {draft || topic ? (
           <div className={s.table} style={{ gridTemplateAreas: layout.areas }}>
             {agents.map((a, i) => {
               const area = layout.seats[i] ?? "c";
@@ -422,8 +470,8 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             })}
             <div className={s.round} style={{ gridArea: "c" }}>
               <div className={s.roundIn}>
-                <span className={s.roundNo}>#{topic.no}</span>
-                <span className={s.roundTitle}>{topic.title}</span>
+                <span className={s.roundNo}>{draft ? t("새 주제", "New topic") : `#${topic?.no}`}</span>
+                <span className={s.roundTitle}>{draft ? title.trim() || "…" : topic?.title}</span>
                 {cur && agents.length ? (
                   <span className={s.roundMeta}>{t(`${Math.floor(cur.seq / agents.length) + 1}라운드`, `round ${Math.floor(cur.seq / agents.length) + 1}`)}</span>
                 ) : null}
@@ -462,8 +510,12 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
           <span className={s.pos}>{n ? pos + 1 : 0} / {n}</span>
         </div>
         <p className={s.hint}>
-          {!topic
+          {draft || !topic
             ? ""
+            : n === 0
+              ? (isOwner
+                  ? t("아직 의견이 없습니다. Start 를 누르면 첫 라운드가 돌고, ▶ 를 누르면 첫 차례만 말합니다.", "No opinions yet. Start runs the first round; ▶ asks only the first speaker.")
+                  : t("아직 의견이 없습니다.", "No opinions yet."))
             : atEnd
               ? (isOwner
                   ? (nextSpeaker ? t(`맨 끝입니다. ▶ 를 누르면 ${agentName(nextSpeaker, lang)}가 다음 의견을 냅니다.`, `This is the end. Press ▶ and ${agentName(nextSpeaker, lang)} gives the next opinion.`) : "")
