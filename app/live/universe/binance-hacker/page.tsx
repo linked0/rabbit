@@ -194,6 +194,7 @@ async function Moves({ lang, block, wallets }: { lang: Lang; block: number; wall
 const SOURCES: { href: string; ko: string; en: string }[] = [
   { href: "https://www.fbi.gov/investigate/cyber/alerts/2026/north-korea-responsible-for-6-billion-binance-attack", ko: "FBI 경보, 2026-10-31 (주소 목록)", en: "FBI alert, 2026-10-31 (the address list)" },
   { href: "https://www.justice.gov/opa/pr/justice-department-announces-actions-disrupt-north-koreas-massive-theft-cryptocurrency", ko: "미국 법무부, 2026-11-12", en: "US Department of Justice, 2026-11-12" },
+  { href: "https://bitquery.io/investigations/binance-hack", ko: "Bitquery 조사, 2026-12-01 기준", en: "Bitquery's investigation, as of 2026-12-01" },
   { href: "https://www.chaincatcher.com/en/article/2313025", ko: "ChainCatcher가 옮긴 Lookonchain 글, 2026-12-15", en: "Lookonchain's post via ChainCatcher, 2026-12-15" },
 ];
 
@@ -224,8 +225,8 @@ export default function BinanceHackerPage() {
               "ETH that left was not necessarily sold. The page counts what leaves the tracked wallets, and a move to a new wallet nobody has listed yet looks the same.",
             )}</li>
             <li>{t(
-              `지갑 ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)}개만 봅니다. FBI가 공개한 이더리움 주소 ${FBI_WALLETS.length}개와, 거기서 큰돈을 나눠 받은 지갑 ${SPLIT_WALLETS.length}개입니다. Lookonchain은 12월 15일에 158,872 ETH가 남았다고 했으니, 여기에 잡히지 않는 지갑이 더 있습니다.`,
-              `It covers ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)} wallets: the ${FBI_WALLETS.length} Ethereum addresses the FBI published, and ${SPLIT_WALLETS.length} wallets that received large amounts from them. Lookonchain counted 158,872 ETH left on December 15, so some wallets are missing here.`,
+              `지갑 ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)}개만 봅니다. FBI가 공개한 이더리움 주소 ${FBI_WALLETS.length}개와, 거기서 큰돈을 나눠 받은 지갑 ${SPLIT_WALLETS.length}개입니다. 같은 시각(12월 1일 21시)의 합계가 이 목록은 314,909 ETH, Bitquery는 319,800 ETH로 비슷했습니다. 다만 Lookonchain은 12월 15일에 158,872 ETH가 남았다고 해서 여기보다 많습니다.`,
+              `It covers ${n0(FBI_WALLETS.length + SPLIT_WALLETS.length)} wallets: the ${FBI_WALLETS.length} Ethereum addresses the FBI published, and ${SPLIT_WALLETS.length} wallets that received large amounts from them. At the same moment (December 1, 21:00 KST) this list held 314,909 ETH and Bitquery counted 319,800. Lookonchain, though, counted 158,872 ETH left on December 15, which is more than this page shows.`,
             )}</li>
             <li>{t("비트코인과 토큰, 다른 체인에 있는 돈은 세지 않습니다.", "Bitcoin, tokens and funds on other chains are not counted.")}</li>
             <li>{t("정보일 뿐 투자 조언이 아닙니다.", "This is information, not investment advice.")}</li>
