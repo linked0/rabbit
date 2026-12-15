@@ -1,16 +1,20 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { revalidatePath } from "next/cache";
 import Nav from "../../../Nav";
 import BackLink from "../../../BackLink";
 import AutoRefresh from "../../chains/AutoRefresh";
 import TrackerChart from "./TrackerChart";
+import UpdateButton, { type Updated } from "./UpdateButton";
 import s from "./tracker.module.css";
 import { getLang } from "@/lib/lang";
 import { pick, type Lang } from "@/lib/i18n";
+import { CHANGES, CHANGES_UNTIL } from "@/lib/hacker-changes";
 import { HISTORY } from "@/lib/hacker-history";
 import { FBI_WALLETS, SPLIT_WALLETS } from "@/lib/hacker-wallets";
 import {
-  currentBlock, dailyTotals, ethPrice, kstDate, readHoldings, readMoves,
-  type DayPoint, type Holdings, type WalletRow,
+  currentBlock, dailyTotals, ethPrice, kstDate, pullForward, readChanges, readHoldings, readMoves,
+  type Change, type DayPoint, type Holdings, type WalletRow,
 } from "@/lib/hacker-tracker";
 
 // 바이낸스 해커 지갑 추적 — Markets 의 하위 페이지 (jay, 2026-12-15: "market의 sub item으로 이 주소의 변화량이나 트랜잭션을
@@ -51,7 +55,20 @@ function Address({ a }: { a: string }) {
 
 const Failed = ({ children }: { children: React.ReactNode }) => <section className="panel"><p className={s.note}>{children}</p></section>;
 
-async function Board({ lang }: { lang: Lang }) {
+/** 업데이트 버튼이 부른다. 블록을 앞당기고 이 페이지를 다시 그려 같은 응답에 실어 보낸다. 공개 페이지라 누구나 누를 수 있지만, 많아야 1분에 한 번 읽는다. */
+async function update(): Promise<Updated> {
+  "use server";
+  try {
+    const moved = await pullForward();
+    revalidatePath("/live/universe/binance-hacker");
+    return moved ? "new" : "same";
+  } catch (e) {
+    console.error("[binance-hacker] update", e);
+    return "failed";
+  }
+}
+
+async function Board({ lang, all }: { lang: Lang; all: boolean }) {
   const t = (ko: string, en: string) => pick(lang, ko, en);
   let h: Holdings, days: DayPoint[], block: number;
   try {
@@ -60,7 +77,7 @@ async function Board({ lang }: { lang: Lang }) {
     days = await dailyTotals(HISTORY[HISTORY.length - 1].date, { block, at: h.at });
   } catch (e) {
     console.error("[binance-hacker] holdings", e);
-    return <Failed>{t("지금은 이더리움 노드가 응답하지 않아 잔액을 읽지 못했습니다. 잠시 뒤 자동으로 다시 읽습니다.", "The Ethereum nodes aren't answering, so the balances couldn't be read. The page tries again by itself.")}</Failed>;
+    return <Failed>{t("지금은 이더리움 노드가 응답하지 않아 잔액을 읽지 못했습니다. 잠시 뒤 자동으로 다시 읽습니다.", "The Ethereum nodes aren't answering, so the balances couldn't be read. The page tries again by itself.")} <UpdateButton ko={lang === "ko"} action={update} /></Failed>;
   }
   const price = await ethPrice(block).catch(() => null);
 
@@ -72,9 +89,10 @@ async function Board({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <p className={s.asof}>
-        {t(`${kstTime(h.at)} (한국 시간) 기준 · 블록 ${n0(block)} · 약 5분마다 새로 읽습니다`, `As of ${kstTime(h.at)} KST · block ${n0(block)} · re-read about every 5 minutes`)}
-      </p>
+      <div className={s.asof}>
+        <span>{t(`${kstTime(h.at)} (한국 시간) 기준 · 블록 ${n0(block)} · 약 5분마다 새로 읽습니다`, `As of ${kstTime(h.at)} KST · block ${n0(block)} · re-read about every 5 minutes`)}</span>
+        <UpdateButton ko={lang === "ko"} action={update} />
+      </div>
       <div className={s.tiles}>
         <div className="kpi">
           <div className="label">{t("지금 남은 ETH", "ETH left now")}</div>
@@ -105,7 +123,7 @@ async function Board({ lang }: { lang: Lang }) {
         <TrackerChart ko={lang === "ko"} points={points} now={{ at: h.at, date: kstDate(h.at), eth: h.total }} />
       </section>
 
-      <Wallets lang={lang} wallets={h.wallets} />
+      <Wallets lang={lang} wallets={h.wallets} block={block} all={all} />
 
       <Suspense fallback={<Failed>{t("보낸 거래를 불러오는 중입니다.", "Loading the transactions.")}</Failed>}>
         <Moves lang={lang} block={block} wallets={h.wallets} />
@@ -177,7 +195,7 @@ function Remaining({ lang, h, price }: { lang: Lang; h: Holdings; price: number 
   );
 }
 
-function Wallets({ lang, wallets }: { lang: Lang; wallets: WalletRow[] }) {
+function Wallets({ lang, wallets, block, all }: { lang: Lang; wallets: WalletRow[]; block: number; all: boolean }) {
   const t = (ko: string, en: string) => pick(lang, ko, en);
   const rank = (w: WalletRow) => (w.day < MOVED ? 0 : 1);
   const shown = wallets.filter((w) => w.now >= 1000 || w.day < MOVED).sort((a, b) => rank(a) - rank(b) || b.now - a.now).slice(0, 15);
@@ -213,7 +231,68 @@ function Wallets({ lang, wallets }: { lang: Lang; wallets: WalletRow[] }) {
           </tbody>
         </table>
       </div>
+      <Suspense fallback={<p className={s.note} style={{ marginTop: 16 }}>{t("변화 이력을 불러오는 중입니다.", "Loading the change history.")}</p>}>
+        <Log lang={lang} block={block} all={all} />
+      </Suspense>
     </section>
+  );
+}
+
+const LATEST = 12; // 펼치지 않아도 보이는 줄 수
+
+/** 잔액이 움직일 때마다 한 줄 (jay, 2026-12-15: "상태가 변경되면 새로운 행을 추가하고 시간도 적어줘 … 최소 간격은 1시간 … 아무일도 없으면 안 써도 되구"). */
+async function Log({ lang, block, all }: { lang: Lang; block: number; all: boolean }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  let fresh: Change[] = [], failed = false;
+  try {
+    fresh = await readChanges(CHANGES_UNTIL, block);
+  } catch (e) {
+    console.error("[binance-hacker] changes", e);
+    failed = true;
+  }
+  const rows = [...fresh, ...CHANGES];
+  const week = rows.filter((c) => c.at > Date.now() / 1000 - 7 * 86_400);
+  const shown = all ? rows : week;
+  const table = (list: Change[], head: boolean) => (
+    <table className={s.table}>
+      {head && <thead><tr><th>{t("시각 · 지갑", "Time · wallet")}</th><th className={s.num}>{t("남은 ETH", "ETH left")}</th><th className={s.num}>{t("그 시간의 변화", "Change that hour")}</th></tr></thead>}
+      <tbody>
+        {list.map((c) => (
+          <tr key={`${c.at}-${c.address}`}>
+            <td>
+              <span className={s.when}>{kstTime(c.at)}</span> <Address a={c.address} />{" "}
+              <span className={s.chip} data-on={(c.left >= 1 && c.delta < 0) || undefined}>{c.left < 1 ? t("다 비움", "Emptied") : c.delta < 0 ? t("빠짐", "Moved out") : t("들어옴", "Received")}</span>
+            </td>
+            <td className={s.num}>{n0(c.left)}</td>
+            <td className={s.num}>{signed(c.delta)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className={s.log} id="log">
+      <h3>{t("변화 이력", "Change history")}</h3>
+      <p className={s.note}>
+        {t(
+          "1 ETH 넘게 움직인 시간마다 한 줄씩, 새것부터 적습니다. 같은 지갑이 한 시간 안에 여러 번 움직이면 한 줄로 합치고 마지막 시각(한국 시간)을 씁니다.",
+          "One row for each hour in which a wallet moved more than 1 ETH, newest first. Several moves by one wallet within an hour are added up, and the time is the last of them (KST).",
+        )}
+        {failed && <b> {t(`${kstTime(CHANGES_UNTIL.at)} 뒤의 변화는 지금 읽지 못했습니다.`, `Changes after ${kstTime(CHANGES_UNTIL.at)} couldn't be read just now.`)}</b>}
+      </p>
+      <div className={s.scroll}>{shown.length ? table(shown.slice(0, LATEST), true) : <p className={s.note}>{t("최근 7일 동안 변화가 없습니다.", "Nothing has moved in the last 7 days.")}</p>}</div>
+      {shown.length > LATEST && (
+        <details className={s.days} open={all || undefined}>
+          <summary>{all ? t(`11월 2일부터 나머지 ${shown.length - LATEST}줄`, `The other ${shown.length - LATEST} rows since November 2`) : t(`최근 7일의 나머지 ${shown.length - LATEST}줄`, `The other ${shown.length - LATEST} rows of the last 7 days`)}</summary>
+          <div>{table(shown.slice(LATEST), false)}</div>
+        </details>
+      )}
+      {rows.length > week.length && (
+        <p className={s.note} style={{ marginTop: 8 }}>
+          <Link href={all ? "?#log" : "?history=all#log"} scroll={false}>{all ? t("최근 7일만 보기", "Show the last 7 days only") : t(`11월 2일부터 전부 보기 (${rows.length}줄)`, `Show everything since November 2 (${rows.length} rows)`)}</Link>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -269,7 +348,7 @@ const SOURCES: { href: string; ko: string; en: string }[] = [
   { href: "https://www.chaincatcher.com/en/article/2313025", ko: "ChainCatcher가 옮긴 Lookonchain 글, 2026-12-15", en: "Lookonchain's post via ChainCatcher, 2026-12-15" },
 ];
 
-export default function BinanceHackerPage() {
+export default function BinanceHackerPage({ searchParams }: { searchParams: { history?: string } }) {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
   return (
@@ -286,7 +365,7 @@ export default function BinanceHackerPage() {
           )}
         </p>
         <Suspense fallback={<Failed>{t("이더리움에서 잔액을 읽는 중입니다. 몇 초 걸립니다.", "Reading the balances from Ethereum. This takes a few seconds.")}</Failed>}>
-          <Board lang={lang} />
+          <Board lang={lang} all={searchParams.history === "all"} />
         </Suspense>
         <section className="panel">
           <h2>{t("숫자를 읽을 때 알아 둘 것", "How to read these numbers")}</h2>
