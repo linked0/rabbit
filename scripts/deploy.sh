@@ -93,9 +93,10 @@ upsert_secret rabbit-toss-secret   "${TOSS_SECRET_KEY:-}"
 # ANTHROPIC_API_KEY 는 노트북용 rabbit-local 키(30일 만료)라서, 그게 운영 시크릿을
 # 덮으면 운영이 jay 의 노트북 키로 조용히 돌다가 만료일에 죽는다.
 upsert_secret rabbit-anthropic-key "${CLOUD_ANTHROPIC_API_KEY:-}"
-# Agent Office 의 Faye (jay, 2026-12-01·02). Jay Chat 과 따로 된 키 — 역시 **CLOUD_ 접두어만**. 로컬 .env 의
-# FAYE_ANTHROPIC_API_KEY 는 노트북용(rabbit-faye-local)이라 운영에 올리지 않는다. 없으면 운영 페이지는
-# "Faye 의 키가 설정되지 않았습니다" 만 보이고 돈은 들지 않는다. 테이블은 엔진이 처음 쓸 때 스스로 만든다(lib/faye/engine.ts).
+# Agent Office 의 키 (jay, 2026-12-01 Faye 때 만들고 2026-12-15 새 Agent Office 가 그대로 쓴다). Jay Chat 과 따로 된 키 —
+# 역시 **CLOUD_ 접두어만**. 로컬 .env 의 FAYE_ANTHROPIC_API_KEY 는 노트북용(rabbit-faye-local)이라 운영에 올리지 않는다.
+# 없으면 운영 페이지는 "API 키가 설정되지 않았습니다" 만 보이고 돈은 들지 않는다. 테이블은 엔진이 처음 쓸 때 스스로
+# 만든다(lib/office/engine.ts) — 그때 옛 Faye 의 두 표(FayeTurn · FayeState)를 지운다(jay: "you can reset all data").
 upsert_secret rabbit-faye-key "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}"
 # Discord 봇 (T4, jay 2026-10-30). 토큰만 시크릿 — 공개 키와 애플리케이션 id 는 아래 PUBLIC_ENV.
 upsert_secret rabbit-discord-bot-token "${DISCORD_BOT_TOKEN:-}"
@@ -234,6 +235,22 @@ else
   gcloud scheduler jobs create http rabbit-jay-chat-health --project "$PROJECT_ID" --location "$REGION" \
     --schedule "0 * * * *" --time-zone "Asia/Seoul" --uri "$URL/api/jay-chat/health" --http-method POST \
     --headers "X-Health-Secret=$HEALTH_SECRET" --attempt-deadline 60s >/dev/null
+fi
+
+# Agent Office 의 10분 라운드 (jay, 2026-12-15: "In background, each agent produce each opinion every 10 minutes").
+# running 주제가 없거나 아직 10분이 안 됐으면 /api/office 가 DB UPDATE 한 번으로 끝낸다 — 모델을 부르지 않는다.
+# 비밀은 위의 Jay Chat 점검과 같은 rabbit-health-secret(Cloud Run 의 HEALTH_CHECK_SECRET). 하루 상한은 FAYE_CAP_DAY(기본 $0.3).
+echo "▶ Cloud Scheduler: rabbit-agent-office (10분마다)"
+if gcloud scheduler jobs describe rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" >/dev/null 2>&1; then
+  gcloud scheduler jobs update http rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" \
+    --schedule "*/10 * * * *" --time-zone "Asia/Seoul" --uri "$URL/api/office" --http-method POST \
+    --update-headers "X-Health-Secret=$HEALTH_SECRET,Content-Type=application/json" --message-body '{"action":"tick"}' \
+    --attempt-deadline 90s >/dev/null
+else
+  gcloud scheduler jobs create http rabbit-agent-office --project "$PROJECT_ID" --location "$REGION" \
+    --schedule "*/10 * * * *" --time-zone "Asia/Seoul" --uri "$URL/api/office" --http-method POST \
+    --headers "X-Health-Secret=$HEALTH_SECRET,Content-Type=application/json" --message-body '{"action":"tick"}' \
+    --attempt-deadline 90s >/dev/null
 fi
 
 echo

@@ -1,0 +1,89 @@
+/* Agent Office (/live/office, 2026-12-15) — jay 의 손그림: 위에 주제·참가자와 Topics 목록, 가운데 둥근 탁자와 말풍선, 아래 재생 버튼과 위치 막대.
+   globals.css 에 두지 않은 이유: 그 파일에 다른 작업의 커밋 전 수정이 있어 이 변경만 따로 검토·커밋하기 어렵다(Console.module.css 와 같은 사정).
+   globals.css 의 .office-main(폭 1180px)만 그대로 쓰고, 옛 Faye 의 .office-* 나머지는 이제 쓰이지 않는다. */
+.office { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+
+/* ── 위: 주제 · 참가자 | Topics ── */
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.setup, .topics, .stage { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 14px 16px; min-width: 0; }
+.k { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.topicRow { display: flex; gap: 8px; }
+.input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 14px; }
+.input:focus-visible, .area:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn { flex: none; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--primary-foreground); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: transparent; color: inherit; border-color: var(--border); }
+.btn:disabled { opacity: .45; cursor: default; }
+.partsHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.partsHead .k { margin-bottom: 0; }
+.check { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.parts { list-style: none; margin: 8px 0 0; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.parts b { color: var(--text); }
+.area { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.bad { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--red); }
+
+.topicList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow-y: auto; }
+.topicBtn { display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; white-space: normal; cursor: pointer; }
+.topicBtn:hover { border-color: var(--accent); }
+.topicBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.topicBtn.sel { border-color: var(--accent); background: var(--muted-surface); }
+.no { flex: none; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ttl { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cnt { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ── 상태 줄 ── */
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.live .dot, .run .dot { background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+.warn .dot { background: #d97706; }
+.money { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* ── 탁자 ── */
+.table { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); gap: 14px 18px; align-items: center; padding: 6px 0 4px; }
+.round { justify-self: center; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--panel), var(--muted-surface)); border: 1px solid var(--border); box-shadow: inset 0 0 0 8px var(--inset), var(--shadow-sm); display: grid; place-items: center; }
+.roundIn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px; text-align: center; }
+.roundNo { font-size: 11px; font-weight: 700; color: var(--muted); }
+.roundTitle { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.roundMeta { font-size: 11.5px; color: var(--muted); }
+.seat { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.seat.wide { justify-self: center; width: min(100%, 480px); }
+.who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.avatar { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; flex: none; }
+.speaking { font-size: 11px; font-weight: 700; color: var(--red); border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; line-height: 18px; }
+.bubble { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); overflow: hidden; transition: border-color .2s, box-shadow .2s; }
+.bubble.on { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.row { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 7px 10px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.prevRow p { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* 그림의 빨간 빗금 — 지금 차례의 current 줄 */
+.bubble.on .curRow { background: repeating-linear-gradient(135deg, rgb(220 38 38 / .13) 0 6px, rgb(220 38 38 / .04) 6px 12px); }
+.bubble.on .curRow .lbl { color: var(--red); }
+.pop { animation: pop .3s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.thinking { color: var(--muted); font-style: italic; }
+.thinking span { display: inline-block; animation: pulse 1s ease-in-out infinite; }
+.empty { color: var(--muted); font-size: 14px; margin: 18px 0; }
+
+/* ── 재생 버튼 · 위치 막대 ── */
+.controls { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.ctl { flex: none; min-width: 40px; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: -.05em; cursor: pointer; }
+.ctl:hover:not(:disabled) { border-color: var(--accent); }
+.ctl:disabled { opacity: .4; cursor: default; }
+.ctl.ask { border-color: var(--red); color: var(--red); }
+.bar { flex: 1; min-width: 0; margin: 0 8px; height: 6px; appearance: none; -webkit-appearance: none; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--muted-surface) var(--fill, 0%)); cursor: pointer; }
+.bar::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); }
+.bar::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
+.bar:disabled { cursor: default; opacity: .6; }
+.pos { flex: none; min-width: 64px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.label { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 860px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  /* 좁은 창: 탁자를 맨 위에 작게, 자리는 차례대로 아래로 */
+  .table { display: flex; flex-direction: column; align-items: stretch; }
+  .round { order: -1; align-self: center; width: 140px; height: 140px; }
+  .seat.wide { width: auto; }
+}
