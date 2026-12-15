@@ -73,14 +73,9 @@
 .thinking { color: var(--muted); font-style: italic; }
 .thinking span { display: inline-block; animation: pulse 1s ease-in-out infinite; }
 .empty { color: var(--muted); font-size: 14px; margin: 18px 0; }
-/* Jay 자리 — 탁자 아래, 사람 참가자. 입력칸은 "+ 의견 보태기"를 눌렀을 때만 */
+/* Jay 자리 — 비관론자 옆, 사람 참가자. 입력칸은 늘 보인다 */
 .jayAvatar { background: var(--accent); color: var(--primary-foreground); }
-.sayBtn { margin-left: auto; padding: 3px 10px; border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.sayBtn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
-.sayBox { display: flex; flex-direction: column; gap: 6px; }
-.sayBox .area { margin-top: 0; font: 13px/1.5 inherit; font-family: inherit; }
-.sayRow { display: flex; align-items: center; gap: 8px; }
-.sayRow .hint { flex: 1; margin: 0; }
+.sayBox { display: flex; gap: 8px; margin: 0; }
 .jayLine { border-top: 1px dashed var(--border); padding-top: 6px; }
 
 /* ── 재생 버튼 · 위치 막대 ── */
