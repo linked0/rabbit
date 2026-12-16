@@ -82,6 +82,7 @@ function createExchangeClient(args) {
         getSafeAddress: (owner) => exchange.getSafeAddress(publicClient, address, owner),
         getSafeFactory: () => exchange.getSafeFactory(publicClient, address),
         isValidNonce: (account, nonce) => exchange.isValidNonce(publicClient, address, account, nonce),
+        agentLimits: (maker, agent) => exchange.agentLimits(publicClient, address, maker, agent),
     };
 }
 function createJusdClient(args) {

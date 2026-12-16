@@ -7,12 +7,14 @@ exports.nonces = nonces;
 exports.isValidNonce = isValidNonce;
 exports.getSafeFactory = getSafeFactory;
 exports.getSafeAddress = getSafeAddress;
+exports.agentLimits = agentLimits;
 exports.validateOrder = validateOrder;
 exports.registerToken = registerToken;
 exports.addOperator = addOperator;
 exports.fillOrder = fillOrder;
 exports.matchOrders = matchOrders;
 exports.cancelOrder = cancelOrder;
+exports.encodeSetAgent = encodeSetAgent;
 const viem_1 = require("viem");
 const abis_1 = require("./abis");
 function requireAccount(wc) {
@@ -81,6 +83,18 @@ async function getSafeAddress(publicClient, exchange, owner) {
         functionName: "getSafeAddress",
         args: [owner],
     });
+}
+/// What `maker` still allows `agent` on this exchange. Both fields are 0 when
+/// there is no approval. Rejects on an exchange without agent orders (the
+/// legacy `CTFExchange`, or a `VerexCTFExchange` deployed before them).
+async function agentLimits(publicClient, exchange, maker, agent) {
+    const [remaining, expiry] = await publicClient.readContract({
+        address: exchange,
+        abi: abis_1.VerexCTFExchangeAbi,
+        functionName: "agentLimits",
+        args: [maker, agent],
+    });
+    return { remaining, expiry };
 }
 /// A revert from an exchange call, decoded against the exchange ABI.
 /// `errorName` is the custom error ("InvalidSignature", "InvalidNonce",
@@ -208,6 +222,17 @@ async function cancelOrder(publicClient, walletClient, exchange, order) {
     const hash = await walletClient.writeContract(request);
     await publicClient.waitForTransactionReceipt({ hash });
     return hash;
+}
+/// Calldata for `exchange.setAgent(agent, cap, expiry)`. The caller's own
+/// entry is the one that changes, so the maker sends it from their wallet.
+/// `cap` is jUSD (6 decimals) and `expiry` Unix seconds. It replaces any
+/// earlier approval of the same agent; a cap of 0 takes the approval away.
+function encodeSetAgent(args) {
+    return (0, viem_1.encodeFunctionData)({
+        abi: abis_1.VerexCTFExchangeAbi,
+        functionName: "setAgent",
+        args: [args.agent, args.cap, args.expiry],
+    });
 }
 // ─────────────────────────────────────────────────────────────────────
 // Internal

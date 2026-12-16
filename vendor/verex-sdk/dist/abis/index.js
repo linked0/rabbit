@@ -15,6 +15,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./CTFExchange"), exports);
+__exportStar(require("./VerexCTFExchange"), exports);
 __exportStar(require("./IConditionalTokens"), exports);
 __exportStar(require("./JUSD"), exports);
 __exportStar(require("./UmaCtfAdapter"), exports);

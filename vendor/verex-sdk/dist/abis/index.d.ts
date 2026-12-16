@@ -1,4 +1,5 @@
 export * from "./CTFExchange";
+export * from "./VerexCTFExchange";
 export * from "./IConditionalTokens";
 export * from "./JUSD";
 export * from "./UmaCtfAdapter";

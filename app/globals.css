@@ -1595,6 +1595,13 @@ main.stack-main { max-width: none; }
 :root[data-theme="dark"] { --jv-warn: #fbbf24; --jv-call: #60a5fa; }
 /* 패널 폭 320 → 440 (jay, 2026-12-11: "make the tab section wider") */
 .jv-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; margin-top: 18px; }
+/* 440 → 660, 반 더 넓게 (jay, 2026-12-15: "make the table wider in the Jayverse Ecosystem" → "50% wider").
+   Jayverse Ecosystem, Autonomous Agent, Trading Agent 페이지만 jv-wide 를 단다 — Universe 판은 그대로. 고정 660 이면 왼쪽 메뉴를
+   연 1440px 창에서 지도가 ~490px 로 줄어 최소 폭(640)을 넘겨 오른쪽 레인이 잘렸다. 그래서 패널은 지도에 640(+간격 16)을
+   남기는 만큼만 넓어진다: 판이 1316px 이상이면 660, 그보다 좁으면 그 사이, 1096px 아래로는 예전 440. 1180px 이하 창은
+   아래 규칙처럼 한 줄로 쌓는다. */
+.jv-wrap.jv-wide { grid-template-columns: minmax(0, 1fr) clamp(440px, calc(100% - 656px), 660px); }
+@media (max-width: 1180px) { .jv-wrap.jv-wide { grid-template-columns: minmax(0, 1fr); } }
 .jv-svg { width: 100%; max-width: 920px; min-width: 640px; height: auto; display: block; }
 .jv-box { cursor: pointer; }
 .jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }
