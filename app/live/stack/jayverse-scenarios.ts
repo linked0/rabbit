@@ -43,7 +43,7 @@ export const SCENARIOS: JvScenario[] = [
       ko: "역할이 다른 에이전트 다섯(조사, 매수, 위험 감시, 매도, 보고)이 소유자의 계정 하나로 포지션 하나를 굴려요. 저마다 역할에 맞게 제한된 키를 갖고, 소유자는 다른 에이전트를 멈추지 않고 키 하나만 거둘 수 있어요.",
       en: "Five agents (research, buyer, risk guard, seller and reporter) work one position on an account the owner owns. Each holds its own key, limited to its role, and the owner can take any one key back without stopping the others.",
     },
-    // 지도에서는 에이전트 단계가 모두 같은 칸 "정산 에이전트"를 켠다 — 어느 역할인지는 actor 로 패널에 적는다.
+    // 지도에서는 에이전트 단계가 모두 같은 칸 "자율 에이전트"를 켠다 — 어느 역할인지는 actor 로 패널에 적는다.
     steps: [
       { path: ["visitors", "rabbit", "devnet"], actor: OWNER, title: { ko: "키를 나눠 준다", en: "Hand out the keys" },
         what: { ko: "에이전트마다 스마트 계정 하나에 대한 자기 키를 받고, 키는 역할에 맞게 제한돼요. 매수 쪽은 지출 상한, 매도 쪽은 팔기만, 보고 쪽은 지출 없음이에요.", en: "Each agent gets its own key to one smart account, limited to its role: a spending cap for the buyer, sell-only for the seller, no spending for the reporter." } },
@@ -100,7 +100,7 @@ export const CASES: JvScenario[] = [
 // Duet 탭 (jay, 2026-12-11: "add more scenario where something is done from slack to developing or trading or something
 // through Claude Duet" → "not T but Duet"). Slack 에서 시작해 Claude Duet 을 거치는 흐름 셋 — 개발, 거래, 결제.
 // Duet 의 몫은 공개 보도에 맞춘다: 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 묻는다. 증권 매매는 하지 않는다고
-// 알려져서 거래 시나리오에서 Duet 은 규칙 초안만 만들고, 사는 것은 Jayverse 의 정산 에이전트다.
+// 알려져서 거래 시나리오에서 Duet 은 규칙 초안만 만들고, 사는 것은 Jayverse 의 트레이딩 에이전트다.
 const DUET_SOURCE = {
   text: { ko: "Duet의 역할은 2026년 10월 공개 때 알려진 내용 기준", en: "Duet's part as described at its October 2026 launch" },
   url: "https://claude.com/duet",
@@ -138,8 +138,8 @@ export const DUET: JvScenario[] = [
     id: "duet-trade",
     title: { ko: "Slack 소식이 한도 안의 거래가 된다", en: "A Slack tip becomes a guarded trade" },
     summary: {
-      ko: "열린 Verex 시장에 영향을 주는 소식이 Slack에 올라와요. Duet이 기준값 규칙 초안을 만들어 소유자에게 묻고, Duet 자신은 거래하지 않아요. 승인된 규칙은 정산 에이전트에게 가고, 에이전트가 권한 한도 안에서 사며, 체결은 다음 브리핑에 나와요.",
-      en: "News that bears on an open Verex market appears in Slack. Duet drafts a threshold rule and asks the owner; Duet itself never trades. The approved rule goes to the settlement agent, which buys inside its mandate, and the fills show up in the next brief.",
+      ko: "열린 Verex 시장에 영향을 주는 소식이 Slack에 올라와요. Duet이 기준값 규칙 초안을 만들어 소유자에게 묻고, Duet 자신은 거래하지 않아요. 승인된 규칙은 트레이딩 에이전트에게 가고, 에이전트가 권한 한도 안에서 사며, 체결은 다음 브리핑에 나와요.",
+      en: "News that bears on an open Verex market appears in Slack. Duet drafts a threshold rule and asks the owner; Duet itself never trades. The approved rule goes to the Trading Agent, which buys inside its mandate, and the fills show up in the next brief.",
     },
     basedOn: DUET_SOURCE,
     steps: [
@@ -148,11 +148,11 @@ export const DUET: JvScenario[] = [
       { path: ["slack", "duet"], title: { ko: "Duet이 이어 본다", en: "Duet connects it" },
         what: { ko: "Duet이 그 메시지를 알아채고, 어느 시장과 이어지는지 브리핑에 적어요.", en: "Duet notices the message and notes in the brief which market it bears on." } },
       { path: ["duet"], title: { ko: "규칙 초안을 만든다", en: "Draft a rule" },
-        what: { ko: "정산 에이전트용 기준값 규칙 초안을 만들어요. 예: YES가 0.50 아래면 한 번에 5 jUSD, 많아야 두 번. Duet 자신은 거래하지 않아요.", en: "It drafts a threshold rule for the settlement agent, for example: buy YES below 0.50, 5 jUSD a time, at most twice. Duet itself never trades." } },
+        what: { ko: "트레이딩 에이전트용 기준값 규칙 초안을 만들어요. 예: YES가 0.50 아래면 한 번에 5 jUSD, 많아야 두 번. Duet 자신은 거래하지 않아요.", en: "It drafts a threshold rule for the Trading Agent, for example: buy YES below 0.50, 5 jUSD a time, at most twice. Duet itself never trades." } },
       { path: ["slack", "duet"], actor: OWNER, title: { ko: "승인한다", en: "Approve" },
         what: { ko: "소유자가 Slack에서 좋다고 하기 전에는 아무 일도 일어나지 않아요.", en: "Nothing happens until the owner says yes in Slack." } },
       { path: ["duet", "rabbit", "agent"], title: { ko: "규칙이 에이전트에게 간다", en: "The rule reaches the agent" },
-        what: { ko: "승인된 규칙이 포털의 규칙 API를 거쳐 정산 에이전트에 걸려요.", en: "The approved rule goes through the portal's rules API to the settlement agent." } },
+        what: { ko: "승인된 규칙이 포털의 규칙 API를 거쳐 트레이딩 에이전트에 걸려요.", en: "The approved rule goes through the portal's rules API to the Trading Agent." } },
       { path: ["agent", "verex"], title: { ko: "기준값 아래에서 산다", en: "Buy under the threshold" },
         what: { ko: "에이전트가 틱마다 매도 호가를 보고, 기준값 아래면 권한 한도 안에서 Verex에 지정가 주문을 내요.", en: "On each tick the agent checks the ask and, below the threshold, places a limit order on Verex inside its mandate." } },
       { path: ["verex", "devnet"], title: { ko: "정산한다", en: "Settle" },
@@ -202,7 +202,7 @@ export const DUET: JvScenario[] = [
 //   (usage_limits: 금액 · 통화 · 만료, 판매자 프로필). 판매자는 끝까지 merchant of record. https://www.agenticcommerce.dev/docs/reference/checkout
 // - 미래 · AP2 + x402 (jay, 2026-12-11: "Future: AP2 + x402 | 7702 | AP2 (+ 7715) | x402 | shop"): 계정 7702, 권한 AP2 + ERC-7715,
 //   결제 x402, 판매자 상점. AP2 의 A2A x402 확장(https://github.com/google-agentic-commerce/a2a-x402)을 따르는 설계이고 아직 만들지
-//   않았다. 인출은 지금의 정산 에이전트처럼 ERC-7710 redeemDelegations, 결제와 정산은 S3 의 x402 그대로다. 새 선은 필요 없다.
+//   않았다. 인출은 지금의 쇼핑 에이전트처럼 ERC-7710 redeemDelegations, 결제와 정산은 S3 의 x402 그대로다. 새 선은 필요 없다.
 const USER: Txt = { ko: "사용자", en: "User" };
 
 export const FLOWS: JvScenario[] = [
