@@ -4,7 +4,6 @@
 // 한도와 만료를 지키는 것은 거래소다. 이 화면의 남은 한도와 만료는 세거나 기억한 값이 아니라 매번 체인에서 읽은 값이다.
 import { useCallback, useEffect, useState } from "react";
 import { encodeFunctionData, erc20Abi, formatUnits, parseUnits, type Address, type Hex } from "viem";
-import { exchange as exchangeSdk } from "@verex/sdk";
 import { useLang } from "../../LangContext";
 import { pick } from "@/lib/i18n";
 import { Told, explain, openWallet, useWallet, type Wallet } from "@/lib/trader-wallet";
@@ -12,6 +11,8 @@ import type { TraderOff, TraderOwner, TraderView } from "@/lib/trader-approval";
 import type { Preset } from "@/lib/trader-scenarios";
 
 const API = "/api/trader/approval";
+/// SDK 는 크다(약 280 kB). 설명만 보는 사람은 받지 않도록 지갑을 연결했을 때 받는다.
+const encodeSetAgent = async (a: { agent: Address; cap: bigint; expiry: bigint }) => (await import("@verex/sdk")).exchange.encodeSetAgent(a);
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const jusd = (e6: string) => Number(formatUnits(BigInt(e6), 6)).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
@@ -53,6 +54,8 @@ export default function ApprovalPanel({ onOwner, preset }: { onOwner: (o: Trader
     const poll = setInterval(read, 10_000);
     return () => { stale = true; clearInterval(poll); };
   }, [account, load]);
+  // 누를 때가 아니라 미리 받는다. 그 사이에 서버가 멈춰도 해제는 되어야 한다.
+  useEffect(() => { if (account) import("@verex/sdk").catch(() => {}); }, [account]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -121,7 +124,7 @@ export default function ApprovalPanel({ onOwner, preset }: { onOwner: (o: Trader
     }
     // 만료는 보내기 직전에 정한다. 지갑 앞에서 머문 시간만큼 짧아지지 않게.
     const expiry = BigInt(Math.floor(Date.now() / 1000) + Number(minutes) * 60);
-    await record(await send(fresh.exchange, exchangeSdk.encodeSetAgent({ agent: fresh.agent, cap: capE6, expiry })));
+    await record(await send(fresh.exchange, await encodeSetAgent({ agent: fresh.agent, cap: capE6, expiry })));
     return t("승인했습니다. 에이전트는 이제 이 금액과 시간 안에서만 내 계정으로 매수할 수 있습니다.", "Approved. The agent can now buy from your account, within this amount and time only.");
   });
 
@@ -135,7 +138,7 @@ export default function ApprovalPanel({ onOwner, preset }: { onOwner: (o: Trader
     setNote(stuck
       ? t("지갑에서 해제를 확인해 주세요.", "Confirm the removal in your wallet.")
       : t("에이전트를 멈췄습니다. 지갑에서 해제를 확인해 주세요.", "The agent has stopped. Confirm the removal in your wallet."));
-    const tx = await send(view.exchange, exchangeSdk.encodeSetAgent({ agent: view.agent, cap: 0n, expiry: 0n }));
+    const tx = await send(view.exchange, await encodeSetAgent({ agent: view.agent, cap: 0n, expiry: 0n }));
     if (recorded) await record(tx);
     return t("해제했습니다. 이제 거래소가 이 에이전트의 주문을 모두 거절합니다.", "Removed. The exchange now refuses every order from this agent.")
       + (stuck ? " " + t(`다만 에이전트를 멈추거나 대기 중인 주문을 취소하지 못했습니다(${stuck}). 그 주문은 체결되지 않습니다.`, `But the agent couldn't be stopped, or its waiting orders couldn't be cancelled (${stuck}). Those orders can't fill.`) : "");
