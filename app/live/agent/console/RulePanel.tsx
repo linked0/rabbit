@@ -1,74 +1,71 @@
 "use client";
 
-// 기준값 전략의 규칙 패널 (jay, 2026-12-10). 설계: alice/docs/tasks/plan-rabbit-trading-agent-verex-7702.md S3, spec 5.2.
-// 예: "ETH 6000 마켓의 YES 매도호가가 0.50 아래로 내려가면 5 jUSD 어치를 산다".
+// 쇼핑 규칙 패널 (2026-12-15, 스토어 ST5). 예: "황금 당근이 3 jUSD 이하가 되면 한 개 산다, 최대 두 번".
+// 2026-12-10 의 기준값 규칙 패널이 바뀐 것이다. 판단은 그대로 lib/agent-rule.ts 가 한다.
 //
-// 뉴스 패널 옆에 두는 이유: 규칙은 뉴스가 필요 없는, 같은 에이전트의 두 번째 판단 방식이다(D9). 시장과 결과는 콘솔 위쪽의
-// 선택을 그대로 쓴다 — 여기서 다시 고르게 하면 화면의 시장과 규칙의 시장이 갈라진다.
-//
-// 규칙은 mandate 의 예산을 나눠 쓸 뿐이다. 한도와 만료는 여전히 체인이 지킨다 — 그래서 mandate 가 없으면 폼을 숨긴다.
-import { useCallback, useEffect, useState } from "react";
+// 규칙은 위임 하나의 예산을 나눠 쓸 뿐이다. 한도와 만료는 여전히 체인이 지킨다 — 그래서 위임이 없으면 폼을 숨긴다.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatUnits } from "viem";
 import { useLang } from "../../../LangContext";
 import { pick } from "@/lib/i18n";
+import type { ScenarioPreset } from "@/lib/agent-test-scenarios";
+import { CARROT, JUSD_DECIMALS, limitFault, showJusd, type StoreView } from "@/lib/store-items";
+import { offDetail } from "@/lib/store-wallet";
 import { fetchJson } from "./fetchJson";
 
 type Rule = {
   id: string;
-  marketSlug: string;
-  outcome: string;
-  direction: "BELOW" | "ABOVE";
-  /// Prisma Decimal 은 문자열로 온다.
+  /// 가격 한도. Prisma Decimal 은 문자열로 온다.
   threshold: string;
-  sizeJusd: string;
+  quantity: number | null;
   maxBuys: number;
   buys: number;
   armed: boolean;
   status: "ACTIVE" | "PAUSED" | "DONE";
 };
 
-export default function RulePanel({
-  marketSlug,
-  outcome,
-  refreshKey,
-  onChanged,
-  preset,
-}: {
-  marketSlug: string | null;
-  outcome: string;
-  refreshKey: number;
-  onChanged: () => void;
-  /// 시나리오 패널의 「값 채우기」(spec 6.3). 폼만 채운다 — 규칙은 사람이 「추가」를 눌러야 생긴다.
-  preset?: { direction: "BELOW" | "ABOVE"; threshold: number; sizeJusd: number; maxBuys: number } | null;
-}) {
+const wholeFrom1To100 = (s: string) => /^\d+$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 100;
+
+/// `preset` 은 시나리오 패널의 「값 채우기」다. 칸만 채우고, 규칙은 사람이 버튼으로 만든다.
+export default function RulePanel({ refreshKey, onChanged, preset }: { refreshKey: number; onChanged: () => void; preset: ScenarioPreset | null }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
 
+  const [shop, setShop] = useState<StoreView | null>(null);
   const [rules, setRules] = useState<Rule[]>([]);
-  // undefined = 아직 모름, null = 활성 mandate 없음.
+  // undefined = 아직 모름, null = 활성 위임 없음.
   const [mandateId, setMandateId] = useState<string | null | undefined>(undefined);
-  const [direction, setDirection] = useState<"BELOW" | "ABOVE">("BELOW");
-  const [threshold, setThreshold] = useState(0.5);
-  const [sizeJusd, setSizeJusd] = useState(5);
-  const [maxBuys, setMaxBuys] = useState(2);
+  const [limit, setLimit] = useState("3");
+  const [quantity, setQuantity] = useState("1");
+  const [maxBuys, setMaxBuys] = useState("2");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
   useEffect(() => {
     if (!preset) return;
-    setDirection(preset.direction);
-    setThreshold(preset.threshold);
-    setSizeJusd(preset.sizeJusd);
-    setMaxBuys(preset.maxBuys);
+    setLimit(String(preset.rule.limit));
+    setQuantity(String(preset.rule.quantity));
+    setMaxBuys(String(preset.rule.maxBuys));
   }, [preset]);
+  // 목록을 읽지 못한 것과 누른 일이 실패한 것은 따로 적는다 — 한 칸에 두면 서로를 지운다.
+  const [loadErr, setLoadErr] = useState<string | null>(null);
 
+  // 마지막으로 물은 것의 답만 쓴다 (ParticipantsPanel 과 같은 이유).
+  const asked = useRef(0);
   const reload = useCallback(async () => {
+    const me = ++asked.current;
     try {
-      const r = await fetchJson<{ error?: string; mandateId: string | null; rules: Rule[] }>("/api/agent/rules");
-      if (r.error) return setErr(r.error);
+      const [r, s] = await Promise.all([
+        fetchJson<{ error?: string; mandateId: string | null; rules: Rule[] }>("/api/agent/rules"),
+        fetchJson<StoreView>("/api/store"),
+      ]);
+      if (me !== asked.current) return;
+      setShop(s);
+      if (r.error) return setLoadErr(r.error);
+      setLoadErr(null);
       setMandateId(r.mandateId);
       setRules(r.rules);
     } catch (e) {
-      setErr(String(e instanceof Error ? e.message : e));
+      if (me === asked.current) setLoadErr(String(e instanceof Error ? e.message : e));
     }
   }, []);
 
@@ -96,101 +93,99 @@ export default function RulePanel({
     }
   }
 
-  const add = () =>
-    send("/api/agent/rules", "POST", { marketSlug, outcome, direction, threshold, sizeJusd, maxBuys });
-  const setStatus = (id: string, status: "ACTIVE" | "PAUSED") => send(`/api/agent/rules/${id}`, "PATCH", { status });
-  const remove = (id: string) => send(`/api/agent/rules/${id}`, "DELETE");
+  function add() {
+    if (limitFault(Number(limit)))
+      return setErr(t("가격 한도는 0보다 크고 10000보다 작은 숫자로, 소수점 아래 6자리까지 적어 주세요.", "The price limit must be a number above 0 and under 10000, with at most 6 decimals."));
+    if (!wholeFrom1To100(quantity) || !wholeFrom1To100(maxBuys))
+      return setErr(t("수량과 최대 구매 횟수는 1부터 100까지의 정수로 적어 주세요.", "Quantity and max purchases must be whole numbers from 1 to 100."));
+    void send("/api/agent/rules", "POST", { itemId: CARROT.id, limit: Number(limit), quantity: Number(quantity), maxBuys: Number(maxBuys) });
+  }
 
-  /// "YES 매도호가 < 0.50" — 저널의 이유 문장과 같은 부호를 쓴다.
-  const condition = (r: Pick<Rule, "outcome" | "direction" | "threshold">) =>
-    `${r.outcome.toUpperCase()} ${t("매도호가", "ask")} ${r.direction === "BELOW" ? "<" : ">"} ${Number(r.threshold).toFixed(2)}`;
-  const statusLabel = (s: Rule["status"]) =>
-    s === "ACTIVE" ? t("활성", "active") : s === "PAUSED" ? t("일시정지", "paused") : t("완료", "done");
+  const stateOf = (r: Rule) =>
+    r.status === "DONE" ? t("정한 횟수를 다 샀습니다", "all purchases made")
+    : r.status === "PAUSED" ? t("일시정지", "paused")
+    : r.armed ? t("할인을 기다리는 중", "waiting for a sale")
+    : t("이번 할인에서는 이미 샀습니다", "already bought in this sale");
 
   return (
     <div className="panel" style={{ marginTop: 24 }}>
-      <strong>{t("2b · 규칙 (기준값 전략)", "2b · Rules (threshold strategy)")}</strong>
+      <strong>{t("2 · 쇼핑 규칙", "2 · Shopping rule")}</strong>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
         {t(
-          "뉴스 없이 가격만 보는 두 번째 전략입니다. 규칙은 매도호가가 기준값을 넘을 때마다 정해진 크기로 한 번 사고, 매도호가가 반대편으로 돌아간 뒤에야 다시 삽니다. 규칙들은 위임 하나의 예산을 나눠 쓰고, 한도와 만료는 여전히 체인이 지킵니다. 돌리려면 스케줄러에서 「기준값」 전략을 고르세요.",
-          "A second strategy that reads only the price, no news. A rule buys one fixed size each time the ask crosses its threshold, and buys again only after the ask has gone back. Rules share one mandate's budget, and the cap and expiry still hold on-chain. To run them, pick the “threshold” strategy in the Scheduler.",
+          "스토어의 가격이 한도 이하로 내려오면 에이전트가 알아서 삽니다. 할인 한 번에 한 번만 사고, 가격이 한도 위로 올라갔다가 다시 내려와야 또 삽니다. 한도는 구매에도 같이 실려 가기 때문에, 사는 사이에 값이 올라 한도를 넘으면 스토어가 거절합니다.",
+          "When the Store's price is at or under your limit, the agent buys on its own. It buys once per sale, and only buys again after the price has gone back over the limit and come down again. The limit travels with the purchase, so if the price jumps over it in the meantime, the Store refuses.",
+        )}
+      </p>
+
+      <p style={{ marginTop: 10, fontSize: 14 }}>
+        {t(CARROT.ko, CARROT.en)}{" "}
+        {!shop ? (
+          "…"
+        ) : shop.ok ? (
+          <span data-price={shop.price}>
+            · {t("지금 가격", "price now")} <strong>{showJusd(Number(formatUnits(BigInt(shop.price), JUSD_DECIMALS)))}</strong> jUSD ·{" "}
+            {t("재고", "in stock")} {shop.stock}
+            {!shop.active && ` · ${t("판매 중지", "not on sale")}`}
+          </span>
+        ) : (
+          <span className="sub">
+            · {t("스토어를 읽지 못했습니다.", "Couldn't read the Store.")} {offDetail(shop.reason, lang)}
+          </span>
         )}
       </p>
 
       {mandateId === null ? (
         <p className="sub" style={{ marginTop: 10 }}>
-          {t(
-            "먼저 1번 패널에서 위임을 주세요 — 규칙은 그 위임의 예산을 씁니다.",
-            "Grant a mandate in panel 1 first — a rule spends that mandate's budget.",
-          )}
+          {t("먼저 1번 패널에서 위임을 주세요. 규칙은 그 위임의 예산을 씁니다.", "Grant a mandate in panel 1 first. A rule spends that mandate's budget.")}
         </p>
       ) : (
         <>
-          <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>
-            {t("마켓", "Market")}: <code>{marketSlug ?? "—"}</code> · {t("결과", "Outcome")}: <code>{outcome}</code>{" "}
-            <span style={{ fontSize: 12 }}>{t("(위쪽 선택을 따릅니다)", "(from the selects above)")}</span>
-          </p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 8 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 10 }}>
             <label className="field">
-              <span>{t("조건", "When the ask")}</span>
-              <select value={direction} onChange={(e) => setDirection(e.target.value as "BELOW" | "ABOVE")}>
-                <option value="BELOW">{t("아래로 내려가면", "falls under")}</option>
-                <option value="ABOVE">{t("위로 올라가면", "rises over")}</option>
-              </select>
+              <span>{t("가격 한도 (jUSD)", "Price limit (jUSD)")}</span>
+              <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 90 }} />
             </label>
             <label className="field">
-              <span>{t("기준값", "Threshold")}</span>
-              <input type="number" step="0.01" min="0.01" max="0.99" value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))} style={{ width: 80 }} />
+              <span>{t("한 번에 살 수량", "Quantity per purchase")}</span>
+              <input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} style={{ width: 90 }} />
             </label>
             <label className="field">
-              <span>{t("1회 매수 (jUSD)", "Size per buy (jUSD)")}</span>
-              <input type="number" step="0.5" min="0" value={sizeJusd}
-                onChange={(e) => setSizeJusd(Number(e.target.value))} style={{ width: 90 }} />
+              <span>{t("최대 구매 횟수", "Max purchases")}</span>
+              <input inputMode="numeric" value={maxBuys} onChange={(e) => setMaxBuys(e.target.value)} style={{ width: 90 }} />
             </label>
-            <label className="field">
-              <span>{t("최대 매수 횟수", "Max buys")}</span>
-              <input type="number" step="1" min="1" max="100" value={maxBuys}
-                onChange={(e) => setMaxBuys(Number(e.target.value))} style={{ width: 70 }} />
-            </label>
-            <button onClick={add} disabled={busy || !marketSlug}>{t("추가", "Add")}</button>
+            <button onClick={add} disabled={busy || !mandateId}>{t("규칙 추가", "Add rule")}</button>
           </div>
-          {!marketSlug && (
-            <p className="sub" style={{ marginTop: 6, fontSize: 12 }}>{t("먼저 마켓을 고르세요.", "Pick a market first.")}</p>
-          )}
 
           <ul style={{ marginTop: 12, paddingLeft: 0, listStyle: "none" }}>
             {rules.map((r) => (
-              <li key={r.id} style={{ padding: "6px 0", borderTop: "1px solid #e2e8f0", opacity: r.status === "ACTIVE" ? 1 : 0.6 }}>
+              <li key={r.id} data-rule={r.id} style={{ padding: "6px 0", borderTop: "1px solid #e2e8f0", opacity: r.status === "ACTIVE" ? 1 : 0.6 }}>
                 <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-                  <code style={{ fontSize: 12 }}>{r.marketSlug}</code>
-                  <strong style={{ fontSize: 13 }}>{condition(r)}</strong>
-                  <span className="sub" style={{ fontSize: 12, fontFamily: "ui-monospace, monospace" }}>
-                    {Number(r.sizeJusd).toFixed(2)} jUSD · {t("매수", "buys")} {r.buys} / {r.maxBuys} ·{" "}
-                    {t("장전", "armed")} {r.armed ? t("예", "yes") : t("아니오", "no")} · {statusLabel(r.status)}
+                  <strong style={{ fontSize: 13 }}>
+                    {t(`${showJusd(Number(r.threshold))} jUSD 이하면 ${r.quantity ?? 1}개`, `${r.quantity ?? 1} at ${showJusd(Number(r.threshold))} jUSD or less`)}
+                  </strong>
+                  <span className="sub" style={{ fontSize: 12 }}>
+                    {t(`${r.maxBuys}번 중 ${r.buys}번 구매`, `${r.buys} of ${r.maxBuys} purchases`)} · {stateOf(r)}
                   </span>
                   <span style={{ flex: 1 }} />
                   {r.status !== "DONE" && (
-                    <button onClick={() => setStatus(r.id, r.status === "ACTIVE" ? "PAUSED" : "ACTIVE")} disabled={busy}
+                    <button onClick={() => send(`/api/agent/rules/${r.id}`, "PATCH", { status: r.status === "ACTIVE" ? "PAUSED" : "ACTIVE" })} disabled={busy}
                       style={{ fontSize: 12, padding: "2px 8px" }}>
                       {r.status === "ACTIVE" ? t("일시정지", "Pause") : t("재개", "Resume")}
                     </button>
                   )}
-                  <button className="trash" onClick={() => remove(r.id)} disabled={busy} aria-label="delete">×</button>
+                  <button className="trash" onClick={() => send(`/api/agent/rules/${r.id}`, "DELETE")} disabled={busy} aria-label={t("규칙 삭제", "Delete rule")}>×</button>
                 </div>
               </li>
             ))}
             {rules.length === 0 && mandateId !== undefined && (
               <li className="sub" style={{ fontSize: 13 }}>
-                {t(
-                  "아직 규칙이 없습니다. 기준값 전략으로 시작하려면 규칙이 하나 이상 있어야 합니다.",
-                  "No rules yet. The threshold strategy needs at least one rule to start.",
-                )}
+                {t("아직 규칙이 없습니다. 스케줄러를 시작하려면 하나 이상 있어야 합니다.", "No rules yet. The scheduler needs at least one to start.")}
               </li>
             )}
           </ul>
         </>
       )}
+      {loadErr && <p className="err" style={{ marginTop: 10 }}>{loadErr}</p>}
       {err && <p className="err" style={{ marginTop: 10 }}>{err}</p>}
     </div>
   );

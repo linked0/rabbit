@@ -1,4 +1,4 @@
-import { runAgentTick, type TickSettings } from "@/lib/agent-tick";
+import { runRuleTick } from "@/lib/agent-rule-tick";
 
 // J2 / R-F — 스케줄러 (jay, 2026-09-02). 계획서가 "빠진 조각"이라 부르던 것:
 // 방에 아무도 없을 때 틱을 부르는 타이머. 브라우저가 아니라 **서버**에 산다 —
@@ -12,7 +12,6 @@ import { runAgentTick, type TickSettings } from "@/lib/agent-tick";
 export type SchedulerState = {
   running: boolean;
   intervalSec: number;
-  settings: TickSettings | null;
   startedAt: string | null;
   runs: number;
   lastRunAt: string | null;
@@ -26,7 +25,6 @@ type SchedulerStore = SchedulerState & { timer: ReturnType<typeof setInterval> |
 const store: SchedulerStore = ((globalThis as Record<string, unknown>).__agentScheduler as SchedulerStore) ?? {
   running: false,
   intervalSec: 60,
-  settings: null,
   startedAt: null,
   runs: 0,
   lastRunAt: null,
@@ -38,11 +36,11 @@ const store: SchedulerStore = ((globalThis as Record<string, unknown>).__agentSc
 (globalThis as Record<string, unknown>).__agentScheduler = store;
 
 async function runOnce() {
-  // 이전 틱이 아직 돌고 있으면 겹쳐 돌리지 않는다 — LLM 호출이 인터벌보다 길 수 있다.
-  if (store.busy || !store.settings) return;
+  // 이전 틱이 아직 돌고 있으면 겹쳐 돌리지 않는다 — 구매가 블록에 들어가길 기다리는 시간이 간격보다 길 수 있다.
+  if (store.busy) return;
   store.busy = true;
   try {
-    const r = await runAgentTick(store.settings);
+    const r = await runRuleTick();
     store.runs += 1;
     store.lastRunAt = new Date().toISOString();
     if ("error" in r) {
@@ -62,11 +60,10 @@ async function runOnce() {
   }
 }
 
-export function startScheduler(settings: TickSettings, intervalSec: number) {
+export function startScheduler(intervalSec: number) {
   stopScheduler();
   store.running = true;
   store.intervalSec = Math.max(5, Math.floor(intervalSec));
-  store.settings = settings;
   store.startedAt = new Date().toISOString();
   store.runs = 0;
   store.lastRunAt = null;

@@ -1,98 +1,58 @@
 "use client";
 
-// P4 — 에이전트 포지션 (2026-12-02). 소유자가 위임으로 내준 jUSD 가 **무엇이 되었나**.
-//
-// 참여자 표는 잔고만 보여 줘서, 인출한 돈이 주문으로 묶이고 결과 토큰이 된 뒤에는
-// 화면에서 사라진 것처럼 보였다. 출처는 verex 다 — `/api/agent/participants` 가
-// `verex.wallet(agentAddress())` 를 실어 보낸다. 여기서 다시 계산하지 않는다.
-import { useCallback, useEffect, useState } from "react";
-import type { VerexWallet } from "@/lib/verex-client";
+// 포지션 — 소유자의 황금 당근 (2026-12-15, 스토어 ST5). 에이전트가 사도 물건은 소유자의 계정에 들어오므로, 볼 주소는
+// 에이전트가 아니라 소유자다. 숫자는 스토어 컨트랙트에서 읽는다. 손으로 산 것도 같이 센다.
+import { useEffect, useRef, useState } from "react";
+import type { StoreView } from "@/lib/store-items";
+import { CARROT } from "@/lib/store-items";
+import { offDetail } from "@/lib/store-wallet";
 import { useLang } from "../../../LangContext";
 import { pick } from "@/lib/i18n";
 import { fetchJson } from "./fetchJson";
 import { Addr } from "./Preflight";
 
-type AgentPositionsData = {
-  address: string;
-  positions: VerexWallet["positions"];
-  error: string | null;
-};
-
-export default function AgentPositions({ refreshKey }: { refreshKey: number }) {
+export default function AgentPositions({ owner, refreshKey }: { owner: string | null; refreshKey: number }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
-  const [data, setData] = useState<AgentPositionsData | null>(null);
+  const [view, setView] = useState<StoreView | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    fetchJson<{ error?: string; agentPositions?: AgentPositionsData }>("/api/agent/participants")
-      .then((j) => {
-        if (j.error) return setErr(j.error);
-        setData(j.agentPositions ?? null);
-        setErr(j.agentPositions?.error ?? null);
-      })
-      .catch((e) => setErr(String(e instanceof Error ? e.message : e)));
-  }, []);
-
+  // 마지막으로 물은 것의 답만 쓴다 (ParticipantsPanel 과 같은 이유).
+  const asked = useRef(0);
   useEffect(() => {
-    load();
-  }, [load, refreshKey]);
-
-  const cell = { padding: "4px 16px 4px 0" } as const;
+    const me = ++asked.current;
+    if (!owner) return setView(null);
+    fetchJson<StoreView & { error?: string }>(`/api/store?buyer=${owner}`)
+      .then((v) => me === asked.current && (v.error ? setErr(v.error) : (setView(v), setErr(null))))
+      .catch((e) => me === asked.current && setErr(String(e instanceof Error ? e.message : e)));
+  }, [owner, refreshKey]);
 
   return (
     <div className="panel" style={{ marginTop: 24 }}>
-      <strong>{t("에이전트 포지션", "Agent positions")}</strong>
+      <strong>{t("포지션", "Positions")}</strong>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
         {t(
-          "위임으로 인출한 jUSD 가 무엇이 되었나 — verex 가 에이전트 주소로 아는 결과 토큰입니다.",
-          "What the drawn jUSD turned into — the outcome tokens verex holds for the agent's address.",
-        )}
-        {data?.address && (
-          <>
-            {" "}
-            <Addr a={data.address} />
-          </>
+          "에이전트가 산 물건은 에이전트를 거치지 않고 내 계정으로 바로 들어옵니다. 스토어에서 직접 산 것도 함께 셉니다.",
+          "What the agent buys goes straight into your account, never through the agent. Items you bought by hand are counted too.",
         )}
       </p>
       {err && <p className="err" style={{ marginTop: 8 }}>{err}</p>}
-      {!data ? (
+      {!owner ? (
+        <p className="sub" style={{ marginTop: 8 }}>{t("위에서 지갑을 연결하면 보입니다.", "Connect a wallet above to see them.")}</p>
+      ) : !view ? (
         !err && <p className="sub" style={{ marginTop: 8 }}>…</p>
-      ) : data.positions.length === 0 ? (
-        <p className="sub" style={{ marginTop: 8 }}>{t("아직 포지션이 없습니다.", "No positions yet.")}</p>
+      ) : !view.ok || !view.buyer ? (
+        <p className="sub" style={{ marginTop: 8 }}>
+          {t("스토어를 읽지 못했습니다.", "Couldn't read the Store.")} {!view.ok && offDetail(view.reason, lang)}
+        </p>
       ) : (
-        <div style={{ overflowX: "auto", marginTop: 10 }}>
-          <table style={{ borderCollapse: "collapse", minWidth: 420 }}>
-            <thead>
-              <tr className="sub" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "left" }}>
-                <th style={cell}>{t("마켓 · 결과", "market · outcome")}</th>
-                <th style={cell}>{t("토큰 @ 가격", "tokens @ price")}</th>
-                <th style={{ padding: "4px 0" }}>{t("가치 (손익)", "value (P&L)")}</th>
-              </tr>
-            </thead>
-            <tbody style={{ fontFamily: "ui-monospace, monospace", fontSize: 13 }}>
-              {data.positions.map((p) => (
-                <tr key={`${p.slug}:${p.outcome}`}>
-                  <td style={cell}>
-                    {p.slug} · {p.outcome}
-                    {p.won !== null && (
-                      <span className="sub" style={{ marginLeft: 6 }}>
-                        {p.won ? t("(이김)", "(won)") : t("(짐)", "(lost)")}
-                      </span>
-                    )}
-                  </td>
-                  <td style={cell}>
-                    {p.tokens.toFixed(2)} @ {p.price.toFixed(2)}
-                  </td>
-                  <td style={{ padding: "4px 0" }}>
-                    {p.value.toFixed(2)} ({p.pnl >= 0 ? "+" : ""}
-                    {p.pnl.toFixed(2)})
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <p style={{ marginTop: 10 }} data-carrots={view.buyer.carrots}>
+          {t(CARROT.ko, CARROT.en)} <strong>{view.buyer.carrots}</strong>
+          {t("개", "")}{" "}
+          <span className="sub" style={{ fontFamily: "ui-monospace, monospace", fontSize: 13 }}>
+            · <Addr a={owner} />
+          </span>
+        </p>
       )}
     </div>
   );

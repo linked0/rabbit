@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs";
-import { createPublicClient, createWalletClient, publicActions, http, defineChain, erc20Abi, parseUnits, encodeFunctionData, getAddress, recoverTypedDataAddress, type Address, type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, HttpRequestError, TimeoutError, createClient, createPublicClient, decodeErrorResult, defineChain, getAddress, publicActions, recoverTypedDataAddress, walletActions, type Address, type Hex, type TransactionReceipt } from "viem";
 import {
   createDelegation,
   createExecution,
-  toMetaMaskSmartAccount,
-  Implementation,
   ScopeType,
   CaveatType,
   ExecutionMode,
@@ -13,16 +11,15 @@ import {
 } from "@metamask/smart-accounts-kit";
 import {
   decodeDelegations,
-  encodeDelegations,
-  encodeExecutionCalldatas,
   hashDelegation,
   overrideDeployedEnvironment,
   SIGNABLE_DELEGATION_TYPED_DATA,
   toDelegationStruct,
 } from "@metamask/smart-accounts-kit/utils";
 import { DelegationManager } from "@metamask/smart-accounts-kit/contracts";
-import { erc7710WalletActions } from "@metamask/smart-accounts-kit/actions";
 import { agentAccount, agentAddress } from "./agent-wallet";
+import { STORE_ABI } from "./store-items";
+import { freshHttp } from "./store-rpc";
 
 // J2 / R-A — mandate 를 **체인이 강제하게** 만드는 부분.
 //
@@ -45,6 +42,12 @@ import { agentAccount, agentAddress } from "./agent-wallet";
 //
 // 앞의 둘과 셋째를 가르는 값이 `DelegatorKind`("hybrid" | "7702")이고, 스키마를 바꾸지
 // 않으려고 `mandate.delegation` JSON 안에 같이 저장한다(T18).
+//
+// 2026-12-15 (스토어 ST4): 새 위임은 이제 **셋째 길 하나뿐이고, 허락하는 일도 바뀌었다.** "jUSD 를 에이전트에게
+// N 만큼 보내기"가 아니라 "이 컨트랙트의 이 함수 부르기"다. 돈의 상한은 위임이 아니라 소유자가 스토어에 준 jUSD
+// 허용량이 맡는다 — 돈 이야기는 전부 lib/store-pay.ts 에 있고, 이 파일은 위임을 만들고 행사하는 법만 안다.
+// 앞의 두 모양은 예전에 저장된 행을 읽고 끄기 위해서만 남아 있다. 그 위임으로 돈을 뽑던 코드는 ST5 에서 없앴다.
+// 계획: alice/docs/tasks/plan-rabbit-jayverse-store-delegation-agent.md.
 
 /// 배포 산출물. `scripts/deploy-delegation.mjs` 가 쓴다.
 const DEPLOYMENT_FILE = process.env.DELEGATION_DEPLOYMENT ?? ".delegation-anvil.json";
@@ -71,7 +74,7 @@ function identity<T>(v: T): T {
 /// 물어보면 갈라질 수가 없다.
 export async function loadEnv() {
   if (cached) return cached;
-  const chainId = await createPublicClient({ transport: http(RPC) }).getChainId();
+  const chainId = await createPublicClient({ transport: freshHttp(RPC) }).getChainId();
 
   try {
     const environment = getSmartAccountsEnvironment(chainId) as unknown;
@@ -123,68 +126,25 @@ function chainOf(chainId: number) {
 }
 
 export function publicClientFor(chainId: number) {
-  return createPublicClient({ chain: chainOf(chainId), transport: http(RPC) });
+  return createPublicClient({ chain: chainOf(chainId), transport: freshHttp(RPC) });
 }
 
-/// 시뮬레이션 전용. **msg.sender 가 에이전트여야** enforcer 가 진짜 이유로 거절한다 —
+/// 에이전트로서 체인에 묻고 보내는 손. **msg.sender 가 에이전트여야** enforcer 가 진짜 이유로 거절한다 —
 /// 계정을 붙이지 않으면 "위임 대상이 아님"으로 먼저 튕겨 만료를 확인할 수 없다.
-function agentClientFor(chainId: number) {
-  return createWalletClient({ account: agentAccount(), chain: chainOf(chainId), transport: http(RPC) }).extend(publicActions);
-}
-
-/// 소유자의 **Hybrid 스마트 계정** 주소 — `"hybrid"` 위임자(31337 경로)와 그
-/// 프리플라이트에서만 쓴다. 소유자 EOA 가 그 계정의 주인이다.
 ///
-/// `redeemDelegations` 는 위임자의 컨텍스트에서 실행되므로 위임자에게 DeleGator 코드가
-/// 있어야 한다. 7702 를 지원하는 체인(11155111 포크)에서는 EOA 자신이 그 코드를 갖게
-/// 되므로(`"7702"` 위임자, `owner7702Status` 참고) 이 계정이 필요 없다. 31337 에는
-/// 표준 배포가 없어서 새 주소의 Hybrid 계정이 같은 역할을 한다.
+/// `pending` 으로 묻는 이유 (2026-12-15, ST5): 만료는 블록의 시각으로 따지는데, 로컬 포크는 트랜잭션이 있을 때만 블록을
+/// 만든다. 마지막 블록에 물으면 그 시각이 10분 넘게 묵어 있어 "아직 유효하다"는 답이 온다. 실제 구매는 다음 블록에 들어간다.
 ///
-/// 서명자를 넘기지 않는 이유: 여기서는 주소와 팩토리 인자만 필요하고, 실제
-/// 서명은 브라우저의 지갑이 한다(스마트 계정이 ERC-1271 로 검증한다).
-export async function ownerSmartAccount(ownerEoa: Address) {
-  const { chainId } = await loadEnv();
-  const client = publicClientFor(chainId);
-  return toMetaMaskSmartAccount({
-    client,
-    implementation: Implementation.Hybrid,
-    deployParams: [ownerEoa, [], [], []],
-    // 소유자당 하나면 충분하다. 소금을 바꾸면 같은 EOA 로 계정이 여럿 생기고
-    // "내 jUSD 가 어디 있지"가 즉시 헷갈린다.
-    deploySalt: "0x",
-  });
-}
-
-/// 스마트 계정이 아직 배포되지 않았다면 배포한다.
-///
-/// 배포는 permissionless 라 누가 가스를 내도 된다 — anvil 에서는 에이전트가 낸다.
-/// 반드시 **redeem 이전에** 되어 있어야 한다: 배포되지 않은 계정에는 실행할 코드가
-/// 없어서 `redeemDelegations` 가 되돌아간다.
-export async function ensureOwnerDeployed(ownerEoa: Address): Promise<{ address: Address; deployed: boolean; txHash: Hex | null }> {
-  const { chainId } = await loadEnv();
-  const account = await ownerSmartAccount(ownerEoa);
-  const client = publicClientFor(chainId);
-  const code = await client.getCode({ address: account.address });
-  if (code && code !== "0x") return { address: account.address, deployed: true, txHash: null };
-
-  const { factory, factoryData } = await account.getFactoryArgs();
-  if (!factory || !factoryData) throw new Error("smart account has no factory args — cannot deploy");
-
-  const wallet = createWalletClient({ account: agentAccount(), chain: chainOf(chainId), transport: http(RPC) });
-  const txHash = await wallet.sendTransaction({ to: factory, data: factoryData });
-  await client.waitForTransactionReceipt({ hash: txHash });
-  return { address: account.address, deployed: false, txHash };
+/// 보낼 때는 다시 시도하지 않는다. 첫 번째가 들어갔는데 답만 늦은 경우, 두 번째는 "이미 쓴 번호"로 거절돼 사지 않은 것처럼 보인다.
+function agentClientFor(chainId: number, config: { retryCount?: number } = {}) {
+  return createClient({ account: agentAccount(), chain: chainOf(chainId), transport: freshHttp(RPC, config), experimental_blockTag: "pending" })
+    .extend(publicActions)
+    .extend(walletActions);
 }
 
 /// 위임자가 무엇인가. `"hybrid"` = 소유자가 주인인 새 주소의 스마트 계정(31337),
 /// `"7702"` = `EIP7702StatelessDeleGator` 로 업그레이드된 소유자 주소 자신.
 export type DelegatorKind = "7702" | "hybrid";
-
-/// 지갑이 따로 말하지 않을 때의 기본값. 31337 에는 표준 배포가 없어 Hybrid 가 남고,
-/// 나머지(11155111 포크 등)에서는 소유자 자신이 위임자다.
-export function defaultDelegatorKind(chainId: number): DelegatorKind {
-  return chainId === 31337 ? "hybrid" : "7702";
-}
 
 /// 소유자 주소의 코드가 `0xef0100 ‖ EIP7702StatelessDeleGatorImpl` 인가.
 ///
@@ -199,28 +159,6 @@ export async function owner7702Status(owner: Address): Promise<{ upgraded: boole
   const expected = `0xef0100${impl.slice(2).toLowerCase()}` as Hex;
   const code = (await publicClientFor(chainId).getCode({ address: owner })) ?? null;
   return { upgraded: code?.toLowerCase() === expected, code, expected };
-}
-
-/// 서명된 위임의 위임자 종류를 **서버가** 정한다 (wave 1F, 2026-12-02). 브라우저가 보낸
-/// `delegatorKind` 는 믿지 않는다 — 그 값이 틀리면 7702 검사(서명자 복원, 업그레이드
-/// 확인)를 건너뛴 채 저장되고, 취소 때 온체인 끄기도 제안되지 않는다.
-///
-/// 위임자가 소유자 주소 **자신**이면 `"7702"` 다. EOA 가 위임자가 될 수 있는 길은
-/// `EIP7702StatelessDeleGator` 코드를 갖는 것뿐이므로, 그 사실은 `getCode(owner)` 로
-/// 확인한다(`upgraded`). 다른 주소면 `"hybrid"` 이고, 그 주소가 정말 소유자의 Hybrid
-/// 계정인지 비교할 수 있게 그 계정 주소를 같이 돌려준다. 판정만 하고 거절은 호출부가 한다.
-export async function deriveDelegatorKind(
-  owner: Address,
-  delegator: Address,
-): Promise<
-  | { kind: "7702"; upgraded: boolean; code: Hex | null; expected: Hex }
-  | { kind: "hybrid"; hybridAddress: Address }
-> {
-  if (delegator.toLowerCase() === owner.toLowerCase()) {
-    return { kind: "7702", ...(await owner7702Status(owner)) };
-  }
-  const account = await ownerSmartAccount(owner);
-  return { kind: "hybrid", hybridAddress: account.address };
 }
 
 /// DB 의 `mandate.delegation` 열에 들어가는 두 가지 모양.
@@ -262,22 +200,14 @@ export function parseStoredMandate(raw: unknown): StoredMandate | null {
   return null;
 }
 
-/// 화면에 "누가 위임했나"를 보여줄 때 쓴다. 7715 는 구조체를 주지 않으므로
-/// 위임자 주소를 알 수 없다 — 모른다고 말해야지 지어내면 안 된다.
-export function storedDelegator(raw: unknown): string | null {
-  const m = parseStoredMandate(raw);
-  if (m?.kind === "signed-delegation") return (m.delegation as { delegator?: string }).delegator ?? null;
-  return null;
-}
-
 export type MandateTerms = {
-  /// 위임자. `"hybrid"` 면 소유자의 Hybrid 스마트 계정 주소, `"7702"` 면 소유자 주소 자신.
+  /// 위임자. 7702 로 업그레이드된 소유자 주소 자신.
   delegator: Address;
-  /// 상한(jUSD, 사람 단위).
-  capJusd: number;
+  /// 부를 수 있는 **유일한** 컨트랙트와 그 컨트랙트의 **유일한** 함수. 예: "buy(uint256,uint256,uint256)".
+  target: Address;
+  method: string;
   /// 만료(unix seconds).
   expiresAtSec: number;
-  jusd: Address;
 };
 
 /// 위임 구조체를 **서버가 만든다.** 브라우저는 서명만 한다.
@@ -291,12 +221,8 @@ export async function buildMandate(t: MandateTerms): Promise<Delegation> {
     environment: environment as never,
     from: t.delegator,
     to: agentAddress(),
-    // 상한: 이 위임으로 할 수 있는 일은 "이 토큰을 최대 N 만큼 transfer" 하나뿐이다.
-    scope: {
-      type: ScopeType.Erc20TransferAmount,
-      tokenAddress: t.jusd,
-      maxAmount: parseUnits(t.capJusd.toFixed(6), 6),
-    },
+    // 이 한 줄이 AllowedTargets·AllowedMethods enforcer 둘이 된다. 키트가 "ETH 는 0" 조건도 스스로 붙인다.
+    scope: { type: ScopeType.FunctionCall, targets: [t.target], selectors: [t.method] },
     // 만료: 계획서가 money shot 이라 부르는 것. 아무도 취소하지 않아도 이 시각이
     // 지나면 enforcer 가 계속 거절한다. **블록 시간 기준**이고 벽시계와 다르다.
     caveats: [
@@ -307,6 +233,37 @@ export async function buildMandate(t: MandateTerms): Promise<Delegation> {
       },
     ],
   });
+}
+
+/// secp256k1n/2 — OpenZeppelin ECDSA 가 받는 s 의 상한(이보다 크면 ECDSAInvalidSignatureS).
+const SECP256K1_HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
+
+/// 저장하기 전에, 서명돼 돌아온 위임이 **정말 이 조건이고 소유자의 서명인지** 본다. 통과하면 null, 아니면 이유.
+///
+/// 여기서 놓친 것은 전부 첫 구매의 revert 로만 드러나고, 그때는 이미 "부여됨"이 저장된 뒤다.
+///   • 조건: 같은 조건으로 다시 만들어 한도(caveat)를 통째로 비교한다. 화면과 DB 가 말하는 만료·스토어가 체인이
+///     강제하는 것과 다를 수 없게 된다.
+///   • 서명: 7702 계정은 서명자가 자기 주소인지 본다. 소유자의 서명이 아니면 체인도 거절한다(`InvalidSignature`).
+///   • 서명의 모양(wave 3F, 2026-12-02): viem 의 복원은 v 가 0/1 이거나 s 가 큰 서명도 받아 주지만 체인의
+///     ECDSA.recover 는 65바이트, v ∈ {27,28}, s ≤ n/2 만 받는다. 먼저 같은 기준으로 거른다.
+/// 7702 업그레이드 여부는 체인에 물어야 해서 호출부가 `owner7702Status` 로 본다.
+export async function mandateFault(delegation: Delegation, terms: MandateTerms): Promise<string | null> {
+  const same = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase();
+  const want = await buildMandate(terms);
+  if (!same(delegation.delegate, want.delegate)) return `delegation is for ${delegation.delegate}, not this agent`;
+  if (!same(delegation.delegator, want.delegator)) return `delegation is from ${delegation.delegator}, not the owner ${terms.delegator}`;
+  const limits = (d: Delegation) => JSON.stringify([d.authority, (d.caveats ?? []).map((c) => [c.enforcer, c.terms])]);
+  if (!same(limits(delegation), limits(want))) return "the delegation's limits are not the ones this server builds (target, function, expiry)";
+
+  const sig = String(delegation.signature);
+  if (!/^0x[0-9a-fA-F]{130}$/.test(sig)) return "delegation signature must be exactly 65 bytes (r, s, v)";
+  const v = parseInt(sig.slice(130), 16);
+  if ((v !== 27 && v !== 28) || BigInt("0x" + sig.slice(66, 130)) > SECP256K1_HALF_N) {
+    return "delegation signature is not canonical (v must be 27 or 28 and s <= secp256k1n/2), so the chain would refuse it";
+  }
+  const signer = await recoverMandateSigner(delegation).catch(() => null);
+  if (!signer) return "delegation signature is not a valid signature";
+  return same(signer, terms.delegator) ? null : `delegation was signed by ${signer}, not the owner ${terms.delegator}`;
 }
 
 /// 브라우저가 MetaMask 로 서명할 EIP-712 페이로드. 서버가 만들어 내려보낸다.
@@ -347,146 +304,72 @@ export async function recoverMandateSigner(delegation: Delegation): Promise<Addr
   } as never);
 }
 
-/// 위임을 행사한다 — 소유자 스마트 계정에서 에이전트로 jUSD 를 옮긴다.
-///
-/// **여기가 강제 지점이다.** 상한을 넘기거나 만료 뒤에 부르면 enforcer 가
-/// revert 시킨다. 서버 코드가 착해서가 아니라 컨트랙트가 산수를 해서 막는다.
-/// 실제로 보내지 않고 **체인에 물어보기만** 한다.
-///
-/// 만료된 mandate 로 틱이 돌 때 쓴다. DB 의 만료 시각만 보고 "체인이 거절했다"고
-/// 저널에 적으면 그건 거짓말이다 — 묻지도 않았으니까. 시뮬레이션은 가스도 들지
-/// 않고 enforcer 의 실제 거절 사유를 돌려주므로, 저널이 참말을 하게 된다.
-/// ERC-7715 경로가 부르는 것과 **똑같은** 함수 시그니처. SDK 의
-/// `sendTransactionWithDelegation` 이 내부에서 만드는 calldata 를 그대로 재현하기
-/// 위해 최소 ABI 만 여기 둔다 — 시뮬레이션에는 보낼 수 없는 wallet action 대신
-/// `eth_call` 이 필요하고, 두 경로가 **같은 바이트**를 태워야 의미가 있다.
-const REDEEM_DELEGATIONS_ABI = [
-  {
-    type: "function",
-    name: "redeemDelegations",
-    stateMutability: "nonpayable",
-    inputs: [
-      { name: "permissionContexts", type: "bytes[]" },
-      { name: "modes", type: "bytes32[]" },
-      { name: "executionCallDatas", type: "bytes[]" },
-    ],
-    outputs: [],
-  },
-] as const;
+/// 위임자의 계정이 하게 될 호출 하나.
+export type MandateCall = { target: Address; callData: Hex };
 
-/// 위임이 허락하는 유일한 행동: 이 토큰을 에이전트에게 transfer.
-function drawExecution(jusd: Address, amountJusd: number) {
-  return createExecution({
-    target: jusd,
-    callData: encodeFunctionData({
-      abi: erc20Abi,
-      functionName: "transfer",
-      args: [agentAddress(), parseUnits(amountJusd.toFixed(6), 6)],
-    }),
-  });
-}
-
-/// 7715 mandate 의 상환 calldata. SDK 의 wallet action 이 만드는 것과 같은 인자
-/// 순서를 쓴다(`encodeDelegations(context)`, SingleDefault, executionCallDatas).
-function redeemCalldataFor7715(context: Hex, jusd: Address, amountJusd: number): Hex {
-  return encodeFunctionData({
-    abi: REDEEM_DELEGATIONS_ABI,
-    functionName: "redeemDelegations",
-    args: [
-      [encodeDelegations(context as never)],
-      [ExecutionMode.SingleDefault],
-      encodeExecutionCalldatas([[drawExecution(jusd, amountJusd)]]),
-    ],
-  }) as Hex;
-}
-
-export async function simulateMandateDraw(args: {
-  mandate: StoredMandate;
-  jusd: Address;
-  amountJusd: number;
-}): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const { chainId, environment } = await loadEnv();
-  const manager =
-    args.mandate.kind === "erc7715"
-      ? args.mandate.delegationManager
-      : (environment as { DelegationManager: Address }).DelegationManager;
-
+/// 체인이 거절한 이유를 짧게. enforcer 나 컨트랙트가 댄 말이 그대로 나온다 — "transaction reverted" 로는 상한에
+/// 걸렸는지 만료됐는지 구별할 수 없고, 그 구별이 이 데모의 전부다.
+function refusal(e: unknown): string | null {
+  const known = DelegationManager.decode.redeemDelegationsError(e)?.message;
+  if (known) return known;
+  // 키트는 자기 컨트랙트의 에러만 안다. "허용량이 모자람" 같은 토큰의 에러는 우리 ABI 로 읽는다.
+  const revert = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : null;
   try {
-    if (args.mandate.kind === "erc7715") {
-      // 지갑이 준 것은 불투명한 context 뿐이라 SDK 의 타입 있는 simulate 를 쓸 수
-      // 없다. 대신 상환과 **같은 calldata** 를 만들어 eth_call 로 태운다 — 시뮬레이션이
-      // 실제 상환과 다른 바이트를 보면 "체인이 거절했다"는 주장이 거짓이 된다.
-      await publicClientFor(chainId).call({
-        account: agentAddress(),
-        to: manager,
-        data: redeemCalldataFor7715(args.mandate.context, args.jusd, args.amountJusd),
-      });
-    } else {
-      await DelegationManager.simulate.redeemDelegations({
-        client: agentClientFor(chainId),
-        delegationManagerAddress: manager,
-        delegations: [[args.mandate.delegation]],
-        modes: [ExecutionMode.SingleDefault],
-        executions: [[drawExecution(args.jusd, args.amountJusd)]],
-      });
-    }
-    return { ok: true };
-  } catch (e) {
-    const decoded = DelegationManager.decode.redeemDelegationsError(e);
-    return { ok: false, reason: decoded ? JSON.stringify(decoded) : String(e).slice(0, 200) };
+    const { errorName, args } = decodeErrorResult({ abi: STORE_ABI, data: (revert as ContractFunctionRevertedError).raw! });
+    return `${errorName}(${(args ?? []).join(", ")})`;
+  } catch {
+    return null;
   }
 }
 
-export async function redeemMandate(args: {
-  mandate: StoredMandate;
-  jusd: Address;
-  amountJusd: number;
-}): Promise<Hex> {
+/// 우리가 모르는 에러의 한 줄. viem 의 긴 메시지에는 RPC 주소가 들어 있고, 이 말은 저널에 남는다.
+export const brief = (e: unknown) => (e instanceof BaseError ? e.shortMessage : String(e instanceof Error ? e.message : e)).slice(0, 200);
+
+const redeemArgs = (delegation: Delegation, call: MandateCall, environment: unknown) => ({
+  delegationManagerAddress: (environment as { DelegationManager: Address }).DelegationManager,
+  delegations: [[delegation]],
+  modes: [ExecutionMode.SingleDefault],
+  executions: [[createExecution(call)]],
+});
+
+/// 보내지 않고 **체인에 물어보기만** 한다. 가스가 들지 않고, 거절되면 enforcer 의 실제 이유가 온다.
+export async function simulateMandateCall(
+  delegation: Delegation,
+  call: MandateCall,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
   const { chainId, environment } = await loadEnv();
-  const chain = chainOf(chainId);
-
   try {
-    if (args.mandate.kind === "erc7715") {
-      // 지갑이 발급한 권한을 그대로 상환한다. **DelegationManager 주소도 지갑이 준
-      // 것을 쓴다** — 우리 코드에는 그 주소가 없고, 그것이 이 경로의 요점이다.
-      const wallet = createWalletClient({
-        account: agentAccount(),
-        chain,
-        transport: http(RPC),
-      }).extend(erc7710WalletActions());
-      const txHash = await wallet.sendTransactionWithDelegation({
-        account: agentAccount(),
-        chain,
-        to: args.jusd,
-        data: encodeFunctionData({
-          abi: erc20Abi,
-          functionName: "transfer",
-          args: [agentAddress(), parseUnits(args.amountJusd.toFixed(6), 6)],
-        }),
-        permissionContext: args.mandate.context,
-        delegationManager: args.mandate.delegationManager,
-      });
-      await publicClientFor(chainId).waitForTransactionReceipt({ hash: txHash });
-      return txHash;
-    }
-
-    const manager = (environment as { DelegationManager: Address }).DelegationManager;
-    const wallet = createWalletClient({ account: agentAccount(), chain, transport: http(RPC) });
-    const txHash = await DelegationManager.execute.redeemDelegations({
-      client: wallet,
-      delegationManagerAddress: manager,
-      delegations: [[args.mandate.delegation]],
-      modes: [ExecutionMode.SingleDefault],
-      executions: [[drawExecution(args.jusd, args.amountJusd)]],
-    });
-    await publicClientFor(chainId).waitForTransactionReceipt({ hash: txHash });
-    return txHash;
+    await DelegationManager.simulate.redeemDelegations({ client: agentClientFor(chainId), ...redeemArgs(delegation, call, environment) });
+    return { ok: true };
   } catch (e) {
-    // enforcer 가 거절하면 그 **이름**이 나와야 한다. "transaction reverted" 로는
-    // 상한에 걸린 건지 만료된 건지 구별할 수 없고, 그 구별이 이 데모의 전부다.
-    const decoded = DelegationManager.decode.redeemDelegationsError(e);
-    if (decoded) throw new Error(`delegation refused on-chain: ${JSON.stringify(decoded)}`);
-    throw e;
+    return { ok: false, reason: refusal(e) ?? brief(e) };
+  }
+}
+
+/// 행사한 결과는 셋이다. `unknown` 을 `refused` 와 섞으면 안 된다: 답을 못 들었을 뿐 이미 샀을 수 있어서, 거절로 알고
+/// 다시 시도하면 두 번 산다.
+export type Redeemed =
+  | { state: "mined"; receipt: TransactionReceipt }
+  | { state: "refused"; reason: string }
+  | { state: "unknown"; reason: string; hash?: Hex };
+
+/// 위임을 행사한다 — 위임자의 계정이 이 호출을 하게 한다. 에이전트가 트랜잭션을 보내고 가스를 낸다.
+///
+/// **여기가 강제 지점이다.** 한도를 벗어나거나 만료 뒤에 부르면 enforcer 가
+/// revert 시킨다. 서버 코드가 착해서가 아니라 컨트랙트가 산수를 해서 막는다.
+export async function redeemMandateCall(delegation: Delegation, call: MandateCall): Promise<Redeemed> {
+  const { chainId, environment } = await loadEnv();
+  let hash: Hex | undefined;
+  try {
+    hash = await DelegationManager.execute.redeemDelegations({ client: agentClientFor(chainId, { retryCount: 0 }), ...redeemArgs(delegation, call, environment) });
+    // 돌려 볼 때는 됐어도 블록에 들어갈 때 되돌려질 수 있다(그 사이 값이 오르거나 품절). 영수증을 보지 않으면 그걸 성공으로 센다.
+    const receipt = await publicClientFor(chainId).waitForTransactionReceipt({ hash });
+    if (receipt.status === "success") return { state: "mined", receipt };
+    const why = await simulateMandateCall(delegation, call); // 영수증은 이유를 말해 주지 않는다
+    return { state: "refused", reason: `mined but reverted (${hash})${why.ok ? "" : `: ${why.reason}`}` };
+  } catch (e) {
+    const silent = e instanceof BaseError && e.walk((x) => x instanceof HttpRequestError || x instanceof TimeoutError);
+    return hash || silent ? { state: "unknown", reason: brief(e), hash } : { state: "refused", reason: refusal(e) ?? brief(e) };
   }
 }
 

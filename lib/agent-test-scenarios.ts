@@ -1,26 +1,35 @@
-// lib/agent-test-scenarios.ts — the console's test scenarios (plan S4, spec 6.2 and 6.5). 2026-12-11.
+// lib/agent-test-scenarios.ts — the nine test scenarios of the shopping agent (2026-12-16, Store ST6).
 //
-// Not lib/agent-scenarios.ts: that name holds the diagrams of /live/aa/scenarios.
-// One entry per scenario, in English and Korean, so a new scenario is one more entry. The scenario panel
-// (app/live/agent/console/ScenarioPanel.tsx) renders them; "Load values" applies `preset`, and the two price
-// helpers move the ask across `preset.rule.threshold` (0.50 when a scenario has no rule).
+// Plan: alice/docs/tasks/plan-rabbit-jayverse-store-delegation-agent.md, section 4. They replace the eight scenarios
+// for trading on Verex (2026-12-11). Not lib/agent-scenarios.ts: that name holds the diagrams of /live/aa/scenarios.
+//
+// One entry per scenario, in English and Korean. Two screens read it: the console's scenario panel, where the buttons
+// work, and the panel on the public page /live/agent, which only shows the steps. The same nine run without a browser in
+// scripts/store-shop-e2e.mts.
+
+import { pick, type Lang } from "./i18n";
 
 export type Bi = { ko: string; en: string };
 
+/** What "Load values" puts in the fields of panels 1 to 3. */
 export type ScenarioPreset = {
-  strategy?: "news" | "threshold";
-  intervalSec?: number;
-  rule?: { direction: "BELOW" | "ABOVE"; threshold: number; sizeJusd: number; maxBuys: number };
-  mandate?: { capJusd: number; expiresInMin: number };
-  dials?: { cooldownSec?: number; edgeThreshold?: number; sizeJusd?: number; newsWithinHours?: number };
+  mandate: { capJusd: number; expiresInMin: number };
+  rule: { limit: number; quantity: number; maxBuys: number };
+  intervalSec: number;
 };
 
-export type ScenarioHelper = "loadValues" | "moveAskUnder" | "moveAskOver";
+/** The buttons that do something on the chain: POST /api/agent/scenario. The two `try…` ones only ask and send nothing. */
+export type ScenarioHelper = "startSale" | "endSale" | "sellOut" | "restock" | "tryPurchase" | "tryTransfer";
+
+/** What runs under a step: the standards and protocols by name, and what they do there (jay, 2026-12-15).
+ *  An entry with no `ids` is a plain sentence, for a step that reaches no wallet and no chain. */
+export type ScenarioUse = { ids: string[]; role: Bi };
 
 export type ScenarioStep = {
   do: Bi;
   expect: Bi;
-  helper?: ScenarioHelper;
+  uses: ScenarioUse[];
+  helper?: "loadValues" | ScenarioHelper;
 };
 
 export type TestScenario = {
@@ -31,195 +40,313 @@ export type TestScenario = {
   steps: ScenarioStep[];
 };
 
-const RULE = { direction: "BELOW", threshold: 0.5, sizeJusd: 5, maxBuys: 2 } as const;
-const MANDATE = { capJusd: 20, expiresInMin: 1440 };
-const THRESHOLD_RUN = { strategy: "threshold", intervalSec: 15 } as const;
+const PRESET: ScenarioPreset = {
+  mandate: { capJusd: 20, expiresInMin: 60 },
+  rule: { limit: 3, quantity: 1, maxBuys: 2 },
+  intervalSec: 15,
+};
+
+/** The values in one line, the same on both screens. */
+export const presetText = ({ mandate: m, rule: r, intervalSec }: ScenarioPreset, lang: Lang) =>
+  pick(
+    lang,
+    `상한 ${m.capJusd} jUSD, ${m.expiresInMin}분 뒤 만료 · ${r.limit} jUSD 이하면 ${r.quantity}개, 최대 ${r.maxBuys}번 · ${intervalSec}초마다 확인`,
+    `cap ${m.capJusd} jUSD, expires in ${m.expiresInMin} min · ${r.quantity} at ${r.limit} jUSD or less, up to ${r.maxBuys} purchases · checks every ${intervalSec} s`,
+  );
+
+// ── Standards and protocols, by what they do ──────────────────────────────
+//
+// Read from the code, not from the specs: MandatePanel (grant, stop), lib/store-pay.ts and lib/delegation.ts (purchase),
+// app/api/agent/scenario (helpers). They describe a run with the Jayverse Wallet on the Sepolia fork. The target, the
+// function and the deadline are kept by the Delegation Framework's caveat contracts, not by ERC-7710 itself. The budget
+// is the token's own allowance.
+
+const none = (en: string, ko: string): ScenarioUse[] => [{ ids: [], role: { en, ko } }];
+
+const GRANT_USES: ScenarioUse[] = [
+  {
+    ids: ["EIP-6963", "EIP-1193"],
+    role: {
+      en: "The console finds the wallets in this browser and talks to the one you picked.",
+      ko: "콘솔이 이 브라우저에 있는 지갑을 찾고, 고른 지갑과 통신합니다.",
+    },
+  },
+  {
+    ids: ["EIP-7702"],
+    role: {
+      en: "Your own address must already carry smart-account code. The server checks this before it builds anything to sign.",
+      ko: "내 주소에 스마트 계정 코드가 이미 붙어 있어야 합니다. 서버가 서명할 내용을 만들기 전에 확인합니다.",
+    },
+  },
+  {
+    ids: ["EIP-712", "Delegation Framework"],
+    role: {
+      en: "You sign a delegation for this agent with three conditions: only this Store, only its buy function, and only until the deadline.",
+      ko: "이 에이전트에게 주는 위임에 서명합니다. 이 스토어만, 구매 함수만, 정한 시각까지만이라는 조건 세 개가 들어갑니다.",
+    },
+  },
+  {
+    ids: ["ERC-20"],
+    role: {
+      en: "You approve the Store to take jUSD up to the cap. That allowance is the agent's budget, and the token itself counts it down.",
+      ko: "스토어가 상한까지 jUSD를 가져가도록 허용합니다. 이 허용량이 에이전트의 예산이고, 얼마가 남았는지는 토큰이 직접 셉니다.",
+    },
+  },
+];
+
+const BUY_USES: ScenarioUse[] = [
+  {
+    ids: ["ERC-7710", "Delegation Framework"],
+    role: {
+      en: "The agent sends your delegation to the DelegationManager contract, which checks the Store, the function and the deadline.",
+      ko: "에이전트가 내 위임을 DelegationManager 컨트랙트로 보내고, 이 컨트랙트가 스토어와 함수와 기한을 검사합니다.",
+    },
+  },
+  {
+    ids: ["EIP-7702", "ERC-1271"],
+    role: {
+      en: "The code on your address confirms that you signed the delegation, and then your account itself calls buy.",
+      ko: "내 주소에 붙은 코드가 내가 서명한 위임인지 확인하고, 내 계정이 직접 구매 함수를 부릅니다.",
+    },
+  },
+  {
+    ids: ["ERC-20"],
+    role: {
+      en: "The Store takes the price from your account, out of the allowance.",
+      ko: "스토어가 허용량 안에서 내 계정의 jUSD를 가져갑니다.",
+    },
+  },
+  {
+    ids: ["ERC-1155"],
+    role: { en: "The Golden Carrot is created in your account.", ko: "황금 당근이 내 계정에 발행됩니다." },
+  },
+];
+
+const STOP_USES: ScenarioUse[] = [
+  {
+    ids: ["EIP-1193", "Delegation Framework"],
+    role: {
+      en: "Your wallet sends disableDelegation, and the chain refuses this delegation from then on.",
+      ko: "내 지갑이 disableDelegation을 보내면 그때부터 체인이 이 위임을 거절합니다.",
+    },
+  },
+  {
+    ids: ["ERC-20"],
+    role: { en: "Your wallet sets the Store's allowance back to 0.", ko: "내 지갑이 스토어의 허용량을 0으로 되돌립니다." },
+  },
+];
+
+const KEEPER_USES = none(
+  "The Store's owner account changes its own item with an ordinary transaction. Your mandate isn't involved.",
+  "스토어 주인 계정이 자기 상품을 바꾸는 평범한 트랜잭션입니다. 위임과는 상관없습니다.",
+);
+
+const TRY_USES: ScenarioUse[] = [
+  {
+    ids: ["ERC-7710", "Delegation Framework"],
+    role: {
+      en: "The agent's call is only simulated on the chain, so the answer is real but no transaction is sent.",
+      ko: "에이전트의 호출을 체인에서 모의로만 실행합니다. 답은 진짜이고 트랜잭션은 보내지 않습니다.",
+    },
+  },
+];
 
 // ── Steps that several scenarios share ────────────────────────────────────
 
 const CLEAN: ScenarioStep = {
   do: {
-    en: "If a mandate from an earlier scenario is still active, stop the scheduler and press “Stop and return” in panel 1.",
-    ko: "앞 시나리오의 위임이 아직 살아 있으면 스케줄러를 멈추고 1번 패널에서 「중지하고 반환」을 누릅니다.",
+    en: "If a mandate from an earlier run is still there, press “Stop and switch off” in panel 1.",
+    ko: "앞에서 준 위임이 남아 있으면 1번 패널에서 「중지하고 위임 끄기」를 누릅니다.",
   },
   expect: {
-    en: "Panel 1 shows no active mandate, only the Grant mandate button.",
-    ko: "1번 패널에 살아 있는 위임이 없고 「위임 부여」 버튼만 보입니다.",
+    en: "Panel 1 shows no mandate, only the “Grant mandate” button.",
+    ko: "1번 패널에 위임이 없고 「위임 부여」 버튼만 보입니다.",
   },
+  uses: STOP_USES,
 };
 
 const LOAD: ScenarioStep = {
   do: { en: "Press “Load values”.", ko: "「값 채우기」를 누릅니다." },
   expect: {
-    en: "The cap, expiry, rule, strategy and interval fields show this scenario's values. Nothing is created yet.",
-    ko: "상한, 만료, 규칙, 전략, 간격 칸이 이 시나리오의 값으로 바뀝니다. 아직 아무것도 만들어지지 않습니다.",
+    en: "The fields in panels 1, 2 and 3 now hold this scenario's values. Nothing is created yet. Panel 2 shows its fields once there is a mandate.",
+    ko: "1, 2, 3번 패널의 입력 칸에 이 시나리오의 값이 들어갑니다. 아직 만들어진 것은 없습니다. 2번 패널의 칸은 위임을 준 뒤에 보입니다.",
   },
+  uses: none("It only fills in the form.", "입력 칸만 채웁니다."),
   helper: "loadValues",
 };
 
-const OVER_FIRST: ScenarioStep = {
-  do: {
-    en: "Make sure the YES ask starts at or over 0.50: press “Move the YES ask over 0.50”.",
-    ko: "YES 매도호가가 0.50 이상에서 시작하도록 「YES 매도호가를 0.50 위로」를 누릅니다.",
-  },
+const END_SALE: ScenarioStep = {
+  do: { en: "Press “End the sale”.", ko: "「할인 끝」을 누릅니다." },
   expect: {
-    en: "The helper shows the best ask before and after, and after is over 0.50. If it already was, it says so and buys nothing.",
-    ko: "도우미가 전후의 최우선 매도호가를 보여 주고, 뒤의 값이 0.50보다 높습니다. 이미 높았다면 그렇다고 말하고 아무것도 사지 않습니다.",
+    en: "The Golden Carrot costs 5.00 jUSD, which is over the rule's limit of 3.00.",
+    ko: "황금 당근이 5.00 jUSD가 되어 규칙의 한도 3.00보다 비쌉니다.",
   },
-  helper: "moveAskOver",
+  uses: KEEPER_USES,
+  helper: "endSale",
 };
 
-const grant = (cap: number, extra?: Bi): ScenarioStep => ({
+const grant = (capJusd = PRESET.mandate.capJusd, expect?: Bi): ScenarioStep => ({
   do: {
-    en: "Connect the wallet and press “Grant mandate” in panel 1, then approve in MetaMask.",
-    ko: "1번 패널에서 지갑을 연결하고 「위임 부여」를 누른 뒤 MetaMask에서 승인합니다.",
+    en: "In panel 1, connect the Jayverse Wallet and press “Grant mandate”. If Preflight asks for a smart account or jUSD, do that first.",
+    ko: "1번 패널에서 Jayverse Wallet을 연결하고 「위임 부여」를 누릅니다. 프리플라이트가 스마트 계정이나 jUSD를 요구하면 그것부터 합니다.",
   },
   expect: {
-    en: `Panel 1 shows 0.00 / ${cap.toFixed(2)} jUSD with the ON-CHAIN badge${extra ? `. ${extra.en}` : "."}`,
-    ko: `1번 패널에 0.00 / ${cap.toFixed(2)} jUSD와 「온체인 강제」 배지가 보입니다${extra ? `. ${extra.ko}` : "."}`,
+    en: `Panel 1 shows ${capJusd.toFixed(2)} left of ${capJusd.toFixed(2)} jUSD with the ON-CHAIN badge.${expect ? ` ${expect.en}` : ""}`,
+    ko: `1번 패널에 남은 예산 ${capJusd.toFixed(2)} / ${capJusd.toFixed(2)} jUSD와 「온체인 강제」 배지가 보입니다.${expect ? ` ${expect.ko}` : ""}`,
   },
+  uses: GRANT_USES,
 });
 
-const add = (maxBuys: number): ScenarioStep => ({
-  do: { en: "In panel 2b, press “Add”.", ko: "2b 패널에서 「추가」를 누릅니다." },
+const ADD_RULE: ScenarioStep = {
+  do: { en: "In panel 2, press “Add rule”.", ko: "2번 패널에서 「규칙 추가」를 누릅니다." },
   expect: {
-    en: `One rule: YES ask < 0.50 · 5.00 jUSD · buys 0 / ${maxBuys} · armed yes · active.`,
-    ko: `규칙 하나: YES 매도호가 < 0.50 · 5.00 jUSD · 매수 0 / ${maxBuys} · 장전 예 · 활성.`,
+    en: "One rule: 1 at 3.00 jUSD or less, 0 of 2 purchases, waiting for a sale.",
+    ko: "규칙이 하나 생깁니다. 3.00 jUSD 이하면 1개, 2번 중 0번 구매, 할인을 기다리는 중입니다.",
   },
-});
-
-const START_THRESHOLD: ScenarioStep = {
-  do: {
-    en: "In the Scheduler, check that the strategy is “threshold”, then press “Start”.",
-    ko: "스케줄러에서 전략이 「기준값」인지 확인하고 「시작」을 누릅니다.",
-  },
-  expect: {
-    en: "The Scheduler shows running · threshold · rules · every 15s.",
-    ko: "스케줄러에 실행 중 · 기준값 · 규칙 · 매 15s 가 보입니다.",
-  },
+  uses: none("The rule is a row in rabbit's database, not on the chain.", "규칙은 체인이 아니라 rabbit의 DB에 저장됩니다."),
 };
 
-const UNDER_BUYS = (drawn: string, buys: string): ScenarioStep => ({
-  do: { en: "Press “Move the YES ask under 0.50”.", ko: "「YES 매도호가를 0.50 아래로」를 누릅니다." },
+const START: ScenarioStep = {
+  do: { en: "In panel 3, press “Start”.", ko: "3번 패널에서 「시작」을 누릅니다." },
+  expect: { en: "The panel says it is running every 15 s.", ko: "패널에 15초마다 실행 중이라고 나옵니다." },
+  uses: none(
+    "A timer starts on the rabbit server. Starting it calls no wallet and sends nothing.",
+    "rabbit 서버의 타이머가 켜질 뿐입니다. 지갑을 부르지도, 무언가를 보내지도 않습니다.",
+  ),
+};
+
+const saleBuys = (left: string, buys: 1 | 2): ScenarioStep => ({
+  do: { en: "Press “Start a sale”.", ko: "「할인 시작」을 누릅니다." },
   expect: {
     en:
-      `Within about 15 s: a TRADED row with an order id; panel 1 shows about ${drawn} jUSD drawn; the rule shows buys ${buys} and armed no. ` +
-      "If the helper cannot move the price: delete the rule and add it again with threshold 0.55. The ask is under it, so the new armed rule buys the same way.",
+      `The price drops to 3.00. Within about 15 s the journal has a BOUGHT row with a transaction, panel 1 shows ${left} left, and the rule says ${buys} of 2 purchases` +
+      (buys === 1 ? ", already bought in this sale." : ", all purchases made. The scheduler then reports that no active rule is left, because this one is finished."),
     ko:
-      `15초쯤 안에 주문 번호가 있는 TRADED 줄이 생기고, 1번 패널의 인출액이 약 ${drawn} jUSD가 되며, 규칙은 매수 ${buys}, 장전 아니오로 바뀝니다. ` +
-      "도우미가 가격을 움직이지 못하면 규칙을 지우고 기준값 0.55로 다시 추가하세요. 매도호가가 그보다 낮으니 새로 장전된 규칙이 똑같이 삽니다.",
+      `가격이 3.00으로 내려갑니다. 15초쯤 안에 저널에 트랜잭션이 붙은 「구매함」 줄이 생기고, 1번 패널의 남은 예산이 ${left}이 되며, 규칙에 2번 중 ${buys}번 구매라고 나옵니다. ` +
+      (buys === 1 ? "규칙 옆에는 이번 할인에서 이미 샀다고 적힙니다." : "정한 횟수를 다 샀으므로, 그다음부터 스케줄러는 쓸 규칙이 없다고 알립니다."),
   },
-  helper: "moveAskUnder",
+  uses: [...KEEPER_USES, ...BUY_USES],
+  helper: "startSale",
 });
 
-const OVER_REARMS: ScenarioStep = {
-  do: { en: "Press “Move the YES ask over 0.50”.", ko: "「YES 매도호가를 0.50 위로」를 누릅니다." },
+const SALE_OVER: ScenarioStep = {
+  do: { en: "Press “End the sale” and wait for the next journal row.", ko: "「할인 끝」을 누르고 저널의 다음 줄을 기다립니다." },
   expect: {
-    en: "Within about 15 s: a SKIP_NOT_CROSSED row ending in “(rule armed again)”; the rule shows armed yes. Nothing is drawn.",
-    ko: "15초쯤 안에 「(rule armed again)」으로 끝나는 SKIP_NOT_CROSSED 줄이 생기고 규칙이 장전 예로 바뀝니다. 인출은 없습니다.",
+    en: "An OVER THE LIMIT row ending in “(the rule can buy again at the next sale)”. The rule is waiting for a sale again.",
+    ko: "「(the rule can buy again at the next sale)」로 끝나는 「한도보다 비쌈」 줄이 생기고, 규칙이 다시 할인을 기다립니다.",
   },
-  helper: "moveAskOver",
+  uses: KEEPER_USES,
+  helper: "endSale",
 };
 
-// ── The eight scenarios (spec 6.5) ────────────────────────────────────────
+const goOn = (en: string, ko: string, expect: Bi): ScenarioStep => ({
+  do: { en, ko },
+  expect,
+  uses: none("It keeps the mandate and the rule you already have.", "이미 있는 위임과 규칙을 그대로 이어 씁니다."),
+});
+
+// ── The nine scenarios (plan, section 4) ──────────────────────────────────
 
 export const TEST_SCENARIOS: TestScenario[] = [
   {
     id: "price-above",
-    title: { en: "1 · Threshold, price above", ko: "1 · 기준값, 가격이 위에 있을 때" },
+    title: { en: "1 · Price above", ko: "1 · 가격이 위에 있을 때" },
     proves: {
-      en: "A rule does nothing while the ask has not crossed: it only writes skips, and nothing is drawn.",
-      ko: "매도호가가 기준값을 넘지 않는 동안 규칙은 아무것도 하지 않습니다. skip 줄만 남고 인출은 없습니다.",
+      en: "While the Golden Carrot costs more than your limit, the agent buys nothing. It only writes down why.",
+      ko: "황금 당근이 한도보다 비싼 동안 에이전트는 아무것도 사지 않고 이유만 적습니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: RULE, mandate: MANDATE },
+    preset: PRESET,
     steps: [
-      CLEAN, LOAD, OVER_FIRST, grant(20), add(2), START_THRESHOLD,
+      CLEAN, LOAD, END_SALE, grant(), ADD_RULE, START,
       {
-        do: { en: "Watch the journal for two minutes.", ko: "저널을 2분 동안 지켜봅니다." },
+        do: { en: "Watch the journal for a minute.", ko: "저널을 1분 동안 지켜봅니다." },
         expect: {
-          en: "SKIP_NOT_CROSSED rows such as “ask 0.52 is not < 0.50 → no action”, about one a minute; panel 1 still shows 0.00 drawn.",
-          ko: "「ask 0.52 is not < 0.50 → no action」 같은 SKIP_NOT_CROSSED 줄이 1분에 하나꼴로 쌓이고, 1번 패널의 인출액은 0.00 그대로입니다.",
+          en: "An OVER THE LIMIT row every 15 s, such as “price 5.00 is over the limit 3.00 → no purchase”. The budget left stays at 20.00.",
+          ko: "「price 5.00 is over the limit 3.00 → no purchase」 같은 「한도보다 비쌈」 줄이 15초마다 쌓이고, 남은 예산은 20.00 그대로입니다.",
         },
+        uses: none(
+          "The server reads the price from the Store contract and writes the journal. Nothing is signed or sent.",
+          "서버가 스토어 컨트랙트에서 가격을 읽고 저널에 적기만 합니다. 서명도 트랜잭션도 없습니다.",
+        ),
       },
     ],
   },
   {
-    id: "one-crossing",
-    title: { en: "2 · One crossing", ko: "2 · 한 번 넘음" },
+    id: "sale",
+    title: { en: "2 · Sale", ko: "2 · 할인" },
     proves: {
-      en: "When the ask crosses, the rule buys once: it draws exactly the order's jUSD through the mandate and places the order.",
-      ko: "매도호가가 넘으면 규칙이 한 번 삽니다. 주문 금액만큼만 위임에서 인출하고 주문을 냅니다.",
+      en: "When the price drops to your limit, the agent buys once. The item is in your account, and the jUSD went from you to the Store, never to the agent.",
+      ko: "가격이 한도까지 내려오면 에이전트가 한 번 삽니다. 물건은 내 계정에 있고, 돈은 에이전트를 거치지 않고 나에게서 스토어로 갔습니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: RULE, mandate: MANDATE },
+    preset: PRESET,
     steps: [
+      goOn("Continue from scenario 1 with the scheduler running.", "스케줄러를 켜 둔 채로 시나리오 1에서 이어 갑니다.", {
+        en: "The rule says 0 of 2 purchases, waiting for a sale.",
+        ko: "규칙에 2번 중 0번 구매, 할인을 기다리는 중이라고 나옵니다.",
+      }),
+      saleBuys("17.00", 1),
       {
-        do: {
-          en: "Continue from scenario 1, with the scheduler running.",
-          ko: "스케줄러가 도는 채로 시나리오 1에서 이어 갑니다.",
-        },
+        do: { en: "Look at Positions and Participants.", ko: "포지션과 참여자를 봅니다." },
         expect: {
-          en: "The rule shows buys 0 / 2 and armed yes.",
-          ko: "규칙이 매수 0 / 2, 장전 예입니다.",
+          en: "Positions has one more Golden Carrot. Your jUSD is down by 3, the Store's is up by 3, and the agent still has 0.00.",
+          ko: "포지션의 황금 당근이 하나 늘었습니다. 내 jUSD는 3 줄고 스토어는 3 늘었으며, 에이전트는 여전히 0.00입니다.",
         },
-      },
-      UNDER_BUYS("5", "1 / 2"),
-      {
-        do: { en: "Look at Agent positions.", ko: "에이전트 포지션을 봅니다." },
-        expect: {
-          en: "The agent holds YES tokens of this market, about 5 / ask of them.",
-          ko: "에이전트가 이 마켓의 YES 토큰을 약 5 / 매도호가 개 갖고 있습니다.",
-        },
+        uses: [
+          {
+            ids: ["ERC-1155", "ERC-20"],
+            role: {
+              en: "Both panels only read balances from the two contracts.",
+              ko: "두 패널 모두 컨트랙트에서 잔고를 읽기만 합니다.",
+            },
+          },
+        ],
       },
     ],
   },
   {
     id: "re-arm",
-    title: { en: "3 · Re-arm", ko: "3 · 다시 장전" },
+    title: { en: "3 · Re-arm", ko: "3 · 재장전" },
     proves: {
-      en: "A rule fires once per crossing: no second buy while the ask stays under, a second buy only after it went back over and under again.",
-      ko: "규칙은 한 번 넘을 때 한 번만 삽니다. 매도호가가 아래에 머무는 동안은 다시 사지 않고, 위로 돌아갔다가 다시 내려와야 두 번째로 삽니다.",
+      en: "The agent buys once per sale. It buys a second time only after the price has gone back up and come down again.",
+      ko: "할인 한 번에 한 번만 삽니다. 가격이 다시 올랐다가 내려와야 두 번째로 삽니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: RULE, mandate: MANDATE },
+    preset: PRESET,
     steps: [
-      {
-        do: {
-          en: "Continue from scenario 2 and leave the ask under 0.50 for a minute.",
-          ko: "시나리오 2에서 이어, 매도호가를 0.50 아래에 1분 동안 둡니다.",
-        },
-        expect: {
-          en: "SKIP_NOT_ARMED rows: “… the rule already fired on this crossing”. Nothing more is drawn.",
-          ko: "「… the rule already fired on this crossing」 SKIP_NOT_ARMED 줄이 생기고 더 인출되지 않습니다.",
-        },
-      },
-      OVER_REARMS,
-      {
-        ...UNDER_BUYS("10", "2 / 2"),
-        expect: {
-          en: "A second TRADED row; the rule shows buys 2 / 2 and done; panel 1 shows about 10 jUSD drawn.",
-          ko: "두 번째 TRADED 줄이 생기고, 규칙은 매수 2 / 2와 완료, 1번 패널의 인출액은 약 10 jUSD입니다.",
-        },
-      },
+      goOn("Continue from scenario 2 and leave the sale on for a minute.", "시나리오 2에서 이어, 할인을 1분 동안 그대로 둡니다.", {
+        en: "ALREADY BOUGHT rows. The price is still low enough, but nothing more is bought.",
+        ko: "「이번 할인엔 이미 삼」 줄이 쌓입니다. 가격은 여전히 한도 안이지만 더 사지 않습니다.",
+      }),
+      SALE_OVER,
+      saleBuys("14.00", 2),
     ],
   },
   {
     id: "budget",
     title: { en: "4 · Budget used up", ko: "4 · 예산 소진" },
     proves: {
-      en: "The cap holds: when the next buy is bigger than what is left of the mandate, the agent skips and draws nothing.",
-      ko: "상한이 지켜집니다. 다음 매수가 위임의 남은 예산보다 크면 에이전트는 건너뛰고 아무것도 인출하지 않습니다.",
+      en: "The cap holds. Once the allowance is spent, the chain refuses the next purchase.",
+      ko: "상한이 지켜집니다. 허용한 금액을 다 쓰면 체인이 다음 구매를 거절합니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: { ...RULE, maxBuys: 3 }, mandate: { capJusd: 8, expiresInMin: 1440 } },
+    preset: { ...PRESET, mandate: { capJusd: 3, expiresInMin: 60 } },
     steps: [
-      CLEAN, LOAD, OVER_FIRST, grant(8), add(3), START_THRESHOLD,
-      UNDER_BUYS("5", "1 / 3"),
-      OVER_REARMS,
+      CLEAN, LOAD, END_SALE, grant(3), ADD_RULE, START, saleBuys("0.00", 1), SALE_OVER,
       {
-        do: { en: "Press “Move the YES ask under 0.50” again.", ko: "「YES 매도호가를 0.50 아래로」를 다시 누릅니다." },
+        do: { en: "Press “Start a sale” again.", ko: "「할인 시작」을 다시 누릅니다." },
         expect: {
-          en: "A SKIP_BUDGET row: “size 5.00 > 3.0x remaining → no action”. Panel 1 still shows only the first draw.",
-          ko: "「size 5.00 > 3.0x remaining → no action」 SKIP_BUDGET 줄이 생기고, 1번 패널의 인출액은 첫 번째 인출 그대로입니다.",
+          en: "A BUDGET SPENT row ending in “refused on chain: ERC20InsufficientAllowance(…)”. Panel 1 shows EXHAUSTED, and you have no second carrot.",
+          ko: "「refused on chain: ERC20InsufficientAllowance(…)」로 끝나는 「예산 소진」 줄이 생깁니다. 1번 패널에는 「예산 소진」 배지가 보이고, 당근은 더 늘지 않습니다.",
         },
-        helper: "moveAskUnder",
+        uses: [
+          ...KEEPER_USES,
+          {
+            ids: ["ERC-20"],
+            role: {
+              en: "The agent asks the chain anyway, and the token refuses because the allowance is gone.",
+              ko: "에이전트가 그래도 체인에 물어보고, 허용량이 없으니 토큰이 거절합니다.",
+            },
+          },
+        ],
+        helper: "startSale",
       },
     ],
   },
@@ -227,155 +354,185 @@ export const TEST_SCENARIOS: TestScenario[] = [
     id: "expiry",
     title: { en: "5 · Expiry", ko: "5 · 만료" },
     proves: {
-      en: "The deadline holds on chain: once the mandate expires, the chain refuses the draw and the journal says so.",
-      ko: "기한은 체인이 지킵니다. 위임이 만료되면 체인이 인출을 거절하고 저널이 그 사실을 적습니다.",
+      en: "The deadline holds without anyone switching anything off. Once it passes, the chain refuses.",
+      ko: "아무도 끄지 않아도 기한이 지켜집니다. 시각이 지나면 체인이 거절합니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: RULE, mandate: { capJusd: 20, expiresInMin: 2 } },
+    preset: { ...PRESET, mandate: { capJusd: 20, expiresInMin: 2 } },
+    steps: [
+      CLEAN, LOAD, END_SALE,
+      grant(20, { en: "The countdown starts at about 2 minutes.", ko: "남은 시간은 약 2분에서 시작합니다." }),
+      ADD_RULE, START,
+      {
+        do: { en: "Wait until the countdown in panel 1 reaches zero.", ko: "1번 패널의 남은 시간이 0이 될 때까지 기다립니다." },
+        expect: {
+          en:
+            "Panel 1 shows EXPIRED, and the journal switches to MANDATE ENDED rows ending in “refused on chain: TimestampEnforcer:expired-delegation”. " +
+            "The very first one may say the chain's clock is a little behind. The next one is the refusal.",
+          ko:
+            "1번 패널에 「만료됨」이 뜨고, 저널에는 「refused on chain: TimestampEnforcer:expired-delegation」으로 끝나는 「위임 끝남」 줄이 쌓입니다. " +
+            "첫 줄에는 체인의 시계가 조금 늦다고 적힐 수 있고, 그러면 그다음 줄이 거절입니다.",
+        },
+        uses: TRY_USES,
+      },
+      {
+        do: { en: "Press “Start a sale”.", ko: "「할인 시작」을 누릅니다." },
+        expect: {
+          en: "The price is within the limit now, but the rows stay MANDATE ENDED and nothing is bought.",
+          ko: "가격이 한도 안으로 들어왔는데도 「위임 끝남」 줄만 계속 쌓이고 아무것도 사지 않습니다.",
+        },
+        uses: [...KEEPER_USES, ...TRY_USES],
+        helper: "startSale",
+      },
+    ],
+  },
+  {
+    id: "wrong-shop",
+    title: { en: "6 · Wrong shop", ko: "6 · 다른 가게" },
+    proves: {
+      en: "The mandate works at this Store only. If the agent tries to send your jUSD anywhere else, the delegation refuses.",
+      ko: "위임은 이 스토어에서만 통합니다. 에이전트가 내 jUSD를 다른 곳으로 보내려 하면 위임이 거절합니다.",
+    },
+    preset: PRESET,
+    steps: [
+      CLEAN, LOAD, grant(),
+      {
+        do: {
+          en: "Press “Try to take 1 jUSD”. It plays a thief who has the agent's key and tries to move your jUSD to the agent's own address.",
+          ko: "「1 jUSD 빼내 보기」를 누릅니다. 에이전트의 키를 훔친 사람이 내 jUSD를 에이전트 주소로 옮기려는 상황입니다.",
+        },
+        expect: {
+          en: "The chain refuses with “AllowedTargetsEnforcer:target-address-not-allowed”. In Participants the agent still has 0.00 jUSD.",
+          ko: "체인이 「AllowedTargetsEnforcer:target-address-not-allowed」라며 거절합니다. 참여자 표에서 에이전트의 jUSD는 0.00 그대로입니다.",
+        },
+        uses: TRY_USES,
+        helper: "tryTransfer",
+      },
+    ],
+  },
+  {
+    id: "stop",
+    title: { en: "7 · Stop", ko: "7 · 중지" },
+    proves: {
+      en: "Once you switch the delegation off, the chain refuses the next purchase, and there is nothing to get back.",
+      ko: "위임을 끄면 체인이 다음 구매를 거절하고, 돌려받을 것도 없습니다.",
+    },
+    preset: PRESET,
+    steps: [
+      CLEAN, LOAD, END_SALE, grant(), ADD_RULE, START, saleBuys("17.00", 1),
+      {
+        do: {
+          en: "In panel 1, press “Stop and switch off”.",
+          ko: "1번 패널에서 「중지하고 위임 끄기」를 누릅니다.",
+        },
+        expect: {
+          en: "The scheduler stops, your wallet sends two transactions, and panel 1 says “Switched off.”",
+          ko: "스케줄러가 멈추고, 지갑이 트랜잭션 두 개를 보낸 뒤, 1번 패널에 껐다고 나옵니다.",
+        },
+        uses: STOP_USES,
+      },
+      {
+        do: {
+          en: "The sale is still on. Press “Try a purchase” to ask the chain for the purchase the agent made a moment ago.",
+          ko: "할인은 아직 진행 중입니다. 「구매 시도해 보기」를 눌러, 조금 전 에이전트가 한 것과 똑같은 구매를 체인에 물어봅니다.",
+        },
+        expect: {
+          en: "The chain refuses with “CannotUseADisabledDelegation()”.",
+          ko: "체인이 「CannotUseADisabledDelegation()」이라며 거절합니다.",
+        },
+        uses: TRY_USES,
+        helper: "tryPurchase",
+      },
+      {
+        do: { en: "Look at Positions and Participants.", ko: "포지션과 참여자를 봅니다." },
+        expect: {
+          en: "The carrot is in your account and the agent has 0.00 jUSD, as it always did. There is nothing to return.",
+          ko: "당근은 내 계정에 있고, 에이전트의 jUSD는 처음부터 지금까지 0.00입니다. 돌려받을 것이 없습니다.",
+        },
+        uses: none("The panels only read balances.", "패널은 잔고를 읽기만 합니다."),
+      },
+    ],
+  },
+  {
+    id: "price-moved",
+    title: { en: "8 · Price moved", ko: "8 · 가격이 움직임" },
+    proves: {
+      en: "If the price goes up between the decision and the purchase, the Store refuses, because your limit travels with the purchase as maxPrice.",
+      ko: "판단과 구매 사이에 가격이 오르면 스토어가 거절합니다. 내 한도가 maxPrice로 구매에 같이 실려 가기 때문입니다.",
+    },
+    preset: PRESET,
     steps: [
       CLEAN, LOAD,
-      grant(20, { en: "The countdown starts at about 2 minutes", ko: "남은 시간이 약 2분에서 시작합니다" }),
-      add(2), START_THRESHOLD,
       {
         do: {
-          en: "Wait until the countdown in panel 1 passes zero, then one more minute.",
-          ko: "1번 패널의 남은 시간이 0을 지난 뒤 1분 더 기다립니다.",
+          en: "Press “Start a sale”. Leave the scheduler stopped in this one: the real gap lasts well under a second, so you walk through it by hand.",
+          ko: "「할인 시작」을 누릅니다. 이번에는 스케줄러를 켜지 않습니다. 실제로는 1초도 안 되는 틈이라 손으로 천천히 따라갑니다.",
         },
+        expect: { en: "The Golden Carrot costs 3.00 jUSD.", ko: "황금 당근이 3.00 jUSD가 됩니다." },
+        uses: KEEPER_USES,
+        helper: "startSale",
+      },
+      grant(), ADD_RULE,
+      {
+        do: { en: "Press “Try a purchase”. This is the moment the agent decides.", ko: "「구매 시도해 보기」를 누릅니다. 에이전트가 사기로 판단하는 순간입니다." },
         expect: {
-          en:
-            "Panel 1 shows EXPIRED. The journal gets a SKIP_EXPIRED row whose reason ends in “chain refused the draw: …”, and nothing is drawn after it. " +
-            "If the reason says “block time trails the wall clock”, the fork has not mined a block since: any helper press mines one, and the next row is the refusal.",
-          ko:
-            "1번 패널에 「만료됨」이 뜹니다. 저널에 이유가 「chain refused the draw: …」로 끝나는 SKIP_EXPIRED 줄이 생기고, 그 뒤로는 인출이 없습니다. " +
-            "이유가 「block time trails the wall clock」이면 포크가 그동안 블록을 만들지 않은 것입니다. 도우미를 한 번 누르면 블록이 생기고, 다음 줄이 거절입니다.",
+          en: "The chain would allow the purchase at 3.00. Nothing is sent.",
+          ko: "체인이 3.00에 사는 것을 허락하겠다고 답합니다. 보낸 것은 없습니다.",
         },
+        uses: TRY_USES,
+        helper: "tryPurchase",
+      },
+      {
+        do: { en: "Press “End the sale”, so the price goes up before the purchase is sent.", ko: "「할인 끝」을 눌러, 구매를 보내기 전에 가격을 올립니다." },
+        expect: { en: "The Golden Carrot costs 5.00 jUSD.", ko: "황금 당근이 5.00 jUSD가 됩니다." },
+        uses: KEEPER_USES,
+        helper: "endSale",
+      },
+      {
+        do: { en: "Press “Try a purchase” again. The call is exactly the same as before.", ko: "「구매 시도해 보기」를 다시 누릅니다. 아까와 완전히 같은 호출입니다." },
+        expect: {
+          en: "The Store refuses with “price above maxPrice”. Without that limit you would have paid 5.00.",
+          ko: "스토어가 「price above maxPrice」라며 거절합니다. 이 한도가 없었다면 5.00을 냈을 것입니다.",
+        },
+        uses: TRY_USES,
+        helper: "tryPurchase",
       },
     ],
   },
   {
-    id: "stop-return",
-    title: { en: "6 · Stop and return", ko: "6 · 중지와 반환" },
+    id: "sold-out",
+    title: { en: "9 · Sold out", ko: "9 · 품절" },
     proves: {
-      en: "Stop ends everything the agent holds for this mandate: the scheduler stops, open orders are cancelled, and the tokens and the unfilled jUSD of cancelled orders go back to the owner.",
-      ko: "중지는 이 위임으로 에이전트가 쥔 것을 정리합니다. 스케줄러가 멈추고, 미체결 주문이 취소되고, 토큰과 취소된 주문의 미체결 jUSD가 소유자에게 돌아갑니다.",
+      en: "When the stock is zero, the Store refuses and the journal says why. The rule keeps waiting and buys once there is stock again.",
+      ko: "재고가 0이면 스토어가 거절하고, 저널에 이유가 남습니다. 규칙은 계속 기다리다가 물건이 다시 들어오면 삽니다.",
     },
-    preset: { ...THRESHOLD_RUN, rule: RULE, mandate: MANDATE },
+    preset: PRESET,
     steps: [
-      CLEAN, LOAD, OVER_FIRST, grant(20), add(2), START_THRESHOLD, UNDER_BUYS("5", "1 / 2"),
+      CLEAN, LOAD, END_SALE,
       {
-        do: { en: "In panel 1, press “Stop and return”.", ko: "1번 패널에서 「중지하고 반환」을 누릅니다." },
+        do: { en: "Press “Sell out”.", ko: "「품절시키기」를 누릅니다." },
+        expect: { en: "The Store has 0 Golden Carrots.", ko: "스토어의 황금 당근 재고가 0이 됩니다." },
+        uses: KEEPER_USES,
+        helper: "sellOut",
+      },
+      grant(), ADD_RULE, START,
+      {
+        do: { en: "Press “Start a sale”.", ko: "「할인 시작」을 누릅니다." },
         expect: {
-          en:
-            "A list of steps: scheduler stopped; open orders cancelled (usually none, since the buy filled at once); one transfer with a tx hash for each outcome token the agent held; " +
-            "a jUSD transfer only for the unfilled part of orders it just cancelled (jUSD drawn for an order that failed stays with the agent, and the step says how much). When every step shows ✓, MetaMask asks you to disable the delegation on chain; if any shows ✗, the mandate is left as it is so you can press again.",
-          ko:
-            "단계 목록이 나옵니다. 스케줄러 정지, 미체결 주문 취소(매수가 바로 체결되므로 대개 없음), 에이전트가 가진 결과 토큰마다 tx 해시가 붙은 전송 하나, " +
-            "그리고 방금 취소한 주문의 미체결분이 있을 때만 그만큼의 jUSD 전송(주문이 실패한 인출분은 에이전트에 남고, 얼마인지 단계에 적힙니다). 모든 단계가 ✓이면 MetaMask가 온체인에서 위임을 끄라고 묻고, ✗가 하나라도 있으면 위임은 그대로 남아 다시 누를 수 있습니다.",
+          en: "CAN'T BUY rows ending in “refused on chain: not enough stock”. The budget left stays at 20.00, and the rule is still waiting for a sale.",
+          ko: "「refused on chain: not enough stock」으로 끝나는 「살 수 없음」 줄이 쌓입니다. 남은 예산은 20.00 그대로이고, 규칙도 계속 기다립니다.",
         },
+        uses: [...KEEPER_USES, ...TRY_USES],
+        helper: "startSale",
       },
       {
-        do: { en: "Look at Participants and Agent positions.", ko: "참여자 표와 에이전트 포지션을 봅니다." },
+        do: { en: "Press “Restock”. It puts 100 on the shelf.", ko: "「다시 채우기」를 누릅니다. 재고가 100개가 됩니다." },
         expect: {
-          en:
-            "The agent shows no YES left for this market, and the owner's wallet holds what the agent bought. " +
-            "A fill that had not settled yet arrives a few seconds later: press “Return again”, which sends only what has arrived. A second press with nothing new sends nothing.",
-          ko:
-            "에이전트에게 이 마켓의 YES가 남아 있지 않고, 에이전트가 산 만큼이 소유자 지갑에 있습니다. " +
-            "아직 정산되지 않은 체결분은 몇 초 뒤에 도착합니다. 「다시 반환」을 누르면 도착한 것만 보냅니다. 새로 온 것이 없으면 아무것도 보내지 않습니다.",
+          en: "Within about 15 s a BOUGHT row appears, and panel 1 shows 17.00 left.",
+          ko: "15초쯤 안에 「구매함」 줄이 생기고, 1번 패널의 남은 예산이 17.00이 됩니다.",
         },
-      },
-    ],
-  },
-  {
-    id: "news",
-    title: { en: "7 · News strategy", ko: "7 · 뉴스 전략" },
-    proves: {
-      en: "The news strategy works as it did before the threshold strategy was added.",
-      ko: "뉴스 전략이 기준값 전략을 넣기 전과 똑같이 동작합니다.",
-    },
-    preset: {
-      strategy: "news",
-      intervalSec: 60,
-      mandate: MANDATE,
-      dials: { cooldownSec: 60, edgeThreshold: 0.05, sizeJusd: 2.5, newsWithinHours: 48 },
-    },
-    steps: [
-      CLEAN, LOAD, grant(20),
-      {
-        do: {
-          en: "In panel 2, add one news item about the selected market (any recent headline).",
-          ko: "2번 패널에서 고른 마켓에 관한 뉴스 하나를 넣습니다(최근 기사 아무것이나).",
-        },
-        expect: { en: "The item is listed under the market.", ko: "그 뉴스가 마켓 아래 목록에 보입니다." },
-      },
-      {
-        do: {
-          en: "In the Scheduler, pick “news”, then press “Start”.",
-          ko: "스케줄러에서 「뉴스」를 고르고 「시작」을 누릅니다.",
-        },
-        expect: {
-          en:
-            "Journal rows with an estimate p and the cited news item, verdict TRADED or SKIP_EDGE, and no threshold. " +
-            "After a trade, SKIP_COOLDOWN until 60 s have passed. These are the same kinds of rows as before this work.",
-          ko:
-            "추정 p와 인용한 뉴스가 있고 기준값은 없는 줄이 TRADED 나 SKIP_EDGE 판정으로 쌓입니다. " +
-            "매수 뒤 60초가 지나기 전까지는 SKIP_COOLDOWN 입니다. 이 작업 전과 같은 종류의 줄입니다.",
-        },
-      },
-    ],
-  },
-  {
-    id: "switch",
-    title: { en: "8 · Switching strategy", ko: "8 · 전략 바꾸기" },
-    proves: {
-      en: "A run uses one strategy: no rule fires during a news run, and the journal rows change kind when the strategy changes.",
-      ko: "한 번의 실행은 전략 하나만 씁니다. 뉴스 실행 중에는 규칙이 발동하지 않고, 전략을 바꾸면 저널 줄의 종류도 바뀝니다.",
-    },
-    preset: { strategy: "news", intervalSec: 60, rule: RULE, mandate: MANDATE, dials: { cooldownSec: 60 } },
-    steps: [
-      {
-        do: {
-          en: "Continue from scenario 7 with the news run going. Press “Load values” (it fills the rule form), then in 2b press “Add”.",
-          ko: "뉴스 실행이 도는 채로 시나리오 7에서 이어 갑니다. 「값 채우기」로 규칙 폼을 채우고 2b에서 「추가」를 누릅니다.",
-        },
-        expect: {
-          en: "The rule is listed: buys 0 / 2, armed yes, active.",
-          ko: "규칙이 목록에 보입니다. 매수 0 / 2, 장전 예, 활성.",
-        },
-        helper: "loadValues",
-      },
-      {
-        do: { en: "Press “Move the YES ask under 0.50”.", ko: "「YES 매도호가를 0.50 아래로」를 누릅니다." },
-        expect: {
-          en: "New rows keep the news form (p, no threshold). The rule stays at buys 0 / 2: no rule fires in a news run.",
-          ko: "새 줄은 여전히 뉴스 형태(p가 있고 기준값은 없음)입니다. 규칙은 매수 0 / 2 그대로이고, 뉴스 실행에서는 규칙이 발동하지 않습니다.",
-        },
-        helper: "moveAskUnder",
-      },
-      {
-        do: {
-          en: "Stop the scheduler, pick “threshold”, and press “Start”.",
-          ko: "스케줄러를 멈추고 「기준값」을 골라 「시작」을 누릅니다.",
-        },
-        expect: {
-          en: "The next row is a rule row with the ask against 0.50: the rule is armed and the ask is under, so it is a TRADED row, and the rule goes to 1 / 2.",
-          ko: "다음 줄은 매도호가와 0.50을 나란히 적은 규칙 줄입니다. 규칙이 장전돼 있고 매도호가가 아래이므로 TRADED 이고, 규칙은 1 / 2가 됩니다.",
-        },
-      },
-      {
-        do: {
-          en: "Stop again, pick “news”, and press “Start”.",
-          ko: "다시 멈추고 「뉴스」를 골라 「시작」을 누릅니다.",
-        },
-        expect: {
-          en: "The rows switch back to the news form, and the rule's count does not move.",
-          ko: "줄이 다시 뉴스 형태로 바뀌고, 규칙의 매수 횟수는 그대로입니다.",
-        },
+        uses: [...KEEPER_USES, ...BUY_USES],
+        helper: "restock",
       },
     ],
   },
 ];
-
-/** The price the two helpers move the ask across. */
-export function scenarioPrice(s: TestScenario): number {
-  return s.preset.rule?.threshold ?? 0.5;
-}

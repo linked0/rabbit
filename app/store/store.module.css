@@ -1,0 +1,30 @@
+/* Jayverse Store — 이 페이지에서만 쓰는 모양. 패널과 버튼은 globals.css 의 것을 그대로 쓴다. */
+.item { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center; }
+.picture { display: block; width: 100%; height: auto; }
+.item h2 { margin: 0 0 6px; font-size: 20px; }
+.about { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 16px; }
+.price b { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.price span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.note { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.status { margin: 12px 0 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.status[data-kind="done"] { color: var(--green); }
+.status[data-kind="error"] { color: var(--red); }
+.status code { font-size: 12px; }
+.shared { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radius); background: var(--muted-surface); font-size: 13px; line-height: 1.6; }
+.off { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--muted-surface); font-size: 14px; line-height: 1.6; }
+.off small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.mine { display: flex; align-items: center; gap: 14px; }
+.thumb { width: 56px; height: 56px; flex: none; }
+.mine strong { display: block; font-size: 15px; font-weight: 600; }
+.mine span, .wallet { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wallet { margin: 14px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* 한국어 낱말이 줄 끝에서 쪼개지지 않게 한다 */
+.about, .note, .status, .off, .shared { word-break: keep-all; }
+
+@media (max-width: 560px) {
+  .item { grid-template-columns: 1fr; gap: 16px; }
+  .picture { max-width: 200px; }
+}

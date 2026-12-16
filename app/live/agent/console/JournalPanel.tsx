@@ -2,17 +2,19 @@
 
 // J2 / R-E — 저널.
 //
-// **skip 이 핵심이다.** 거래만 보여주는 저널은 능력을 보여주고, 대부분의 행이
-// "edge 0.02 < 0.05 → 행동 없음"인 저널은 판단이 판단임을 보여준다. 체인만으로는
-// 재구성할 수 없는 것이 정확히 이것 — 하지 않은 일은 체인에 없다.
+// **skip 이 핵심이다.** 산 것만 보여주는 저널은 능력을 보여주고, 대부분의 행이 "값이 한도보다 비싸다 → 사지 않음"인
+// 저널은 판단이 판단임을 보여준다. 체인만으로는 재구성할 수 없는 것이 정확히 이것 — 하지 않은 일은 체인에 없다.
 //
-// 그래서 여섯 가지 거절은 **서로 다른 색과 이름**을 갖는다. 특히
-// SKIP_EXHAUSTED(예산 소진)와 SKIP_EXPIRED(만료)는 다른 경계가 작동한 것이라
-// 같은 모양으로 렌더링되면 데모의 주장이 지워진다.
+// 그래서 거절마다 **서로 다른 색과 이름**을 갖는다. 특히 SKIP_EXHAUSTED(예산 소진)와 SKIP_EXPIRED(만료)는 다른 경계가
+// 작동한 것이라 같은 모양으로 렌더링되면 데모의 주장이 지워진다.
+//
+// 2026-12-15 (스토어 ST5): 스토어 구매의 줄은 사람이 읽는 이름으로 부른다. 그 전의 Verex 거래 줄은 그때 이름 그대로 둔다.
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "../../../LangContext";
-import { pick } from "@/lib/i18n";
+import { pick, type Lang } from "@/lib/i18n";
+import { showJusd } from "@/lib/store-items";
 import { fetchJson } from "./fetchJson";
+import { Addr } from "./Preflight";
 
 type Cited = { id: string; headline: string | null; source: string | null; missing: boolean };
 type Tick = {
@@ -30,13 +32,16 @@ type Tick = {
   verexOrderId: string | null;
   spentJusd: string;
   budgetLeftJusd: string | null;
-  /// 기준값 전략의 틱에만 있다 (2026-12-10, spec 5.4). threshold 가 있으면 "→ p" 대신 "ask … vs 기준값"을 그린다.
+  /// 기준값 전략의 틱에만 있다 (2026-12-10, spec 5.4). threshold 가 있으면 "→ p" 대신 가격과 기준값을 나란히 그린다.
   ruleId: string | null;
   threshold: string | null;
+  /// 스토어에서 산(또는 사지 않은) 줄에만 있다 (2026-12-15).
+  itemId: number | null;
+  txHash: string | null;
   cited: Cited[];
 };
 
-const VERDICT_STYLE: Record<string, { bg: string; fg: string }> = {
+export const VERDICT_STYLE: Record<string, { bg: string; fg: string }> = {
   TRADED: { bg: "#dcfce7", fg: "#166534" },
   SKIP_COOLDOWN: { bg: "#e0f2fe", fg: "#075985" },
   SKIP_EDGE: { bg: "#f1f5f9", fg: "#475569" },
@@ -49,50 +54,53 @@ const VERDICT_STYLE: Record<string, { bg: string; fg: string }> = {
   SKIP_NOT_ARMED: { bg: "#fce7f3", fg: "#9d174d" },
 };
 
-/// 인출은 됐는데 verex 주문이 실패한 틱 (wave 2F, 2026-12-02).
+/// 스토어 줄의 판정 이름. 저장된 값(TickVerdict)은 Verex 때의 것을 그대로 쓰고 화면에서만 바꿔 부른다.
+export function verdictLabel(verdict: string, lang: Lang): string {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  switch (verdict) {
+    case "TRADED": return t("구매함", "BOUGHT");
+    case "SKIP_NOT_CROSSED": return t("한도보다 비쌈", "OVER THE LIMIT");
+    case "SKIP_NOT_ARMED": return t("이번 할인엔 이미 삼", "ALREADY BOUGHT");
+    case "SKIP_BUDGET": return t("예산 부족", "OVER BUDGET");
+    case "SKIP_EXHAUSTED": return t("예산 소진", "BUDGET SPENT");
+    case "SKIP_EXPIRED": return t("위임 끝남", "MANDATE ENDED");
+    case "SKIP_EDGE": return t("살 수 없음", "CAN'T BUY");
+    default: return verdict;
+  }
+}
+
+/// 구매를 보냈지만 답을 못 들은 스토어 줄. 샀다고도 못 샀다고도 할 수 없어 따로 부른다.
+const unconfirmed = (x: Pick<Tick, "itemId" | "verdict" | "spentJusd">) => x.itemId !== null && x.verdict === "TRADED" && Number(x.spentJusd) === 0;
+
+/// 인출은 됐는데 verex 주문이 실패한 틱 (wave 2F, 2026-12-02). Verex 때의 줄에만 있다 — 스토어 구매에는 주문 id 가 없다.
 ///
-/// `lib/agent-tick.ts` 는 이 경우를 TRADED + `verexOrderId: null` 로 남긴다 — 스키마에 맞는
+/// 그때의 틱은 이 경우를 TRADED + `verexOrderId: null` 로 남겼다 — 스키마에 맞는
 /// 판정이 없고(T18, rabbit 스키마 변경 없음), TRADED 여야 쿨다운이 걸려 다음 틱이 또 뽑지
 /// 않는다. 정상 TRADED 는 언제나 verex 주문 id 를 갖는다(`placeSignedLimitOrder` 의 orderId).
 /// 그래서 저장된 값은 그대로 두고 **화면에서만** 가른다: 초록 TRADED 와 같은 배지로 그리면
 /// 실패한 주문이 한눈에 거래처럼 보인다.
-export function drawnOrderFailed(x: Pick<Tick, "verdict" | "verexOrderId">): boolean {
-  return x.verdict === "TRADED" && !x.verexOrderId;
+function drawnOrderFailed(x: Pick<Tick, "itemId" | "verdict" | "verexOrderId">): boolean {
+  return x.itemId === null && x.verdict === "TRADED" && !x.verexOrderId;
 }
 
 /// SKIP_BUDGET 의 연한 호박색과 헷갈리지 않게, 더 진한 바탕에 테두리를 둔다.
 const DRAWN_ORDER_FAILED_STYLE = { bg: "#fde68a", fg: "#78350f", border: "1px solid #d97706" };
 
-/// 판정 배지. 인출 후 주문 실패는 TRADED 이름 대신 자기 이름과 색을 갖고, 마우스를 올리면
-/// 이유(어느 인출, 왜 실패했는지)를 보여 준다 — 같은 이유는 옆 칸에도 그대로 있다.
-export function VerdictBadge({
-  tick,
-  t,
-}: {
-  tick: Pick<Tick, "verdict" | "verexOrderId" | "reason">;
-  t: (ko: string, en: string) => string;
-}) {
-  if (drawnOrderFailed(tick)) {
-    const st = DRAWN_ORDER_FAILED_STYLE;
-    return (
-      <span
-        className="poc-badge"
-        data-verdict="DRAWN_ORDER_FAILED"
-        title={tick.reason}
-        style={{ background: st.bg, color: st.fg, border: st.border, display: "inline-block" }}
-      >
-        {t("인출됨 · 주문 실패", "drawn, order failed")}
-      </span>
-    );
-  }
-  const st = VERDICT_STYLE[tick.verdict] ?? { bg: "#f1f5f9", fg: "#475569" };
+/// 판정 배지. 저장된 값과 다르게 부르는 두 경우(인출 후 주문 실패, 답을 못 들은 구매)는 같은 호박색으로 눈에 띄게 한다.
+function VerdictBadge({ tick, lang }: { tick: Tick; lang: Lang }) {
+  const odd = drawnOrderFailed(tick)
+    ? { id: "DRAWN_ORDER_FAILED", label: pick(lang, "인출됨 · 주문 실패", "drawn, order failed") }
+    : unconfirmed(tick)
+      ? { id: "UNCONFIRMED", label: pick(lang, "보냄 · 확인 안 됨", "SENT, NOT CONFIRMED") }
+      : null;
+  const st = odd ? DRAWN_ORDER_FAILED_STYLE : VERDICT_STYLE[tick.verdict] ?? { bg: "#f1f5f9", fg: "#475569" };
   return (
     <span
       className="poc-badge"
-      data-verdict={tick.verdict}
-      style={{ background: st.bg, color: st.fg, display: "inline-block" }}
+      data-verdict={odd?.id ?? tick.verdict}
+      style={{ background: st.bg, color: st.fg, border: odd ? DRAWN_ORDER_FAILED_STYLE.border : undefined, display: "inline-block" }}
     >
-      {tick.verdict}
+      {odd?.label ?? (tick.itemId === null ? tick.verdict : verdictLabel(tick.verdict, lang))}
     </span>
   );
 }
@@ -132,11 +140,11 @@ export default function JournalPanel({
   return (
     <div className="panel" style={{ marginTop: 24 }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-        <strong>{t("3 · 저널 (R-E)", "3 · Journal (R-E)")}</strong>
+        <strong>{t("4 · 저널 (R-E)", "4 · Journal (R-E)")}</strong>
         <span className="sub" style={{ fontSize: 13 }}>
           {t(
-            `${ticks.length}건 중 ${skips}건이 행동하지 않음`,
-            `${skips} of ${ticks.length} ticks did nothing`,
+            `최근 ${ticks.length}건 중 ${skips}건은 아무것도 사지 않음`,
+            `${skips} of the last ${ticks.length} bought nothing`,
           )}
           {drawnFailed > 0 &&
             t(
@@ -147,12 +155,8 @@ export default function JournalPanel({
       </div>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
         {t(
-          "틱은 스케줄러가 부릅니다. 짧은 간격으로 돌리면 연속 실행은 SKIP_COOLDOWN 이어야 합니다 — 그것이 「두 번 불러도 안전」의 증거입니다.",
-          "Ticks come from the scheduler. Run it on a short interval and consecutive runs must read SKIP_COOLDOWN — that is the evidence for “calling it twice is safe”.",
-        )}{" "}
-        {t(
-          "그건 뉴스 전략의 이야기이고, 규칙 틱에서는 기준값 아래에 머무는 동안 연속 실행이 SKIP_NOT_ARMED 여야 합니다 — 한 번 넘을 때 한 번만 삽니다.",
-          "That holds for the news strategy. For rule ticks, consecutive runs while the ask stays past the threshold must read SKIP_NOT_ARMED — one buy per crossing.",
+          "스케줄러가 한 번 돌 때마다 규칙별로 한 줄씩 남습니다. 사지 않은 이유도 적히고, 체인이 거절했다면 체인이 댄 이유가 그대로 실립니다.",
+          "Every run leaves one row per rule. Rows that bought nothing say why, and when the chain refused, the reason is the chain's own words.",
         )}
       </p>
 
@@ -161,16 +165,16 @@ export default function JournalPanel({
       <div style={{ overflowX: "auto", marginTop: 12 }}>
         {/* tableLayout fixed + 비율 폭 (jay, 2026-09-02). 거절 사유에는 revert 데이터의
             끊기지 않는 16진수 덩어리가 실려 오는데, auto 레이아웃은 그 한 칸에 맞춰
-            표 전체를 넓힌다. 폭을 고정하고 산문 칸은 아무 데서나 줄바꿈하게 한다. */}
-        <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: 13 }}>
+            표 전체를 넓힌다. 폭을 고정하고 산문 칸은 아무 데서나 줄바꿈하게 한다.
+            좁은 화면에서는 표만 옆으로 민다 — 그대로 줄이면 배지가 가격을 덮는다. */}
+        <table style={{ width: "100%", minWidth: 640, tableLayout: "fixed", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr style={{ textAlign: "left" }}>
-              <th style={{ padding: "6px 8px", width: "8%" }}>{t("시각", "Time")}</th>
-              <th style={{ padding: "6px 8px", width: "13%" }}>{t("판정", "Verdict")}</th>
-              <th style={{ padding: "6px 8px", width: "12%" }}>{t("관측 / 모델", "Book / model")}</th>
-              <th style={{ padding: "6px 8px", width: "35%" }}>{t("이유", "Reason")}</th>
-              <th style={{ padding: "6px 8px", width: "22%" }}>{t("인용한 증거", "Evidence cited")}</th>
-              <th style={{ padding: "6px 8px", width: "10%", textAlign: "right" }}>{t("예산", "Budget")}</th>
+              <th style={{ padding: "6px 8px", width: "12%" }}>{t("시각", "Time")}</th>
+              <th style={{ padding: "6px 8px", width: "20%", textAlign: "left" }}>{t("결과", "Result")}</th>
+              <th style={{ padding: "6px 8px", width: "15%", textAlign: "left" }}>{t("가격 / 한도", "Price / limit")}</th>
+              <th style={{ padding: "6px 8px", width: "39%", textAlign: "left" }}>{t("이유", "Reason")}</th>
+              <th style={{ padding: "6px 8px", width: "14%", textAlign: "right" }}>{t("남은 예산", "Budget left")}</th>
             </tr>
           </thead>
           <tbody>
@@ -180,39 +184,40 @@ export default function JournalPanel({
                   <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
                     {new Date(x.createdAt).toLocaleTimeString()}
                   </td>
-                  <td style={{ padding: "6px 8px" }}>
-                    <VerdictBadge tick={x} t={t} />
+                  <td style={{ padding: "6px 8px", textAlign: "left" }}>
+                    <VerdictBadge tick={x} lang={lang} />
                   </td>
-                  <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
-                    {x.bestBid ?? "—"} / {x.bestAsk ?? "—"}
-                    {x.threshold !== null ? (
-                      <div>ask {x.bestAsk ?? "—"} vs {Number(x.threshold).toFixed(2)}</div>
+                  <td style={{ padding: "6px 8px", textAlign: "left", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
+                    {x.itemId !== null ? (
+                      <>{x.bestAsk === null ? "—" : showJusd(Number(x.bestAsk))} / {showJusd(Number(x.threshold))}</>
                     ) : (
-                      x.p !== null && <> → {Number(x.p).toFixed(2)}</>
+                      <>
+                        {x.bestBid ?? "—"} / {x.bestAsk ?? "—"}
+                        {x.threshold !== null ? (
+                          <div>ask {x.bestAsk ?? "—"} vs {Number(x.threshold).toFixed(2)}</div>
+                        ) : (
+                          x.p !== null && <> → {Number(x.p).toFixed(2)}</>
+                        )}
+                      </>
                     )}
                   </td>
-                  <td style={{ padding: "6px 8px", overflowWrap: "anywhere" }}>
+                  <td style={{ padding: "6px 8px", textAlign: "left", overflowWrap: "anywhere" }}>
                     {x.reason}
                     {x.rationale && <div className="sub" style={{ fontSize: 12 }}>{x.rationale}</div>}
-                  </td>
-                  <td style={{ padding: "6px 8px", overflowWrap: "anywhere" }}>
-                    {x.cited.length === 0 ? (
-                      <span className="sub">—</span>
-                    ) : (
-                      x.cited.map((c) => (
-                        <div key={c.id} className="sub" style={{ fontSize: 12 }}>
-                          {/* 삭제된 증거는 조용히 빠지지 않는다 — 그 사실이 기록이다. */}
-                          {c.missing ? (
-                            <em style={{ color: "#b45309" }}>{t("삭제된 항목", "deleted item")} {c.id.slice(0, 6)}</em>
-                          ) : (
-                            <>
-                              {c.headline}
-                              {c.source && <> · {c.source}</>}
-                            </>
-                          )}
-                        </div>
-                      ))
-                    )}
+                    {x.txHash && <div className="sub" style={{ fontSize: 12 }}>{t("트랜잭션", "transaction")} <Addr a={x.txHash} /></div>}
+                    {/* 예전 뉴스 전략의 줄이 인용한 증거. 삭제된 증거는 조용히 빠지지 않는다 — 그 사실이 기록이다. */}
+                    {x.cited.map((c) => (
+                      <div key={c.id} className="sub" style={{ fontSize: 12 }}>
+                        {c.missing ? (
+                          <em style={{ color: "#b45309" }}>{t("삭제된 항목", "deleted item")} {c.id.slice(0, 6)}</em>
+                        ) : (
+                          <>
+                            {c.headline}
+                            {c.source && <> · {c.source}</>}
+                          </>
+                        )}
+                      </div>
+                    ))}
                   </td>
                   <td style={{ padding: "6px 8px", textAlign: "right", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
                     {Number(x.spentJusd) > 0 && <>−{Number(x.spentJusd).toFixed(2)} · </>}
@@ -223,8 +228,8 @@ export default function JournalPanel({
             })}
             {ticks.length === 0 && (
               <tr>
-                <td colSpan={6} className="sub" style={{ padding: "10px 8px" }}>
-                  {t("아직 틱이 없습니다.", "No ticks yet.")}
+                <td colSpan={5} className="sub" style={{ padding: "10px 8px" }}>
+                  {t("아직 기록이 없습니다.", "Nothing yet.")}
                 </td>
               </tr>
             )}

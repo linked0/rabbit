@@ -17,6 +17,8 @@ const PUBLIC_PATHS = new Set([
   "/api/orderbook", // /market 의 Hyperliquid L2 북용 — 공개 info API
   "/chains", // 세 체인의 상태 + 온체인 주소록 — 읽기 전용(키·서명·트랜잭션 없음), Nav pub (2026-09-16)
   "/api/office", // Agent Office (2026-12-15 새로) — 읽기는 공개, 쓰기(POST)는 라우트가 오너 세션으로 막는다
+  "/store", // Jayverse Store — 구경은 누구나, 사는 일은 손님의 지갑이 한다 (Nav pub, 2026-12-15)
+  "/api/store", // /store 가 읽는 가격·재고·내 아이템 — 읽기 전용(키·서명 없음)
   "/api/x402/quote", // 에이전트가 사는 서비스 — x402 로 0.01 jUSD 를 내야 열린다. 돈이 문이다 (2026-12-01)
   // /devnet 은 /chains 로 리다이렉트되지만(next.config.js) 목록에 남겨 둔다 — 빼면
   // 공유된 옛 링크가 리다이렉트 대신 /login 으로 튄다.

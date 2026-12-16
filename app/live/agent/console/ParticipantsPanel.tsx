@@ -1,10 +1,10 @@
 "use client";
 
-// J2 — 참여자 패널 (jay, 2026-09-02). Operator · User · Agent 의 ETH/jUSD 잔고와
+// J2 — 참여자 패널 (jay, 2026-09-02). Store · User · Agent 의 ETH/jUSD 잔고와
 // 자금 버튼. 세 역할이 한 화면에 없으면 "돈이 어디 있지"가 매번 cast 조회였다.
-// ETH 는 ANVIL_FIRST_PRIVATE_KEY(anvil #0, .env §17)가 실제 전송으로 보내고,
-// jUSD 는 verex faucet 이 발행한다.
-import { useCallback, useEffect, useState } from "react";
+// ETH 는 ANVIL_FIRST_PRIVATE_KEY(anvil #0, .env §17)가 실제 전송으로 보내고, jUSD 는 스토어가 받는
+// 시험용 토큰을 같은 계정이 발행한다(2026-12-15, ST4 — 그 전에는 operator 줄과 verex faucet 이었다).
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "../../../LangContext";
 import { pick } from "@/lib/i18n";
 import { fetchJson } from "./fetchJson";
@@ -27,10 +27,13 @@ export default function ParticipantsPanel({
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); // `${role}:${what}`
 
+  // 마지막으로 물은 것의 답만 쓴다. 지갑을 연결하기 전에 보낸 요청이 늦게 도착하면 사용자 줄이 다시 비어 버린다.
+  const asked = useRef(0);
   const load = useCallback(() => {
+    const me = ++asked.current;
     fetchJson<{ error?: string; rows: Row[] }>(`/api/agent/participants${owner ? `?owner=${owner}` : ""}`)
-      .then((j) => (j.error ? setErr(j.error) : (setRows(j.rows), setErr(null))))
-      .catch((e) => setErr(String(e)));
+      .then((j) => me === asked.current && (j.error ? setErr(j.error) : (setRows(j.rows), setErr(null))))
+      .catch((e) => me === asked.current && setErr(String(e)));
   }, [owner]);
 
   useEffect(() => {
@@ -60,15 +63,15 @@ export default function ParticipantsPanel({
   }
 
   const roleLabel = (role: string) =>
-    role === "operator" ? t("오퍼레이터", "Operator") : role === "user" ? t("사용자", "User") : t("에이전트", "Agent");
+    role === "store" ? t("스토어", "Store") : role === "user" ? t("사용자", "User") : t("에이전트", "Agent");
 
   return (
     <div className="panel" style={{ marginTop: 24 }}>
       <strong>{t("참여자", "Participants")}</strong>
       <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
         {t(
-          "누가 무엇을 들고 있나 — 오퍼레이터(verex 배포자·MM), 사용자(위임하는 소유자), 에이전트. ETH 는 anvil #0(자금 출처, .env 의 ANVIL_FIRST_PRIVATE_KEY)이 보내고, jUSD 는 verex faucet 이 발행합니다.",
-          "Who holds what — the operator (verex deployer & MM), the user (the owner who grants), and the agent. ETH is sent by anvil #0 (the fund source, ANVIL_FIRST_PRIVATE_KEY in .env), jUSD by the verex faucet.",
+          "누가 얼마를 들고 있는지 보여 줍니다. 구매 대금은 사용자에게서 스토어로 바로 가므로, 에이전트의 jUSD는 줄곧 0이어야 정상입니다. 여기 나오는 jUSD는 스토어가 받는 시험용 토큰이고, Verex의 jUSD와는 다른 컨트랙트입니다. 버튼으로 보내는 ETH와 jUSD는 anvil #0(.env의 ANVIL_FIRST_PRIVATE_KEY)이 냅니다.",
+          "Who holds what. A purchase pays the Store straight from the user, so the agent's jUSD should stay at 0. The jUSD here is the test token the Store takes. Verex's jUSD is a different contract. The buttons are paid for by anvil #0 (ANVIL_FIRST_PRIVATE_KEY in .env).",
         )}
       </p>
       {err && <p className="err" style={{ marginTop: 8 }}>{err}</p>}
@@ -91,17 +94,21 @@ export default function ParticipantsPanel({
                 <tr key={r.role}>
                   <td style={{ padding: "4px 16px 4px 0", fontFamily: "inherit" }}>{roleLabel(r.role)}</td>
                   <td style={{ padding: "4px 16px 4px 0" }}>
-                    {r.address ? <Addr a={r.address} /> : r.role === "user" ? t("USER_PRIVATE_KEY 설정 또는 지갑 연결 필요", "set USER_PRIVATE_KEY or connect MetaMask") : "—"}
+                    {r.address ? <Addr a={r.address} /> : r.role === "user" ? t("USER_PRIVATE_KEY 설정 또는 지갑 연결 필요", "set USER_PRIVATE_KEY or connect a wallet") : "—"}
                   </td>
                   <td style={{ padding: "4px 16px 4px 0" }}>{r.eth === null ? "—" : r.eth.toFixed(4)}</td>
                   <td style={{ padding: "4px 16px 4px 0" }}>{r.jusd === null ? "—" : r.jusd.toFixed(2)}</td>
                   <td style={{ padding: "4px 0", whiteSpace: "nowrap" }}>
-                    <button onClick={() => fund(r, "eth")} disabled={!r.address || busy !== null} style={{ marginRight: 6 }}>
-                      {busy === `${r.role}:eth` ? "…" : "+1 ETH"}
-                    </button>
-                    <button onClick={() => fund(r, "jusd")} disabled={!r.address || busy !== null}>
-                      {busy === `${r.role}:jusd` ? "…" : "+1000 jUSD"}
-                    </button>
+                    {r.role !== "store" && (
+                      <button onClick={() => fund(r, "eth")} disabled={!r.address || busy !== null} style={{ marginRight: 6 }}>
+                        {busy === `${r.role}:eth` ? "…" : "+1 ETH"}
+                      </button>
+                    )}
+                    {r.role === "user" && (
+                      <button onClick={() => fund(r, "jusd")} disabled={!r.address || busy !== null}>
+                        {busy === `${r.role}:jusd` ? "…" : "+1000 jUSD"}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
