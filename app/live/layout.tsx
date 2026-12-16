@@ -30,6 +30,9 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // 조작판(/live/agent/console)은 이 항목이 아니라 PoCs 의 "agent-console" 카드(정산 에이전트)를 밝힌다 — LiveRail 은
   // 가장 긴 href 접두사로 현재 항목을 고르고, 그 카드의 href 가 조작판이다. spec 5.5 는 "agent" 만 옮긴다.
   const AGENT = { key: "agent", href: "/live/agent", label: "Autonomous Agent" };
+  // Trading Agent — 세션 키로 Verex 에서 매수하는 에이전트. maker 는 소유자의 계정이다 (jay, 2026-12-15: Autonomous Agent 의 두 번째
+  // 모드가 아니라 그 아래의 별도 페이지). 카드는 없다.
+  const TRADER = { key: "trader", href: "/live/trader", label: "Trading Agent" };
   // Protocol Stacks — Jayverse 지도가 jay 의 시스템이라면, 이 섹션은 그 바깥의 프로토콜과 회사들이 어떻게 이어지는지를 층으로 그린다
   // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse that will have other stack related this but
   // having a broader concept and relations of relevant entities and protocol" → 이름은 "I want more technical title because
@@ -60,7 +63,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         closeLabel={pick(lang, "패널 닫기", "Close panel")}
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
-          { title: "Jayverse", items: [MAP, OFFICE, AGENT, CHAINS] },
+          { title: "Jayverse", items: [MAP, OFFICE, AGENT, TRADER, CHAINS] },
           { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {

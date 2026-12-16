@@ -71,9 +71,10 @@ fs.writeFileSync(
 
 let commit = "unknown";
 try {
-  commit = execFileSync("git", ["-C", path.resolve(REPO_ROOT, "..", "verex"), "rev-parse", "HEAD"], {
-    encoding: "utf8",
-  }).trim();
+  const git = (...args) => execFileSync("git", ["-C", path.resolve(REPO_ROOT, "..", "verex"), ...args], { encoding: "utf8" }).trim();
+  commit = git("rev-parse", "HEAD");
+  // 커밋 전의 SDK 를 가져왔으면 그렇게 적는다. 해시만 적으면 그 커밋에 없는 코드를 거기서 왔다고 말하게 된다 (2026-12-15).
+  if (git("status", "--porcelain", "--", "packages/sdk")) commit += " + uncommitted changes";
 } catch {
   // verex 가 git 저장소가 아니어도 복사 자체는 유효하다 — 다만 출처를 모른다고 적는다.
 }
@@ -85,6 +86,15 @@ fs.writeFileSync(
     `run \`pnpm sdk:sync-verex\` after changing the SDK in verex\n`,
 );
 
+// pnpm 은 `file:` 의존성을 node_modules 안에 **복사**해 둔다. vendor/ 만 바꾸면 앱은 예전 SDK 를 계속 쓴다
+// (2026-12-11 에 손으로 고친 일, 2026-12-15 에 여기로). 설치된 사본도 같은 것으로 바꾼다.
+const link = path.join(REPO_ROOT, "node_modules", "@verex", "sdk");
+if (fs.existsSync(link)) {
+  const installed = fs.realpathSync(link);
+  fs.rmSync(path.join(installed, "dist"), { recursive: true, force: true });
+  fs.cpSync(DEST, installed, { recursive: true });
+}
+
 const files = fs.readdirSync(path.join(DEST, "dist")).length;
 console.log(`✓ vendor/verex-sdk ← ../verex/packages/sdk/dist (${files} entries)`);
-console.log(`  verex commit ${commit.slice(0, 10)}`);
+console.log(`  verex commit ${commit.replace(/^\w{40}/, (h) => h.slice(0, 10))}`);

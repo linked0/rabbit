@@ -1,5 +1,5 @@
 import type { PublicClient, WalletClient } from "viem";
-import type { Address, Hex, Order } from "./types";
+import type { Address, AgentLimit, Hex, Order } from "./types";
 export interface CTClient {
     address: Address;
     prepareCondition: (oracle: Address, questionId: Hex, slots: bigint) => Promise<Hex>;
@@ -36,6 +36,7 @@ export interface ExchangeClient {
     getSafeAddress: (owner: Address) => Promise<Address>;
     getSafeFactory: () => Promise<Address>;
     isValidNonce: (account: Address, nonce: bigint) => Promise<boolean>;
+    agentLimits: (maker: Address, agent: Address) => Promise<AgentLimit>;
 }
 export declare function createExchangeClient(args: {
     address: Address;
