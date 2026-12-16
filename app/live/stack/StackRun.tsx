@@ -9,7 +9,7 @@ import JayverseMap from "./JayverseMap";
 
 // 한 번의 실행 (jay, 2026-11-02 손그림: "show these in one page showing how they coordinate …
 // shown with game like interface"). 여섯 개의 라이브 데모 — 7702 인스펙터 · AA 세션 키 ·
-// 정산 에이전트 콘솔 · 자율 결제 에이전트 · AP2 · 토스 — 는 각자 한 조각만 보여 준다.
+// 쇼핑 에이전트와 그 조작판 · AP2 · 토스 — 는 각자 한 조각만 보여 준다.
 // 이 판은 그 조각들이 **한 번의 지출**에서 어느 순서로 맞물리는지를 보여 주는 것이 전부다.
 //
 // 그려지는 모양은 jay 의 손그림 그대로다: User —EIP-7702→ MetaMask, MetaMask → Delegator
@@ -212,11 +212,11 @@ export default function StackRun({ lang }: { lang: Lang }) {
     wallet: { role: t("키를 쥔 지갑 앱. ① 7702 전환 서명과 ② 7715 권한 서명을 사용자에게 따로 받아 낸다.", "The wallet app that holds the key. It asks the user separately for ① the 7702 upgrade signature and ② the 7715 permission signature."),
       real: t("MetaMask (Consensys). 같은 자리: Coinbase Wallet, Rabby 처럼 7702 를 지원하는 지갑.", "MetaMask (Consensys). Same slot: wallets that support 7702, such as Coinbase Wallet or Rabby.") },
     delegator: { role: t("사용자 계정에 7702 로 붙은 코드. 돈이 실제로 나가는 계정이고, DelegationManager 만 움직일 수 있다.", "The code attached to the user's account by 7702. The account the money actually leaves; only the DelegationManager can move it."),
-      real: t("MetaMask Delegation Framework 의 DeleGator (Hybrid 스마트 계정) — 이 사이트의 lib/delegation.ts 가 쓰는 것.", "The DeleGator (Hybrid smart account) from the MetaMask Delegation Framework — what this site's lib/delegation.ts uses.") },
+      real: t("MetaMask Delegation Framework 의 EIP7702StatelessDeleGator — 이 사이트의 쇼핑 에이전트도 이것을 쓴다.", "EIP7702StatelessDeleGator from the MetaMask Delegation Framework — this site's shopping agent uses it too.") },
     manager: { role: t("에이전트가 부르는 단 하나의 컨트랙트. 위임 서명을 확인하고 caveat enforcer(상한 · 만료)를 거친 뒤 Delegator 를 움직인다.", "The one contract the agent calls. Checks the delegation signature, runs the caveat enforcers (cap, expiry), then moves the Delegator."),
       real: t("MetaMask Delegation Framework 의 DelegationManager — 체인마다 하나 배포된 공용 컨트랙트.", "The MetaMask Delegation Framework's DelegationManager — one shared contract deployed per chain.") },
     agent: { role: t("사용자 대신 뉴스를 읽고 데이터를 사는 프로그램. 자기 돈은 없고 위임만 쥔다.", "A program that reads news and buys data for the user. It has no money of its own, only the delegation."),
-      real: t("이 사이트의 자율 결제 에이전트 데모. 실제로는 Claude 같은 모델 위에서 도는 에이전트 무엇이든.", "This site's autonomous-payment agent demo. In the real world, any agent running on a model such as Claude.") },
+      real: t("이 사이트에서 가장 가까운 것은 자율 쇼핑 에이전트다. 데이터가 아니라 스토어의 물건을 산다. 실제로는 Claude 같은 모델 위에서 도는 에이전트 무엇이든.", "The closest thing on this site is the autonomous shopping agent, which buys from a store instead of buying data. In the real world, any agent running on a model such as Claude.") },
     provider: { role: t("미국 회사. 데이터 API 를 팔고 값을 HTTP 402 로 부른다. 세 레일 모두 돈이 끝나는 곳은 이 회사의 미국 은행 계좌다.", "A US company. Sells a data API and quotes the price with HTTP 402. On all three rails the money ends in this company's US bank account."),
       real: t("가상의 미국 데이터 회사. 같은 자리: x402 로 API 를 파는 회사, 또는 Stripe 로 카드를 받는 SaaS.", "A made-up US data company. Same slot: any company selling an API over x402, or a SaaS taking cards through Stripe.") },
     facilitator: { role: t("x402 결제를 검증(verify)하고 체인에 올리는(settle) 곳. 가스를 대신 내고, 돈은 쥐지 않는다.", "Verifies an x402 payment and settles it on-chain. Pays the gas, never holds the money."),
@@ -256,8 +256,8 @@ export default function StackRun({ lang }: { lang: Lang }) {
         : t(`사용자와 판매자는 직접 말하지 않는다.\n에이전트가 사용자 대신 x402 로 산다.\n\n판매자 쪽에서 본 손님 = 지갑 주소 하나\n  from: 0xDe1e…ea7e   (사용자의 Delegator 계정)\n\n레일을 고르면(AP2 말풍선) 이 선의 뜻이 바뀐다:\n카드 주인 · 송금인.`, `The user and the seller never talk directly.\nThe agent buys over x402 on the user's behalf.\n\nThe customer, as the seller sees it = one wallet address\n  from: 0xDe1e…ea7e   (the user's Delegator account)\n\nPick a rail (AP2 bubble) and this line changes meaning:\ncardholder · remitter.`) },
     "7702": { a: "user", b: "wallet", title: t("EIP-7702 — type-4 트랜잭션의 authorization", "EIP-7702 — the authorization in a type-4 transaction"),
       body: `{\n  "type": "0x04",\n  "authorizationList": [{\n    "chainId": "0x2105",          ${t("// Base", "// Base")}\n    "address": "0x63c0…5f2b",     ${t("// Delegator 구현 컨트랙트", "// Delegator implementation")}\n    "nonce":   "0x7",\n    "yParity": "0x1", "r": "0x9a…", "s": "0x3c…"   ${t("// 주인 EOA 의 서명", "// the owner EOA's signature")}\n  }]\n}\n\n${t("→ 계정 코드 = 0xef0100 ‖ 0x63c0…5f2b", "→ account code = 0xef0100 ‖ 0x63c0…5f2b")}` },
-    "7715": { a: "wallet", b: "delegator", title: t("ERC-7715 — 권한 요청 (이 사이트의 콘솔이 실제로 보내는 모양)", "ERC-7715 — the permission request (as this site's console sends it)"),
-      body: `wallet_requestExecutionPermissions([{\n  chainId: 8453,\n  expiry: 1763024400,                 ${t("// 1시간 뒤", "// one hour later")}\n  to: "0xA9e…a9e7",                   ${t("// 에이전트 주소", "// the agent's address")}\n  permission: {\n    type: "erc20-token-allowance",\n    data: {\n      tokenAddress: "0x4a5…jUSD",\n      allowanceAmount: 5000000n,      ${t("// 5 jUSD (6 decimals)", "// 5 jUSD (6 decimals)")}\n      startTime: 1763020800,\n      justification: "rabbit agent mandate — up to 5 jUSD"\n    },\n    isAdjustmentAllowed: false\n  }\n}])\n\n${t("← 지갑이 불투명한 permissionsContext 를 돌려준다.\n   체인에는 아무것도 안 적힌다 — 서명된 수표.", "← the wallet returns an opaque permissionsContext.\n   Nothing is written on-chain — a signed cheque.")}` },
+    "7715": { a: "wallet", b: "delegator", title: t("ERC-7715 — 권한 요청 (이 사이트의 AA 데모가 보내는 모양)", "ERC-7715 — the permission request (as this site's AA demo sends it)"),
+      body: `wallet_requestExecutionPermissions([{\n  chainId: 8453,\n  expiry: 1763024400,                 ${t("// 1시간 뒤", "// one hour later")}\n  to: "0xA9e…a9e7",                   ${t("// 에이전트 주소", "// the agent's address")}\n  permission: {\n    type: "erc20-token-allowance",\n    data: {\n      tokenAddress: "0x4a5…jUSD",\n      allowanceAmount: 5000000n,      ${t("// 5 jUSD (6 decimals)", "// 5 jUSD (6 decimals)")}\n      startTime: 1763020800,\n      justification: "agent mandate — up to 5 jUSD"\n    },\n    isAdjustmentAllowed: false\n  }\n}])\n\n${t("← 지갑이 불투명한 permissionsContext 를 돌려준다.\n   체인에는 아무것도 안 적힌다 — 서명된 수표.", "← the wallet returns an opaque permissionsContext.\n   Nothing is written on-chain — a signed cheque.")}` },
     "7710": { a: "agent", b: "manager", title: t("ERC-7710 — 에이전트 → DelegationManager", "ERC-7710 — agent → DelegationManager"),
       body: `DelegationManager.redeemDelegations(\n  bytes[]   _permissionContexts,  ${t("// [permissionsContext] — 7715 가 돌려준 것", "// [permissionsContext] — what 7715 returned")}\n  bytes32[] _modes,               ${t("// [SINGLE_DEFAULT_MODE]", "// [SINGLE_DEFAULT_MODE]")}\n  bytes[]   _executionCallDatas   ${t("// [encode(jUSD, 0, transfer(…))]", "// [encode(jUSD, 0, transfer(…))]")}\n)\n\n${t("execution = jUSD.transfer(0xFEED…CAFE, " + atoms + ")", "execution = jUSD.transfer(0xFEED…CAFE, " + atoms + ")")}\n\n${t("안에서: 위임 서명 확인 (EIP-712, 계약이면 ERC-1271)\n      → enforcer.beforeHook  (상한 · 만료)\n      → Delegator.executeFromExecutor\n      → enforcer.afterHook", "Inside: check the delegation signature (EIP-712, ERC-1271 for contracts)\n      → enforcer.beforeHook  (cap, expiry)\n      → Delegator.executeFromExecutor\n      → enforcer.afterHook")}` },
     exec: { a: "manager", b: "delegator", title: t("DelegationManager → Delegator", "DelegationManager → Delegator"),
@@ -453,7 +453,7 @@ MessageTransmitterV2.receiveMessage(message, attestation)
     close(); setPhase("agent");
     send([{ from: N.wallet, to: N.delegator, color: "var(--accent)" }]);
     blink("delegator", "good");
-    note({ tone: "chain", chip: "② ERC-7715 · EIP-712", href: "/live/agent/console", hrefLabel: t("정산 에이전트 콘솔", "Settlement console"), text: t(`권한 부여 — 위임 서명, caveat ≤ ${CAP} jUSD · 1h. ①과는 다른 서명이다. 이 뒤로 팝업 없음.`, `Permission granted — a delegation signature, caveat ≤ ${CAP} jUSD · 1 h. A different signature from ①. No popups after this.`) });
+    note({ tone: "chain", chip: "② ERC-7715 · EIP-712", href: "/live/aa", hrefLabel: t("AA 데모", "AA demo"), text: t(`권한 부여 — 위임 서명, caveat ≤ ${CAP} jUSD · 1h. ①과는 다른 서명이다. 이 뒤로 팝업 없음.`, `Permission granted — a delegation signature, caveat ≤ ${CAP} jUSD · 1 h. A different signature from ①. No popups after this.`) });
   }
   function walletGrantReject() {
     close();
@@ -471,7 +471,7 @@ MessageTransmitterV2.receiveMessage(message, attestation)
     setLastRefused(false); setSpent((s) => s + amount); setPhase("provider");
     send([{ from: N.agent, to: N.manager, color: "var(--accent)" }, { from: N.manager, to: N.delegator, color: "var(--green)" }]);
     blink("manager", "good");
-    note({ tone: "info", href: "/live/agent", hrefLabel: t("자율 결제 에이전트", "Autonomous agent"), text: t("에이전트가 깨어나 스스로 결정 — 뉴스 → 확률 → 호가 → 산다. 전부 오프체인.", "The agent woke and decided on its own — news → probability → order book → buy. All off-chain.") });
+    note({ tone: "info", href: "/live/agent", hrefLabel: t("자율 쇼핑 에이전트", "Autonomous shopping agent"), text: t("에이전트가 깨어나 스스로 결정 — 필요한 데이터 → 값 → 남은 한도 → 산다. 결정은 전부 오프체인.", "The agent woke and decided on its own — the data it needs → the price → what is left of the cap → buy. The decision is all off-chain.") });
     note({ tone: "chain", chip: "ERC-7710 · ERC-4337", href: "/live/aa", hrefLabel: t("AA 데모", "AA demo"), text: t(`DelegationManager.redeemDelegations 통과 — 위임 서명 확인 → enforcer 가 ${amount} ≤ ${CAP} 확인 → Delegator 의 executeFromExecutor 로 jUSD 가 나감. UserOperation, 가스는 paymaster.`, `DelegationManager.redeemDelegations passed — delegation signature checked → the enforcer checked ${amount} ≤ ${CAP} → jUSD left through the Delegator's executeFromExecutor. A UserOperation; paymaster paid the gas.`) });
   }
   function providerPay() {
@@ -773,7 +773,7 @@ MessageTransmitterV2.receiveMessage(message, attestation)
             </>)}
             {popup === "agent" && (<>
               <div className="stack-bubble-h">{t("에이전트 — 틱", "Agent — tick")}</div>
-              <p>{t(`타이머가 울렸다. 뉴스 3건 → 모델 확률 0.62 → 호가 0.55 → 데이터 피드를 사기로 결정 (${PRICE} jUSD). 남은 한도 ${remaining.toFixed(2)} jUSD.`, `The timer fired. 3 news items → model probability 0.62 → order book 0.55 → decision: buy the data feed (${PRICE} jUSD). ${remaining.toFixed(2)} jUSD left.`)}</p>
+              <p>{t(`타이머가 울렸다. 뉴스를 읽다 보니 데이터 피드 하나가 필요하다 → 값 ${PRICE} jUSD, 남은 한도 ${remaining.toFixed(2)} jUSD → 사기로 결정.`, `The timer fired. Reading the news, the agent finds it needs one data feed → price ${PRICE} jUSD, ${remaining.toFixed(2)} jUSD left of the cap → decision: buy.`)}</p>
               <div className="stack-bubble-actions">
                 <button onClick={() => agentSpend(PRICE)}>{t(`제공자에게서 구매 (${PRICE} jUSD)`, `Buy from provider (${PRICE} jUSD)`)}</button>
                 <button onClick={() => agentSpend(OVER)} style={{ background: "var(--red)", borderColor: "var(--red)", color: "#fff" }}>{t(`${OVER} jUSD 로 사 보기 (한도 초과)`, `Try ${OVER} jUSD (over the cap)`)}</button>

@@ -58,8 +58,8 @@ const COMPS: Record<Scenario, Comp[]> = {
     {
       id: "agent", at: [0, 0.1], title: { ko: "에이전트", en: "Agent" }, tint: "#34d399",
       body: {
-        ko: `타이머에 깨어나 스스로 결정한다 — 뉴스 → 확률 → 호가 → 데이터 피드 구매(${PRICE} jUSD). ETH 는 한 푼도 없다: UserOperation 으로 움직이고 가스는 paymaster 가 낸다.`,
-        en: `Wakes on a timer and decides on its own — news → probability → order book → buy a data feed (${PRICE} jUSD). It holds no ETH: it moves as a UserOperation and a paymaster pays the gas.`,
+        ko: `타이머에 깨어나 스스로 결정한다 — 필요한 데이터 → 값 → 남은 한도 → 데이터 피드 구매(${PRICE} jUSD). ETH 는 한 푼도 없다: UserOperation 으로 움직이고 가스는 paymaster 가 낸다.`,
+        en: `Wakes on a timer and decides on its own — the data it needs → the price → what is left of the cap → buy a data feed (${PRICE} jUSD). It holds no ETH: it moves as a UserOperation and a paymaster pays the gas.`,
       },
       menu: ["ERC-7710", "ERC-4337", "ERC-5792"],
     },

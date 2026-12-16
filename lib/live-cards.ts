@@ -34,7 +34,7 @@ export function liveCards(): DemoCard[] {
 }
 
 /// The rail shows the short name: a card title's part before " — " ("The fake letter",
-/// "Settlement Agent"), or the whole title when it has no subtitle.
+/// "Shopping Agent console"), or the whole title when it has no subtitle.
 export function railLabel(title: string): string {
   return title.split(" — ")[0];
 }

@@ -27,7 +27,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   const CHAINS = { key: "chains", href: "/live/chains", label: "Chains" };
   // Autonomous Agent — PoCs 에서 옮겨 왔다 (jay, 2026-12-10: "we move the Autonomous Payment agent under JAYVERSE section").
   // 카드(key "agent")는 lib/poc-cards.ts 와 "전체 보기" 그리드에 그대로 남고, 레일의 PoCs 목록에서만 빠진다.
-  // 조작판(/live/agent/console)은 이 항목이 아니라 PoCs 의 "agent-console" 카드(정산 에이전트)를 밝힌다 — LiveRail 은
+  // 조작판(/live/agent/console)은 이 항목이 아니라 PoCs 의 "agent-console" 카드(쇼핑 에이전트 조작판)를 밝힌다 — LiveRail 은
   // 가장 긴 href 접두사로 현재 항목을 고르고, 그 카드의 href 가 조작판이다. spec 5.5 는 "agent" 만 옮긴다.
   const AGENT = { key: "agent", href: "/live/agent", label: "Autonomous Agent" };
   // Trading Agent — 세션 키로 Verex 에서 매수하는 에이전트. maker 는 소유자의 계정이다 (jay, 2026-12-15: Autonomous Agent 의 두 번째

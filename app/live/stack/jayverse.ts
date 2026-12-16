@@ -23,7 +23,8 @@ export type JvId =
   | "wallet" | "exchange" | "bridge" | "defi" | "verex" | "street" | "number" | "shop"
   | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
   | "slack" | "duet" | "github" | "claudecode"
-  | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp";
+  | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
+  | "store";
 
 export type JvNode = {
   id: JvId;
@@ -80,12 +81,12 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "Jay Chat — 중요한 서비스라 아래에 칸을 따로 그렸다", en: "Jay Chat — drawn as its own box below, as a key service" },
       { ko: "결제 · 지갑 데모 — 7702 검사기, AA 세션 키(데브넷) · thirdweb 4337(Sepolia), AP2(Stripe 테스트), 토스, 권한 감사기, 가짜 편지", en: "payment · wallet demos — 7702 inspector, AA session key (devnet) · thirdweb 4337 (Sepolia), AP2 (Stripe test), Toss, Authority Auditor, fake letter" },
-      { ko: "정산 에이전트 콘솔 — 위임 · 틱 · 저널. 에이전트 키가 Verex 오더북에 지정가 주문을 서명(조작은 오너만)", en: "settlement agent console — mandate, ticks, journal; the agent key signs limit orders on the Verex book (owner-only actions)" },
+      { ko: "스토어(/store)와 두 에이전트의 페이지 — 쇼핑(/live/agent), 트레이딩(/live/trader). 조작은 오너만", en: "the Store (/store) and the two agents' pages: shopping (/live/agent) and trading (/live/trader); owner-only actions" },
       { ko: "Bird View · Metaverse View · Game View — 지출 한 건의 각본 판, 그리고 이 지도", en: "Bird View · Metaverse View · Game View — the one-spend scripts, and this map" },
       { ko: "/market · /xyz · /til — Hyperliquid 호가, MEV-Boost 릴레이 관찰, LMSR 노트", en: "/market · /xyz · /til — Hyperliquid book, MEV-Boost relay watching, the LMSR note" },
       { ko: "/live/chains — 로컬 Anvil · 데브넷 · Sepolia 상태, 데브넷 주소록, 서비스 생존 점검", en: "/live/chains — local Anvil, devnet and Sepolia status, the devnet address book, service liveness" },
     ],
-    note: { ko: "포털은 돈다. 안의 정산 에이전트 콘솔은 Verex 쪽 정산이 막혀 지금 일부만 된다.", en: "The portal runs; its settlement agent console only partly works while Verex settlement is blocked." },
+    note: { ko: "포털은 돈다. 스토어와 두 에이전트의 조작판은 로컬에서 돌릴 때만 쓸 수 있다.", en: "The portal runs; the Store and the two agents' consoles work only when it runs locally." },
   },
   {
     id: "chat", col: 0, row: 3, status: "live", url: "https://www.jaylabs.xyz", local: "http://localhost:3100",
@@ -104,11 +105,16 @@ export const NODES: JvNode[] = [
     // 에이전트를 Rabbit 칸에서 꺼냈다 (jay, 2026-12-01: "add facilitator and agent in the Jayverse Ecosystem").
     id: "agent", col: 0, row: 4, status: "partial",
     repo: { name: "rabbit", open: true },
-    title: { ko: "정산 에이전트", en: "Settlement agent" },
-    sub: { ko: "위임 한도 · x402 로 산다", en: "delegated budget · buys with x402" },
-    role: { ko: "사람 대신 움직이는 에이전트. 틱마다 Claude 로 확률을 추정하고, ERC-7715 로 위임받은 한도 안에서 Verex 에 지정가 주문을 낸다. 필요한 데이터는 x402 로 직접 산다 — 402 를 받으면 jUSD 로 EIP-3009 서명을 해서 내고, 가스는 한 푼도 쓰지 않는다.", en: "An agent that acts instead of a person. Each tick it estimates probabilities with Claude and places limit orders on Verex inside an ERC-7715 delegated budget. Data it needs it buys itself with x402: on a 402 it pays in jUSD with an EIP-3009 signature and spends no gas at all." },
-    runs: { ko: "Rabbit 안의 에이전트 콘솔(/live/agent) · x402 구매는 scripts/x402-buy.mts", en: "the agent console inside Rabbit (/live/agent) · x402 purchases via scripts/x402-buy.mts" },
-    note: { ko: "Verex 정산이 막혀 주문은 일부만 된다. x402 구매는 로컬에서 한 바퀴 돌았다(2026-12-01).", en: "Orders only partly work while Verex settlement is blocked. An x402 purchase ran end to end locally (2026-12-01)." },
+    title: { ko: "자율 에이전트", en: "Autonomous agents" },
+    sub: { ko: "쇼핑 · 트레이딩", en: "shopping · trading" },
+    role: { ko: "사람 대신 움직이는 에이전트 둘. 쇼핑 에이전트는 스토어의 가격을 보다가 정한 값까지 내려오면 소유자의 계정으로 산다. 트레이딩 에이전트는 소유자가 거래소에 승인해 둔 키로 Verex 매수 주문에 서명한다. 둘 다 돈을 맡아 두지 않는다. 돈은 소유자의 계정에서 바로 나가고 산 것도 그 계정으로 들어오며, 금액과 기한은 체인이 지킨다.", en: "Two agents that act instead of a person. The Shopping Agent watches the price at the Store and buys from the owner's account when it drops to the limit. The Trading Agent signs Verex buy orders with a key the owner approved on the exchange. Neither one holds money: it leaves the owner's account directly, what is bought lands there, and the chain enforces the amount and the deadline." },
+    runs: { ko: "Rabbit 서버 안의 타이머 · 조작판은 로컬에서만", en: "timers inside the Rabbit server · the consoles open only locally" },
+    parts: [
+      { ko: "쇼핑 에이전트(/live/agent) — 스토어의 buy 만 허락하는 ERC-7710 위임과 jUSD 허용량", en: "Shopping Agent (/live/agent) — an ERC-7710 delegation for the Store's buy only, plus a jUSD allowance" },
+      { ko: "트레이딩 에이전트(/live/trader) — 금액과 기한이 정해진 세션 키", en: "Trading Agent (/live/trader) — a session key with an amount and a deadline" },
+      { ko: "x402 구매 — scripts/x402-buy.mts 가 EIP-3009 서명으로 견적 값을 낸다(가스 0)", en: "x402 purchases — scripts/x402-buy.mts pays for a quote with an EIP-3009 signature (no gas)" },
+    ],
+    note: { ko: "둘 다 로컬 체인에서만 돈다. x402 구매는 로컬에서 한 바퀴 돌았다(2026-12-01).", en: "Both run only on a local chain. An x402 purchase ran end to end locally (2026-12-01)." },
   },
   {
     id: "operator", col: 0, row: 5, status: "live",
@@ -247,7 +253,7 @@ export const NODES: JvNode[] = [
     id: "llm", col: 2, row: 2, status: "live",
     title: { ko: "Claude API", en: "Claude API" },
     sub: { ko: "Anthropic", en: "Anthropic" },
-    role: { ko: "Jay Chat 의 답, 에이전트의 확률 추정, 매시간 상태 점검에 쓰는 LLM. OpenAI 호환 경로는 대기용으로 남아 있다.", en: "The LLM behind Jay Chat's answers, the agent's probability estimates and the hourly health probe. An OpenAI-compatible path stays on standby." },
+    role: { ko: "Jay Chat 의 답과 매시간 상태 점검에 쓰는 LLM. OpenAI 호환 경로는 대기용으로 남아 있다.", en: "The LLM behind Jay Chat's answers and the hourly health probe. An OpenAI-compatible path stays on standby." },
     runs: { ko: "외부 API", en: "external API" },
   },
   {
@@ -315,7 +321,7 @@ export const NODES: JvNode[] = [
     id: "duet", col: 2, row: 7, status: "plan", url: "https://claude.com/duet",
     title: { ko: "Claude Duet", en: "Claude Duet" },
     sub: { ko: "능동형 업무 에이전트 · 계획", en: "proactive work agent · planned" },
-    role: { ko: "Anthropic 의 능동형 업무 에이전트(2026-10 공개). 연결된 앱(Slack, Stripe 등)을 몇 시간마다 살피고, 아침 브리핑을 보내고, 메시지를 보내거나 결제하기 전에는 먼저 묻는다. 증권 매매와 계좌 사이 송금은 하지 않는다고 알려졌다. Jayverse 에서 Duet 은 알아채고, 초안을 만들고, 묻는다 — 실제 일은 Jayverse 의 시스템(정산 에이전트, Claude Code, Verex)이 한다.", en: "Anthropic's proactive work agent (launched October 2026). It checks connected apps (Slack, Stripe and others) every few hours, sends a morning brief, and asks before it sends a message or makes a payment; reports say trading securities and moving money between accounts are off-limits. In Jayverse, Duet notices, drafts and asks; Jayverse's own systems (the settlement agent, Claude Code, Verex) do the work." },
+    role: { ko: "Anthropic 의 능동형 업무 에이전트(2026-10 공개). 연결된 앱(Slack, Stripe 등)을 몇 시간마다 살피고, 아침 브리핑을 보내고, 메시지를 보내거나 결제하기 전에는 먼저 묻는다. 증권 매매와 계좌 사이 송금은 하지 않는다고 알려졌다. Jayverse 에서 Duet 은 알아채고, 초안을 만들고, 묻는다 — 실제 일은 Jayverse 의 시스템(트레이딩 에이전트, Claude Code, Verex)이 한다.", en: "Anthropic's proactive work agent (launched October 2026). It checks connected apps (Slack, Stripe and others) every few hours, sends a morning brief, and asks before it sends a message or makes a payment; reports say trading securities and moving money between accounts are off-limits. In Jayverse, Duet notices, drafts and asks; Jayverse's own systems (the Trading Agent, Claude Code, Verex) do the work." },
     runs: { ko: "Anthropic 의 앱 — 아직 연결 안 됨", en: "Anthropic's app — not connected yet" },
   },
   {
@@ -423,6 +429,16 @@ export const NODES: JvNode[] = [
     role: { ko: "체결된 거래의 두 다리(증권 토큰과 대금 jKRW)를 한 트랜잭션에서 옮기는 컨트랙트. 둘 중 하나라도 실패하면 둘 다 되돌려져서, 한쪽만 넘어가는 결제 위험이 없다. 증권 토큰을 옮기기 전에 받는 주소에 자격 증명 표시가 있는지 본다. 한국은행의 Project Hangang 은 같은 원리를 국채와 기관용 CBDC 로 2027년에 시험할 계획이다.", en: "A contract that moves both legs of a matched trade (the security token and the jKRW payment) in one transaction. If either leg fails both revert, so one side can never be delivered without the other. Before moving the security token it checks that the receiving address carries a credential mark. The Bank of Korea's Project Hangang plans to test the same idea with government bonds and wholesale CBDC in 2027." },
     runs: { ko: "설계", en: "design" },
   },
+  // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
+  {
+    id: "store", col: 1, row: 13, status: "partial", local: "http://localhost:3100/store",
+    repo: { name: "jayverse-token · rabbit", open: false },
+    title: { ko: "Jayverse 스토어", en: "Jayverse Store" },
+    sub: { ko: "황금 당근 · jUSD", en: "Golden Carrot · jUSD" },
+    role: { ko: "황금 당근을 jUSD 에 파는 가게. 사람이 자기 지갑으로 살 수도 있고, 쇼핑 에이전트가 소유자의 계정으로 대신 살 수도 있다. 컨트랙트(JayverseStore, ERC-1155)가 jUSD 를 받으면서 바로 물건을 준다. 사는 쪽이 정한 값보다 비싸졌거나 품절이면 거절한다.", en: "A shop that sells the Golden Carrot for jUSD. A person can buy with their own wallet, or the Shopping Agent can buy from the owner's account. The contract (JayverseStore, ERC-1155) takes the jUSD and hands over the item in one step, and refuses if the price went above the buyer's limit or the stock is gone." },
+    runs: { ko: "로컬 Sepolia 포크의 컨트랙트 · 페이지는 Rabbit 안의 /store", en: "a contract on a local Sepolia fork · the page is /store inside Rabbit" },
+    note: { ko: "로컬 체인에만 있어서 아직 방문자는 살 수 없다. 데브넷이나 Sepolia 에 올리는 일은 다음이다.", en: "It exists only on a local chain, so visitors can't buy yet. Putting it on the devnet or Sepolia comes later." },
+  },
 ];
 
 export const EDGES: JvEdge[] = [
@@ -436,16 +452,18 @@ export const EDGES: JvEdge[] = [
   { a: "chat", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "매시간 체인 id 와 최신 블록 시각 점검(10분 넘게 멈추면 알림)", en: "hourly chain-id and head-block clock check (alerts if stalled over 10 minutes)" } },
   { a: "chat", b: "cloud", kind: "run", via: "Cloud SQL · Scheduler", what: { ko: "하루·주간 달러 상한 장부, 매시간 점검 호출", en: "the daily and weekly dollar-cap ledger, the hourly probe call" } },
   // Rabbit 이 부르는 것 — 안의 페이지들 몫을 한 줄씩으로 모았다
-  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, 에이전트의 위임 사용(redeemDelegations), /live/chains 주소록", en: "session-key jUSD spends, the agent's redeemDelegations, the /live/chains address book" } },
+  { a: "rabbit", b: "devnet", kind: "run", via: "JSON-RPC · ERC-7710/7715", what: { ko: "세션 키의 jUSD 지출, /live/chains 주소록", en: "session-key jUSD spends, the /live/chains address book" } },
   { a: "rabbit", b: "sepolia", kind: "run", via: "JSON-RPC · ERC-4337", what: { ko: "7702 지정자 읽기, thirdweb 스마트 계정 거래, /live/chains 최신 블록", en: "7702 designator read, thirdweb smart-account transactions, /live/chains head block" } },
-  { a: "agent", b: "llm", kind: "run", via: "Messages API", what: { ko: "정산 에이전트의 틱마다 확률 추정", en: "the settlement agent's per-tick probability estimate" } },
+  { a: "agent", b: "llm", kind: "plan", via: "Messages API", what: { ko: "거래 전에 확률을 추정한다(설계 — 뉴스 전략은 꺼져 있다)", en: "a probability estimate before a trade (design; the news strategy is switched off)" } },
   { a: "rabbit", b: "apis", kind: "run", via: "HTTP API · OAuth", what: { ko: "토스 테스트 결제, thirdweb 번들러 · 페이마스터, Hyperliquid 호가와 시세, 릴레이 입찰, 오너 Google 로그인", en: "Toss test payments, thirdweb bundler · paymaster, Hyperliquid book and quotes, relay bids, owner Google sign-in" } },
   { a: "rabbit", b: "stripe", kind: "run", via: "Checkout API", what: { ko: "AP2 데모의 테스트 결제(Stripe Checkout 세션)", en: "the AP2 demo's test payment (a Stripe Checkout session)" } },
   { a: "rabbit", b: "cloud", kind: "run", via: "Cloud SQL", what: { ko: "거래 · 위임 · 틱 저널 · 뉴스", en: "trades, mandates, the tick journal, news" } },
   { a: "rabbit", b: "verex", kind: "link", via: "card · probe", what: { ko: "카드와 생존 점검", en: "card and liveness probe" } },
-  { a: "rabbit", b: "agent", kind: "link", via: "/live/agent", what: { ko: "에이전트 콘솔 — 에이전트가 Rabbit 앱 안에서 돈다", en: "the agent console — the agent runs inside the Rabbit app" } },
-  { a: "agent", b: "verex", kind: "run", via: "REST + EIP-712", what: { ko: "서명된 지정가 주문과 호가 읽기", en: "signed limit orders and quote reads" } },
-  { a: "agent", b: "devnet", kind: "run", via: "ERC-7710", what: { ko: "위임받은 한도 안에서 jUSD 쓰기(redeemDelegations)", en: "spends jUSD inside its delegated budget (redeemDelegations)" } },
+  { a: "rabbit", b: "agent", kind: "link", via: "/live/agent · /live/trader", what: { ko: "두 에이전트의 페이지와 조작판 — 에이전트가 Rabbit 앱 안에서 돈다", en: "the two agents' pages and consoles — the agents run inside the Rabbit app" } },
+  { a: "agent", b: "verex", kind: "run", via: "REST + EIP-712", what: { ko: "트레이딩 에이전트의 서명된 매수 주문과 호가 읽기 — 쇼핑 에이전트는 Verex 를 쓰지 않는다", en: "the Trading Agent's signed buy orders and quote reads; the Shopping Agent does not use Verex" } },
+  { a: "agent", b: "store", kind: "run", via: "ERC-7710", what: { ko: "쇼핑 에이전트가 위임받은 대로 소유자의 계정에서 산다(redeemDelegations → buy)", en: "the Shopping Agent buys from the owner's account, inside its delegation (redeemDelegations → buy)" } },
+  { a: "rabbit", b: "store", kind: "link", via: "/store", what: { ko: "스토어 페이지 — 손님의 지갑이 직접 산다", en: "the Store page, where a customer's own wallet buys" } },
+  { a: "store", b: "devnet", kind: "plan", via: "deploy", what: { ko: "방문자도 살 수 있게 데브넷에 올린다(계획) — 지금은 로컬 포크에만", en: "deploying it there so visitors can buy (planned); today it is only on a local fork" } },
   // x402 — 에이전트가 사고, 상점이 팔고, facilitator 가 정산한다 (2026-12-01)
   { a: "agent", b: "shop", kind: "run", via: "HTTP 402 · x402", what: { ko: "견적 하나를 0.01 jUSD 에 산다 — 402 를 받고 EIP-3009 서명으로 낸다(가스 0)", en: "buys one quote for 0.01 jUSD — gets a 402, pays with an EIP-3009 signature (no gas)" } },
   { a: "shop", b: "facilitator", kind: "run", via: "/verify · /settle", what: { ko: "결제 서명 검증, 견적을 읽은 뒤 정산 요청", en: "verifies the payment, then asks for settlement once the quote is read" } },
@@ -478,7 +496,7 @@ export const EDGES: JvEdge[] = [
   { a: "slack", b: "duet", kind: "plan", via: "Slack connector", what: { ko: "연결된 채널을 읽고, 브리핑과 질문을 채널에 올린다(설계)", en: "reads the connected channels; posts its brief and questions there (design)" } },
   { a: "duet", b: "stripe", kind: "plan", via: "Stripe connector", what: { ko: "실패한 결제를 살핀다 — 돈이 움직이기 전에는 묻는다(설계)", en: "watches failed payments; asks before any money moves (design)" } },
   { a: "duet", b: "github", kind: "plan", via: "issue", what: { ko: "승인된 작업을 이슈로 올리고, 머지되면 알아챈다(설계)", en: "files an approved task as an issue and notices when it merges (design)" } },
-  { a: "duet", b: "rabbit", kind: "plan", via: "rules API", what: { ko: "승인된 규칙을 정산 에이전트의 규칙 API 로 보내고, 체결을 읽어 브리핑에 넣는다(설계)", en: "sends an approved rule to the settlement agent's rules API and reads the fills back for the brief (design)" } },
+  { a: "duet", b: "rabbit", kind: "plan", via: "rules API", what: { ko: "승인된 규칙을 트레이딩 에이전트의 규칙 API 로 보내고, 체결을 읽어 브리핑에 넣는다(설계)", en: "sends an approved rule to the Trading Agent's rules API and reads the fills back for the brief (design)" } },
   { a: "claudecode", b: "github", kind: "run", via: "branch · pull request", what: { ko: "브랜치를 올리고 풀 리퀘스트를 연다 — 지금 Jayverse 가 만들어지는 길. Duet 흐름에서는 승인된 이슈가 세션을 시작한다(설계)", en: "pushes a branch and opens a pull request, which is how Jayverse is built today; in the Duet flow an approved issue starts the session (design)" } },
   { a: "claudecode", b: "llm", kind: "run", via: "Claude models", what: { ko: "코드를 읽고 고치는 모델(Claude)", en: "the model (Claude) that reads and writes the code" } },
   { a: "github", b: "cloud", kind: "plan", via: "deploy", what: { ko: "머지된 커밋을 Cloud Run 에 배포한다(설계 — 지금은 손으로)", en: "deploys the merged commit to Cloud Run (design; by hand today)" } },
