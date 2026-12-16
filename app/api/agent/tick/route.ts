@@ -1,26 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { runAgentTick, type TickSettings } from "@/lib/agent-tick";
-import { stopInProgress } from "@/lib/agent-stop";
+import { runRuleTick } from "@/lib/agent-rule-tick";
 
 export const dynamic = "force-dynamic";
 
-// J2 / R-C — 틱 라우트. 판단 로직은 lib/agent-tick.ts 로 옮겨졌다 (jay, 2026-09-02,
-// R-F): 스케줄러가 사람의 세션 없이 같은 함수를 불러야 해서다. 이 라우트는 이제
-// auth 와 HTTP 만 안다.
+// J2 / R-C — 틱 라우트. 스케줄러가 사람의 세션 없이 같은 함수를 불러야 해서, 판단은 lib/agent-rule-tick.ts 에 있고
+// 이 라우트는 auth 와 HTTP 만 안다.
 //
-// 얇은 껍데기 하나를 두는 이유(2026-08-28): 관측·추정·주문은 전부 던질 수 있고,
-// 감싸지 않으면 Next 가 **본문 없는 500** 을 보낸다. 브라우저에는
-// `Unexpected end of JSON input` 으로만 도착해 원인이 파서 에러로 위장된다.
-export async function POST(req: NextRequest) {
+// 얇은 껍데기 하나를 두는 이유(2026-08-28): 안에서 던질 수 있고, 감싸지 않으면 Next 가 **본문 없는 500** 을 보낸다.
+// 브라우저에는 `Unexpected end of JSON input` 으로만 도착해 원인이 파서 에러로 위장된다.
+export async function POST() {
   const session = await auth();
   if (!session?.user?.email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  // "Stop and return" is running: a tick now could place an order after the stop cancelled the others.
-  if (stopInProgress()) return NextResponse.json({ error: "a stop is running — try again when it ends" }, { status: 409 });
   try {
-    const s = ((await req.json().catch(() => ({}))) ?? {}) as TickSettings;
-    const r = await runAgentTick(s);
+    const r = await runRuleTick();
     if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
     return NextResponse.json(r);
   } catch (e) {
