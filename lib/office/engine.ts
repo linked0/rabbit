@@ -6,14 +6,17 @@
 // 둘 다 generate() 한 길을 지난다: 주제 줄의 잠금(busyUntil, 조건부 UPDATE … RETURNING) → 장부에 최악 비용 예약
 // → Claude 한 번(도구 강제로 JSON) → 의견 저장 → 실제 비용으로 정산 → 잠금 풀기. 잠금이 DB 에 있는 이유: Cloud Run 인스턴스가
 // 여럿일 수 있고, 탭 두 개에서 ▶ 를 같이 누를 수 있다. Jay 의 말(addJayTurn)도 같은 잠금을 잠깐 잡는다 — seq 가 겹치지 않게.
+// 주제의 모델이 로컬 모델(jayi, 2026-12-18)이면 Claude 대신 ./local-model.ts 의 askLocal 을 부른다. 잠금과 저장은 같고,
+// 돈이 들지 않으니 장부의 예약 · 정산만 건너뛴다.
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "../db";
-import { costOf, worstCaseCost } from "../ai-provider";
+import { costOf, openModel, worstCaseCost } from "../ai-provider";
 import { kstDay, reserve, settle, usedOf } from "../jay-chat-spend";
 import {
   DEFAULT_AGENTS, DEFAULT_TOPIC, EST_INPUT, HISTORY_TURNS, JAY_KEEP, JAY_KEY, JAY_PROMPT_MAX, JAY_STUB, LOCK_S, SAY_MAX, TITLE_MAX, TOKENS_PER_CHAR, TURNS_MAX,
-  API_TIMEOUT_MS, DEFAULT_EFFORT, EFFORT_OUT, isEffort, isOfficeModel, noThinking, officeDayCap, officeModel, speakerOf, type Agent, type Effort,
+  API_TIMEOUT_MS, DEFAULT_EFFORT, EFFORT_OUT, isEffort, isLocalModel, isOfficeModel, noThinking, officeDayCap, officeModel, speakerOf, type Agent, type Effort,
 } from "./spec";
+import { askLocal } from "./local-model";
 
 export type Turn = { seq: number; agent: string; text: string; ko: string | null; model: string | null; effort: string | null; source: "start" | "next" | "jay"; at: string };
 export type TopicRow = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number; createdAt: string };
@@ -33,12 +36,13 @@ export type Snapshot = {
   turns: Turn[];
   model: string; // 기본 모델 id — 새 주제의 고르는 칸이 이것으로 시작한다
   budget: { used: number; cap: number };
-  status: "ok" | "resting" | "over-cap" | "no-key" | "error"; // over-cap = 이 모델 · effort 는 한 마디의 최대 비용이 하루 상한보다 커서 내일도 못 부른다
+  // over-cap = 이 모델 · effort 는 한 마디의 최대 비용이 하루 상한보다 커서 내일도 못 부른다. no-local = 이 주제는 jayi 인데 이 서버에는 jayi 가 없다
+  status: "ok" | "resting" | "over-cap" | "no-key" | "no-local" | "error";
   error?: string;
 };
 export type GenResult = {
   added: number;
-  reason: "made" | "busy" | "has-more" | "stopped" | "budget" | "over-cap" | "refused" | "no-key" | "no-topic" | "error";
+  reason: "made" | "busy" | "has-more" | "stopped" | "budget" | "over-cap" | "refused" | "no-key" | "no-local" | "no-topic" | "error";
   error?: string;
 };
 
@@ -271,11 +275,52 @@ const toTurn = (r: Row): Turn => ({
   source: r.source === "start" || r.source === "jay" ? r.source : "next", at: r.createdAt.toISOString(),
 });
 
+/** 프롬프트에 실을 지난 말: 최근 HISTORY_TURNS 개, 그리고 그 창 밖으로 밀려난 Jay 의 말(JAY_KEEP 개). Jay 의 글은 JAY_PROMPT_MAX 안으로 맞춘다. */
+async function loadHistory(id: number): Promise<{ history: Turn[]; jayEarlier: string[] }> {
+  const rows = await prisma.$queryRaw<Row[]>`
+    SELECT "seq", "agent", "text", "textKo", "model", "effort", "source", "createdAt" FROM "OfficeTurn" WHERE "topicId" = ${id}
+    ORDER BY "seq" DESC LIMIT ${HISTORY_TURNS}`;
+  rows.reverse();
+  const oldest = rows[0]?.seq ?? 0;
+  const jayOld = await prisma.$queryRaw<Array<{ text: string }>>`
+    SELECT "text" FROM (SELECT "seq", "text" FROM "OfficeTurn" WHERE "topicId" = ${id} AND "agent" = ${JAY_KEY} AND "seq" < ${oldest}
+                        ORDER BY "seq" DESC LIMIT ${JAY_KEEP}) t ORDER BY "seq" ASC`;
+  const history = rows.map(toTurn);
+  const fitted = fitJay([...jayOld.map((r) => r.text), ...history.filter((h) => h.agent === JAY_KEY).map((h) => h.text)]);
+  const jayEarlier = fitted.splice(0, jayOld.length);
+  for (const h of history) if (h.agent === JAY_KEY) h.text = fitted.shift()!;
+  return { history, jayEarlier };
+}
+
+/** 로컬 모델(jayi)의 의견 하나. 잠금은 generate() 가 잡아 왔다 — 여기서 푼다. 이 서버에 jayi 가 없으면 "no-local". */
+async function generateLocal(got: Claim, speaker: Agent, source: "start" | "next"): Promise<GenResult> {
+  const open = openModel();
+  if (!open) {
+    await release(got);
+    return { added: 0, reason: "no-local" };
+  }
+  try {
+    const { history, jayEarlier } = await loadHistory(got.id);
+    const op = await askLocal(open, systemPrompt(got.agents), userPrompt(got, speaker, history, jayEarlier));
+    const text = unaddress(op.text).slice(0, 700);
+    const ko = op.ko ? unaddress(op.ko).slice(0, 700) : null;
+    await prisma.$executeRaw`
+      INSERT INTO "OfficeTurn" ("topicId", "seq", "agent", "text", "textKo", "model", "effort", "source")
+      VALUES (${got.id}, ${got.n}, ${speaker.key}, ${text}, ${ko}, ${got.model}, NULL, ${source})`;
+    await release(got);
+    lastError = null;
+    return { added: 1, reason: "made" };
+  } catch (e) {
+    lastError = e instanceof Error ? e.message.slice(0, 200) : String(e);
+    console.error("office: local generate failed", e);
+    await release(got, true);
+    return { added: 0, reason: "error", error: lastError };
+  }
+}
+
 /** 다음 차례 한 명의 의견. after = 화면이 가진 마지막 seq — 그 뒤에 이미 말이 있으면(다른 탭에서 ▶ 를 눌렀으면) 만들지 않고
  *  "has-more" 를 돌려준다. 화면은 받은 것을 이어 보이면 된다. source 는 저장용 표시(start = 새 주제의 첫 의견). */
 export async function generate(id: number, after: number | null, source: "start" | "next" = "next"): Promise<GenResult> {
-  const api = apiClient();
-  if (!api) return { added: 0, reason: "no-key" };
   await ensureSchema();
 
   const got = await claim(id);
@@ -291,21 +336,16 @@ export async function generate(id: number, after: number | null, source: "start"
 
   const speaker = speakerOf(got.agents, got.k);
   const { model, effort } = got;
+  if (isLocalModel(model)) return generateLocal(got, speaker, source);
+  const api = apiClient();
+  if (!api) {
+    await release(got);
+    return { added: 0, reason: "no-key" };
+  }
   const maxOut = EFFORT_OUT[effort];
   const thinking = noThinking(model, effort);
   try {
-    const rows = await prisma.$queryRaw<Row[]>`
-      SELECT "seq", "agent", "text", "textKo", "model", "effort", "source", "createdAt" FROM "OfficeTurn" WHERE "topicId" = ${id}
-      ORDER BY "seq" DESC LIMIT ${HISTORY_TURNS}`;
-    rows.reverse();
-    const oldest = rows[0]?.seq ?? 0;
-    const jayOld = await prisma.$queryRaw<Array<{ text: string }>>`
-      SELECT "text" FROM (SELECT "seq", "text" FROM "OfficeTurn" WHERE "topicId" = ${id} AND "agent" = ${JAY_KEY} AND "seq" < ${oldest}
-                          ORDER BY "seq" DESC LIMIT ${JAY_KEEP}) t ORDER BY "seq" ASC`;
-    const history = rows.map(toTurn);
-    const fitted = fitJay([...jayOld.map((r) => r.text), ...history.filter((h) => h.agent === JAY_KEY).map((h) => h.text)]);
-    const jayEarlier = fitted.splice(0, jayOld.length);
-    for (const h of history) if (h.agent === JAY_KEY) h.text = fitted.shift()!;
+    const { history, jayEarlier } = await loadHistory(id);
 
     // 예약은 Jay 의 글 길이까지 쳐서 — 2만 자를 붙이면 입력이 EST_INPUT 을 훌쩍 넘는다.
     const jayChars = [...jayEarlier, ...history.filter((h) => h.agent === JAY_KEY).map((h) => h.text)].reduce((a, x) => a + x.length, 0);
@@ -416,7 +456,12 @@ export async function snapshot(topicId: number | null, after: number | null): Pr
   const used = spend?.[ledgerKey()]?.used ?? 0;
   const cap = officeDayCap();
   // 쉬는 중 = generate() 의 reserve() 가 이 주제의 모델 · effort 로 의견 하나를 거절할 때와 같은 기준 — 비쌀수록 먼저 쉰다.
-  const worst = worstCaseCost(topic?.model ?? officeModel(), EST_INPUT, EFFORT_OUT[topic?.effort ?? DEFAULT_EFFORT]);
-  const status: Snapshot["status"] = !process.env.FAYE_ANTHROPIC_API_KEY ? "no-key" : worst > cap ? "over-cap" : used + worst > cap ? "resting" : lastError ? "error" : "ok";
+  // 로컬 모델(jayi) 주제는 돈도 키도 쓰지 않는다 — 이 서버에 jayi 가 있는지만 본다.
+  const topicModel = topic?.model ?? officeModel();
+  const local = isLocalModel(topicModel);
+  const worst = local ? 0 : worstCaseCost(topicModel, EST_INPUT, EFFORT_OUT[topic?.effort ?? DEFAULT_EFFORT]);
+  const status: Snapshot["status"] = local
+    ? (!openModel() ? "no-local" : lastError ? "error" : "ok")
+    : !process.env.FAYE_ANTHROPIC_API_KEY ? "no-key" : worst > cap ? "over-cap" : used + worst > cap ? "resting" : lastError ? "error" : "ok";
   return { topics, topic, turns, model: officeModel(), budget: { used, cap }, status, ...(lastError ? { error: lastError } : {}) };
 }

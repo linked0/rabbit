@@ -69,7 +69,7 @@ export const DEFAULT_TOPIC = "AI에 대한 과도한 투자는 향후 2년 동�
 export const isDefaultSet = (agents: Agent[]) =>
   agents.length === DEFAULT_AGENTS.length && agents.every((a, i) => a.key === DEFAULT_AGENTS[i].key);
 
-/** "claude-haiku-5-5" → "Claude Haiku 5.5". 모르는 꼴이면 그대로. */
+/** "claude-haiku-5-5" → "Claude Haiku 5.5". 모르는 꼴이면 그대로 — 로컬 모델 "jayi" 도 그대로 "jayi". */
 export function modelLabel(id: string): string {
   const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id);
   return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : id;
@@ -138,6 +138,13 @@ export const OFFICE_MODELS: OfficeModel[] = [
   { id: "claude-fable-5-2", usd: 0.027 },
 ];
 export const isOfficeModel = (id: unknown): id is string => OFFICE_MODELS.some((m) => m.id === id);
+
+// 로컬 모델 jayi (jay, 2026-12-18: "Add selection for the LLM model in Agent Office" — 12-18 의 "we can apply the LLM model selection in
+// Agent Office also that only runs in the local server" 를 잇는다). Jay Chat 과 같은 오픈 모델(lib/ai-provider.ts openModel)을 부른다:
+// 오너의 Mac 에서만, 키도 요금도 없이. 그래서 OFFICE_MODELS(Claude, 하루 상한과 effort 가 있는 목록)에는 넣지 않고 따로 둔다 —
+// isOfficeModel 은 계속 "Claude 이고 effort 를 받는다" 는 뜻이다. 서버가 jayi 를 받는 것은 openModel() 이 있을 때뿐(lib/office/local-model.ts).
+export const LOCAL_MODEL_ID = "jayi";
+export const isLocalModel = (id: unknown): id is typeof LOCAL_MODEL_ID => id === LOCAL_MODEL_ID;
 
 // effort = 답하기 전에 얼마나 생각하나. 이름은 화면 언어와 상관없이 영어 그대로 (jay: "Effort 부분은 영어로 써줘. 헤깔리거든").
 // 값 = 그 effort 의 max_tokens. 생각도 여기에 들어가므로 높을수록 넉넉히 — 예약도 이 값으로 하니, 크게 잡으면 비싼 모델이 하루 상한에 먼저 막힌다.

@@ -73,6 +73,11 @@ const MENU: NavItem[] = [
   // 탭을 누르면 Jayverse Ecosystem 지도가 기본으로 열린다 (jay, 2026-11-30: "Jayverse ecosystem should be the default
   // selection when entering the Jayverse top menu"). 카드 그리드(/live)는 레일의 POCS › 전체 보기에 있다.
   { href: "/live/stack?s=jayverse", match: "/live", ko: "Jayverse", en: "Jayverse", code: "LIVE", pub: true },
+  // Agent Office — Jayverse 레일에서 상단 메뉴로 옮겨 왔다 (jay, 2026-12-18: "move it to top menu"). 주소도 /live/office → /office
+  // (옛 주소는 영구 이동). /live 밖이라 Jayverse 탭(match "/live")과 함께 켜지지 않는다.
+  // code 는 따로 두지 않고 Jayverse 와 같은 ALLOW_LIVE 를 쓴다 — Jayverse 에서 나온 페이지라 함께 보이고 함께 숨는 게 맞고,
+  // 새 ALLOW_OFFICE 를 만들면 .env 와 배포 환경에 둘 다 넣기 전까지 탭이 조용히 사라진다.
+  { href: "/office", ko: "Agent Office", en: "Agent Office", code: "LIVE", pub: true },
   // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
   { href: "/store", ko: "스토어", en: "Store", code: "STORE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).

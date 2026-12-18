@@ -9,7 +9,7 @@ import { pick } from "@/lib/i18n";
 // (/market, /xyz, /til/…) are listed too, but the rail does not follow you there.
 // 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
 // Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
-//   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Agent Office(Faye 의 대화)
+//   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Autonomous Agent, Trading Agent, Chains. Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다
 //   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. Payment Stack · Tokenization Stack
 //   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
 //   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
@@ -20,8 +20,6 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // Jayverse Ecosystem(시스템 지도)은 Bird View 의 하위 판이 아니라 그 **위**의 독립 항목 (jay, 2026-11-30: "Bird View — Jayverse
   // 시스템 지도 should be top before Bird View"). 같은 /live/stack 페이지를 ?s=jayverse 로 연다 — 카드는 없다.
   const MAP = { key: "jayverse-map", href: "/live/stack?s=jayverse", label: "Jayverse Ecosystem" }; // 이름 (jay, 2026-11-30: "name it Jayverse Ecosystem")
-  // Agent Office — Faye 와 서브에이전트들이 Jayverse 기획·미래를 두고 나누는 대화 (lib/faye/spec.ts). 카드는 없다.
-  const OFFICE = { key: "agent-office", href: "/live/office", label: "Agent Office" };
   // Chains — 상단 메뉴에서 옮겨 왔다 (jay, 2026-12-03: "Chain top menu move to the JAYVERSE section in Jayverse page").
   // 세 체인(로컬 Anvil · 데브넷 · Sepolia)의 상태와 주소록. 레일이 따라오도록 라우트도 /chains → /live/chains.
   const CHAINS = { key: "chains", href: "/live/chains", label: "Chains" };
@@ -63,7 +61,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         closeLabel={pick(lang, "패널 닫기", "Close panel")}
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
-          { title: "Jayverse", items: [MAP, OFFICE, AGENT, TRADER, CHAINS] },
+          { title: "Jayverse", items: [MAP, AGENT, TRADER, CHAINS] },
           { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {

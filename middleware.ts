@@ -16,6 +16,7 @@ const PUBLIC_PATHS = new Set([
   "/api/indices", // /market 의 지수 카드용 — 공개 시세, 업스트림 60초 캐시
   "/api/orderbook", // /market 의 Hyperliquid L2 북용 — 공개 info API
   "/chains", // 세 체인의 상태 + 온체인 주소록 — 읽기 전용(키·서명·트랜잭션 없음), Nav pub (2026-09-16)
+  "/office", // Agent Office 페이지 — 상단 메뉴로 옮기며 /live/office 에서 왔다 (2026-12-18). 방문자는 지난 대화 보기만
   "/api/office", // Agent Office (2026-12-15 새로) — 읽기는 공개, 쓰기(POST)는 라우트가 오너 세션으로 막는다
   "/store", // Jayverse Store — 구경은 누구나, 사는 일은 손님의 지갑이 한다 (Nav pub, 2026-12-15)
   "/api/store", // /store 가 읽는 가격·재고·내 아이템 — 읽기 전용(키·서명 없음)
