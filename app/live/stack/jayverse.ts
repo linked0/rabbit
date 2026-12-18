@@ -24,7 +24,7 @@ export type JvId =
   | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
-  | "store";
+  | "dep" | "dsrv" | "store";
 
 export type JvNode = {
   id: JvId;
@@ -429,6 +429,28 @@ export const NODES: JvNode[] = [
     role: { ko: "체결된 거래의 두 다리(증권 토큰과 대금 jKRW)를 한 트랜잭션에서 옮기는 컨트랙트. 둘 중 하나라도 실패하면 둘 다 되돌려져서, 한쪽만 넘어가는 결제 위험이 없다. 증권 토큰을 옮기기 전에 받는 주소에 자격 증명 표시가 있는지 본다. 한국은행의 Project Hangang 은 같은 원리를 국채와 기관용 CBDC 로 2027년에 시험할 계획이다.", en: "A contract that moves both legs of a matched trade (the security token and the jKRW payment) in one transaction. If either leg fails both revert, so one side can never be delivered without the other. Before moving the security token it checks that the receiving address carries a credential mark. The Bank of Korea's Project Hangang plans to test the same idea with government bonds and wholesale CBDC in 2027." },
     runs: { ko: "설계", en: "design" },
   },
+  // 사람 증명 (jay, 2026-12-15: DSRV 가 DEP 프로토콜의 제네시스 밸리데이터로 합류한다는 기사를 붙이고 "add this to ecosystem"). 둘 다 바깥의
+  // 것이고 Jayverse 와 이어진 곳은 아직 없어서 점선 칸이다. Human Proof 탭이 지나간다. 사실의 출처는 jayverse-scenarios.ts 의 그 탭 주석에.
+  {
+    id: "dsrv", col: 1, row: 12, status: "plan", url: "https://dsrv.com/",
+    title: { ko: "DSRV", en: "DSRV" },
+    sub: { ko: "밸리데이터 · 노드 운영", en: "validator · node operator" },
+    role: { ko: "한국의 블록체인 인프라 회사. 70개가 넘는 네트워크에서 밸리데이터와 노드를 돌리고, Ethereum 스테이킹 프로토콜 Lido 의 노드 운영자이기도 하다. 2026-12-15 에 DEP Protocol 의 제네시스 밸리데이터로 합류한다고 발표했다. 최대 24곳이 맡는 자리로, 거래를 검증하고 블록을 만든다. Pacific Meta(일본), Ekotek(베트남), Anseta(BCW Group), FP Validated(Four Pillars, 한국)가 먼저 들어와 있다. 2026년 7월에는 일본 SBI VC Trade 와 스테이킹 인프라 계약도 맺었다.", en: "A Korean blockchain infrastructure company. It runs validators and nodes on more than 70 networks and is a node operator for Lido, the Ethereum staking protocol. On 2026-12-15 it announced that it is joining DEP Protocol as a genesis validator, one of up to 24 that verify transactions and produce blocks. Pacific Meta (Japan), Ekotek (Vietnam), Anseta (BCW Group) and FP Validated (Four Pillars, Korea) were already in. In July 2026 it also signed a staking infrastructure deal with Japan's SBI VC Trade." },
+    runs: { ko: "바깥 회사", en: "an outside company" },
+    note: { ko: "Jayverse 와 직접 이어진 곳은 없다. DEP 체인을 함께 지키는 쪽으로 그렸다.", en: "It has no direct link to Jayverse; it is drawn as one of the operators that keep the DEP chain running." },
+  },
+  {
+    id: "dep", col: 2, row: 13, status: "plan", url: "https://dep-protocol.com/",
+    title: { ko: "DEP Protocol", en: "DEP Protocol" },
+    sub: { ko: "사람 증명 · Avalanche L1", en: "proof of human · Avalanche L1" },
+    role: { ko: "온라인 활동 뒤에 AI 봇이 아니라 사람이 있었는지를 가려 그 판정을 기록하는 Avalanche 기반 레이어 1 체인. 일본 Digital Entertainment Asset(DEA)이 만들었고 2026년 7월에 메인넷이 돌기 시작했다. 이름이나 얼굴, 지문을 받지 않고 스마트폰을 쓰는 습관으로 사람일 가능성을 매긴다. 사용 기록은 휴대폰 안에 남고, 누구인지 알 수 없는 판정 결과만 밖으로 나가 체인에 남는다. KYC 칸이 \"누구인가\"를 확인한다면 이 칸은 \"사람이기는 한가\"만 본다.", en: "An Avalanche-based layer 1 chain that judges whether a person, not an AI bot, was behind an online action, and records that judgment. Japan's Digital Entertainment Asset (DEA) built it, and its mainnet started running in July 2026. It asks for no name, face or fingerprint; it scores how likely the user is human from the way they use their smartphone. The usage record stays on the phone, and only a result that does not identify anyone leaves it and goes on chain. The KYC box asks who someone is; this one asks only whether there is a person at all." },
+    runs: { ko: "바깥 체인 — 자체 밸리데이터와 가스 토큰", en: "an outside chain with its own validators and gas token" },
+    parts: [
+      { ko: "쓰임 — 광고의 가짜 클릭 거르기, AI 학습 데이터가 사람에게서 왔는지 확인", en: "uses — filtering fake ad clicks, checking that AI training data came from people" },
+      { ko: "한계 — 가능성의 점수라서, 신원도 확실한 증명도 아니다", en: "limit — it is a likelihood score, not an identity and not certainty" },
+    ],
+    note: { ko: "네트워크는 돌고 있지만 Jayverse 와는 이어져 있지 않다. 판정 방식은 회사 발표로만 확인했고, 정확도 수치는 찾지 못했다.", en: "The network is running, but Jayverse is not connected to it. How it judges is known only from the company's own announcement, and no accuracy figure was found." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", local: "http://localhost:3100/store",
@@ -526,6 +548,10 @@ export const EDGES: JvEdge[] = [
   { a: "dvp", b: "devnet", kind: "plan", via: "atomic swap", what: { ko: "증권 토큰과 jKRW 를 한 트랜잭션에서 맞바꾼다 — 하나라도 실패하면 둘 다 되돌린다(설계)", en: "swaps the security token and jKRW in one transaction; if either fails, both revert (design)" } },
   { a: "backoffice", b: "issuer", kind: "plan", via: "jKRW", what: { ko: "배당금과 결제 대금을 jKRW 로 받는다(설계)", en: "gets dividend and settlement cash as jKRW (design)" } },
   // 체인
+  // 사람 증명 (2026-12-15)
+  { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
+  { a: "dsrv", b: "dep", kind: "plan", via: "validates", what: { ko: "거래를 검증하고 블록을 만든다 — 최대 24곳 중 하나(2026-12-15 발표)", en: "verifies transactions and produces blocks, as one of up to 24 (announced 2026-12-15)" } },
+  { a: "chat", b: "dep", kind: "plan", via: "read result", what: { ko: "Claude 를 부르기 전에 사람 판정 결과를 읽는다(설계)", en: "reads the human-check result before calling Claude (design)" } },
   { a: "devnet", b: "sepolia", kind: "run", via: "fork reads", what: { ko: "고정 블록의 Sepolia 상태를 필요할 때 읽어 온다(EntryPoint, USDC, Chainlink)", en: "lazily reads Sepolia state at the pinned block (EntryPoint, USDC, Chainlink)" } },
   // 운영자 쪽 — 연결만, 내용은 적지 않는다
   { a: "operator", b: "devnet", kind: "ops", via: "seed", what: { ko: "Registry 와 위임 프레임워크 시드", en: "seeds the Registry and the delegation framework" } },

@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -63,6 +63,37 @@ export const SCENARIOS: JvScenario[] = [
         what: { ko: "그날의 저널을 Discord에 올려요.", en: "It posts the day's journal to Discord." } },
       { path: ["visitors", "rabbit", "devnet"], actor: OWNER, title: { ko: "키 하나를 거둔다", en: "Take one key back" },
         what: { ko: "에이전트 하나의 키를 빼면 그 에이전트만 바로 멈추고 나머지는 계속 움직여요.", en: "The owner removes one agent's key; that agent stops at once and the others carry on." } },
+    ],
+  },
+  // Human Proof (jay, 2026-12-15: DSRV 의 DEP 프로토콜 합류 기사를 붙이고 "add this to ecosystem"). 1~3단계는 실제 DEP 의 방식, 4~6단계는
+  // Jayverse 가 쓴다면의 설계다. 출처(2026-12-15 확인):
+  // - DEA 보도자료 https://prtimes.jp/main/html/rd/p/000000350.000047612.html — 7월 메인넷, 11-30 제네시스 활성화, 최대 24사, 참여사 이름,
+  //   "操作の記録そのものは端末の外に送られず、送られるのは個人を特定しない判定結果だけ".
+  // - Asia Business Daily https://www.asiae.co.kr/en/article/stock-disclosure/2026121508013847605 — 자체 밸리데이터와 가스 토큰, 광고 · AI 학습 데이터 쓰임.
+  // - Edaily https://en.edaily.co.kr/news/eda202612155164/ — 점수를 체인에 남기고 서비스가 그 점수를 읽는다.
+  // 판정의 정확도를 밝힌 자료는 못 찾았다. 모두 회사 발표에 기댄 것이라 공개 페이지에도 그렇게 적는다.
+  {
+    id: "human",
+    tabLabel: "Human Proof",
+    title: { ko: "봇이 아니라 사람인지 확인한다", en: "Check that it is a person, not a bot" },
+    summary: {
+      ko: "DEP Protocol은 이름이나 얼굴을 묻지 않고, 휴대폰을 쓰는 습관으로 사람인지 가려서 그 결과를 체인에 남겨요. DSRV 같은 밸리데이터들이 그 체인을 지켜요. 앞의 세 단계는 DEP가 실제로 하는 일이고, 뒤의 세 단계는 Jay Chat이 그 결과를 쓴다면 어떻게 될지 그려 본 설계예요.",
+      en: "DEP Protocol asks for no name or face. It tells whether someone is human from how they use their phone and records the result on chain, and validators such as DSRV keep that chain running. The first three steps are what DEP does; the last three are a design for how Jay Chat could use the result.",
+    },
+    basedOn: { text: { ko: "DEA 보도자료, 2026-12-15 (일본어)", en: "DEA press release, 2026-12-15 (in Japanese)" }, url: "https://prtimes.jp/main/html/rd/p/000000350.000047612.html" },
+    steps: [
+      { path: ["visitors"], title: { ko: "평소처럼 휴대폰을 쓴다", en: "Use the phone as usual" },
+        what: { ko: "휴대폰이 평소의 조작을 보고 사람이 쓰는 것인지 판정해요. 조작 기록은 휴대폰 밖으로 나가지 않아요.", en: "The phone looks at everyday use and judges whether a person is behind it. The record of that use never leaves the phone." } },
+      { path: ["visitors", "dep"], title: { ko: "결과만 체인으로 보낸다", en: "Only the result goes on chain" },
+        what: { ko: "누구인지 알 수 없는 판정 결과만 DEP 체인에 기록돼요. 그래서 다른 서비스도 같은 결과를 확인할 수 있어요.", en: "Only a result that identifies no one is recorded on the DEP chain, so other services can check the same result." } },
+      { path: ["dsrv", "dep"], actor: { ko: "DSRV", en: "DSRV" }, title: { ko: "검증하고 블록에 담는다", en: "Verify it and put it in a block" },
+        what: { ko: "최대 24곳의 제네시스 밸리데이터가 거래를 검증하고 블록을 만들어요. 이들이 지키는 것은 기록이에요. 판정이 맞았는지까지 보증하지는 않아요.", en: "Up to 24 genesis validators verify transactions and produce blocks. What they protect is the record; they do not vouch that the judgment itself was right." } },
+      { path: ["dep", "chat"], actor: { ko: "Jay Chat", en: "Jay Chat" }, title: { ko: "결과를 읽는다", en: "Read the result" },
+        what: { ko: "Jay Chat은 질문마다 Claude를 부르는 비용이 들어서 봇이 몰리면 하루 상한이 금방 차요. 그래서 답하기 전에 사람 판정 결과를 읽어요.", en: "Every question costs Jay Chat a Claude call, so a swarm of bots would use up the daily cap quickly. Before answering, it reads the human-check result." } },
+      { path: ["chat", "llm"], actor: { ko: "Jay Chat", en: "Jay Chat" }, title: { ko: "점수에 맞춰 답한다", en: "Answer according to the score" },
+        what: { ko: "사람일 가능성이 높으면 평소처럼 답해요. 낮으면 막지 않고 질문 수만 줄여요. 점수는 틀릴 수 있어서, 막아 버리면 진짜 사람도 쫓겨나요.", en: "A high score gets normal service. A low score is not blocked, only given fewer questions: the score can be wrong, and blocking would turn away real people too." } },
+      { path: ["kyc"], title: { ko: "신원이 필요하면 KYC로 간다", en: "When identity matters, use KYC" },
+        what: { ko: "사람이라는 것과 누구인지는 다른 문제예요. 토큰증권처럼 신원이 필요한 일에는 KYC 자격 증명을 따로 받아야 해요.", en: "Being a person and being a particular person are different questions. Work that needs identity, such as tokenized securities, still needs a KYC credential." } },
     ],
   },
 ];
