@@ -1,4 +1,4 @@
-/* Agent Office (/live/office, 2026-12-15) — jay 의 손그림: 위에 주제·참가자와 Topics 목록, 가운데 둥근 탁자와 말풍선, 아래 재생 버튼과 위치 막대.
+/* Agent Office (/office since 2026-12-18; /live/office from 2026-12-15) — jay 의 손그림: 위에 주제·참가자와 Topics 목록, 가운데 둥근 탁자와 말풍선, 아래 재생 버튼과 위치 막대.
    globals.css 에 두지 않은 이유: 그 파일에 다른 작업의 커밋 전 수정이 있어 이 변경만 따로 검토·커밋하기 어렵다(Console.module.css 와 같은 사정).
    globals.css 의 .office-main(폭 1180px)만 그대로 쓰고, 옛 Faye 의 .office-* 나머지는 이제 쓰이지 않는다. */
 .office { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }

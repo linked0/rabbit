@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
   DEFAULT_AGENTS, DEFAULT_AGENT_LINES, DEFAULT_EFFORT, EFFORTS, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, OFFICE_MODELS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
-  agentName, isDefaultSet, isOfficeModel, modelLabel, parseAgentLines, speakerOf, type Agent, type Effort,
+  LOCAL_MODEL_ID, agentName, isDefaultSet, isLocalModel, isOfficeModel, modelLabel, parseAgentLines, speakerOf, type Agent, type Effort,
 } from "@/lib/office/spec";
 import { transcriptName, transcriptText } from "@/lib/office/transcript";
 import s from "./office.module.css";
@@ -43,7 +43,7 @@ type Snap = {
   turns: Turn[];
   model: string;
   budget: { used: number; cap: number };
-  status: "ok" | "resting" | "over-cap" | "no-key" | "error";
+  status: "ok" | "resting" | "over-cap" | "no-key" | "no-local" | "error";
   error?: string;
   result?: { added: number; reason: string; error?: string } | null;
 };
@@ -61,7 +61,9 @@ const LAYOUT: Record<number, { areas: string; seats: string[] }> = {
 };
 const WIDE = new Set(["t", "b"]); // 가로 세 칸을 차지하는 자리 — 가운데로 모으고 폭을 묶는다
 
-export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: boolean }) {
+// localModel = 이 서버의 로컬 모델 이름(jayi 가 부르는 모델, 예: qwen3.8:27b). 오너의 Mac 에서만 오고, Cloud Run 에서는 늘 null 이다
+// (2026-12-18, jay: "Add selection for the LLM model in Agent Office"). 있으면 모델 칸에 jayi 가 하나 더 보인다.
+export default function OfficeClient({ lang, isOwner, localModel }: { lang: Lang; isOwner: boolean; localModel: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const overCap = t("이 모델과 effort 로는 한 마디에 들 수 있는 돈이 하루 상한보다 커서 부를 수 없습니다. effort 를 낮추거나 더 싼 모델을 골라 주세요.", "One opinion at this model and effort could cost more than the daily cap, so it can't run. Lower the effort or pick a cheaper model.");
   const say = (x: Turn) => (lang === "ko" && x.ko ? x.ko : x.text);
@@ -186,7 +188,10 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
       refused: t("이 모델이 답을 거절했습니다. 다른 모델을 골라 ▶ 를 다시 눌러 보세요.", "This model declined to answer. Pick another model and press ▶ again."),
       "no-key": t("API 키가 설정되지 않아 의견을 만들 수 없습니다.", "The API key is not set, so no opinion can be made."),
       busy: t("다른 요청이 지금 의견을 만드는 중입니다. 잠시 뒤에 다시 눌러 주세요.", "Another request is making opinions right now. Try again in a moment."),
-      error: `${t("의견을 만들지 못했습니다", "Could not make an opinion")}: ${r.error ?? ""}`,
+      "no-local": t("이 서버에서는 jayi 를 쓸 수 없습니다. Claude 모델을 골라 ▶ 를 다시 눌러 주세요.", "jayi isn't available on this server. Pick a Claude model and press ▶ again."),
+      // jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다 — 몰래 바꾸지 않는다 (plan-jayi-local-chat.md §6).
+      error: `${t("의견을 만들지 못했습니다", "Could not make an opinion")}: ${r.error ?? ""}${
+        /local model/.test(r.error ?? "") ? ` ${t("모델 칸에서 Claude 모델로 바꿔 ▶ 를 다시 눌러 볼 수 있어요.", "You can switch to a Claude model above and press ▶ again.")}` : ""}`,
       stopped: t("멈춘 대화입니다. Start 를 눌러 다시 시작하면 이어 갈 수 있어요.", "This conversation is stopped. Press Start to restart it, then continue."),
     };
     if (m[r.reason]) setNotice(m[r.reason]);
@@ -413,6 +418,7 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
     if (!isOwner) return topic
       ? { cls: s.idle, text: t("지난 대화 보기 — ▶ 로 한 마디씩 넘겨 보세요", "Past conversation — step through it with ▶") }
       : { cls: s.idle, text: t("아직 대화가 없습니다.", "No conversations yet.") };
+    if (meta?.status === "no-local") return { cls: s.warn, text: t("이 주제는 jayi 로 이어 가는데, 이 서버에는 jayi 가 없습니다. Claude 모델로 바꾸면 이어 갈 수 있어요.", "This topic continues with jayi, which this server doesn't have. Switch to a Claude model to continue.") };
     if (meta?.status === "no-key") return { cls: s.warn, text: t("API 키가 설정되지 않아 새 의견은 생기지 않습니다. 지난 대화는 돌려 볼 수 있습니다.", "The API key is not set, so no new opinions are made. You can still replay.") };
     if (meta?.status === "resting") return { cls: s.warn, text: t("오늘 남은 돈으로는 이 모델의 의견 하나를 부를 수 없어 쉬는 중입니다. 더 싼 모델이나 낮은 effort 로 바꾸거나, 자정(KST)이 지나면 이어 갈 수 있어요.", "Resting: today's remaining budget can't cover one opinion from this model. Pick a cheaper model or a lower effort, or continue after midnight KST.") };
     if (meta?.status === "over-cap" && !draft) return { cls: s.warn, text: overCap };
@@ -491,10 +497,12 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
               <label className={s.k} htmlFor="office-model">Model</label>
               <select id="office-model" className={s.select} value={model} disabled={!isOwner || !!busy}
                 onChange={(e) => void onModel({ model: e.target.value })}>
-                {!isOfficeModel(model) && <option value={model}>{modelLabel(model)}</option>}
+                {!isOfficeModel(model) && !(isLocalModel(model) && localModel) && <option value={model}>{modelLabel(model)}</option>}
                 {OFFICE_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>{modelLabel(m.id)} · {t(`한 마디 $${m.usd}부터`, `from $${m.usd} each`)}</option>
                 ))}
+                {/* 로컬 모델 — 이 Mac 에서 돌고 돈이 들지 않는다. 공개 사이트에는 localModel 이 없어 보이지 않는다. */}
+                {localModel && <option value={LOCAL_MODEL_ID}>jayi ({localModel}) · {t("이 Mac 에서, 무료", "on this Mac, free")}</option>}
               </select>
             </span>
             <span className={s.pick}>
@@ -506,7 +514,9 @@ export default function OfficeClient({ lang, isOwner }: { lang: Lang; isOwner: b
             </span>
           </div>
           <p className={s.legend}>
-            {t("effort 가 높을수록 더 생각하고 답해서, 느려지고 돈이 더 들어요.", "Higher effort thinks longer before answering: slower, and it costs more.")}
+            {isLocalModel(model)
+              ? t("jayi 는 이 Mac 의 로컬 모델이라 돈이 들지 않고 effort 도 없어요. 한 마디에 수십 초 걸릴 수 있어요.", "jayi is the local model on this Mac: free, with no effort setting. One opinion can take tens of seconds.")
+              : t("effort 가 높을수록 더 생각하고 답해서, 느려지고 돈이 더 들어요.", "Higher effort thinks longer before answering: slower, and it costs more.")}
             {!draft && topic ? ` ${t("바꾸면 다음 ▶ 부터 적용돼요.", "Changes apply from the next ▶.")}` : ""}
           </p>
           </>}
