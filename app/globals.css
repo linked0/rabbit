@@ -1678,6 +1678,19 @@ main.stack-main { max-width: none; }
 .jv-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .jv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
 @media (max-width: 1180px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }
+/* Universe Ecosystem (/live/universe, 2026-12-15) — 판 · 패널 · 탭은 위의 .jv- 를 그대로 쓰고, 새로 필요한 것만:
+   Effect/Reset 줄, 트리거 체크 상자, 패널의 방향 표시. */
+.uv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; }
+.uv-chip { cursor: pointer; }
+.uv-chip:hover .uv-chip-bg, .uv-chip:focus-visible .uv-chip-bg { stroke: var(--red); }
+.uv-chip:focus-visible { outline: none; }
+.uv-sign { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.7; white-space: nowrap; background: var(--muted-surface); color: var(--text); }
+.uv-sign.up, .uv-sign.down { background: var(--green); color: var(--primary-foreground); }
+.uv-sign.mixed { background: var(--jv-warn); color: var(--primary-foreground); }
+.uv-sign.note { background: none; border: 1px solid var(--green); color: var(--green); }
+.uv-note { color: var(--green); font-weight: 600; }
+.uv-rules { list-style: none; padding-left: 0; }
+.uv-rules li { margin: 6px 0; }
 
 /* ── Agent Office (/office since 2026-12-18; /live/office from 2026-12-01) — Faye 와 서브에이전트들의 회의 ───────────────────── */
 .office-main { max-width: 1180px; }
