@@ -8,8 +8,9 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 
 // The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
 // pill under it. Drag the rabbit to move it anywhere; the place is kept in this browser. The
-// conversation box opens only from the pencil button in the pill. A click on the rabbit, ×,
-// or Escape folds it back (the conversation stays until "+" starts a new one). It answers everyday questions
+// conversation box opens only from the pencil button in the pill, and × or Escape folds it
+// back (the conversation stays until "+" starts a new one). A click on the rabbit does
+// nothing: the box has its own close button (jay, 2026-12-18). It answers everyday questions
 // ("when was the French Revolution?"), not only questions about the site owner. That is the
 // server's "general" mode (lib/jay-chat-general.ts), with the same limits as Jay Chat.
 // On a local server with the open model it uses the open model (free). If that fails it says
@@ -86,7 +87,6 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   const penRef = useRef<HTMLButtonElement>(null);
   const backToPen = useRef(false);
   const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
-  const dragged = useRef(false);
 
   // Keep the whole widget on screen.
   function clamp(p: Pos): Pos {
@@ -240,7 +240,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   }
 
   // Dragging: the rabbit is the handle and the whole widget follows. A press that hardly
-  // moves (under 4 px) is a click, and a click on the rabbit folds the conversation away.
+  // moves (under 4 px) is not a drag and does nothing.
   function onPointerDown(e: PointerEvent<HTMLButtonElement>) {
     if (e.button !== 0 || !rootRef.current) return;
     const box = rootRef.current.getBoundingClientRect();
@@ -262,19 +262,11 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     drag.current = null;
     setDragging(false);
     if (d?.moved) {
-      dragged.current = true; // the click that follows this release is the end of a drag
       setPos((p) => {
         if (p) save(p);
         return p;
       });
     }
-  }
-  function onRabbitClick() {
-    if (dragged.current) {
-      dragged.current = false;
-      return;
-    }
-    if (open) close();
   }
   // Moving with the keyboard: arrow keys, Shift for bigger steps, Home for the default place.
   function onRabbitKey(e: KeyboardEvent<HTMLButtonElement>) {
@@ -345,14 +337,13 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          onClick={onRabbitClick}
           onKeyDown={onRabbitKey}
           aria-label={pick(
             lang,
-            "토끼: 끌어서 옮기고, 누르면 대화창을 접습니다. 화살표 키로도 옮길 수 있고, Home 키는 제자리로 돌려놓습니다.",
-            "Rabbit: drag to move it, press to fold the chat away. Arrow keys move it too, and Home puts it back."
+            "토끼: 끌어서 옮깁니다. 화살표 키로도 옮길 수 있고, Home 키는 제자리로 돌려놓습니다.",
+            "Rabbit: drag to move it. Arrow keys move it too, and Home puts it back."
           )}
-          title={pick(lang, "끌어서 옮기기 · 눌러서 대화창 접기", "Drag to move · press to fold the chat")}
+          title={pick(lang, "끌어서 옮기기", "Drag to move")}
           style={{
             pointerEvents: "auto",
             padding: 0,
