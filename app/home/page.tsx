@@ -4,7 +4,6 @@ import Nav from "../Nav";
 import VerexBallLazy from "./VerexBallLazy";
 import ProfileLinks from "./ProfileLinks";
 import JayChatClient from "../JayChatClient";
-import JayiFloat from "../JayiFloat";
 import { chatModelChoices } from "@/lib/ai-provider";
 import { PROFILE } from "@/lib/home-content";
 import { JAYVERSE, projectUrl, isLocalHost } from "@/lib/jayverse";
@@ -122,8 +121,6 @@ export default function HomePage() {
         © {new Date().getFullYear()} {PROFILE.name}
       </p>
 
-      {/* 떠 있는 토끼 채팅 (jay, 2026-12-18) — 끌어서 옮기고, 아무 질문이나 한다. */}
-      <JayiFloat models={models} />
     </main>
     </>
   );
