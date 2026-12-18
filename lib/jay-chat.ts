@@ -17,6 +17,7 @@ import {
   claudeFallbacks,
   classifyClaudeError,
   reportClaudeLimit,
+  type AiProvider,
 } from "./ai-provider";
 
 export type ChatMessage = {
@@ -186,37 +187,65 @@ export function burstLimited(ip: string): boolean {
 // 뒀지만(남용 시 단독 폐기), 유일하게 남은 다른 소비자였던 오너 전용 챗을 삭제하면서
 // 격리로 얻는 게 없어졌다. 이제 이 키를 쓰는 곳은 Jay Chat 뿐이라 폐기해도 다른 기능이
 // 죽지 않는다. 값은 DashScope(Model Studio) API 키.
-export type StreamOpts = { model?: string; maxTokens?: number };
+/// `provider` 가 있으면 그 OpenAI 호환 서버를 부른다 — 로컬 오픈 모델(2026-12-18, ai-provider.ts
+/// openModel). 그 경로는 키가 없어도 되고, 돈이 들지 않으므로 시간 예산에 아무것도 적지 않으며,
+/// 한도 알림도 보내지 않는다. `signal` 은 방문자가 나가면 업스트림 생성도 멈추게 한다.
+export type StreamOpts = { model?: string; maxTokens?: number; provider?: AiProvider; signal?: AbortSignal };
+
+/// 오픈 모델이 응답하지 않을 때 던진다. 라우트가 이것만 골라 "Claude 로 다시 묻기"를 권한다.
+export class OpenModelUnavailable extends Error {
+  constructor(message: string) { super(message); this.name = "OpenModelUnavailable"; }
+}
 
 export async function streamJayChat(
   messages: ChatMessage[],
   lease?: Lease,
   opts: StreamOpts = {}
 ): Promise<ReadableStream<Uint8Array>> {
-  if (providerKind() === "anthropic") return streamClaude(messages, lease, opts);
-  const llm = aiProvider();
-  if (!llm.key) throw new Error("AI_API_KEY가 설정되지 않았습니다.");
+  const local = opts.provider;
+  if (!local && providerKind() === "anthropic") return streamClaude(messages, lease, opts);
+  const llm = local ?? aiProvider();
+  if (!local && !llm.key) throw new Error("AI_API_KEY가 설정되지 않았습니다.");
 
-  const res = await fetch(llm.endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${llm.key}`,
-    },
-    body: JSON.stringify({
-      model: llm.model,
-      messages,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      stream: true,
-      stream_options: { include_usage: true },
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(llm.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(llm.key ? { Authorization: `Bearer ${llm.key}` } : {}),
+      },
+      body: JSON.stringify({
+        model: llm.model,
+        // 역할과 내용만 보낸다 — 클라이언트가 덧붙인 필드가 업스트림까지 가지 않게.
+        messages: messages.map(({ role, content }) => ({ role, content })),
+        max_tokens: MAX_OUTPUT_TOKENS,
+        stream: true,
+        stream_options: { include_usage: true },
+      }),
+      signal: opts.signal,
+    });
+  } catch (e) {
+    if (local) throw new OpenModelUnavailable(`${llm.model} 에 연결하지 못했습니다 (${llm.host}).`);
+    throw e;
+  }
   if (!res.ok || !res.body) {
     // 실패 본문을 **읽고** 나서 던진다 (2026-08-28). 상태 코드만으로는 소진과
     // 스로틀이 구별되지 않는다 — OpenAI 는 둘 다 429 로 보내고 `code` 로만 갈린다.
     // 공개 엔드포인트라 이 실패는 방문자에게 그대로 보이므로, 원인이 크레딧이면
     // jay 가 로그를 뒤지기 전에 알아야 한다.
     const detail = res.body ? await res.text().catch(() => "") : "";
+    if (local) {
+      // 로컬 서버의 거절(바쁨 등)은 한도 알림 대상이 아니다. 서버가 준 문장을 그대로 보여 준다.
+      let said = "";
+      try {
+        const j = JSON.parse(detail);
+        said = typeof j?.error === "string" ? j.error : typeof j?.error?.message === "string" ? j.error.message : "";
+      } catch {
+        // 본문이 JSON 이 아니면 상태 코드만 말한다
+      }
+      throw new OpenModelUnavailable(`${llm.model} 오류: HTTP ${res.status}${said ? ` — ${said.slice(0, 200)}` : ""}`);
+    }
     reportIfLimited(llm, res.status, detail);
     throw new Error(`${llm.model} 오류: HTTP ${res.status} (${llm.host})`);
   }
@@ -228,6 +257,9 @@ export async function streamJayChat(
   // lease 가 있으면 정산은 **끝날 때 한 번**이다. 예전처럼 transform 안에서 바로 더하면
   // 예약과 사용량이 이중으로 잡힌다.
   const done = async () => {
+    // 로컬 오픈 모델은 공짜다. `costOf` 는 모르는 모델을 가장 비싼 값으로 치므로, 여기서
+    // 적으면 공짜 답이 시간 예산을 갉아먹는다 — 그래서 아무것도 적지 않는다.
+    if (local) return;
     const cost = costOf(llm.model, { input: used }); // OpenAI 호환 응답은 total_tokens 하나뿐
     if (lease) await lease.settle(cost);
     else if (cost) recordCost(cost);

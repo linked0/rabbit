@@ -4,7 +4,7 @@ import Nav from "../Nav";
 import VerexBallLazy from "./VerexBallLazy";
 import ProfileLinks from "./ProfileLinks";
 import JayChatClient from "../JayChatClient";
-import { aiModelLabel } from "@/lib/ai-provider";
+import { chatModelChoices } from "@/lib/ai-provider";
 import { PROFILE } from "@/lib/home-content";
 import { JAYVERSE, projectUrl, isLocalHost } from "@/lib/jayverse";
 import { verexUrl } from "@/lib/verex";
@@ -111,7 +111,9 @@ export default function HomePage() {
       {/* Jay Chat — 별도 페이지에서 홈으로 통합 (2026-08-01, jay). */}
       <section className="panel">
         <h2>{pick(lang, "제이 챗", "Jay Chat")}</h2>
-        <JayChatClient modelLabel={aiModelLabel()} />
+        {/* 선택지가 둘(Claude + 로컬 오픈 모델)일 때만 라디오 버튼이 보인다. 공개 사이트는 늘
+            하나다 — lib/ai-provider.ts openModel() 의 두 자물쇠 (2026-12-18). */}
+        <JayChatClient models={chatModelChoices()} />
       </section>
 
       <p className="muted" style={{ fontSize: 13 }}>

@@ -3,8 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
+import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 
-type Msg = { role: "user" | "assistant"; content: string };
+// label: 답한 모델의 이름 — 선택지가 둘일 때 답마다 적는다 (2026-12-18). 서버로는 보내지 않는다.
+type Msg = { role: "user" | "assistant"; content: string; label?: string };
+
+// 채팅 에이전트의 그림 — 토끼 (jay, 2026-12-18: "The image for the chatting agent should be
+// shown also" in Jay Chat). 48×60 격자로 그린 픽셀 그림이라 1배 크기로 또렷하게 보여 준다.
+// 평소엔 앞모습, 답하는 동안엔 옆을 보고, 가끔 눈을 깜빡인다. 오픈 모델이 실패하면 눈을
+// 감은 채로 있다. 움직임 줄이기 설정이면 깜빡이지 않는다. 장식이라 스크린 리더에는 숨긴다.
+type Pose = "front" | "look" | "blink";
+const POSES: Pose[] = ["front", "look", "blink"];
+
+function ChatRabbit({ pose }: { pose: Pose }) {
+  return (
+    <span aria-hidden="true" style={{ position: "relative", display: "inline-block", width: 48, height: 60, flex: "0 0 48px" }}>
+      {POSES.map((p) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={p}
+          src={`/jayi/rabbit-${p}.png`}
+          alt=""
+          width={48}
+          height={60}
+          style={{ position: "absolute", inset: 0, imageRendering: "pixelated", visibility: p === pose ? "visible" : "hidden" }}
+        />
+      ))}
+    </span>
+  );
+}
 
 // 답변의 **굵게** 만 렌더한다 (2026-10-28). 말풍선은 평문(pre-wrap)이라 Claude 가 쓰는
 // `**…**` 가 별표 그대로 보였다. 마크다운 전체가 아니라 이 한 가지만, innerHTML 없이
@@ -16,12 +43,21 @@ function withBold(text: string) {
   );
 }
 
-export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
+export default function JayChatClient({ models }: { models: ChatModelChoice[] }) {
   const { lang } = useLang();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 언제나 Claude.
+  // 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
+  const choosing = models.length > 1;
+  const [model, setModel] = useState<ChatModelId>("claude");
+  const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? models[0]?.label ?? "";
+  // 오픈 모델이 실패했을 때만 켜진다: 무엇이 실패했는지 말하고 "Claude 로 다시 묻기"를 보여 준다.
+  // 조용히 Claude 로 바꾸지 않는다.
+  const [openFailed, setOpenFailed] = useState(false);
+  const [blink, setBlink] = useState(false);
   const [asked, setAsked] = useState<string[]>([]); // prompts already used, hidden from the list
   const logRef = useRef<HTMLDivElement>(null);
   // 자동 스크롤 (jay, 2026-10-28: "예시 질문 버튼을 누르면 채팅창이 자동으로 내려가야").
@@ -40,18 +76,29 @@ export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
     const text = raw.trim();
     if (!text || busy) return;
     setAsked((prev) => (prev.includes(text) ? prev : [...prev, text]));
-
-    setError(null);
     setInput("");
-    const history = [...messages, { role: "user" as const, content: text }];
-    setMessages([...history, { role: "assistant", content: "" }]);
+    await ask([...messages, { role: "user" as const, content: text }], model);
+  }
+
+  /// history 는 마지막이 방금 한 질문이다. 실패하면 질문은 남기고 빈 답만 걷어 낸다.
+  async function ask(history: Msg[], using: ChatModelId) {
+    if (busy) return;
+    setError(null);
+    setOpenFailed(false);
+    const label = labelOf(using);
+    setMessages([...history, { role: "assistant", content: "", label }]);
     setBusy(true);
 
+    let got = "";
     try {
       const res = await fetch("/api/jay-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        // 역할과 내용만 보낸다. 선택지가 하나면 model 도 보내지 않는다 — 예전과 똑같은 요청.
+        body: JSON.stringify({
+          messages: history.map(({ role, content }) => ({ role, content })),
+          ...(choosing ? { model: using } : {}),
+        }),
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => null);
@@ -64,20 +111,48 @@ export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
+        got += chunk;
         setMessages((cur) => {
           const next = [...cur];
           const last = next[next.length - 1];
-          next[next.length - 1] = { role: "assistant", content: last.content + chunk };
+          next[next.length - 1] = { ...last, content: last.content + chunk };
           return next;
         });
       }
+      if (using === "jayi" && !got.trim()) throw new Error(pick(lang, "오픈 모델이 빈 답을 보냈습니다.", "The open model sent an empty answer."));
     } catch (e) {
       setError(String(e));
+      if (using === "jayi") setOpenFailed(true);
       setMessages(history);
     } finally {
       setBusy(false);
     }
   }
+
+  // 오픈 모델이 실패한 질문을 Claude 에게 다시 묻는다. 라디오 버튼도 Claude 로 옮긴다 —
+  // 다음 질문을 누가 답하는지 화면에 보이는 그대로여야 한다.
+  function retryWithClaude() {
+    setModel("claude");
+    void ask(messages, "claude");
+  }
+
+  // 가끔 깜빡인다 (4–8초마다 0.16초). 움직임 줄이기 설정이면 하지 않는다.
+  useEffect(() => {
+    if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const loop = () => {
+      timer = setTimeout(() => {
+        setBlink(true);
+        timer = setTimeout(() => {
+          setBlink(false);
+          loop();
+        }, 160);
+      }, 4000 + Math.random() * 4000);
+    };
+    loop();
+    return () => clearTimeout(timer);
+  }, []);
+  const pose: Pose = openFailed ? "blink" : busy ? "look" : blink ? "blink" : "front";
 
   // 입장권을 미리 받아 둔다 (T1 §1.9 item 2). 첫 질문을 보낼 때 쿠키가 이미 있어야
   // /api/jay-chat 이 403 으로 되돌리지 않는다. 실패해도 조용히 지나간다 — 비밀값이
@@ -175,16 +250,41 @@ export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
 
   return (
     <section className="panel">
-      <p className="muted" style={{ marginBottom: 12 }}>
-        {/* 실제로 쓰는 모델만 적는다 (2026-08-01, jay와 확인). 모델 이름은 서버가 설정에서
-            읽어 내려준다 — 하드코딩했던 "Qwen Flash"는 운영이 gpt-4o-mini 로 바뀐 뒤에도
-            남아 있었다 (jay, 2026-10-28). lib/ai-provider.ts aiModelLabel(). */}
-        {pick(
-          lang,
-          `이현재에 대해 물어보세요 — ${modelLabel} + 이력 기반 RAG. 대화는 저장되지 않습니다.`,
-          `Ask anything about Hyunjae Lee — ${modelLabel} + RAG over his résumé. Nothing is stored.`
-        )}
-      </p>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <ChatRabbit pose={pose} />
+        <p className="muted" style={{ margin: 0 }}>
+          {/* 실제로 쓰는 모델만 적는다 (2026-08-01, jay와 확인). 모델 이름은 서버가 설정에서
+              읽어 내려준다 — 하드코딩했던 "Qwen Flash"는 운영이 gpt-4o-mini 로 바뀐 뒤에도
+              남아 있었다 (jay, 2026-10-28). lib/ai-provider.ts aiModelLabel(). */}
+          {pick(
+            lang,
+            `이현재에 대해 물어보세요 — ${labelOf(model)} + 이력 기반 RAG. 대화는 저장되지 않습니다.`,
+            `Ask anything about Hyunjae Lee — ${labelOf(model)} + RAG over his résumé. Nothing is stored.`
+          )}
+        </p>
+      </div>
+      {choosing && (
+        <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px", display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+          <legend style={{ float: "left", marginRight: 4, fontWeight: 600 }}>{pick(lang, "모델:", "Model:")}</legend>
+          {models.map((m) => (
+            <label key={m.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: busy ? "default" : "pointer" }}>
+              <input
+                type="radio"
+                name="jay-chat-model"
+                value={m.id}
+                checked={model === m.id}
+                disabled={busy}
+                onChange={() => {
+                  setModel(m.id);
+                  setOpenFailed(false);
+                }}
+                style={{ width: "auto" }}
+              />
+              {m.id === "jayi" ? `${m.label} · ${pick(lang, "오픈 모델", "open model")}` : m.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {examplePrompts.length > 0 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           {examplePrompts.map((p) => (
@@ -204,7 +304,9 @@ export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
       >
         {messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>
-            <div className="who">{m.role === "user" ? pick(lang, "나", "You") : "Jay Chat"}</div>
+            <div className="who">
+              {m.role === "user" ? pick(lang, "나", "You") : choosing && m.label ? `Jay Chat · ${m.label}` : "Jay Chat"}
+            </div>
             <div className="bubble">
               {m.content
                 ? m.role === "assistant"
@@ -218,6 +320,13 @@ export default function JayChatClient({ modelLabel }: { modelLabel: string }) {
         ))}
       </div>
       {error && <p className="err">{error}</p>}
+      {openFailed && !busy && (
+        <p style={{ marginTop: 8 }}>
+          <button type="button" className="ghost" onClick={retryWithClaude}>
+            {pick(lang, `${labelOf("claude")}에게 다시 묻기`, `Ask ${labelOf("claude")} instead`)}
+          </button>
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
