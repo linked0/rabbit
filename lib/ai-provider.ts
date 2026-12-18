@@ -217,3 +217,49 @@ export function costOf(model: string, u: Usage): number {
 export function worstCaseCost(model: string, estimatedInput: number, maxOutput: number): number {
   return costOf(model, { input: estimatedInput, output: maxOutput });
 }
+
+// ── 오픈 모델 (jayi), 오너의 로컬 서버에서만 (2026-12-18) ─────────────────────────
+// Jay Chat 에서 Claude 대신 고를 수 있는 두 번째 모델. 로컬에서 도는 OpenAI 호환 서버를
+// 부르므로 키도 요금도 없다. **공개 사이트에는 절대 나타나지 않는다** — 자물쇠가 둘이다:
+//   1. 두 설정(`OPEN_MODEL_ENDPOINT`, `OPEN_MODEL_NAME`)을 배포 환경에 넣지 않는다.
+//   2. 넣더라도 Cloud Run 위(`K_SERVICE` 가 있음)에서는 이 함수가 null 을 돌려준다.
+// 둘 중 하나라도 비면 null — 페이지와 라우트는 지금까지와 똑같이 Claude 하나만 쓴다.
+export type ChatModelId = "claude" | "jayi";
+export type ChatModelChoice = { id: ChatModelId; label: string };
+
+export function openModel(env: Record<string, string | undefined> = process.env): AiProvider | null {
+  if (env.K_SERVICE) return null;
+  const base = env.OPEN_MODEL_ENDPOINT?.trim();
+  const model = env.OPEN_MODEL_NAME?.trim();
+  if (!base || !model) return null;
+  // 기본 주소(`…/v1`)와 전체 주소(`…/v1/chat/completions`) 둘 다 받는다.
+  const endpoint = /\/chat\/completions\/?$/.test(base) ? base : `${base.replace(/\/+$/, "")}/chat/completions`;
+  let host = endpoint;
+  try {
+    host = new URL(endpoint).host;
+  } catch {
+    return null; // 주소가 깨졌으면 고를 수 있게 내놓지 않는다 — 고른 뒤에 실패하는 것보다 낫다
+  }
+  return { endpoint, model, key: undefined, host };
+}
+
+/// 페이지가 보여 줄 선택지. 하나뿐이면 라디오 버튼을 그리지 않는다.
+export function chatModelChoices(env: Record<string, string | undefined> = process.env): ChatModelChoice[] {
+  const choices: ChatModelChoice[] = [{ id: "claude", label: aiModelLabel() }];
+  const open = openModel(env);
+  if (open) choices.push({ id: "jayi", label: `jayi (${open.model})` });
+  return choices;
+}
+
+/// 요청 본문의 `model` 을 가른다. 없으면 기본값 Claude — 예전 클라이언트도 그대로 통한다.
+/// 모르는 값과, 오픈 모델이 없는 서버로 온 `jayi` 는 거절한다 (손으로 보낸 요청 포함).
+export function pickChatModel(
+  requested: unknown,
+  env: Record<string, string | undefined> = process.env
+): { ok: true; id: "claude" } | { ok: true; id: "jayi"; provider: AiProvider } | { ok: false; error: string } {
+  if (requested === undefined || requested === null || requested === "claude") return { ok: true, id: "claude" };
+  if (requested !== "jayi") return { ok: false, error: "model 은 claude 또는 jayi 여야 합니다." };
+  const provider = openModel(env);
+  if (!provider) return { ok: false, error: "이 서버에서는 오픈 모델을 쓸 수 없습니다." };
+  return { ok: true, id: "jayi", provider };
+}

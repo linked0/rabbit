@@ -98,7 +98,8 @@ export const config = {
   // Next 정적 리소스/아이콘(파비콘·App Router icon) 제외, 나머지 전부 미들웨어 통과.
   // 게임 번들 제외는 2026-09-22 에 빠졌다 — 게임이 서브모듈 임베드를 그만두고
   // game.jaylabs.xyz 로 나갔으므로 이 앱이 게임 에셋을 서빙할 일이 없다.
+  // `jayi/` 는 Jay Chat 토끼 그림 — 홈의 공개 채팅이 쓰므로 로그인 없이 보여야 한다 (2026-12-18).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|shan-shui/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|shan-shui/|jayi/).*)",
   ],
 };

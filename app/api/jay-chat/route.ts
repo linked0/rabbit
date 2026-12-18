@@ -1,11 +1,11 @@
 import { buildAboutMeSystemMessage } from "@/lib/about-me";
 import {
   streamJayChat, acquire, burstLimited, estimateInputTokens, maxOutputTokens,
-  anonSpentThisHour, noteAnonSpend, Overloaded, OverBudget, type ChatMessage, type Lease,
+  anonSpentThisHour, noteAnonSpend, Overloaded, OverBudget, OpenModelUnavailable, type ChatMessage, type Lease,
 } from "@/lib/jay-chat";
 import { admit, rollHour } from "@/lib/jay-chat-gate";
 import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-ticket";
-import { worstCaseCost } from "@/lib/ai-provider";
+import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
 import { auth } from "@/auth";
 
 // Public, keyless "About Jay" persona endpoint — no login required (see middleware.ts
@@ -77,12 +77,18 @@ export async function POST(req: Request) {
   // 검증 실패는 원인별로 다른 메시지를 준다 — 예전엔 전부 "messages 배열이 필요합니다"로
   // 뭉뚱그려서, 길이 위반이 구조 오류로 위장해 디버깅을 막았다 (2026-08-12).
   let messages: ChatMessage[];
+  let requestedModel: unknown;
   try {
     const body = await req.json();
     messages = body?.messages;
+    requestedModel = body?.model;
   } catch {
     messages = undefined as never;
   }
+  // 모델 고르기 (2026-12-18). 모르는 값, 그리고 오픈 모델이 없는 서버(공개 사이트)로 온
+  // `jayi` 는 여기서 거절한다 — 라디오 버튼이 없어도 손으로 보낼 수는 있기 때문이다.
+  const choice = pickChatModel(requestedModel);
+  if (!choice.ok) return Response.json({ error: choice.error }, { status: 400 });
   if (!Array.isArray(messages) || messages.length === 0) {
     return Response.json({ error: "messages 배열이 필요합니다." }, { status: 400 });
   }
@@ -138,6 +144,21 @@ export async function POST(req: Request) {
     // 페이지를 거치지 않고 바로 부른 요청. 사람에게는 새로고침이면 풀린다.
     return Response.json({ error: "페이지를 새로고침한 뒤 다시 시도해주세요." }, { status: 403 });
   }
+  // ── 로컬 오픈 모델은 자기 길로 (2026-12-18) ─────────────────────────────
+  // 돈이 들지 않으므로 지출 게이트(admit)와 시간 예산(acquire)을 거치지 않는다 — 거치면
+  // 모르는 모델을 가장 비싼 값으로 치는 priceOf 때문에 공짜 답이 Claude 몫을 먹는다.
+  // 위의 메시지 검사와 분당 제한은 그대로 받았다. 실패하면 조용히 Claude 로 바꾸지 않고
+  // 그렇다고 말한다 — 클라이언트가 "Claude 로 다시 묻기"를 보여 준다.
+  if (choice.id === "jayi") {
+    try {
+      const stream = await streamJayChat(outgoing, undefined, { provider: choice.provider, signal: req.signal });
+      return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    } catch (e) {
+      const said = e instanceof OpenModelUnavailable ? e.message : "오픈 모델이 응답하지 않습니다.";
+      return Response.json({ error: said, fallback: "claude" }, { status: 502 });
+    }
+  }
+
   const owner = Boolean((await auth())?.user);
 
   const estInput = estimateInputTokens(outgoing);
