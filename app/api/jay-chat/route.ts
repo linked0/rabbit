@@ -1,4 +1,5 @@
 import { buildAboutMeSystemMessage } from "@/lib/about-me";
+import { buildGeneralSystemMessage, pickChatMode } from "@/lib/jay-chat-general";
 import {
   streamJayChat, acquire, burstLimited, estimateInputTokens, maxOutputTokens,
   anonSpentThisHour, noteAnonSpend, Overloaded, OverBudget, OpenModelUnavailable, type ChatMessage, type Lease,
@@ -8,9 +9,11 @@ import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-t
 import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
 import { auth } from "@/auth";
 
-// Public, keyless "About Jay" persona endpoint — no login required (see middleware.ts
-// PUBLIC_PATHS). Always answers as the About-Jay persona; never general-purpose chat,
-// so a visitor can't repurpose this into a free ChatGPT proxy.
+// Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
+// Two modes (lib/jay-chat-general.ts): "about" answers as the About-Jay persona from his
+// résumé; "general" (the floating rabbit, 2026-12-18) answers everyday questions. Both pass
+// the same ticket, rate and spending checks below, so general chat cannot cost more than
+// the daily caps already allow. The client never supplies the system prompt.
 export const dynamic = "force-dynamic";
 
 // Each question adds 2 entries (question + answer), so N questions ⇒ 2N-1 messages. The old
@@ -78,10 +81,12 @@ export async function POST(req: Request) {
   // 뭉뚱그려서, 길이 위반이 구조 오류로 위장해 디버깅을 막았다 (2026-08-12).
   let messages: ChatMessage[];
   let requestedModel: unknown;
+  let requestedMode: unknown;
   try {
     const body = await req.json();
     messages = body?.messages;
     requestedModel = body?.model;
+    requestedMode = body?.mode;
   } catch {
     messages = undefined as never;
   }
@@ -89,6 +94,8 @@ export async function POST(req: Request) {
   // `jayi` 는 여기서 거절한다 — 라디오 버튼이 없어도 손으로 보낼 수는 있기 때문이다.
   const choice = pickChatModel(requestedModel);
   if (!choice.ok) return Response.json({ error: choice.error }, { status: 400 });
+  const mode = pickChatMode(requestedMode);
+  if (!mode.ok) return Response.json({ error: mode.error }, { status: 400 });
   if (!Array.isArray(messages) || messages.length === 0) {
     return Response.json({ error: "messages 배열이 필요합니다." }, { status: 400 });
   }
@@ -135,7 +142,9 @@ export async function POST(req: Request) {
     bounded.unshift(recent[i]);
     total += len;
   }
-  const outgoing = [buildAboutMeSystemMessage(lastUser?.content ?? ""), ...bounded];
+  const system =
+    mode.mode === "general" ? buildGeneralSystemMessage() : buildAboutMeSystemMessage(lastUser?.content ?? "");
+  const outgoing = [system, ...bounded];
 
   // ── 입장 판정 (T1 §1.9, §1.10) ────────────────────────────────────────
   // 신원: 쿠키(사람 단위) · IP 대역(돌려 쓰는 주소) · 로그인(jay). 셋이 각자 몫을 갖는다.

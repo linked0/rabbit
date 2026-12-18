@@ -140,3 +140,40 @@ test("an open model that is off is reported, not swapped for Claude", async () =
   const provider = openModel({ OPEN_MODEL_ENDPOINT: base, OPEN_MODEL_NAME: "open-test" })!;
   await assert.rejects(streamJayChat([{ role: "user", content: "hi" }], undefined, { provider }), OpenModelUnavailable);
 });
+
+// ── The floating rabbit and the general mode (2026-12-18) ──────────────────────────────
+const { pickChatMode, buildGeneralSystemMessage } = await import("../lib/jay-chat-general.ts");
+const { default: JayiFloat } = await import("../app/JayiFloat.tsx");
+
+test("mode values: none and about mean the résumé persona, general is general, anything else is refused", () => {
+  assert.deepEqual(pickChatMode(undefined), { ok: true, mode: "about" });
+  assert.deepEqual(pickChatMode(null), { ok: true, mode: "about" });
+  assert.deepEqual(pickChatMode("about"), { ok: true, mode: "about" });
+  assert.deepEqual(pickChatMode("general"), { ok: true, mode: "general" });
+  for (const bad of ["GENERAL", "system", "", 1, {}, ["general"]]) assert.equal(pickChatMode(bad).ok, false, String(bad));
+});
+
+test("the general prompt is one fixed system message with no résumé in it", () => {
+  const a = buildGeneralSystemMessage();
+  assert.equal(a.role, "system");
+  assert.deepEqual(buildGeneralSystemMessage(), a); // same text every time, so it caches
+  assert.match(a.content, /language of the visitor's latest message/);
+  assert.doesNotMatch(a.content, /\[resume|context below/i);
+});
+
+test("Jay Chat no longer draws the rabbit", () => {
+  for (const models of [chatModelChoices({}), chatModelChoices(SETTINGS)]) {
+    assert.doesNotMatch(renderToStaticMarkup(createElement(JayChatClient, { models })), /rabbit-/);
+  }
+});
+
+test("the floating rabbit starts closed: a draggable rabbit over a pencil button, no chat box", () => {
+  for (const models of [chatModelChoices({}), chatModelChoices(SETTINGS)]) {
+    const html = renderToStaticMarkup(createElement(JayiFloat, { models }));
+    assert.equal((html.match(/src="\/jayi\/rabbit-(front|look|blink)\.png"/g) ?? []).length, 3);
+    assert.match(html, /position:fixed/);
+    assert.match(html, /touch-action:none/); // dragging on a phone must not scroll the page
+    assert.match(html, /aria-label="(대화 열기|Open the chat)"/); // the pencil: the only way to open it
+    assert.doesNotMatch(html, /<input|<form|aria-live|open-test/); // no box, no model name until it is opened
+  }
+});
