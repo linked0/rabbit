@@ -13,16 +13,21 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 // nothing: the box has its own close button (jay, 2026-12-18). It answers everyday questions
 // ("when was the French Revolution?"), not only questions about the site owner. That is the
 // server's "general" mode (lib/jay-chat-general.ts), with the same limits as Jay Chat.
-// On a local server with the open model it uses the open model (free). If that fails it says
-// so and offers Claude, never switching by itself.
+// It is on every page: app/layout.tsx mounts it (jay, 2026-12-18: "this should be shown all the page").
+// On a local server with the open model the box header has a Claude | jayi toggle (jay, 2026-12-18:
+// "make a user select between Claude LLM and jayi"). It starts on jayi (free), and the pick is kept in
+// this browser. If jayi fails it says so and offers Claude, never switching by itself. The public site
+// has Claude only, so it shows a label, not a toggle (lib/ai-provider.ts openModel()).
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-// Drawn on a 48×60 grid. Shown at exactly 2× so the pixels stay square and sharp.
+// Drawn on a 48×60 grid and shown at 1× (jay, 2026-12-18: "make the image half of the current size",
+// was 2×). The PNGs are 4× the grid, so this scale is a whole number and the pixels stay square.
 type Pose = "front" | "look" | "blink";
 const POSES: Pose[] = ["front", "look", "blink"];
-const RABBIT_W = 96;
-const RABBIT_H = 120;
+const RABBIT_W = 48;
+const RABBIT_H = 60;
+const MODEL_KEY = "jayi-float-model";
 
 // Where the widget sits: x is its centre from the left edge, y its bottom from the bottom
 // edge, both in CSS pixels. Null means the default place, bottom centre.
@@ -106,6 +111,17 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     }
   }
 
+  // The model picked last time, if this server still offers it.
+  function choose(id: ChatModelId) {
+    setModel(id);
+    setOpenFailed(false);
+    try {
+      localStorage.setItem(MODEL_KEY, id);
+    } catch {
+      // not remembered, still used for now
+    }
+  }
+
   // Put it back where it was last left, and keep it on screen when the window shrinks.
   useEffect(() => {
     try {
@@ -113,6 +129,12 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) setPos(clamp(saved));
     } catch {
       // a broken saved value means the default place
+    }
+    try {
+      const m = localStorage.getItem(MODEL_KEY);
+      if (models.some((c) => c.id === m)) setModel(m as ChatModelId);
+    } catch {
+      // storage blocked: the default model
     }
     const onResize = () => setPos((p) => (p ? clamp(p) : p));
     window.addEventListener("resize", onResize);
@@ -230,12 +252,11 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     setMessages([]);
     setError(null);
     setOpenFailed(false);
-    setModel(preferred);
     inputRef.current?.focus();
   }
 
   function retryWithClaude() {
-    setModel("claude");
+    choose("claude");
     void ask(messages, "claude");
   }
 
@@ -407,7 +428,38 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                   color: "var(--muted)",
                 }}
               >
-                <span>{labelOf(model)}</span>
+                {models.length > 1 ? (
+                  // Claude | jayi. Locked while an answer is coming in; the next question uses the pick.
+                  <div role="group" aria-label={pick(lang, "모델", "Model")} style={{ display: "flex", gap: 4 }}>
+                    {models.map((m) => {
+                      const on = model === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          aria-pressed={on}
+                          disabled={busy}
+                          onClick={() => choose(m.id)}
+                          title={m.id === "jayi" ? pick(lang, "이 Mac 의 오픈 모델, 무료", "open model on this Mac, free") : undefined}
+                          style={{
+                            padding: "3px 10px",
+                            borderRadius: 999,
+                            fontSize: 12,
+                            lineHeight: 1.4,
+                            border: `1px solid ${on ? "var(--text)" : "var(--border)"}`,
+                            background: on ? "var(--text)" : "transparent",
+                            color: on ? "var(--panel)" : "var(--muted)",
+                            cursor: busy ? "default" : "pointer",
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span>{labelOf(model)}</span>
+                )}
                 <button
                   type="button"
                   onClick={close}

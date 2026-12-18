@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { LangProvider } from "./LangContext";
 import { getLang } from "@/lib/lang";
+import JayiFloat from "./JayiFloat";
+import { chatModelChoices } from "@/lib/ai-provider";
 
 export const metadata: Metadata = {
   title: "rabbit — Crypto Portfolio Summary",
@@ -26,7 +28,11 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <LangProvider initial={lang}>{children}</LangProvider>
+        <LangProvider initial={lang}>
+          {children}
+          {/* 떠 있는 토끼 채팅 — 모든 페이지에 (jay, 2026-12-18: "this should be shown all the page"; 전에는 홈에만). */}
+          <JayiFloat models={chatModelChoices()} />
+        </LangProvider>
       </body>
     </html>
   );
