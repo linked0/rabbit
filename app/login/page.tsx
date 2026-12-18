@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { googleEnabled } from "@/auth";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
@@ -11,6 +12,24 @@ export const dynamic = "force-dynamic";
 // (2026-07-27, jay). 오너 판정이 allowlist 전용이라 비밀번호 로그인은 아무것도 열어주지
 // 못하는 죽은 경로였다. Google 버튼은 OAuth 자격증명이 있으면 로컬에서도 뜬다.
 // 실제 로그인 호출은 클라이언트(GoogleSignInButton)에서 한다 — 이유는 그 파일 주석 참고.
+
+// 로컬에서 구글이 돌려보내는 주소가 localhost 로 고정돼 있을 때, 다른 주소(Gitboard 의 Tailscale 링크
+// http://100.x:3100, 127.0.0.1 …)에서 연 로그인 페이지는 그 고정 주소를 돌려준다 (jay, 2026-12-15: "the login failed").
+// PKCE 쿠키는 로그인을 시작한 주소에만 붙는데 콜백은 localhost 로 오니, 거기서 시작하면 반드시
+// `InvalidCheck: pkceCodeVerifier` → "Server error" 가 된다(7월의 run.app ↔ www 와 같은 병). 그래서 버튼 대신
+// 고정 주소로 가는 링크를 보여 준다. 고정 주소가 localhost 일 때만 — 운영(www)은 Firebase 가 Host 를 run.app 으로
+// 바꿔 넣으므로(2026-07-25 기록) 여기서 비교하면 안 된다.
+function pinnedLocalOrigin(): string | null {
+  const pinned = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
+  if (!pinned) return null;
+  let u: URL;
+  try { u = new URL(pinned); } catch { return null; }
+  if (u.hostname !== "localhost") return null;
+  const h = headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  return host && host !== u.host ? u.origin : null;
+}
+
 export default function LoginPage({
   searchParams,
 }: {
@@ -20,6 +39,7 @@ export default function LoginPage({
   const lang = getLang();
   // 로그인 후 돌아갈 곳 — 미들웨어가 붙여준 원래 경로, 없으면 /summary.
   const callbackUrl = safeCallbackUrl(searchParams.callbackUrl);
+  const elsewhere = pinnedLocalOrigin();
 
   return (
     <main>
@@ -38,7 +58,20 @@ export default function LoginPage({
       <section className="panel" style={{ maxWidth: 440 }}>
         {/* "로그인"이 아니라 "관리자" — 가입 개념이 없는 1인 사이트라 (2026-07-27, jay). */}
         <h2>{pick(lang, "관리자", "Admin")}</h2>
-        {google ? (
+        {google && elsewhere ? (
+          <div>
+            <p className="muted" style={{ marginBottom: 16 }}>
+              {pick(
+                lang,
+                `이 로컬 서버에서는 Google 이 로그인 뒤 ${elsewhere} 로만 돌려보냅니다. 지금 주소에서 시작하면 로그인이 실패하니, 그 주소에서 계속하세요(이 Mac 에서).`,
+                `On this local server Google returns you only to ${elsewhere} after login. Starting here would fail, so continue at that address (on this Mac).`,
+              )}
+            </p>
+            <a className="ghost" href={`${elsewhere}/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>
+              {pick(lang, `${elsewhere.replace(/^https?:\/\//, "")} 에서 로그인`, `Log in at ${elsewhere.replace(/^https?:\/\//, "")}`)}
+            </a>
+          </div>
+        ) : google ? (
           <div>
             <p className="muted" style={{ marginBottom: 16 }}>
               {pick(lang, "허용된 Google 계정 하나만 들어올 수 있습니다.", "Only one allowed Google account can get in.")}
