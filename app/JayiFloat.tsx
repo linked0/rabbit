@@ -1,0 +1,538 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useLang } from "./LangContext";
+import { pick } from "@/lib/i18n";
+import { withBold } from "./JayChatClient";
+import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
+
+// The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
+// pill under it. Drag the rabbit to move it anywhere; the place is kept in this browser. The
+// conversation box opens only from the pencil button in the pill. A click on the rabbit, ×,
+// or Escape folds it back (the conversation stays until "+" starts a new one). It answers everyday questions
+// ("when was the French Revolution?"), not only questions about the site owner. That is the
+// server's "general" mode (lib/jay-chat-general.ts), with the same limits as Jay Chat.
+// On a local server with the open model it uses the open model (free). If that fails it says
+// so and offers Claude, never switching by itself.
+
+type Msg = { role: "user" | "assistant"; content: string };
+
+// Drawn on a 48×60 grid. Shown at exactly 2× so the pixels stay square and sharp.
+type Pose = "front" | "look" | "blink";
+const POSES: Pose[] = ["front", "look", "blink"];
+const RABBIT_W = 96;
+const RABBIT_H = 120;
+
+// Where the widget sits: x is its centre from the left edge, y its bottom from the bottom
+// edge, both in CSS pixels. Null means the default place, bottom centre.
+type Pos = { x: number; y: number };
+const POS_KEY = "jayi-float-pos";
+const EDGE = 8;
+const DEFAULT_BOTTOM = 16;
+const KEY_STEP = 24;
+
+function Rabbit({ pose }: { pose: Pose }) {
+  return (
+    <span aria-hidden="true" style={{ position: "relative", display: "block", width: RABBIT_W, height: RABBIT_H }}>
+      {POSES.map((p) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={p}
+          src={`/jayi/rabbit-${p}.png`}
+          alt=""
+          width={RABBIT_W}
+          height={RABBIT_H}
+          draggable={false}
+          style={{ position: "absolute", inset: 0, imageRendering: "pixelated", visibility: p === pose ? "visible" : "hidden" }}
+        />
+      ))}
+    </span>
+  );
+}
+
+const round = (size: number, background: string, color: string): CSSProperties => ({
+  width: size,
+  height: size,
+  minWidth: size,
+  padding: 0,
+  borderRadius: "50%",
+  border: 0,
+  background,
+  color,
+  flex: `0 0 ${size}px`,
+});
+
+export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
+  const { lang } = useLang();
+  // The open model when this server has one (local only), otherwise Claude.
+  const preferred: ChatModelId = models.some((m) => m.id === "jayi") ? "jayi" : "claude";
+  const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? id;
+  const [model, setModel] = useState<ChatModelId>(preferred);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [openFailed, setOpenFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [blink, setBlink] = useState(false);
+  const [pos, setPos] = useState<Pos | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const penRef = useRef<HTMLButtonElement>(null);
+  const backToPen = useRef(false);
+  const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  // Keep the whole widget on screen.
+  function clamp(p: Pos): Pos {
+    const box = rootRef.current?.getBoundingClientRect();
+    const half = (box?.width ?? 320) / 2;
+    const height = box?.height ?? RABBIT_H + 60;
+    const maxX = Math.max(half + EDGE, window.innerWidth - half - EDGE);
+    const maxY = Math.max(EDGE, window.innerHeight - height - EDGE);
+    return { x: Math.min(Math.max(p.x, half + EDGE), maxX), y: Math.min(Math.max(p.y, EDGE), maxY) };
+  }
+
+  function save(p: Pos) {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify(p));
+    } catch {
+      // private mode or storage full: the place just isn't remembered
+    }
+  }
+
+  // Put it back where it was last left, and keep it on screen when the window shrinks.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY) ?? "null");
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) setPos(clamp(saved));
+    } catch {
+      // a broken saved value means the default place
+    }
+    const onResize = () => setPos((p) => (p ? clamp(p) : p));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The chat needs the ticket cookie before the first question (see /api/jay-chat/ticket).
+  useEffect(() => {
+    fetch("/api/jay-chat/ticket", { credentials: "same-origin" }).catch(() => {});
+    return () => abortRef.current?.abort();
+  }, []);
+
+  // Blinks now and then (every 4–8 s for 0.16 s), but not with reduced motion.
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const loop = () => {
+      timer = setTimeout(() => {
+        setBlink(true);
+        timer = setTimeout(() => {
+          setBlink(false);
+          loop();
+        }, 160);
+      }, 4000 + Math.random() * 4000);
+    };
+    loop();
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Opening grows the widget from a small pill to the full box: keep it on screen, and put the
+  // cursor in the question field.
+  useEffect(() => {
+    setPos((p) => (p ? clamp(p) : p));
+    if (open) inputRef.current?.focus();
+    else if (backToPen.current) {
+      backToPen.current = false;
+      penRef.current?.focus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Follow the answer as it streams in.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, open]);
+
+  const pose: Pose = openFailed ? "blink" : busy ? "look" : blink ? "blink" : "front";
+
+  async function ask(history: Msg[], using: ChatModelId) {
+    setError(null);
+    setOpenFailed(false);
+    setOpen(true);
+    setMessages([...history, { role: "assistant", content: "" }]);
+    setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    let got = "";
+    try {
+      const res = await fetch("/api/jay-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: history,
+          mode: "general",
+          // Same as Jay Chat: `model` goes out only when the server offers a choice.
+          ...(models.length > 1 ? { model: using } : {}),
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        got += chunk;
+        setMessages((cur) => {
+          const next = [...cur];
+          const last = next[next.length - 1];
+          next[next.length - 1] = { ...last, content: last.content + chunk };
+          return next;
+        });
+      }
+      if (!got.trim()) throw new Error(pick(lang, "빈 답이 왔습니다.", "The answer was empty."));
+    } catch (e) {
+      if (ctrl.signal.aborted) return; // a new conversation was started: nothing to report
+      setError(e instanceof Error ? e.message : String(e));
+      if (using === "jayi" && models.some((m) => m.id === "claude")) setOpenFailed(true);
+      setMessages(history);
+    } finally {
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  function send() {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    void ask([...messages, { role: "user", content: text }], model);
+  }
+
+  function newChat() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
+    setMessages([]);
+    setError(null);
+    setOpenFailed(false);
+    setModel(preferred);
+    inputRef.current?.focus();
+  }
+
+  function retryWithClaude() {
+    setModel("claude");
+    void ask(messages, "claude");
+  }
+
+  // Dragging: the rabbit is the handle and the whole widget follows. A press that hardly
+  // moves (under 4 px) is a click, and a click on the rabbit folds the conversation away.
+  function onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0 || !rootRef.current) return;
+    const box = rootRef.current.getBoundingClientRect();
+    drag.current = { px: e.clientX, py: e.clientY, x: box.left + box.width / 2, y: window.innerHeight - box.bottom, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.px;
+    const dy = e.clientY - d.py;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) setDragging(true);
+    d.moved = true;
+    setPos(clamp({ x: d.x + dx, y: d.y - dy }));
+  }
+  function onPointerUp() {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (d?.moved) {
+      dragged.current = true; // the click that follows this release is the end of a drag
+      setPos((p) => {
+        if (p) save(p);
+        return p;
+      });
+    }
+  }
+  function onRabbitClick() {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    if (open) close();
+  }
+  // Moving with the keyboard: arrow keys, Shift for bigger steps, Home for the default place.
+  function onRabbitKey(e: KeyboardEvent<HTMLButtonElement>) {
+    const step = e.shiftKey ? KEY_STEP * 4 : KEY_STEP;
+    const move: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    if (e.key === "Home") {
+      e.preventDefault();
+      setPos(null);
+      try {
+        localStorage.removeItem(POS_KEY);
+      } catch {
+        // nothing to forget
+      }
+      return;
+    }
+    const m = move[e.key];
+    if (!m || !rootRef.current) return;
+    e.preventDefault();
+    const box = rootRef.current.getBoundingClientRect();
+    const next = clamp({ x: box.left + box.width / 2 + m[0], y: window.innerHeight - box.bottom + m[1] });
+    setPos(next);
+    save(next);
+  }
+
+  const bottom = pos?.y ?? DEFAULT_BOTTOM;
+  const showLog = messages.length > 0 || Boolean(error);
+  const close = () => {
+    backToPen.current = true;
+    setOpen(false);
+  };
+  const placeholder = messages.length
+    ? pick(lang, "이어서 물어보기", "Ask a follow-up")
+    : pick(lang, "새 대화 시작", "Start a new conversation");
+
+  return (
+    <>
+      {/* Room at the end of the page, so the floating box never hides the last lines. */}
+      <div aria-hidden="true" style={{ height: RABBIT_H + 56 }} />
+      <div
+        ref={rootRef}
+        role="region"
+        aria-label={pick(lang, "토끼 채팅", "Rabbit chat")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) close();
+        }}
+        style={{
+          position: "fixed",
+          zIndex: 900,
+          left: pos ? pos.x : "50%",
+          bottom,
+          transform: "translateX(-50%)",
+          width: open ? "min(560px, calc(100vw - 24px))" : "auto",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 6,
+          pointerEvents: "none", // only the rabbit and the box take clicks, not the gaps
+        }}
+      >
+        <button
+          type="button"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onClick={onRabbitClick}
+          onKeyDown={onRabbitKey}
+          aria-label={pick(
+            lang,
+            "토끼: 끌어서 옮기고, 누르면 대화창을 접습니다. 화살표 키로도 옮길 수 있고, Home 키는 제자리로 돌려놓습니다.",
+            "Rabbit: drag to move it, press to fold the chat away. Arrow keys move it too, and Home puts it back."
+          )}
+          title={pick(lang, "끌어서 옮기기 · 눌러서 대화창 접기", "Drag to move · press to fold the chat")}
+          style={{
+            pointerEvents: "auto",
+            padding: 0,
+            background: "transparent",
+            border: 0,
+            cursor: dragging ? "grabbing" : "grab",
+            touchAction: "none",
+            userSelect: "none",
+          }}
+        >
+          <Rabbit pose={pose} />
+        </button>
+
+        {!open ? (
+          // Closed: a small pill with one pencil button. Only this opens the conversation.
+          <div
+            style={{
+              pointerEvents: "auto",
+              display: "flex",
+              padding: 6,
+              background: "var(--panel)",
+              border: "1px solid var(--border)",
+              borderRadius: 999,
+              boxShadow: "0 10px 30px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.06)",
+            }}
+          >
+            <button
+              ref={penRef}
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label={messages.length ? pick(lang, "대화 다시 열기", "Reopen the chat") : pick(lang, "대화 열기", "Open the chat")}
+              title={pick(lang, "대화", "Chat")}
+              style={round(44, "transparent", "var(--text)")}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.4 2.6a1.4 1.4 0 0 1 3 3l-9 9a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+        <div
+          style={{
+            pointerEvents: "auto",
+            width: "100%",
+            background: "var(--panel)",
+            color: "var(--text)",
+            border: `1px solid ${focused ? "var(--ring)" : "var(--border)"}`,
+            borderRadius: 22,
+            boxShadow: "0 10px 30px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.06)",
+            overflow: "hidden",
+          }}
+        >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "8px 10px 0 16px",
+                  fontSize: 12,
+                  color: "var(--muted)",
+                }}
+              >
+                <span>{labelOf(model)}</span>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={pick(lang, "대화창 닫기", "Hide the chat")}
+                  style={{ ...round(26, "transparent", "var(--muted)"), fontSize: 18, lineHeight: 1 }}
+                >
+                  ×
+                </button>
+              </div>
+          {showLog && (
+              <div
+                ref={logRef}
+                aria-live="polite"
+                aria-busy={busy}
+                style={{
+                  maxHeight: `max(96px, min(420px, calc(100vh - ${bottom + RABBIT_H + 120}px)))`,
+                  overflowY: "auto",
+                  padding: "6px 16px 10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  fontSize: 14.5,
+                  lineHeight: 1.55,
+                }}
+              >
+                {messages.map((m, i) => (
+                  <div
+                    key={i}
+                    style={
+                      m.role === "user"
+                        ? {
+                            alignSelf: "flex-end",
+                            maxWidth: "85%",
+                            background: "var(--muted-surface)",
+                            borderRadius: 16,
+                            padding: "7px 12px",
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                          }
+                        : { alignSelf: "flex-start", maxWidth: "100%", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }
+                    }
+                  >
+                    {m.content
+                      ? m.role === "assistant"
+                        ? withBold(m.content)
+                        : m.content
+                      : busy && i === messages.length - 1
+                        ? <span style={{ color: "var(--muted)" }}>{pick(lang, "생각 중…", "Thinking…")}</span>
+                        : ""}
+                  </div>
+                ))}
+                {error && (
+                  <div role="alert" style={{ color: "var(--red)", fontSize: 13 }}>
+                    {error}
+                    {openFailed && !busy && (
+                      <div style={{ marginTop: 6 }}>
+                        <button type="button" className="ghost" onClick={retryWithClaude}>
+                          {pick(lang, `${labelOf("claude")}에게 다시 묻기`, `Ask ${labelOf("claude")} instead`)}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: 8,
+              borderTop: showLog ? "1px solid var(--border)" : 0,
+            }}
+          >
+            <button
+              type="button"
+              onClick={newChat}
+              aria-label={pick(lang, "새 대화", "New conversation")}
+              title={pick(lang, "새 대화", "New conversation")}
+              style={round(36, "var(--muted-surface)", "var(--text)")}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              maxLength={2000}
+              enterKeyHint="send"
+              style={{ flex: 1, minWidth: 0, border: 0, boxShadow: "none", background: "transparent", padding: "6px 4px", fontSize: 15 }}
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              aria-label={busy ? pick(lang, "답하는 중", "Answering") : pick(lang, "보내기", "Send")}
+              style={{ ...round(36, busy || !input.trim() ? "#bfdbfe" : "#3b82f6", "#ffffff"), opacity: 1 }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </form>
+        </div>
+        )}
+      </div>
+    </>
+  );
+}

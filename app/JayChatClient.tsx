@@ -8,36 +8,11 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 // label: 답한 모델의 이름 — 선택지가 둘일 때 답마다 적는다 (2026-12-18). 서버로는 보내지 않는다.
 type Msg = { role: "user" | "assistant"; content: string; label?: string };
 
-// 채팅 에이전트의 그림 — 토끼 (jay, 2026-12-18: "The image for the chatting agent should be
-// shown also" in Jay Chat). 48×60 격자로 그린 픽셀 그림이라 1배 크기로 또렷하게 보여 준다.
-// 평소엔 앞모습, 답하는 동안엔 옆을 보고, 가끔 눈을 깜빡인다. 오픈 모델이 실패하면 눈을
-// 감은 채로 있다. 움직임 줄이기 설정이면 깜빡이지 않는다. 장식이라 스크린 리더에는 숨긴다.
-type Pose = "front" | "look" | "blink";
-const POSES: Pose[] = ["front", "look", "blink"];
-
-function ChatRabbit({ pose }: { pose: Pose }) {
-  return (
-    <span aria-hidden="true" style={{ position: "relative", display: "inline-block", width: 48, height: 60, flex: "0 0 48px" }}>
-      {POSES.map((p) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={p}
-          src={`/jayi/rabbit-${p}.png`}
-          alt=""
-          width={48}
-          height={60}
-          style={{ position: "absolute", inset: 0, imageRendering: "pixelated", visibility: p === pose ? "visible" : "hidden" }}
-        />
-      ))}
-    </span>
-  );
-}
-
 // 답변의 **굵게** 만 렌더한다 (2026-10-28). 말풍선은 평문(pre-wrap)이라 Claude 가 쓰는
 // `**…**` 가 별표 그대로 보였다. 마크다운 전체가 아니라 이 한 가지만, innerHTML 없이
 // React 노드로 — 방문자 입력이 섞여도 HTML 이 주입될 길이 없다. 스트리밍 중 아직
 // 닫히지 않은 `**` 는 닫힐 때까지 그대로 보인다.
-function withBold(text: string) {
+export function withBold(text: string) {
   return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
     part.length > 4 && part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part
   );
@@ -57,7 +32,6 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
   // 오픈 모델이 실패했을 때만 켜진다: 무엇이 실패했는지 말하고 "Claude 로 다시 묻기"를 보여 준다.
   // 조용히 Claude 로 바꾸지 않는다.
   const [openFailed, setOpenFailed] = useState(false);
-  const [blink, setBlink] = useState(false);
   const [asked, setAsked] = useState<string[]>([]); // prompts already used, hidden from the list
   const logRef = useRef<HTMLDivElement>(null);
   // 자동 스크롤 (jay, 2026-10-28: "예시 질문 버튼을 누르면 채팅창이 자동으로 내려가야").
@@ -136,23 +110,6 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
     void ask(messages, "claude");
   }
 
-  // 가끔 깜빡인다 (4–8초마다 0.16초). 움직임 줄이기 설정이면 하지 않는다.
-  useEffect(() => {
-    if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const loop = () => {
-      timer = setTimeout(() => {
-        setBlink(true);
-        timer = setTimeout(() => {
-          setBlink(false);
-          loop();
-        }, 160);
-      }, 4000 + Math.random() * 4000);
-    };
-    loop();
-    return () => clearTimeout(timer);
-  }, []);
-  const pose: Pose = openFailed ? "blink" : busy ? "look" : blink ? "blink" : "front";
 
   // 입장권을 미리 받아 둔다 (T1 §1.9 item 2). 첫 질문을 보낼 때 쿠키가 이미 있어야
   // /api/jay-chat 이 403 으로 되돌리지 않는다. 실패해도 조용히 지나간다 — 비밀값이
@@ -250,8 +207,9 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
 
   return (
     <section className="panel">
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <ChatRabbit pose={pose} />
+      {/* 토끼 그림은 떠 있는 채팅(JayiFloat)으로 옮겼다 (jay, 2026-12-18: "the image on the
+          jay chat is not needed"). */}
+      <div style={{ marginBottom: 12 }}>
         <p className="muted" style={{ margin: 0 }}>
           {/* 실제로 쓰는 모델만 적는다 (2026-08-01, jay와 확인). 모델 이름은 서버가 설정에서
               읽어 내려준다 — 하드코딩했던 "Qwen Flash"는 운영이 gpt-4o-mini 로 바뀐 뒤에도

@@ -4,6 +4,7 @@ import Nav from "../Nav";
 import VerexBallLazy from "./VerexBallLazy";
 import ProfileLinks from "./ProfileLinks";
 import JayChatClient from "../JayChatClient";
+import JayiFloat from "../JayiFloat";
 import { chatModelChoices } from "@/lib/ai-provider";
 import { PROFILE } from "@/lib/home-content";
 import { JAYVERSE, projectUrl, isLocalHost } from "@/lib/jayverse";
@@ -23,6 +24,7 @@ export default function HomePage() {
   // 100.x.y.z:3100, and every ecosystem link has to carry the same address —
   // "localhost" there would mean the phone (jay, 2026-09-15).
   const host = headers().get("host");
+  const models = chatModelChoices();
   return (
     <>
       <Nav />
@@ -113,12 +115,15 @@ export default function HomePage() {
         <h2>{pick(lang, "제이 챗", "Jay Chat")}</h2>
         {/* 선택지가 둘(Claude + 로컬 오픈 모델)일 때만 라디오 버튼이 보인다. 공개 사이트는 늘
             하나다 — lib/ai-provider.ts openModel() 의 두 자물쇠 (2026-12-18). */}
-        <JayChatClient models={chatModelChoices()} />
+        <JayChatClient models={models} />
       </section>
 
       <p className="muted" style={{ fontSize: 13 }}>
         © {new Date().getFullYear()} {PROFILE.name}
       </p>
+
+      {/* 떠 있는 토끼 채팅 (jay, 2026-12-18) — 끌어서 옮기고, 아무 질문이나 한다. */}
+      <JayiFloat models={models} />
     </main>
     </>
   );
