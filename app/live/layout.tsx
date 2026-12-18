@@ -9,7 +9,7 @@ import { pick } from "@/lib/i18n";
 // (/market, /xyz, /til/…) are listed too, but the rail does not follow you there.
 // 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
 // Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
-//   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Autonomous Agent, Trading Agent, Chains. Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다
+//   JAYVERSE        — Jayverse Ecosystem(시스템 지도), Autonomous Agent, Trading Agent, Markets(시장의 원인과 결과, 2026-12-15 — 처음 이름은 Universe Ecosystem), Chains. Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다
 //   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. Payment Stack · Tokenization Stack
 //   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
 //   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
@@ -20,6 +20,15 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // Jayverse Ecosystem(시스템 지도)은 Bird View 의 하위 판이 아니라 그 **위**의 독립 항목 (jay, 2026-11-30: "Bird View — Jayverse
   // 시스템 지도 should be top before Bird View"). 같은 /live/stack 페이지를 ?s=jayverse 로 연다 — 카드는 없다.
   const MAP = { key: "jayverse-map", href: "/live/stack?s=jayverse", label: "Jayverse Ecosystem" }; // 이름 (jay, 2026-11-30: "name it Jayverse Ecosystem")
+  // Universe Ecosystem — Jayverse 지도가 jay 의 시스템이라면 이 판은 그 바깥, 시장의 원인과 결과다. 트리거(Fed 금리 · 레버리지)에
+  // 체크하고 Effect 를 누르면 주식과 코인이 어느 쪽으로 밀리는지 나온다 (jay, 2026-12-15: "a new item called Universe Ecosystem
+  // after Jayverse Ecosystem which looks like Jayverse Ecosystem but runs as this picture"). 카드는 없다.
+  // 2026-12-14 에 Protocol Stacks 의 제목으로는 "universe" 를 물렸지만("so abstract"), 이 이름은 다른 페이지에 jay 가 직접 골랐다.
+  // 이름은 같은 날 "Market" 으로 바꿨다 (jay: "Change the name of Universe Ecosystem to Market"). 주소(/live/universe)와 파일 이름은
+  // 그대로 둔다 — 이미 다른 페이지인 /market(Verex 시장 목록)이 있어서 /live/market 으로 옮기면 헷갈린다.
+  // 이어서 복수형 "Markets" 로 (jay: "which is better Markets or Market? you can change as you wish"): 금리 · 주식 · 코인 · 파생상품, 여러 시장이
+  // 서로 미는 그림이고, 단수는 이미 있는 /market(시장 하나의 목록)과 겹친다.
+  const UNIVERSE = { key: "universe-map", href: "/live/universe", label: "Markets" };
   // Chains — 상단 메뉴에서 옮겨 왔다 (jay, 2026-12-03: "Chain top menu move to the JAYVERSE section in Jayverse page").
   // 세 체인(로컬 Anvil · 데브넷 · Sepolia)의 상태와 주소록. 레일이 따라오도록 라우트도 /chains → /live/chains.
   const CHAINS = { key: "chains", href: "/live/chains", label: "Chains" };
@@ -61,7 +70,8 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         closeLabel={pick(lang, "패널 닫기", "Close panel")}
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
-          { title: "Jayverse", items: [MAP, AGENT, TRADER, CHAINS] },
+          // 순서 (jay, 2026-12-15: "The menu order is like Jayverse Ecosystem, Autonomous Agent, Agent Office, Markets, Chains")
+          { title: "Jayverse", items: [MAP, AGENT, TRADER, UNIVERSE, CHAINS] },
           { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {
