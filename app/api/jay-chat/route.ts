@@ -7,6 +7,7 @@ import {
 import { admit, rollHour } from "@/lib/jay-chat-gate";
 import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-ticket";
 import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
+import { autoJayi, type FallbackReason } from "@/lib/jayi-auto";
 import { auth } from "@/auth";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
@@ -161,14 +162,34 @@ export async function POST(req: Request) {
   if (choice.id === "jayi") {
     try {
       const stream = await streamJayChat(outgoing, undefined, { provider: choice.provider, signal: req.signal });
-      return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi" } });
     } catch (e) {
       const said = e instanceof OpenModelUnavailable ? e.message : "오픈 모델이 응답하지 않습니다.";
       return Response.json({ error: said, fallback: "claude" }, { status: 502 });
     }
   }
 
-  const owner = Boolean((await auth())?.user);
+  const session = await auth();
+  const owner = Boolean(session?.user);
+
+  // ── 자동: jayi 먼저, 안 되면 Claude (2026-12-19, lib/jayi-auto.ts) ────────────────────
+  // 공개 사이트의 기본값(D4). jayi 가 첫 글자를 내면 jayi 의 답을 그대로 보내고, 못 하면 아래의 Claude 길로
+  // 그대로 내려간다 — 그 길의 지출 게이트와 시간 예산을 모두 받는다. 어느 쪽이 썼는지는 헤더로 알린다.
+  let fellBack: FallbackReason | null = null;
+  if (choice.id === "auto") {
+    const tried = await autoJayi(
+      outgoing,
+      choice.provider,
+      { signedIn: owner, email: session?.user?.email, cookieId: ticket?.id ?? null, ip },
+      { signal: req.signal }
+    );
+    if (tried.ok) {
+      return new Response(tried.stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi" } });
+    }
+    if (req.signal.aborted) return new Response(null, { status: 499 }); // 방문자가 이미 나갔다: Claude 를 부르지 않는다
+    fellBack = tried.reason;
+  }
+  const answeredBy: Record<string, string> = { "X-Answered-By": "claude", ...(fellBack ? { "X-Jayi-Fallback": fellBack } : {}) };
 
   const estInput = estimateInputTokens(outgoing);
   const gate = await admit(
@@ -210,7 +231,7 @@ export async function POST(req: Request) {
   try {
     const stream = await streamJayChat(outgoing, lease, { model: gate.model, maxTokens: gate.maxTokens });
     return new Response(stream, {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...answeredBy },
     });
   } catch (e) {
     lease.settle(); // 업스트림이 이미 과금했을 수 있다 — 추정치로 물고 자리를 돌려준다

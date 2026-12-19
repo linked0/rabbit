@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
+import type { Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 
 // label: 답한 모델의 이름 — 선택지가 둘일 때 답마다 적는다 (2026-12-18). 서버로는 보내지 않는다.
@@ -18,16 +19,34 @@ export function withBold(text: string) {
   );
 }
 
+// "자동"(jayi 먼저, 안 되면 Claude, 2026-12-19)으로 물었을 때 실제로 누가 답했는지. 서버가 헤더로 알려 준다
+// (app/api/jay-chat/route.ts, lib/jayi-auto.ts). Claude 로 넘어갔으면 그 까닭을 짧게 붙인다 — 조용한 전환이 아니게.
+const FALLBACK_WHY: Record<string, [string, string]> = {
+  "signed-out": ["jayi 는 로그인한 사람만", "jayi is for signed-in users"],
+  "daily-cap": ["오늘 jayi 몫을 다 씀", "today's jayi answers are used up"],
+  unhealthy: ["jayi 가 꺼져 있음", "jayi is off"],
+  busy: ["jayi 가 다른 답을 쓰는 중", "jayi is busy"],
+  slow: ["jayi 가 늦음", "jayi was slow"],
+  error: ["jayi 오류", "jayi failed"],
+};
+export function answeredLabel(headers: Headers, using: ChatModelId, models: ChatModelChoice[], lang: Lang): string {
+  const of = (id: ChatModelId) => models.find((m) => m.id === id);
+  if (using !== "auto") return of(using)?.label ?? models[0]?.label ?? "";
+  if (headers.get("X-Answered-By") === "jayi") return of("auto")?.jayiLabel ?? "jayi";
+  const why = FALLBACK_WHY[headers.get("X-Jayi-Fallback") ?? ""];
+  return `${of("claude")?.label ?? "Claude"}${why ? ` · ${pick(lang, why[0], why[1])}` : ""}`;
+}
+
 export default function JayChatClient({ models }: { models: ChatModelChoice[] }) {
   const { lang } = useLang();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 언제나 Claude.
-  // 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
+  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 Claude — 공개 사이트에 "자동"
+  // (jayi 먼저)이 있으면 그것 (D4, 2026-12-19). 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
   const choosing = models.length > 1;
-  const [model, setModel] = useState<ChatModelId>("claude");
+  const [model, setModel] = useState<ChatModelId>(models.some((m) => m.id === "auto") ? "auto" : "claude");
   const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? models[0]?.label ?? "";
   // 오픈 모델이 실패했을 때만 켜진다: 무엇이 실패했는지 말하고 "Claude 로 다시 묻기"를 보여 준다.
   // 조용히 Claude 로 바꾸지 않는다.
@@ -77,6 +96,10 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      if (using === "auto") {
+        const by = answeredLabel(res.headers, using, models, lang);
+        setMessages((cur) => cur.map((m, i) => (i === cur.length - 1 ? { ...m, label: by } : m)));
       }
 
       const reader = res.body.getReader();
@@ -219,6 +242,13 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
             `이현재에 대해 물어보세요 — ${labelOf(model)} + 이력 기반 RAG. 대화는 저장되지 않습니다.`,
             `Ask anything about Hyunjae Lee — ${labelOf(model)} + RAG over his résumé. Nothing is stored.`
           )}
+          {/* 자동을 고르면 질문이 jay 의 Mac(jayi)을 지나간다 — 알리고 간다 (plan-rabbit-cloud-chat-via-local-llm §4). */}
+          {model === "auto" &&
+            pick(
+              lang,
+              " jayi 가 답할 때는 질문이 이 사이트 주인의 컴퓨터에서 처리되며, 거기에도 내용은 남기지 않습니다.",
+              " When jayi answers, your question is processed on the site owner's own computer, which keeps no record of it either."
+            )}
         </p>
       </div>
       {choosing && (

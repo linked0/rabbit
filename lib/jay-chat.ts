@@ -19,6 +19,7 @@ import {
   reportClaudeLimit,
   type AiProvider,
 } from "./ai-provider";
+import { fetchMaybeProxied } from "./proxy-fetch";
 
 export type ChatMessage = {
   role: "user" | "assistant" | "system";
@@ -209,7 +210,8 @@ export async function streamJayChat(
 
   let res: Response;
   try {
-    res = await fetch(llm.endpoint, {
+    // jayi 를 Cloud Run 에서 부를 때만 provider.proxy 가 있다 (Tailscale, lib/proxy-fetch.ts). 그 밖에는 보통의 fetch.
+    res = await fetchMaybeProxied(llm.endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -224,7 +226,7 @@ export async function streamJayChat(
         stream_options: { include_usage: true },
       }),
       signal: opts.signal,
-    });
+    }, llm.proxy);
   } catch (e) {
     if (local) throw new OpenModelUnavailable(`${llm.model} 에 연결하지 못했습니다 (${llm.host}).`);
     throw e;

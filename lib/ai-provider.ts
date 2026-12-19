@@ -24,6 +24,8 @@ export type AiProvider = {
   /// 에러 메시지가 **실제로 부른 곳**을 말하게 하려고 뽑아 둔다. "DashScope 키가
   /// 아니다"를 하드코딩하면 OpenAI 로 바꾼 순간 그 문장이 거짓이 된다.
   host: string;
+  /// 이 주소로 가는 요청만 거쳐 갈 HTTP 프록시 (Cloud Run 의 Tailscale, openModel 참고). 없으면 바로 부른다.
+  proxy?: string;
 };
 
 export function aiProvider(): AiProvider {
@@ -218,20 +220,44 @@ export function worstCaseCost(model: string, estimatedInput: number, maxOutput: 
   return costOf(model, { input: estimatedInput, output: maxOutput });
 }
 
-// ── 오픈 모델 (jayi), 오너의 로컬 서버에서만 (2026-12-18) ─────────────────────────
-// Jay Chat 에서 Claude 대신 고를 수 있는 두 번째 모델. 로컬에서 도는 OpenAI 호환 서버를
-// 부르므로 키도 요금도 없다. **공개 사이트에는 절대 나타나지 않는다** — 자물쇠가 둘이다:
-//   1. 두 설정(`OPEN_MODEL_ENDPOINT`, `OPEN_MODEL_NAME`)을 배포 환경에 넣지 않는다.
-//   2. 넣더라도 Cloud Run 위(`K_SERVICE` 가 있음)에서는 이 함수가 null 을 돌려준다.
-// 둘 중 하나라도 비면 null — 페이지와 라우트는 지금까지와 똑같이 Claude 하나만 쓴다.
-export type ChatModelId = "claude" | "jayi";
-export type ChatModelChoice = { id: ChatModelId; label: string };
+// ── 오픈 모델 (jayi) (2026-12-18, 클라우드는 2026-12-19) ─────────────────────────────
+// Jay Chat 에서 Claude 대신 쓰는 두 번째 모델. jay 의 Mac 에서 도는 OpenAI 호환 서버라 요금이 없다.
+// 두 설정(`OPEN_MODEL_ENDPOINT`, `OPEN_MODEL_NAME`)이 다 있어야 하고, 하나라도 비면 null 이다.
+//
+// **Cloud Run(`K_SERVICE` 가 있음)에서는 명시적인 스위치로만 열린다** (alice plan-rabbit-cloud-chat-via-local-llm S3).
+// 예전의 두 번째 자물쇠("Cloud Run 이면 늘 null")를 그냥 지우지 않고, 셋이 다 있어야 열리는 자물쇠로 바꿨다:
+//   1. `OPEN_MODEL_REMOTE=1`
+//   2. `JAYI_REMOTE_KEY` — jayi 의 원격 리스너가 요구하는 Bearer 키 (32자 이상, Secret Manager 에서 온다)
+//   3. `OPEN_MODEL_PROXY` — 이 컨테이너 안의 Tailscale HTTP 프록시(루프백). Mac 은 tailnet 안에서만 닿는다.
+// 셋 중 하나라도 없으면 예전처럼 null 이다. 로컬에서는 바뀐 것이 없다(키와 프록시는 있으면 쓰고, 없어도 된다).
+export type ChatModelId = "claude" | "jayi" | "auto";
+/// jayiLabel: "자동" 선택지에만 있다 — jayi 가 쓴 답에 붙일 이름.
+export type ChatModelChoice = { id: ChatModelId; label: string; jayiLabel?: string };
 
-export function openModel(env: Record<string, string | undefined> = process.env): AiProvider | null {
-  if (env.K_SERVICE) return null;
+type Env = Record<string, string | undefined>;
+const MIN_REMOTE_KEY = 32;
+/** 키를 들고 가는 프록시는 이 컨테이너 안의 것뿐이어야 한다 — 다른 곳이면 키가 새어 나간다. */
+const loopbackProxy = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname);
+  } catch {
+    return false;
+  }
+};
+
+export function openModel(env: Env = process.env): AiProvider | null {
   const base = env.OPEN_MODEL_ENDPOINT?.trim();
   const model = env.OPEN_MODEL_NAME?.trim();
   if (!base || !model) return null;
+  const key = env.JAYI_REMOTE_KEY?.trim() || undefined;
+  const proxy = env.OPEN_MODEL_PROXY?.trim() || undefined;
+  if (env.K_SERVICE) {
+    if (env.OPEN_MODEL_REMOTE !== "1") return null;
+    if (!key || key.length < MIN_REMOTE_KEY) return null;
+    if (!proxy) return null;
+  }
+  if (proxy && !loopbackProxy(proxy)) return null;
   // 기본 주소(`…/v1`)와 전체 주소(`…/v1/chat/completions`) 둘 다 받는다.
   const endpoint = /\/chat\/completions\/?$/.test(base) ? base : `${base.replace(/\/+$/, "")}/chat/completions`;
   let host = endpoint;
@@ -240,26 +266,45 @@ export function openModel(env: Record<string, string | undefined> = process.env)
   } catch {
     return null; // 주소가 깨졌으면 고를 수 있게 내놓지 않는다 — 고른 뒤에 실패하는 것보다 낫다
   }
-  return { endpoint, model, key: undefined, host };
+  return { endpoint, model, key, host, ...(proxy ? { proxy } : {}) };
+}
+
+/// Agent Office 의 jayi 는 **로컬 서버에서만**이다 (구조화된 출력과 긴 대화라 클라우드 경로에 싣지 않는다).
+/// Jay Chat 이 클라우드에서 jayi 를 쓰게 되어도 Agent Office 는 예전의 자물쇠를 그대로 둔다.
+export function localOpenModel(env: Env = process.env): AiProvider | null {
+  return env.K_SERVICE ? null : openModel(env);
+}
+
+/// D2 (jay, 2026-12-19): 클라우드에서 jayi 를 쓸 수 있는 사람. 기본은 로그인한 사람만, `JAYI_FOR=everyone` 이면 모두.
+export function jayiAllowed(viewer: { signedIn: boolean }, env: Env = process.env): boolean {
+  return env.JAYI_FOR === "everyone" || viewer.signedIn;
 }
 
 /// 페이지가 보여 줄 선택지. 하나뿐이면 라디오 버튼을 그리지 않는다.
-export function chatModelChoices(env: Record<string, string | undefined> = process.env): ChatModelChoice[] {
-  const choices: ChatModelChoice[] = [{ id: "claude", label: aiModelLabel() }];
+///   로컬:      Claude | jayi            (jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다)
+///   Cloud Run: 자동 | Claude            (자동 = jayi 먼저, 안 되면 Claude. 답마다 어느 모델인지 표시된다)
+/// 클라우드에서 jayi 를 쓸 수 없는 사람(D2)에게는 예전처럼 Claude 하나만 보인다.
+export function chatModelChoices(env: Env = process.env, viewer: { signedIn: boolean } = { signedIn: false }): ChatModelChoice[] {
+  const claude: ChatModelChoice = { id: "claude", label: aiModelLabel() };
   const open = openModel(env);
-  if (open) choices.push({ id: "jayi", label: `jayi (${open.model})` });
-  return choices;
+  if (!open) return [claude];
+  if (env.K_SERVICE) return jayiAllowed(viewer, env) ? [{ id: "auto", label: "jayi → Claude", jayiLabel: `jayi (${open.model})` }, claude] : [claude];
+  return [claude, { id: "jayi", label: `jayi (${open.model})` }];
 }
 
 /// 요청 본문의 `model` 을 가른다. 없으면 기본값 Claude — 예전 클라이언트도 그대로 통한다.
-/// 모르는 값과, 오픈 모델이 없는 서버로 온 `jayi` 는 거절한다 (손으로 보낸 요청 포함).
+/// `jayi` 는 로컬에서만, `auto` 는 오픈 모델이 있는 곳(로컬·클라우드)에서. 모르는 값과 쓸 수 없는 값은 거절한다
+/// (손으로 보낸 요청 포함). D2(로그인)는 라우트가 본다 — 여기서는 세션을 모른다.
 export function pickChatModel(
   requested: unknown,
-  env: Record<string, string | undefined> = process.env
-): { ok: true; id: "claude" } | { ok: true; id: "jayi"; provider: AiProvider } | { ok: false; error: string } {
+  env: Env = process.env
+):
+  | { ok: true; id: "claude" }
+  | { ok: true; id: "jayi" | "auto"; provider: AiProvider }
+  | { ok: false; error: string } {
   if (requested === undefined || requested === null || requested === "claude") return { ok: true, id: "claude" };
-  if (requested !== "jayi") return { ok: false, error: "model 은 claude 또는 jayi 여야 합니다." };
+  if (requested !== "jayi" && requested !== "auto") return { ok: false, error: "model 은 claude, jayi, auto 중 하나여야 합니다." };
   const provider = openModel(env);
-  if (!provider) return { ok: false, error: "이 서버에서는 오픈 모델을 쓸 수 없습니다." };
-  return { ok: true, id: "jayi", provider };
+  if (!provider || (requested === "jayi" && env.K_SERVICE)) return { ok: false, error: "이 서버에서는 오픈 모델을 쓸 수 없습니다." };
+  return { ok: true, id: requested, provider };
 }

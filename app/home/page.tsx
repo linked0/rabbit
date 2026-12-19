@@ -4,7 +4,7 @@ import Nav from "../Nav";
 import VerexBallLazy from "./VerexBallLazy";
 import ProfileLinks from "./ProfileLinks";
 import JayChatClient from "../JayChatClient";
-import { chatModelChoices } from "@/lib/ai-provider";
+import { chatModelsForViewer } from "@/lib/chat-models";
 import { PROFILE } from "@/lib/home-content";
 import { JAYVERSE, projectUrl, isLocalHost } from "@/lib/jayverse";
 import { verexUrl } from "@/lib/verex";
@@ -17,13 +17,13 @@ export const metadata = {
   description: PROFILE.tagline,
 };
 
-export default function HomePage() {
+export default async function HomePage() {
   const lang = getLang();
   // The Host the browser actually used. On a phone over Tailscale that is
   // 100.x.y.z:3100, and every ecosystem link has to carry the same address —
   // "localhost" there would mean the phone (jay, 2026-09-15).
   const host = headers().get("host");
-  const models = chatModelChoices();
+  const models = await chatModelsForViewer();
   return (
     <>
       <Nav />
@@ -112,8 +112,8 @@ export default function HomePage() {
       {/* Jay Chat — 별도 페이지에서 홈으로 통합 (2026-08-01, jay). */}
       <section className="panel">
         <h2>{pick(lang, "제이 챗", "Jay Chat")}</h2>
-        {/* 선택지가 둘(Claude + 로컬 오픈 모델)일 때만 라디오 버튼이 보인다. 공개 사이트는 늘
-            하나다 — lib/ai-provider.ts openModel() 의 두 자물쇠 (2026-12-18). */}
+        {/* 선택지가 둘일 때만 라디오 버튼이 보인다: 로컬은 Claude | jayi, 공개 사이트는 jayi 를 켰을 때(OPEN_MODEL_REMOTE)
+            자동 | Claude, 아니면 Claude 하나 — lib/ai-provider.ts openModel() · chatModelChoices() (2026-12-19). */}
         <JayChatClient models={models} />
       </section>
 

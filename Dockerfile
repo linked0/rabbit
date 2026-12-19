@@ -41,6 +41,12 @@ COPY --from=builder /app/content ./content
 # lib/code-snippet.ts already returns null when the file is absent, so the
 # snippet panel simply does not render. Restore both together if the snippets
 # come back.
+# Tailscale (2026-12-19, alice plan-rabbit-cloud-chat-via-local-llm S3) — Jay Chat 의 jayi 는 jay 의 Mac 에 tailnet 으로만 닿는다.
+# 공식 이미지에서 실행 파일 둘만 가져온다(산출물만 복사하는 규칙). 버전은 고정 — 올릴 때는 이 줄 하나.
+# 시작 스크립트는 OPEN_MODEL_REMOTE=1 과 TS_AUTHKEY 가 있을 때만 tailscaled 를 띄우고, 아니면 예전처럼 Next 만 띄운다.
+COPY --from=docker.io/tailscale/tailscale:v1.106.6 /usr/local/bin/tailscaled /usr/local/bin/tailscale /usr/local/bin/
+RUN mkdir -p /var/run/tailscale
+COPY scripts/cloud-run-start.sh ./cloud-run-start.sh
 EXPOSE 8080
 ENV PORT=8080
-CMD ["node", "server.js"]
+CMD ["sh", "./cloud-run-start.sh"]

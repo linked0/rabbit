@@ -165,6 +165,38 @@ if [ "${AI_PROVIDER:-}" = "anthropic" ] && [ -n "${CLOUD_ANTHROPIC_API_KEY:-}" ]
 AI_ENV="${AI_ENV},AI_PROVIDER=${CLOUD_AI_PROVIDER},AI_MODEL=${AI_MODEL:-}"
 echo "▶ LLM 제공자: ${CLOUD_AI_PROVIDER}${AI_MODEL:+ ($AI_MODEL)}"
 
+# jayi — Jay Chat 의 "자동"이 jay 의 Mac 에 있는 오픈 모델을 먼저 쓴다 (2026-12-19, alice plan-rabbit-cloud-chat-via-local-llm
+# S3/S5). **deploy.env 에 CLOUD_OPEN_MODEL_REMOTE=1 이 있을 때만** 켠다. 시크릿 둘은 jay 가 손으로 만든다(S2):
+#   rabbit-ts-authkey  재사용·임시(ephemeral)·사전 승인, tag:rabbit-prod 태그의 Tailscale 인증 키
+#   rabbit-jayi-key    Mac 의 ~/.config/jayi/remote-key 와 같은 값
+# 이 스크립트는 두 값을 읽지도 쓰지도 않는다 — 있는지와 읽기 권한만 본다. Mac 의 tailnet 주소(CLOUD_OPEN_MODEL_ENDPOINT)는
+# git 밖의 deploy.env 에만 둔다. CLOUD_ 접두어인 까닭: 아래에서 .env 를 다시 읽을 때 로컬 값(127.0.0.1:4300)이 덮지 않게.
+# 끄기: deploy.env 에서 지우고 다시 배포하거나, 급하면 `gcloud run services update … --update-env-vars OPEN_MODEL_REMOTE=0`.
+JAYI_ENV=""
+if [ "${CLOUD_OPEN_MODEL_REMOTE:-0}" = "1" ]; then
+  : "${CLOUD_OPEN_MODEL_ENDPOINT:?deploy.env 에 CLOUD_OPEN_MODEL_ENDPOINT 가 필요합니다 — http://<Mac 의 tailnet 주소>:4301/v1}"
+  for s in rabbit-ts-authkey rabbit-jayi-key; do
+    gcloud secrets describe "$s" --project "$PROJECT_ID" >/dev/null 2>&1 || { echo "❌ 시크릿 $s 가 없습니다 (plan S2)"; exit 1; }
+    gcloud secrets add-iam-policy-binding "$s" --project "$PROJECT_ID" \
+      --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor >/dev/null
+  done
+  SECRETS="$SECRETS,TS_AUTHKEY=rabbit-ts-authkey:latest,JAYI_REMOTE_KEY=rabbit-jayi-key:latest"
+  JAYI_ENV=",OPEN_MODEL_REMOTE=1,OPEN_MODEL_ENDPOINT=${CLOUD_OPEN_MODEL_ENDPOINT},OPEN_MODEL_NAME=${CLOUD_OPEN_MODEL_NAME:-qwen3.8:27b},OPEN_MODEL_PROXY=http://localhost:1055"
+  JAYI_ENV="${JAYI_ENV},JAYI_FOR=${JAYI_FOR:-signed-in},JAYI_QUEUE=${JAYI_QUEUE:-},JAYI_FIRST_TOKEN_MS=${JAYI_FIRST_TOKEN_MS:-},JAYI_DAY_PER_USER=${JAYI_DAY_PER_USER:-}"
+  echo "▶ jayi: 켬 (Tailscale → Mac, 쓸 수 있는 사람: ${JAYI_FOR:-signed-in})"
+fi
+
+# 트래픽 없이 시험 배포 (S5): deploy.env 나 명령 앞에 DEPLOY_NO_TRAFFIC_TAG=jayi 를 주면 새 리비전은 손님을 받지 않고
+# https://<태그>---<서비스 주소> 로만 열린다. 그 리비전이 완전해야 하므로 AUTH_URL 을 처음부터 넣고, 아래의
+# 서비스 갱신(리비전을 또 만든다)과 스케줄러 갱신은 건너뛴다. 트래픽 옮기기는 jay 가: `gcloud run services update-traffic`.
+NO_TRAFFIC_ARGS=()
+URL="${PROD_URL:-https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app}"
+if [ -n "${DEPLOY_NO_TRAFFIC_TAG:-}" ]; then
+  NO_TRAFFIC_ARGS=(--no-traffic --tag "$DEPLOY_NO_TRAFFIC_TAG")
+  JAYI_ENV="${JAYI_ENV},AUTH_URL=${URL}"
+  echo "▶ 트래픽 없는 시험 배포: 태그 $DEPLOY_NO_TRAFFIC_TAG"
+fi
+
 # Prisma 엔진 강제 (jay, 2026-09-04, 라이브 콘솔). buildpack 런 이미지는 openssl 3 인데
 # Prisma 가 감지에 실패해 1.1.x 엔진을 고르고 libssl.so.1.1 이 없어 죽는다. binaryTargets
 # 로 3.0.x 엔진은 이미 번들되므로, 런타임이 그걸 직접 쓰도록 경로를 못박는다.
@@ -192,8 +224,18 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --service-account "$RUN_SA" \
   --max-instances 1 \
-  --set-env-vars "APP_MODE=cloud,SESSION_MAX_AGE=${SESSION_MAX_AGE:-3600},ALLOWED_EMAILS=${ALLOWED_EMAILS:-},HL_ACCOUNT_ADDRESS=${HL_ACCOUNT_ADDRESS:-},TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-},JAY_CHAT_HOURLY_TOKEN_BUDGET=${JAY_CHAT_HOURLY_TOKEN_BUDGET:-},JAY_CHAT_MAX_IN_FLIGHT=${JAY_CHAT_MAX_IN_FLIGHT:-},JAY_CHAT_LEASE_TIMEOUT_MS=${JAY_CHAT_LEASE_TIMEOUT_MS:-},TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-},JAY_CHAT_CAP_WEEK=${JAY_CHAT_CAP_WEEK:-},JAY_CHAT_CAP_DAY=${JAY_CHAT_CAP_DAY:-},JAY_CHAT_CAP_HOUR=${JAY_CHAT_CAP_HOUR:-},JAY_CHAT_CAP_VISITOR_DAY=${JAY_CHAT_CAP_VISITOR_DAY:-},JAY_CHAT_CAP_RESERVED_DAY=${JAY_CHAT_CAP_RESERVED_DAY:-},JAY_CHAT_CHEAP_MODEL=${JAY_CHAT_CHEAP_MODEL:-},JAY_CHAT_DENY_PREFIXES=${JAY_CHAT_DENY_PREFIXES:-}${AI_ENV}${PRISMA_ENV}${MENU_ENV}${PUBLIC_ENV}" \
+  ${NO_TRAFFIC_ARGS[@]+"${NO_TRAFFIC_ARGS[@]}"} \
+  --set-env-vars "APP_MODE=cloud,SESSION_MAX_AGE=${SESSION_MAX_AGE:-3600},ALLOWED_EMAILS=${ALLOWED_EMAILS:-},HL_ACCOUNT_ADDRESS=${HL_ACCOUNT_ADDRESS:-},TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-},JAY_CHAT_HOURLY_TOKEN_BUDGET=${JAY_CHAT_HOURLY_TOKEN_BUDGET:-},JAY_CHAT_MAX_IN_FLIGHT=${JAY_CHAT_MAX_IN_FLIGHT:-},JAY_CHAT_LEASE_TIMEOUT_MS=${JAY_CHAT_LEASE_TIMEOUT_MS:-},TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-},JAY_CHAT_CAP_WEEK=${JAY_CHAT_CAP_WEEK:-},JAY_CHAT_CAP_DAY=${JAY_CHAT_CAP_DAY:-},JAY_CHAT_CAP_HOUR=${JAY_CHAT_CAP_HOUR:-},JAY_CHAT_CAP_VISITOR_DAY=${JAY_CHAT_CAP_VISITOR_DAY:-},JAY_CHAT_CAP_RESERVED_DAY=${JAY_CHAT_CAP_RESERVED_DAY:-},JAY_CHAT_CHEAP_MODEL=${JAY_CHAT_CHEAP_MODEL:-},JAY_CHAT_DENY_PREFIXES=${JAY_CHAT_DENY_PREFIXES:-}${AI_ENV}${PRISMA_ENV}${MENU_ENV}${PUBLIC_ENV}${JAYI_ENV}" \
   --set-secrets "$SECRETS"
+
+if [ -n "${DEPLOY_NO_TRAFFIC_TAG:-}" ]; then
+  TAG_URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
+    --format="value(status.traffic.filter(\"tag:${DEPLOY_NO_TRAFFIC_TAG}\").extract(\"url\"))" 2>/dev/null | tr -d "[]'")
+  echo
+  echo "✅ 시험 리비전 배포 완료 (손님 트래픽 없음): ${TAG_URL:-태그 $DEPLOY_NO_TRAFFIC_TAG}"
+  echo "   옮기기: gcloud run services update-traffic $SERVICE --project $PROJECT_ID --region $REGION --to-tags $DEPLOY_NO_TRAFFIC_TAG=100"
+  exit 0
+fi
 
 # Cloud SQL 연결 — deploy.env에 CLOUDSQL_INSTANCE=프로젝트:리전:인스턴스 설정 시
 if [ -n "${CLOUDSQL_INSTANCE:-}" ]; then
@@ -208,7 +250,6 @@ fi
 # OAuth 클라이언트의 redirect URI도 반드시 이 도메인으로 등록할 것.
 # AUTH_URL: 커스텀 도메인(PROD_URL, 예: https://www.jaylabs.xyz)이 있으면 그것,
 # 없으면 run.app 고정 도메인.
-URL="${PROD_URL:-https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app}"
 echo "▶ AUTH_URL=$URL 적용 (고정 도메인)"
 gcloud run services update "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --update-env-vars "AUTH_URL=$URL" >/dev/null
 

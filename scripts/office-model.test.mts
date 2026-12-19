@@ -1,7 +1,7 @@
 // Tests for Agent Office's model choice with the local model jayi, and its move to the top menu (2026-12-18).
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/office-model.test.mts
 //
-// jayi must never be callable on the public site: the server accepts it only where openModel() exists (both settings, and
+// jayi must never be callable on the public site: the server accepts it only where localOpenModel() exists (both settings, and
 // not on Cloud Run). Its answers are checked here without a model: a fake fetch stands in for the jayi server.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -93,5 +93,5 @@ test("Agent Office is a top-menu tab at /office, and no longer in the Jayverse r
   assert.match(src("app/live/office/page.tsx"), /permanentRedirect\("\/office"\)/);
   assert.equal(existsSync(new URL("../app/live/office/OfficeClient.tsx", import.meta.url)), false);
   assert.match(src("middleware.ts"), /^\s*"\/office",/m);
-  assert.match(src("app/office/page.tsx"), /localModel=\{openModel\(\)\?\.model \?\? null\}/);
+  assert.match(src("app/office/page.tsx"), /localModel=\{localOpenModel\(\)\?\.model \?\? null\}/);
 });
