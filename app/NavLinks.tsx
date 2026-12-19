@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLang } from "./LangContext";
+import NavGroup, { type NavGroupItem } from "./NavGroup";
 
 // 메뉴 링크 — 현재 언어(ko/en)에 맞는 라벨을 고른다. 필터링(pub/오너)은 서버 Nav에서 끝냄.
 export type NavItem = {
@@ -15,6 +16,7 @@ export type NavItem = {
   external?: boolean;
   pub?: boolean; // 비로그인 방문자에게도 노출. 없으면 오너 로그인 시에만 보인다.
   code?: string; // 클라우드 표시 제어 키 → env ALLOW_<code>
+  note?: { ko: string; en: string }; // 펼침 메뉴에서 이름 옆에 붙는 짧은 말
 };
 
 // 라이브는 카테고리가 아니라 **필터**다 (2026-08-11) — 같은 상세 페이지가 PoCs 에서도
@@ -26,7 +28,7 @@ export type NavItem = {
 // 이 컴포넌트는 훅을 쓰지 않는다: `?from=live` 는 NavLinksLive 가 읽어 prop 으로 넘긴다.
 // useSearchParams 를 여기서 부르면 Suspense fallback 으로 자기 자신을 쓸 수 없어진다 —
 // fallback 도 같이 suspend 하기 때문이다. BackLink/BackLinkClient 와 같은 구조.
-export default function NavLinks({ items, fromLive = false }: { items: NavItem[]; fromLive?: boolean }) {
+export default function NavLinks({ items, groups, fromLive = false }: { items: NavItem[]; groups: NavGroupItem[]; fromLive?: boolean }) {
   const { lang } = useLang();
   const pathname = usePathname();
   return (
@@ -53,6 +55,7 @@ export default function NavLinks({ items, fromLive = false }: { items: NavItem[]
           </Link>
         );
       })}
+      {groups.map((g) => <NavGroup key={g.en} group={g} />)}
     </nav>
   );
 }
