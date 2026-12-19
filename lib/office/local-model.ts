@@ -7,7 +7,7 @@
 // "If the open model fails, say so and offer Claude. Do not switch silently.").
 //
 // 돈이 들지 않으므로 하루 상한(장부)에 예약도 정산도 하지 않는다. effort 도 없다 — jayi 는 생각을 끈 채로 돈다.
-import { openModel, type AiProvider } from "../ai-provider";
+import { localOpenModel, type AiProvider } from "../ai-provider";
 import { LOCAL_MODEL_ID, isLocalModel, isOfficeModel } from "./spec";
 
 /** 한 번 묻는 시간. 두 번 물어도 주제 잠금(LOCK_S, 200초) 안에 끝나게. */
@@ -53,7 +53,7 @@ export function pickOfficeModel(
   if (requested == null) return { ok: true, model: null };
   if (isOfficeModel(requested)) return { ok: true, model: requested };
   if (isLocalModel(requested)) {
-    return openModel(env) ? { ok: true, model: LOCAL_MODEL_ID } : { ok: false, error: "the local model (jayi) is not available on this server" };
+    return localOpenModel(env) ? { ok: true, model: LOCAL_MODEL_ID } : { ok: false, error: "the local model (jayi) is not available on this server" };
   }
   return { ok: false, error: "unknown model" };
 }

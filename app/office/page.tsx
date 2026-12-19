@@ -1,6 +1,6 @@
 import Nav from "../Nav";
 import { auth, isListedOwner } from "@/auth";
-import { openModel } from "@/lib/ai-provider";
+import { localOpenModel } from "@/lib/ai-provider";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 import OfficeClient from "./OfficeClient";
@@ -11,7 +11,7 @@ import OfficeClient from "./OfficeClient";
 // 확인할 수 있도록"). 여기서는 오너인지 알려 주어 화면만 나눈다 — 실제로 막는 것은 API.
 // 2026-12-18 (jay: "Add selection for the LLM model in Agent Office and move it to top menu"): 상단 메뉴의 탭이 되어 /live/office 에서
 // /office 로 옮겼다 — Jayverse 레일이 따라오지 않으므로 "← Jayverse" 링크도 뺐다. 그리고 이 서버에 로컬 모델(jayi)이 있으면 그 이름을
-// 화면에 넘겨 모델 고르는 칸에 jayi 가 하나 더 보이게 한다. Cloud Run 에서는 openModel() 이 늘 null 이다 (lib/ai-provider.ts 의 두 자물쇠).
+// 화면에 넘겨 모델 고르는 칸에 jayi 가 하나 더 보이게 한다. Cloud Run 에서는 localOpenModel() 이 늘 null 이다 (Jay Chat 이 클라우드에서 jayi 를 쓰게 된 뒤에도, lib/ai-provider.ts).
 export default async function OfficePage() {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -31,7 +31,7 @@ export default async function OfficePage() {
             "A few agents and Jay sat around a table and discussed one topic. Pick a topic from the list and step through it one opinion at a time with ▶.",
           )}
         </p>
-        <OfficeClient lang={lang} isOwner={isOwner} localModel={openModel()?.model ?? null} />
+        <OfficeClient lang={lang} isOwner={isOwner} localModel={localOpenModel()?.model ?? null} />
       </main>
     </>
   );

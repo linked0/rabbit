@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
-import { withBold } from "./JayChatClient";
+import { withBold, answeredLabel } from "./JayChatClient";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 
 // The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
@@ -19,7 +19,8 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 // this browser. If jayi fails it says so and offers Claude, never switching by itself. The public site
 // has Claude only, so it shows a label, not a toggle (lib/ai-provider.ts openModel()).
 
-type Msg = { role: "user" | "assistant"; content: string };
+// by: who wrote the answer, shown when there is a choice (the "auto" choice may end up with either model).
+type Msg = { role: "user" | "assistant"; content: string; by?: string };
 
 // Drawn on a 48×60 grid and shown at 1× (jay, 2026-12-18: "make the image half of the current size",
 // was 2×). The PNGs are 4× the grid, so this scale is a whole number and the pixels stay square.
@@ -70,8 +71,9 @@ const round = (size: number, background: string, color: string): CSSProperties =
 
 export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   const { lang } = useLang();
-  // The open model when this server has one (local only), otherwise Claude.
-  const preferred: ChatModelId = models.some((m) => m.id === "jayi") ? "jayi" : "claude";
+  // The open model when this server has one: "auto" on the public site (jayi first, then Claude), "jayi" on a local
+  // server. Otherwise Claude.
+  const preferred: ChatModelId = models.some((m) => m.id === "auto") ? "auto" : models.some((m) => m.id === "jayi") ? "jayi" : "claude";
   const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? id;
   const [model, setModel] = useState<ChatModelId>(preferred);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -199,7 +201,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: history,
+          messages: history.map(({ role, content }) => ({ role, content })),
           mode: "general",
           // Same as Jay Chat: `model` goes out only when the server offers a choice.
           ...(models.length > 1 ? { model: using } : {}),
@@ -209,6 +211,10 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      if (models.length > 1) {
+        const by = answeredLabel(res.headers, using, models, lang);
+        setMessages((cur) => cur.map((m, i) => (i === cur.length - 1 ? { ...m, by } : m)));
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -440,7 +446,13 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                           aria-pressed={on}
                           disabled={busy}
                           onClick={() => choose(m.id)}
-                          title={m.id === "jayi" ? pick(lang, "이 Mac 의 오픈 모델, 무료", "open model on this Mac, free") : undefined}
+                          title={
+                            m.id === "jayi"
+                              ? pick(lang, "이 Mac 의 오픈 모델, 무료", "open model on this Mac, free")
+                              : m.id === "auto"
+                                ? pick(lang, "jay 의 Mac 에 있는 오픈 모델이 먼저, 바쁘거나 꺼져 있으면 Claude", "the open model on jay's Mac first, Claude when it is busy or off")
+                                : undefined
+                          }
                           style={{
                             padding: "3px 10px",
                             borderRadius: 999,
@@ -509,6 +521,9 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                       : busy && i === messages.length - 1
                         ? <span style={{ color: "var(--muted)" }}>{pick(lang, "생각 중…", "Thinking…")}</span>
                         : ""}
+                    {m.role === "assistant" && m.by && m.content && (
+                      <div style={{ marginTop: 2, fontSize: 11, color: "var(--muted)" }}>{m.by}</div>
+                    )}
                   </div>
                 ))}
                 {error && (

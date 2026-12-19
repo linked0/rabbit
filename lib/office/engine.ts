@@ -10,7 +10,7 @@
 // 돈이 들지 않으니 장부의 예약 · 정산만 건너뛴다.
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "../db";
-import { costOf, openModel, worstCaseCost } from "../ai-provider";
+import { costOf, localOpenModel, worstCaseCost } from "../ai-provider";
 import { kstDay, reserve, settle, usedOf } from "../jay-chat-spend";
 import {
   DEFAULT_AGENTS, DEFAULT_TOPIC, EST_INPUT, HISTORY_TURNS, JAY_KEEP, JAY_KEY, JAY_PROMPT_MAX, JAY_STUB, LOCK_S, SAY_MAX, TITLE_MAX, TOKENS_PER_CHAR, TURNS_MAX,
@@ -294,7 +294,7 @@ async function loadHistory(id: number): Promise<{ history: Turn[]; jayEarlier: s
 
 /** 로컬 모델(jayi)의 의견 하나. 잠금은 generate() 가 잡아 왔다 — 여기서 푼다. 이 서버에 jayi 가 없으면 "no-local". */
 async function generateLocal(got: Claim, speaker: Agent, source: "start" | "next"): Promise<GenResult> {
-  const open = openModel();
+  const open = localOpenModel();
   if (!open) {
     await release(got);
     return { added: 0, reason: "no-local" };
@@ -461,7 +461,7 @@ export async function snapshot(topicId: number | null, after: number | null): Pr
   const local = isLocalModel(topicModel);
   const worst = local ? 0 : worstCaseCost(topicModel, EST_INPUT, EFFORT_OUT[topic?.effort ?? DEFAULT_EFFORT]);
   const status: Snapshot["status"] = local
-    ? (!openModel() ? "no-local" : lastError ? "error" : "ok")
+    ? (!localOpenModel() ? "no-local" : lastError ? "error" : "ok")
     : !process.env.FAYE_ANTHROPIC_API_KEY ? "no-key" : worst > cap ? "over-cap" : used + worst > cap ? "resting" : lastError ? "error" : "ok";
   return { topics, topic, turns, model: officeModel(), budget: { used, cap }, status, ...(lastError ? { error: lastError } : {}) };
 }
