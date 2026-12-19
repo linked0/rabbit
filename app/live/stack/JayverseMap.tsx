@@ -180,7 +180,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const links = node ? EDGES.filter((e) => e.a === node.id || e.b === node.id) : [];
   const counts = (Object.keys(STATUS) as Status[]).map((s) => [s, NODES.filter((n) => n.status === s).length] as const);
 
-  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
+  // 탭 바: Detail | UMA | Agent Team | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO | (데모 다섯) (E1 · E8; Duet · Flow 는 jay, 2026-12-11 — Flow 는 "next to Duet").
   // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
@@ -188,7 +188,6 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     { id: "detail", label: "Detail", title: t("고른 칸의 설명", "The selected box") },
     { id: "uma", label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, label, title: `${label} · ${tx(s.title)}` }; }),
-    ...DEMOS.map((d) => ({ id: d.id, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) })),
     { id: "duet", label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     // Payment Stack 탭(에이전트 결제 프로토콜의 층 그림)은 같은 날 레일의 Protocol Stacks 섹션으로 옮겼다 — app/live/protocols/payments
     // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse …").
@@ -200,6 +199,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     ...FLOWS.map((f, i) => { const label = f.tabLabel ?? `Flow ${i + 1}`; return { id: f.id, label, title: `${label} · ${tx(f.title)}` }; }),
     // 원화 스테이블코인 발행사와 토큰증권 (jay, 2026-12-15: "여기에 박스도 만들고 그 시나리오 테이블에 연계된 시나리오를 설명해줘")
     { id: "issuer", label: "Issuer · STO", title: t("원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름", "How a won stablecoin issuer and tokenized securities work") },
+    // 로컬 데모 다섯은 가장 새것이라 맨 뒤에 둔다 (jay, 2026-12-19: "last things to last in scenarios"). 처음에는 Human Proof 바로 뒤였다.
+    ...DEMOS.map((d) => ({ id: d.id, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) })),
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
   const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), trade: t("거래", "Trade"), guard: t("안전", "Guard") } as const;
@@ -269,7 +270,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className="jv-wrap jv-wide">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩, Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP, and the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩, Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, 맨 뒤의 Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the last five tabs, Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price, show the scenarios our local demos really run.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
