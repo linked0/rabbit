@@ -84,7 +84,8 @@ const MENU: NavItem[] = [
   // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
   { href: "/store", ko: "스토어", en: "Store", code: "STORE", pub: true },
   // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Agent Office 처럼 ALLOW_LIVE 를 같이 쓴다.
-  { href: "/jyse", ko: "JYSE (가짜)", en: "JYSE (fake)", code: "LIVE", pub: true },
+  // 이름 뒤의 "(가짜)" 는 뺐다 (jay, 같은 날: "가짜 제거"). 지어낸 곳이라는 말은 페이지가 한다.
+  { href: "/jyse", ko: "JYSE", en: "JYSE", code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
   // 2026-09-10 에 "자주 쓰는 데모는 한 번에"라며 셋을 올렸는데, 데모로 들어가는 문이
   // 데모 메뉴와 각자의 메뉴로 둘씩 생겨 상단바가 길어졌다. 이제 전부 /live 카드로 들어간다.
