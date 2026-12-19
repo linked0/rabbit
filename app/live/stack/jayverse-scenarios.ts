@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | (데모 다섯: jayverse-demos.ts) | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -339,6 +339,8 @@ export const ISSUER: JvScenario[] = [
         what: { ko: "KYC를 마친 사용자가 100만 원을 발행사의 신탁 계좌로 보내요. 계정에는 사용자의 지갑 주소가 묶여 있어요.", en: "A user who has passed KYC sends 1,000,000 won to the issuer's trust account. The account is tied to the user's wallet address." } },
       { path: ["bank", "issuer"], title: { ko: "입금을 확인한다", en: "Confirm the deposit" },
         what: { ko: "은행이 입금을 확인해 주면 발행사가 이 사용자 몫의 발행을 허락해요. 확인 전에는 아무것도 발행되지 않아요.", en: "Once the bank confirms the deposit, the issuer allows this user's mint. Nothing is minted before that." } },
+      { path: ["bank", "oracle", "devnet"], title: { ko: "준비금을 체인에 적는다", en: "Put the reserve on chain" },
+        what: { ko: "은행이 신탁 잔액에 서명하면 오라클이 서명을 확인하고 그 숫자를 피드 컨트랙트에 적어요. jKRW 컨트랙트는 이 숫자보다 많이 발행할 수 없고, 숫자가 한 시간 넘게 묵으면 아예 발행을 멈춰요.", en: "The bank signs its trust balance, and the oracle checks the signature and writes the number to a feed contract. The jKRW contract can't mint past that number, and stops minting if it is more than an hour old." } },
       { path: ["issuer", "devnet"], actor: ISSUER_OPS, title: { ko: "발행한다", en: "Mint" },
         what: { ko: "발행 권한을 가진 역할만 jKRW 컨트랙트의 mint를 부를 수 있어요. 1,000,000 jKRW가 사용자 주소로 발행돼요.", en: "Only a role with minting rights can call the jKRW contract's mint. 1,000,000 jKRW is minted to the user's address." } },
       { path: ["devnet", "wallet"], title: { ko: "지갑에 보인다", en: "It shows in the wallet" },

@@ -24,7 +24,8 @@ export type JvId =
   | "devnet" | "sepolia" | "llm" | "apis" | "stripe" | "cloud" | "facilitator"
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
-  | "dep" | "dsrv" | "store";
+  | "dep" | "dsrv" | "store"
+  | "oracle" | "aml" | "relayer" | "auditlog";
 
 export type JvNode = {
   id: JvId;
@@ -143,6 +144,7 @@ export const NODES: JvNode[] = [
     runs: { ko: "Cloud Run · 도쿄", en: "Cloud Run · Tokyo" },
     parts: [
       { ko: "MV3 개발용 확장 — 로컬 Chrome 에서만", en: "MV3 dev extension — local Chrome only" },
+      { ko: "Hook Trap 데모, 로컬 — 나쁜 Uniswap v4 풀을 스왑하기 전에 걸러 낸다(/live/hooks)", en: "Hook Trap demo, local — catches bad Uniswap v4 pools before a swap (/live/hooks)" },
     ],
   },
   {
@@ -160,13 +162,16 @@ export const NODES: JvNode[] = [
     // 지갑 · 토큰 · 브리지는 칸 셋 (jay, 2026-12-03: "how about separate the box for the three"). 브리지는 지갑 칸의
     // /bridge 한 줄과 거래소 칸의 '브리지 — 계획' 한 줄로 흩어져 있었다. 화면은 지갑에, 컨트랙트와 릴레이어는
     // jayverse-token 에 두기로 한 결정(2026-09-14)은 그대로 — 칸은 그 둘을 잇는 한 서비스로 보여 준다.
-    id: "bridge", col: 1, row: 2, status: "plan", url: "https://wallet.jaylabs.xyz/bridge", local: "http://localhost:3060/bridge",
+    id: "bridge", col: 1, row: 2, status: "partial", url: "https://wallet.jaylabs.xyz/bridge", local: "http://localhost:3060/bridge",
     repo: { name: "jayverse-wallet · jayverse-token", open: false },
     title: { ko: "JYVE 브리지", en: "JYVE Bridge" },
     sub: { ko: "데브넷 ⇄ Sepolia", en: "devnet ⇄ Sepolia" },
     role: { ko: "JYVE 를 데브넷(313370)과 Sepolia 사이로 옮긴다. 한쪽에서 잠그면 릴레이어가 다른 쪽에서 발행하고(lock-and-mint), 돌아올 때는 태우고 풀어 준다(burn-and-release). 전송 id 마다 한 번만 처리하고, 잠긴 양과 발행된 양이 늘 같아야 한다. 그다음은 CCIP · CCTP.", en: "Moves JYVE between the devnet (313370) and Sepolia. A lock on one side lets the relayer mint on the other (lock-and-mint); the way back burns and releases (burn-and-release). Each transfer id is processed once, and locked must always equal minted. CCIP · CCTP come after." },
     runs: { ko: "화면은 지갑의 /bridge · 컨트랙트(BridgeLock · BridgeMint)와 릴레이어는 jayverse-token", en: "the screen is the wallet's /bridge · the contracts (BridgeLock · BridgeMint) and the relayer live in jayverse-token" },
-    note: { ko: "아직 설계만 있다. /bridge 화면은 비활성 자리표시.", en: "Design only so far; the /bridge screen is an inactive placeholder." },
+    parts: [
+      { ko: "Bridge & Swap 데모, 로컬 — Chainlink 의 인터페이스, 우리 릴레이(/live/bridge). 시험 체인 A 에서 로컬 Sepolia 포크로 jUSD 를 보내고, 도착하면 스왑한다", en: "Bridge & Swap demo, local: Chainlink's interface, our relay (/live/bridge). It sends jUSD from a test chain A to a local Sepolia fork and swaps it on arrival" },
+    ],
+    note: { ko: "돌고 있는 것은 로컬 데모뿐이다. 데브넷과 Sepolia 를 잇는 브리지는 아직 설계이고, /bridge 화면은 비활성 자리표시다.", en: "Only the local demo runs. The bridge between the devnet and Sepolia is still a design, and the /bridge screen is an inactive placeholder." },
   },
   {
     id: "defi", col: 1, row: 3, status: "live", url: "https://defi.jaylabs.xyz", local: "http://localhost:3030",
@@ -175,6 +180,9 @@ export const NODES: JvNode[] = [
     sub: { ko: "EtherFi 다시 만들기", en: "EtherFi, rebuilt" },
     role: { ko: "EtherFi 구조를 처음부터 다시 만든 학습용 DeFi: 리베이싱 LST jeETH, 래퍼 jweETH, 모의 리스테이킹, 출금 대기열.", en: "EtherFi rebuilt from scratch for study: a rebasing LST (jeETH), a wrapper (jweETH), mock restaking and a withdrawal queue." },
     runs: { ko: "Firebase Hosting(정적) · 컨트랙트는 Sepolia", en: "Firebase Hosting (static) · contracts on Sepolia" },
+    parts: [
+      { ko: "Weekend Price 데모, 로컬, 지어낸 가격 — 주말에 주식 토큰 담보를 무슨 가격으로 볼지(/live/weekend)", en: "Weekend Price demo, local, made-up prices — which price to use for stock-token collateral on a weekend (/live/weekend)" },
+    ],
   },
   {
     id: "verex", col: 1, row: 4, status: "partial", url: "https://verex.jaylabs.xyz", local: "http://localhost:3000",
@@ -186,6 +194,7 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "UMA 낙관적 오라클 연결 — Sepolia 스테이징에서만", en: "UMA optimistic-oracle adapter — Sepolia staging only" },
       { ko: "Sepolia 스테이징 — 멈춤(정리하기로 함)", en: "Sepolia staging — stopped (to be retired)" },
+      { ko: "Combo Vault 데모, 로컬, 가짜 시장 — 여러 시장을 묶은 베팅 하나(/live/combo)", en: "Combo Vault demo, local, fake markets — one bet on several markets (/live/combo)" },
     ],
     note: { ko: "웹과 API 는 돈다. 하지만 설정된 데브넷 주소(거래소 · CTF · jUSD)에 컨트랙트 코드가 없어 체인 정산이 지금 막혀 있다.", en: "The web and API run, but the configured devnet addresses (exchange · CTF · jUSD) hold no contract code, so on-chain settlement is blocked right now." },
   },
@@ -367,16 +376,18 @@ export const NODES: JvNode[] = [
     runs: { ko: "설계 — Safe 같은 멀티시그 지갑과 타임락 컨트랙트", en: "design — a multisig wallet such as Safe and a timelock contract" },
   },
   {
-    id: "issuer", col: 1, row: 9, status: "plan",
+    id: "issuer", col: 1, row: 9, status: "partial", local: "http://localhost:3100/live/jkrw",
+    repo: { name: "jayverse-token · rabbit", open: false },
     title: { ko: "jKRW 발행사", en: "jKRW issuer" },
-    sub: { ko: "원화 스테이블코인 · 계획", en: "KRW stablecoin · planned" },
+    sub: { ko: "원화 스테이블코인 · 로컬 데모", en: "KRW stablecoin · local demo" },
     role: { ko: "원화 1원마다 1 jKRW 를 발행하는 스테이블코인 발행사. 은행 신탁에 원화가 들어온 것을 확인하고 발행하며, 상환 때는 소각하고 원화를 돌려준다. 법적 명령이 오면 주소를 동결하고, 법원의 결정에 따라 묶인 잔액을 소각해 정당한 주인에게 다시 발행한다. 실제 발행사도 동결을 컨트랙트에 둔다: USDC 는 묶인 주소가 보내지도 받지도 못하게 하고, USDT 는 보내기만 막는 대신 묶인 잔액을 없애는 함수(destroyBlackFunds)까지 있다. 미국 GENIUS 법은 발행사에게 법적 명령대로 동결 · 몰수 · 소각할 기술적 능력을 요구한다. 한국의 원화 스테이블코인 법안(2026-11-26 발의)은 2026-12 현재 국회 소위에 있다.", en: "A stablecoin issuer that mints 1 jKRW for every won. It mints once the won has reached the bank trust, and on redemption it burns the tokens and pays the won back. On a lawful order it freezes an address, and on a court's decision it burns the frozen balance and mints it again to the rightful owner. Real issuers put the freeze in their contracts: USDC stops a frozen address from sending or receiving, while USDT blocks only sending but can also wipe the frozen balance (destroyBlackFunds). The US GENIUS Act requires issuers to have the technical ability to seize, freeze or burn on a lawful order. Korea's won stablecoin bill (introduced 2026-11-26) is still in a National Assembly subcommittee as of December 2026." },
-    runs: { ko: "설계 — 아직 컨트랙트 없음", en: "design — no contract yet" },
+    runs: { ko: "로컬 Sepolia 포크의 컨트랙트 · 백오피스는 Rabbit 안의 라우트", en: "a contract on a local Sepolia fork · the back office is a set of routes inside Rabbit" },
     parts: [
       { ko: "발행 · 소각 — 준비금이 확인된 만큼만", en: "mint · burn — only as much as the reserve confirms" },
       { ko: "동결(블랙리스트) — 묶인 주소는 보내지도 받지도 못한다", en: "freeze (blacklist) — a frozen address can neither send nor receive" },
       { ko: "준비금 보고 — 발행량과 신탁 잔액을 맞춘다", en: "reserve report — supply matched against the trust balance" },
     ],
+    note: { ko: "로컬에서만 돌고 진짜 돈은 없다. 법원 명령, 여러 서명자, 소각 뒤 재발행은 아직 설계다.", en: "It runs only locally, with no real money. Court orders, several signers and the burn-and-mint-again path are still a design." },
   },
   {
     id: "backoffice", col: 1, row: 10, status: "plan",
@@ -386,14 +397,23 @@ export const NODES: JvNode[] = [
     runs: { ko: "설계", en: "design" },
   },
   {
-    id: "bank", col: 2, row: 9, status: "plan",
+    id: "bank", col: 2, row: 9, status: "partial",
     title: { ko: "은행 · 신탁", en: "Bank · trust" },
     sub: { ko: "준비금 · 원화 입출금", en: "reserves · won in and out" },
     role: { ko: "jKRW 의 준비금이 있는 곳. 사용자가 원화를 신탁 계좌에 넣으면 발행사가 그만큼 발행하고, 상환하면 여기서 원화가 나간다. 발행된 jKRW 총량과 신탁 잔액이 맞는지가 매일의 점검이다.", en: "Where jKRW's reserve sits. When a user pays won into the trust account the issuer mints that much, and on redemption the won leaves from here. The daily check is that the jKRW in circulation matches the trust balance." },
-    runs: { ko: "바깥 기관 — 설계", en: "an outside institution — design" },
+    runs: { ko: "지금은 Rabbit 안의 가상 은행 — 숫자로 된 계좌뿐이고 진짜 돈은 없다", en: "for now an imaginary bank inside Rabbit: accounts that are only numbers, no real money" },
+  },
+  // 가상 서버 넷 (2026-12-19, plan-rabbit-ccip-uniswap-bridge-demo B부). 발행사와 은행도 함께 점선에서 "일부만"으로 바뀌었다.
+  // 오라클을 은행 바로 아래에 두려고 예탁결제원 · 비공개 전송 · DvP · DEP 를 한 줄씩 내렸다.
+  {
+    id: "oracle", col: 2, row: 10, status: "partial",
+    title: { ko: "준비금 오라클", en: "Reserve oracle" },
+    sub: { ko: "은행 잔액을 체인에", en: "the bank balance, on chain" },
+    role: { ko: "은행이 서명한 잔액 증명서를 읽고, 서명이 맞으면 신탁 잔액과 그 시각을 체인의 피드 컨트랙트에 적는다. jKRW 컨트랙트는 발행할 때마다 이 피드를 본다. 잔액보다 많이 발행하려 하거나 피드가 한 시간 넘게 묵었으면 발행이 거절되고, 이미 나온 jKRW 는 계속 보낼 수 있다.", en: "It reads the balance statement the bank signed and, if the signature holds, writes the trust balance and its time to a feed contract on chain. The jKRW contract checks this feed on every mint. It refuses to mint more than the balance, or when the feed is over an hour old. jKRW already issued can still be sent." },
+    runs: { ko: "Rabbit 안의 모듈 + 로컬 포크의 피드 컨트랙트", en: "a module inside Rabbit + a feed contract on the local fork" },
   },
   {
-    id: "ksd", col: 2, row: 10, status: "plan",
+    id: "ksd", col: 2, row: 11, status: "plan",
     title: { ko: "예탁결제원", en: "Securities depository" },
     sub: { ko: "전자등록 · 총량 관리", en: "e-register · total quantity" },
     role: { ko: "한국에서 전자증권의 등록을 맡는 곳(한국예탁결제원). 2027-02-04 시행되는 토큰증권 제도에서 예탁결제원은 모든 분산원장에 총량관리 노드로 참여해, 체인 위 발행량이 등록된 총량과 늘 같게 지킨다. 배당 기준일에는 소유자명세를 만들어 발행 회사에 넘기고, 회사는 그걸로 명부를 쓴다. 기존 주식의 T+2 결제도 여기서 일어난다.", en: "The registry for electronic securities in Korea (the Korea Securities Depository). Under the tokenized-securities regime that takes effect on 2027-02-04, it joins every distributed ledger as a total-quantity node and keeps the on-chain supply equal to the registered total. On a dividend record date it produces the list of owners and hands it to the issuing company, which writes its register from it. The T+2 settlement of ordinary shares also happens here." },
@@ -416,18 +436,39 @@ export const NODES: JvNode[] = [
   // 기술 칸 둘 더 (jay, 같은 날: "It could be weird to add some technology like ZKP or something but you can add as a box so that I can
   // understand what techologies is related to the flow") — 흐름이 기대는 기술 중 칸이 없던 것: 동결의 비공개 전송, 결제의 DvP 컨트랙트.
   {
-    id: "relay", col: 2, row: 11, status: "plan",
+    id: "relay", col: 2, row: 12, status: "plan",
     title: { ko: "비공개 전송", en: "Private relay" },
     sub: { ko: "공개 멤풀을 건너뛴다", en: "skips the public mempool" },
     role: { ko: "트랜잭션을 공개 대기열(멤풀)에 올리지 않고 블록을 만드는 쪽에 바로 보내는 경로. Ethereum 에서는 Flashbots Protect 같은 비공개 RPC 가 이 일을 한다. 동결처럼 대상이 미리 보면 안 되는 트랜잭션에 쓴다. 2026년의 한 연구(preprint)는 USDC 와 USDT 발행사가 2024년 말부터 동결을 비공개로 보내기 시작한 흔적을 찾았다.", en: "A route that sends a transaction straight to block builders instead of the public queue (the mempool). On Ethereum, private RPCs such as Flashbots Protect do this. It is for transactions the target must not see in advance, like a freeze. A 2026 study (a preprint) found signs that the USDC and USDT issuers began sending freezes privately from late 2024." },
     runs: { ko: "설계", en: "design" },
   },
   {
-    id: "dvp", col: 2, row: 12, status: "plan",
+    id: "dvp", col: 2, row: 13, status: "plan",
     title: { ko: "DvP 결제 컨트랙트", en: "DvP settlement contract" },
     sub: { ko: "증권 ↔ jKRW 를 한 번에", en: "security ↔ jKRW in one go" },
     role: { ko: "체결된 거래의 두 다리(증권 토큰과 대금 jKRW)를 한 트랜잭션에서 옮기는 컨트랙트. 둘 중 하나라도 실패하면 둘 다 되돌려져서, 한쪽만 넘어가는 결제 위험이 없다. 증권 토큰을 옮기기 전에 받는 주소에 자격 증명 표시가 있는지 본다. 한국은행의 Project Hangang 은 같은 원리를 국채와 기관용 CBDC 로 2027년에 시험할 계획이다.", en: "A contract that moves both legs of a matched trade (the security token and the jKRW payment) in one transaction. If either leg fails both revert, so one side can never be delivered without the other. Before moving the security token it checks that the receiving address carries a credential mark. The Bank of Korea's Project Hangang plans to test the same idea with government bonds and wholesale CBDC in 2027." },
     runs: { ko: "설계", en: "design" },
+  },
+  {
+    id: "aml", col: 0, row: 11, status: "partial",
+    title: { ko: "AML 심사", en: "AML screening" },
+    sub: { ko: "허용 · 검토 · 거절", en: "allow · review · deny" },
+    role: { ko: "서명된 송금 요청을 먼저 받아 규칙으로 판정하는 곳. 가상의 제재 목록에 있거나 동결된 주소면 거절한다. 1,000만 원 이상이거나, 생긴 지 하루가 안 된 주소가 10분에 다섯 번 넘게 보내면 사람이 검토한다. 나머지는 허용한다. 허용된 요청만 릴레이어로 넘어간다.", en: "It takes a signed transfer request first and judges it by rules. An address on the imaginary sanctions list, or a frozen one, is denied. A transfer of ₩10,000,000 or more, or more than five in ten minutes from an address less than a day old, goes to a person for review. Everything else is allowed, and only allowed requests reach the relayer." },
+    runs: { ko: "Rabbit 안의 라우트 — 규칙과 목록 모두 지어낸 것", en: "a route inside Rabbit — the rules and the list are made up" },
+  },
+  {
+    id: "relayer", col: 0, row: 12, status: "partial",
+    title: { ko: "송금 릴레이어", en: "Transfer relayer" },
+    sub: { ko: "EIP-3009 · 가스 대납", en: "EIP-3009 · pays the gas" },
+    role: { ko: "사용자가 서명한 송금(EIP-3009)을 대신 체인에 올리고 가스를 낸다. 보내기 전에 서명한 사람, 금액, 받는 주소, 유효 시간이 서명과 같은지 확인하고, 이미 쓴 서명이면 거절한다. 사용자는 ETH 없이 jKRW 만으로 보낼 수 있다.", en: "It puts a transfer the user signed (EIP-3009) on chain and pays the gas. Before sending, it checks that the signer, amount, recipient and time window match the signature, and refuses a signature that was already used. The user can send jKRW without holding any ETH." },
+    runs: { ko: "Rabbit 안의 모듈 · 가스는 시험 계정", en: "a module inside Rabbit · gas from a test account" },
+  },
+  {
+    id: "auditlog", col: 0, row: 13, status: "partial",
+    title: { ko: "감사 기록", en: "Audit log" },
+    sub: { ko: "해시로 이어진 장부", en: "a hash-linked record" },
+    role: { ko: "은행, 오라클, 발행사, 심사, 릴레이어가 한 일을 한 줄씩 적는 장부. 줄마다 앞줄의 해시를 품고 있어서, 한 줄을 고치면 그 줄부터 검사가 어긋난다. 발행하거나 동결할 때마다 마지막 해시를 체인에 남겨, 장부를 통째로 다시 쓰는 일도 드러나게 한다.", en: "A record with one line for each thing the bank, oracle, issuer, screening and relayer do. Each line carries the hash of the line before it, so changing one line breaks the check from that line on. On every mint and freeze the latest hash goes on chain, so rewriting the whole record would show too." },
+    runs: { ko: "Postgres 표 하나 + 로컬 포크의 앵커 컨트랙트", en: "one Postgres table + an anchor contract on the local fork" },
   },
   // 사람 증명 (jay, 2026-12-15: DSRV 가 DEP 프로토콜의 제네시스 밸리데이터로 합류한다는 기사를 붙이고 "add this to ecosystem"). 둘 다 바깥의
   // 것이고 Jayverse 와 이어진 곳은 아직 없어서 점선 칸이다. Human Proof 탭이 지나간다. 사실의 출처는 jayverse-scenarios.ts 의 그 탭 주석에.
@@ -440,7 +481,7 @@ export const NODES: JvNode[] = [
     note: { ko: "Jayverse 와 직접 이어진 곳은 없다. DEP 체인을 함께 지키는 쪽으로 그렸다.", en: "It has no direct link to Jayverse; it is drawn as one of the operators that keep the DEP chain running." },
   },
   {
-    id: "dep", col: 2, row: 13, status: "plan", url: "https://dep-protocol.com/",
+    id: "dep", col: 2, row: 14, status: "plan", url: "https://dep-protocol.com/",
     title: { ko: "DEP Protocol", en: "DEP Protocol" },
     sub: { ko: "사람 증명 · Avalanche L1", en: "proof of human · Avalanche L1" },
     role: { ko: "온라인 활동 뒤에 AI 봇이 아니라 사람이 있었는지를 가려 그 판정을 기록하는 Avalanche 기반 레이어 1 체인. 일본 Digital Entertainment Asset(DEA)이 만들었고 2026년 7월에 메인넷이 돌기 시작했다. 이름이나 얼굴, 지문을 받지 않고 스마트폰을 쓰는 습관으로 사람일 가능성을 매긴다. 사용 기록은 휴대폰 안에 남고, 누구인지 알 수 없는 판정 결과만 밖으로 나가 체인에 남는다. KYC 칸이 \"누구인가\"를 확인한다면 이 칸은 \"사람이기는 한가\"만 본다.", en: "An Avalanche-based layer 1 chain that judges whether a person, not an AI bot, was behind an online action, and records that judgment. Japan's Digital Entertainment Asset (DEA) built it, and its mainnet started running in July 2026. It asks for no name, face or fingerprint; it scores how likely the user is human from the way they use their smartphone. The usage record stays on the phone, and only a result that does not identify anyone leaves it and goes on chain. The KYC box asks who someone is; this one asks only whether there is a person at all." },
@@ -529,8 +570,8 @@ export const EDGES: JvEdge[] = [
   { a: "chat", b: "stripe", kind: "plan", via: "SPT", what: { ko: "사용자의 저장된 카드로 Verex · 총액 · 짧은 만료에 묶인 Shared Payment Token 을 받는다(설계)", en: "gets a Shared Payment Token from the user's saved card, limited to Verex, the total and a short expiry (design)" } },
   // 원화 스테이블코인 발행사 · 토큰증권 (2026-12-15, Issuer · STO 탭) — 모두 설계라 점선
   { a: "visitors", b: "bank", kind: "plan", via: "bank transfer", what: { ko: "원화를 신탁 계좌에 넣고, 상환한 원화를 받는다(설계)", en: "pays won into the trust account and receives won on redemption (design)" } },
-  { a: "bank", b: "issuer", kind: "plan", via: "reserve check", what: { ko: "입금 확인 → 발행, 상환 → 원화 지급, 매일 발행량과 신탁 잔액 대조(설계)", en: "deposit confirmed → mint, redemption → won paid out, supply matched against the trust balance daily (design)" } },
-  { a: "issuer", b: "devnet", kind: "plan", via: "mint · burn · freeze", what: { ko: "jKRW 컨트랙트의 발행, 소각, 동결과 그 기록(설계)", en: "the jKRW contract's mint, burn and freeze, and their records (design)" } },
+  { a: "bank", b: "issuer", kind: "run", via: "deposit · payout", what: { ko: "입금 확인 → 발행 요청, 상환 → 원화 지급(가상 은행, 로컬)", en: "deposit confirmed → mint request, redemption → won paid out (an imaginary bank, local)" } },
+  { a: "issuer", b: "devnet", kind: "plan", via: "mint · burn · freeze", what: { ko: "jKRW 컨트랙트의 발행, 소각, 동결과 그 기록 — 지금은 로컬 포크에만", en: "the jKRW contract's mint, burn and freeze, and their records; today only on a local fork" } },
   { a: "regulator", b: "issuer", kind: "plan", via: "order", what: { ko: "동결 · 해제 · 몰수 명령과 그 근거 문서(설계)", en: "freeze, release and seizure orders with the documents behind them (design)" } },
   { a: "signers", b: "issuer", kind: "plan", via: "k-of-n", what: { ko: "발행사 권한을 쓰기 전 여러 서명자의 승인(설계)", en: "several signers approve before an issuer power is used (design)" } },
   { a: "signers", b: "devnet", kind: "plan", via: "multisig · timelock", what: { ko: "승인된 트랜잭션 실행 — 동결은 바로, 소각과 역할 변경은 타임락 뒤(설계)", en: "executes approved transactions: a freeze at once, a burn or a role change after the timelock (design)" } },
@@ -547,6 +588,18 @@ export const EDGES: JvEdge[] = [
   { a: "backoffice", b: "dvp", kind: "plan", via: "settle(trade)", what: { ko: "체결된 거래를 결제 컨트랙트에 넘긴다(설계)", en: "hands the matched trade to the settlement contract (design)" } },
   { a: "dvp", b: "devnet", kind: "plan", via: "atomic swap", what: { ko: "증권 토큰과 jKRW 를 한 트랜잭션에서 맞바꾼다 — 하나라도 실패하면 둘 다 되돌린다(설계)", en: "swaps the security token and jKRW in one transaction; if either fails, both revert (design)" } },
   { a: "backoffice", b: "issuer", kind: "plan", via: "jKRW", what: { ko: "배당금과 결제 대금을 jKRW 로 받는다(설계)", en: "gets dividend and settlement cash as jKRW (design)" } },
+  // 로컬 데모 (2026-12-19, plan-rabbit-ccip-uniswap-bridge-demo) — 가상 은행 · 오라클 · 심사 · 릴레이어 · 감사 기록은 Rabbit 안에서 돈다.
+  // 체인 쪽 선은 데브넷 칸으로 그리되 계획으로 둔다: 지금 컨트랙트는 로컬 포크에만 있다(스토어와 같은 방식).
+  { a: "rabbit", b: "bridge", kind: "run", via: "/live/bridge", what: { ko: "브리지하고 스왑하는 로컬 데모 페이지 — 로컬에서 돌릴 때만 움직인다", en: "the local bridge-and-swap demo page; it acts only when Rabbit runs locally" } },
+  { a: "rabbit", b: "issuer", kind: "run", via: "/live/jkrw", what: { ko: "jKRW 데모 페이지, 운영 콘솔(오너만), 준비금 공개 페이지", en: "the jKRW demo page, the operations console (owner only) and the reserve disclosure page" } },
+  { a: "bank", b: "oracle", kind: "run", via: "signed statement", what: { ko: "은행이 서명한 신탁 잔액과 그 시각", en: "the trust balance and its time, signed by the bank" } },
+  { a: "oracle", b: "devnet", kind: "plan", via: "reserve feed", what: { ko: "피드 컨트랙트에 준비금을 적는다 — 지금은 로컬 포크에만 있다", en: "writes the reserve to the feed contract; today it is only on a local fork" } },
+  { a: "wallet", b: "aml", kind: "run", via: "EIP-3009", what: { ko: "사용자가 서명한 송금 요청(데모에서는 시험 계정이 서명)", en: "a transfer request the user signed (a test account signs in the demo)" } },
+  { a: "aml", b: "relayer", kind: "run", via: "ALLOW", what: { ko: "허용된 요청만 넘긴다. 검토로 간 요청은 사람이 허용해야 넘어간다", en: "passes on allowed requests only; one under review needs a person's approval first" } },
+  { a: "relayer", b: "devnet", kind: "plan", via: "transferWithAuthorization", what: { ko: "서명된 송금을 체인에 올린다 — 지금은 로컬 포크에만", en: "puts the signed transfer on chain; today only on a local fork" } },
+  { a: "issuer", b: "auditlog", kind: "run", via: "append", what: { ko: "입금 확인, 발행, 소각, 동결을 한 줄씩 남긴다", en: "adds a line for each confirmed deposit, mint, burn and freeze" } },
+  { a: "relayer", b: "auditlog", kind: "run", via: "append", what: { ko: "보낸 송금과 거절한 송금을 남긴다", en: "records the transfers it sent and the ones it refused" } },
+  { a: "auditlog", b: "devnet", kind: "plan", via: "anchor", what: { ko: "장부의 마지막 해시를 체인에 남긴다 — 지금은 로컬 포크에만", en: "stores the record's latest hash on chain; today only on a local fork" } },
   // 체인
   // 사람 증명 (2026-12-15)
   { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
