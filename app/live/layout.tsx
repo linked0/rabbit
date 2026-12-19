@@ -40,6 +40,15 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
   // Trading Agent — 세션 키로 Verex 에서 매수하는 에이전트. maker 는 소유자의 계정이다 (jay, 2026-12-15: Autonomous Agent 의 두 번째
   // 모드가 아니라 그 아래의 별도 페이지). 카드는 없다.
   const TRADER = { key: "trader", href: "/live/trader", label: "Trading Agent" };
+  // 로컬 데모 다섯 개 (jay, 2026-12-19: "test menu under Jayverse menu on left panel" → "You create test pages under Jayverse panel ok").
+  // 인터페이스와 검사는 진짜이고 바깥 상대(체인링크, 은행, 공격자, 마켓, 가격)는 우리가 흉내 낸다. 배포된 사이트에는 설명만 있다. 카드는 없다.
+  const DEMOS = [
+    { key: "demo-bridge", href: "/live/bridge", label: "Bridge & Swap" },
+    { key: "demo-jkrw", href: "/live/jkrw", label: "jKRW" },
+    { key: "demo-hooks", href: "/live/hooks", label: "Hook Trap" },
+    { key: "demo-combo", href: "/live/combo", label: "Combo Vault" },
+    { key: "demo-weekend", href: "/live/weekend", label: "Weekend Price" },
+  ];
   // Protocol Stacks — Jayverse 지도가 jay 의 시스템이라면, 이 섹션은 그 바깥의 프로토콜과 회사들이 어떻게 이어지는지를 층으로 그린다
   // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse that will have other stack related this but
   // having a broader concept and relations of relevant entities and protocol" → 이름은 "I want more technical title because
@@ -71,7 +80,7 @@ export default function LiveLayout({ children }: { children: React.ReactNode }) 
         openLabel={pick(lang, "패널 열기", "Open panel")}
         sections={[
           // 순서 (jay, 2026-12-15: "The menu order is like Jayverse Ecosystem, Autonomous Agent, Agent Office, Markets, Chains")
-          { title: "Jayverse", items: [MAP, AGENT, TRADER, UNIVERSE, CHAINS] },
+          { title: "Jayverse", items: [MAP, AGENT, TRADER, ...DEMOS, UNIVERSE, CHAINS] },
           { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
           { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
           {

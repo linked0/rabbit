@@ -403,3 +403,99 @@ enum TraderTickVerdict {
   SKIP_EXPIRED // 승인 만료 또는 해제
   SKIP_REFUSED // Verex API 나 거래소가 주문을 거절
 }
+
+// ── jKRW 데모 — 가상의 은행 · 오라클 · 발행사 · AML 심사 · 릴레이어 · 감사 기록 (2026-12-19) ──────────────────────────
+// 돈도 명단도 모두 가짜이고, 로컬에서만 쓴다.
+// 금액은 원 단위 정수다. 온체인 금액(18자리)은 서버가 바꾼다. 체인 시각(asOf, valid…)은 초다.
+
+/// 가상 은행의 원화 계좌: 발행사의 신탁 계좌("TRUST")와 데모 사용자마다 하나(id 는 지갑 주소).
+model JkrwBankAccount {
+  id      String @id
+  balance BigInt
+}
+
+/// 은행의 입출금. ref 는 입금 참조 코드이고, 상환 지급에도 하나씩 붙는다.
+model JkrwBankEntry {
+  ref       String        @id
+  createdAt DateTime      @default(now())
+  kind      JkrwEntryKind
+  wallet    String
+  amount    BigInt
+}
+
+/// 은행이 EIP-712 로 서명한 신탁 잔고. 오라클은 마지막 것을 읽어 서명을 확인하고 체인에 올린다.
+model JkrwStatement {
+  id        Int    @id @default(autoincrement())
+  account   String
+  balance   BigInt
+  asOf      Int
+  signature String
+}
+
+/// 입금이 확인되어 생긴 발행 요청. txHash 가 없으면 운영자의 승인을 기다리는 중이다.
+model JkrwMintRequest {
+  ref       String   @id
+  createdAt DateTime @default(now())
+  wallet    String
+  amount    BigInt
+  txHash    String?
+}
+
+/// 전송 API 가 받은 서명된 전송 요청(EIP-3009)과 그 결말. 같은 요청이 두 번 오면 두 줄이다.
+model JkrwTransfer {
+  id          String             @id @default(cuid())
+  createdAt   DateTime           @default(now())
+  from        String
+  to          String
+  amount      BigInt
+  validAfter  String
+  validBefore String
+  nonce       String
+  signature   String
+  verdict     JkrwVerdict
+  /// 심사에서 판정을 정한 규칙
+  rule        String
+  status      JkrwTransferStatus
+  /// 릴레이어가 거절한 이유
+  reason      String?
+  txHash      String?
+
+  @@index([from, status, createdAt])
+}
+
+/// 가상의 제재 명단. 진짜 명단이 아니다.
+model JkrwSanction {
+  address   String   @id
+  createdAt DateTime @default(now())
+}
+
+/// 해시로 이어진 감사 기록: hash = keccak256(prevHash ‖ {seq, at, actor, action, payload} 의 정규 JSON).
+model JkrwAudit {
+  seq      Int      @id
+  at       DateTime
+  actor    String
+  action   String
+  payload  Json
+  prevHash String
+  hash     String
+  /// 데모가 이 기록을 일부러 고쳤을 때 되돌릴 원본. 해시에 들어가지 않고 검증도 보지 않는다.
+  original Json?
+}
+
+enum JkrwEntryKind {
+  DEPOSIT
+  PAYOUT
+}
+
+enum JkrwVerdict {
+  ALLOW
+  REVIEW
+  DENY
+}
+
+enum JkrwTransferStatus {
+  SENT
+  WAITING // REVIEW 를 받고 운영자를 기다린다
+  DENIED // 심사나 운영자가 막았다
+  REFUSED // 릴레이어가 거절했다
+}

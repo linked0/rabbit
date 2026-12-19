@@ -20,6 +20,8 @@ const PUBLIC_PATHS = new Set([
   "/api/office", // Agent Office (2026-12-15 새로) — 읽기는 공개, 쓰기(POST)는 라우트가 오너 세션으로 막는다
   "/store", // Jayverse Store — 구경은 누구나, 사는 일은 손님의 지갑이 한다 (Nav pub, 2026-12-15)
   "/api/store", // /store 가 읽는 가격·재고·내 아이템 — 읽기 전용(키·서명 없음)
+  "/jyse", // 지어낸 증권거래소 — 가격이 모두 만든 것이라 누구나 본다 (Nav pub, 2026-12-19)
+  "/api/jyse/quote", // 같은 가격을 코드가 읽는 주소 — 읽기 전용, 계산뿐
   "/api/x402/quote", // 에이전트가 사는 서비스 — x402 로 0.01 jUSD 를 내야 열린다. 돈이 문이다 (2026-12-01)
   // /devnet 은 /chains 로 리다이렉트되지만(next.config.js) 목록에 남겨 둔다 — 빼면
   // 공유된 옛 링크가 리다이렉트 대신 /login 으로 튄다.
@@ -67,11 +69,15 @@ const PUBLIC_PATHS = new Set([
 const isPublicDemoPath = (p: string) =>
   p === "/poc" || p.startsWith("/poc/") || p === "/live" || p.startsWith("/live/");
 
+// 로컬 데모 다섯 개의 API (2026-12-19). 로그인 대신 라우트 자신이 막는다: 배포된 사이트에서는 전부 403 "local only" 이고,
+// 로컬에서도 루프백의 Anvil 과 가짜 데이터만 건드린다 (lib/demo-local.ts 의 demoRoute). jKRW 의 운영 콘솔은 라우트가 오너 세션을 또 본다.
+const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/"];
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   // /home(= www.jaylabs.xyz 홈, Task 5)은 공개 — 정확히 /home 과 /home/* 만 (느슨한 prefix 방지)
   const isHome = pathname === "/home" || pathname.startsWith("/home/");
-  if (PUBLIC_PATHS.has(pathname) || isHome || isPublicDemoPath(pathname) || pathname.startsWith("/api/auth/")) return;
+  if (PUBLIC_PATHS.has(pathname) || isHome || isPublicDemoPath(pathname) || DEMO_APIS.some((p) => pathname.startsWith(p)) || pathname.startsWith("/api/auth/")) return;
   if (!isOwnerEmail(req.auth?.user?.email)) {
     // **API 는 리다이렉트하지 않는다** (2026-08-27, jay 가 콘솔에서 이 에러를 만나서).
     //
