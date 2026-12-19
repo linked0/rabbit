@@ -1,0 +1,13 @@
+/* 토큰은 주황, 선물은 파랑. 두 색은 밝은 화면과 어두운 화면에서 색각 이상을 포함해 구분되는지 확인한 값이다. */
+.colors { --wk-token: #f47230; --wk-futures: #257de0; }
+:global(:root[data-theme="dark"]) .colors { --wk-token: #e76624; --wk-futures: #338ced; }
+
+.chart { overflow-x: auto; margin-top: 10px; }
+.chart svg { display: block; width: 100%; min-width: 560px; height: auto; touch-action: pan-y; }
+.grid { stroke: var(--border); stroke-width: 1; }
+.limit { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.cursor { stroke: var(--muted); stroke-width: 1; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { stroke: var(--panel); stroke-width: 2; }
+.tick { fill: var(--muted); font-size: 12px; }
+.strong { fill: var(--text); font-size: 12px; font-weight: 600; }
