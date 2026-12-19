@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { auth, isOwnerEmail } from "@/auth";
 import ThemeToggle from "./ThemeToggle";
 import LangToggle from "./LangToggle";
@@ -8,6 +9,8 @@ import NavLinks, { type NavItem } from "./NavLinks";
 import NavLinksLive from "./NavLinksLive";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
+import { jayverse, projectUrl } from "@/lib/jayverse";
+import type { NavGroupItem } from "./NavGroup";
 
 // Target IA 최상단 메뉴 (docs/features/README.md).
 // `pub` 항목(홈·프로젝트·PoCs)만 비로그인 방문자에게 보인다. 나머지는 오너(= ALLOWED_EMAILS
@@ -80,6 +83,8 @@ const MENU: NavItem[] = [
   { href: "/office", ko: "Agent Office", en: "Agent Office", code: "LIVE", pub: true },
   // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
   { href: "/store", ko: "스토어", en: "Store", code: "STORE", pub: true },
+  // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Agent Office 처럼 ALLOW_LIVE 를 같이 쓴다.
+  { href: "/jyse", ko: "JYSE (가짜)", en: "JYSE (fake)", code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
   // 2026-09-10 에 "자주 쓰는 데모는 한 번에"라며 셋을 올렸는데, 데모로 들어가는 문이
   // 데모 메뉴와 각자의 메뉴로 둘씩 생겨 상단바가 길어졌다. 이제 전부 /live 카드로 들어간다.
@@ -102,6 +107,45 @@ const MENU: NavItem[] = [
   // Verex 항목은 제거 (2026-07-25, jay) — 홈의 피처드 카드로 대체 (app/home/page.tsx, lib/verex.ts).
 ];
 
+// 펼침 메뉴 (jay, 2026-12-19: "All the sites that is running as an entity could be top menus as a use site or console or
+// monitoring page"). 하나씩 탭으로 올리면 열 개가 넘어 상단바가 다시 길어지므로(2026-09-15 에 그래서 셋을 내렸다), jay 가 말한
+// 세 종류로 묶는다: 쓰는 사이트, 운영하는 콘솔, 지켜보는 페이지. Agent Office · 스토어 · JYSE 는 jay 가 정한 탭 자리를 지키고
+// 여기에는 다시 넣지 않는다.
+// 데모가 그 앞에 하나 더 있다 (jay, 같은 날: "you should add feature related page in top menus like JYSE and etcs"). 새 기능의 페이지
+// 다섯이 모두 JYSE 바로 옆에서 열린다. 이름은 레일(app/live/layout.tsx), 지도의 탭과 같다.
+const DEMO = { ko: "로컬 데모", en: "local demo" };
+const GROUPS: NavGroupItem[] = [
+  { ko: "데모", en: "Demos", items: [
+    { href: "/live/bridge", ko: "Bridge & Swap", en: "Bridge & Swap", code: "LIVE", pub: true },
+    { href: "/live/jkrw", ko: "jKRW", en: "jKRW", code: "LIVE", pub: true },
+    { href: "/live/hooks", ko: "Hook Trap", en: "Hook Trap", code: "LIVE", pub: true },
+    { href: "/live/combo", ko: "Combo Vault", en: "Combo Vault", code: "LIVE", pub: true },
+    { href: "/live/weekend", ko: "Weekend Price", en: "Weekend Price", code: "LIVE", pub: true },
+  ] },
+  { ko: "사이트", en: "Sites", items: [
+    site("wallet", "지갑", "Wallet"),
+    site("token", "거래소", "Exchange"),
+    site("defi", "DeFi", "DeFi"),
+    site("verex", "Verex", "Verex"),
+    site("game", "3D 거리", "3D street"),
+    site("hole", "Rabbit Hole", "Rabbit Hole"),
+  ] },
+  { ko: "콘솔", en: "Consoles", items: [
+    { href: "/live/agent/console", ko: "쇼핑 에이전트", en: "Shopping agent", code: "LIVE", pub: true },
+    { href: "/live/trader", ko: "트레이딩 에이전트", en: "Trading agent", code: "LIVE", pub: true },
+    { href: "/live/jkrw/console", ko: "jKRW 운영", en: "jKRW operations", code: "LIVE", note: DEMO }, // 오너에게만 보인다
+  ] },
+  { ko: "모니터링", en: "Monitoring", items: [
+    { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
+    { href: "/live/jkrw/reserve", ko: "jKRW 준비금", en: "jKRW reserve", code: "LIVE", pub: true, note: DEMO },
+  ] },
+];
+
+// 자기 주소가 있는 사이트. href 는 lib/jayverse.ts 의 key 이고, Nav 가 지금 호스트에 맞는 주소(로컬이면 그 호스트의 포트)로 바꾼다.
+function site(key: string, ko: string, en: string): NavItem {
+  return { href: key, ko, en, code: "LIVE", pub: true, external: true };
+}
+
 // 메뉴 표시 제어 — 로컬·운영 동일 규칙 (2026-07-27, jay).
 // 기본은 "숨김": env `ALLOW_<code>` 가 "true" 여야 후보에 오르고, 그중 `pub` 항목만
 // 방문자에게 보인다. 나머지는 오너(= ALLOWED_EMAILS 의 구글 계정) 로그인 시에만.
@@ -119,6 +163,11 @@ export default async function Nav() {
   const loggedIn = !!session?.user;
   const isOwner = isOwnerEmail(session?.user?.email);
   const items = MENU.filter((m) => menuVisible(m, isOwner));
+  const host = headers().get("host");
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((m) => menuVisible(m, isOwner)).map((m) => (m.external ? { ...m, href: projectUrl(jayverse(m.href), host)! } : m)),
+  })).filter((g) => g.items.length > 0);
   const lang = getLang();
 
   return (
@@ -127,8 +176,8 @@ export default async function Nav() {
         {/* useSearchParams 는 Suspense 경계를 요구한다 — 없으면 정적 렌더링 라우트
             (/poc/[key] 등)가 빌드에서 걸린다. fallback 은 훅을 쓰지 않는 NavLinks 라
             파라미터를 읽기 전에도 메뉴가 그대로 보인다(경로 기준 강조). BackLink 와 같은 처리. */}
-        <Suspense fallback={<NavLinks items={items} />}>
-          <NavLinksLive items={items} />
+        <Suspense fallback={<NavLinks items={items} groups={groups} />}>
+          <NavLinksLive items={items} groups={groups} />
         </Suspense>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div className="seg">

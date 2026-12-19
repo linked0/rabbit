@@ -522,7 +522,7 @@ a.ghost:hover {
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  padding: 6px 11px;
+  padding: 6px 8px;
   border-radius: calc(var(--radius) - 0.125rem);
   transition: color 0.15s ease, background 0.15s ease;
 }
@@ -552,6 +552,51 @@ a.ghost:hover {
   color: #fff;
   background: linear-gradient(135deg, #4f46e5, #7c3aed);
   text-decoration: none;
+}
+
+/* 펼침 메뉴: 데모 · 사이트 · 콘솔 · 모니터링 (app/NavGroup.tsx). 단추는 옆의 탭과 똑같이 보인다. */
+.nav-group { position: relative; }
+.nav-group > button {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 8px;
+  border-radius: calc(var(--radius) - 0.125rem);
+}
+.nav-group > button:hover,
+.nav-group > button[aria-expanded="true"] {
+  color: var(--foreground);
+  background: var(--muted-surface);
+  opacity: 1;
+}
+.nav-pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  min-width: 210px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  z-index: 60;
+}
+.topbar .nav-pop a { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; white-space: nowrap; }
+.nav-pop small { font-size: 11.5px; font-weight: 400; color: var(--muted-foreground); }
+.nav-pop a > :last-child:not(small) { margin-left: auto; font-size: 12px; }
+/* 좁은 화면에서는 단추가 어디에 있든 상단바 바로 아래에 화면 너비로 펼친다. */
+@media (max-width: 640px) {
+  .nav-group { position: static; }
+  .nav-pop { left: 20px; right: 20px; top: 100%; }
+  /* 메뉴가 오른쪽 단추들 옆에 끼어 네 줄로 접히지 않게, 단추 아래 줄을 통째로 쓴다. */
+  .topbar { flex-wrap: wrap; gap: 4px; padding-block: 8px; }
+  .topbar > nav { order: 1; flex-basis: 100%; margin-inline: -8px; }
+  .topbar > nav + div { margin-left: auto; }
 }
 
 /* 언어/테마 토글을 하나의 세그먼트 필로 묶음 */
