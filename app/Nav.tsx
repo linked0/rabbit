@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { auth, isOwnerEmail } from "@/auth";
 import ThemeToggle from "./ThemeToggle";
@@ -10,7 +11,6 @@ import NavLinksLive from "./NavLinksLive";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 import { jayverse, projectUrl } from "@/lib/jayverse";
-import type { NavGroupItem } from "./NavGroup";
 
 // Target IA 최상단 메뉴 (docs/features/README.md).
 // `pub` 항목(홈·프로젝트·PoCs)만 비로그인 방문자에게 보인다. 나머지는 오너(= ALLOWED_EMAILS
@@ -18,7 +18,8 @@ import type { NavGroupItem } from "./NavGroup";
 // (2026-07-25, jay — 운영 서버 1대 체제). 라벨은 ko/en 둘 다 — 언어 토글로 전환.
 
 const MENU: NavItem[] = [
-  { href: "/", ko: "홈", en: "Home", code: "HOME", pub: true },
+  // 홈 탭 제거 (2026-12-20, jay: "Top menu only have Jayverse, Agent Office, Store, JYSE, each site, each monitoring"). 홈으로 가는 길은
+  // 메뉴 왼쪽의 로고(아래 nav-home)가 맡는다. 그래서 ALLOW_HOME 은 이제 아무 메뉴도 제어하지 않는다.
   // 지식(Knowledge) 카테고리는 일시 제거 — 콘텐츠는 docs/know.html (로컬 file:// 열람). 필요 시 복원.
   // 포트폴리오 메뉴 제거 (2026-09-10, jay) — Portfolio 는 rabbit 을 떠나 독립 프로젝트
   // jayverse-number(number.jaylabs.xyz, 관리자 전용)로 분리한다. 메뉴 항목을 먼저 지우고,
@@ -105,41 +106,18 @@ const MENU: NavItem[] = [
   // /live/ap2 라우트는 그대로 공개, 진입점만 /poc 카드로. 설계: docs/tasks/current-plan.md §2.
   // JayVerse 제거 (2026-08-11, jay) — 메뉴와 PoC 카드 둘 다. /jayverse 라우트는 남아 있지만
   // 어디서도 링크하지 않는다. 되살리려면 이 줄과 카드를 함께 복원할 것.
-  // Verex 항목은 제거 (2026-07-25, jay) — 홈의 피처드 카드로 대체 (app/home/page.tsx, lib/verex.ts).
-];
-
-// 펼침 메뉴 (jay, 2026-12-19: "All the sites that is running as an entity could be top menus as a use site or console or
-// monitoring page"). 하나씩 탭으로 올리면 열 개가 넘어 상단바가 다시 길어지므로(2026-09-15 에 그래서 셋을 내렸다), jay 가 말한
-// 세 종류로 묶는다: 쓰는 사이트, 운영하는 콘솔, 지켜보는 페이지. Agent Office · 스토어 · JYSE 는 jay 가 정한 탭 자리를 지키고
-// 여기에는 다시 넣지 않는다.
-// 데모가 그 앞에 하나 더 있다 (jay, 같은 날: "you should add feature related page in top menus like JYSE and etcs"). 새 기능의 페이지
-// 다섯이 모두 JYSE 바로 옆에서 열린다. 이름은 레일(app/live/layout.tsx), 지도의 탭과 같다.
-const DEMO = { ko: "로컬 데모", en: "local demo" };
-const GROUPS: NavGroupItem[] = [
-  { ko: "데모", en: "Demos", items: [
-    { href: "/live/bridge", ko: "Bridge & Swap", en: "Bridge & Swap", code: "LIVE", pub: true },
-    { href: "/live/jkrw", ko: "jKRW", en: "jKRW", code: "LIVE", pub: true },
-    { href: "/live/hooks", ko: "Hook Trap", en: "Hook Trap", code: "LIVE", pub: true },
-    { href: "/live/combo", ko: "Combo Vault", en: "Combo Vault", code: "LIVE", pub: true },
-    { href: "/live/weekend", ko: "Weekend Price", en: "Weekend Price", code: "LIVE", pub: true },
-  ] },
-  { ko: "사이트", en: "Sites", items: [
-    site("wallet", "지갑", "Wallet"),
-    site("token", "거래소", "Exchange"),
-    site("defi", "DeFi", "DeFi"),
-    site("verex", "Verex", "Verex"),
-    site("game", "3D 거리", "3D street"),
-    site("hole", "Rabbit Hole", "Rabbit Hole"),
-  ] },
-  { ko: "콘솔", en: "Consoles", items: [
-    { href: "/live/agent/console", ko: "쇼핑 에이전트", en: "Shopping agent", code: "LIVE", pub: true },
-    { href: "/live/trader", ko: "트레이딩 에이전트", en: "Trading agent", code: "LIVE", pub: true },
-    { href: "/live/jkrw/console", ko: "jKRW 운영", en: "jKRW operations", code: "LIVE", note: DEMO }, // 오너에게만 보인다
-  ] },
-  { ko: "모니터링", en: "Monitoring", items: [
-    { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
-    { href: "/live/jkrw/reserve", ko: "jKRW 준비금", en: "jKRW reserve", code: "LIVE", pub: true, note: DEMO },
-  ] },
+  //
+  // 사이트와 모니터링 페이지도 하나씩 탭으로 둔다. 펼침 메뉴로 묶지 않는다 (jay, 2026-12-20: "Remove category in topmenu,
+  // which is the reason why I use "each" in the first requirement"). 데모와 콘솔 페이지는 왼쪽 패널의 Ecosystem 칸에 있다
+  // (app/live/layout.tsx).
+  site("wallet", "지갑", "Wallet"),
+  site("token", "거래소", "Exchange"),
+  site("defi", "DeFi", "DeFi"),
+  site("verex", "Verex", "Verex"),
+  // 3D 거리(game.jaylabs.xyz)는 탭이 없다 — Rabbit Hole 이 같은 거리라 하나만 둔다 (jay, 2026-12-20). 사이트는 그대로다.
+  site("hole", "Rabbit Hole", "Rabbit Hole"),
+  { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
+  { href: "/live/jkrw/reserve", ko: "jKRW 준비금", en: "jKRW reserve", code: "LIVE", pub: true },
 ];
 
 // 자기 주소가 있는 사이트. href 는 lib/jayverse.ts 의 key 이고, Nav 가 지금 호스트에 맞는 주소(로컬이면 그 호스트의 포트)로 바꾼다.
@@ -163,22 +141,22 @@ export default async function Nav() {
   const session = await auth();
   const loggedIn = !!session?.user;
   const isOwner = isOwnerEmail(session?.user?.email);
-  const items = MENU.filter((m) => menuVisible(m, isOwner));
   const host = headers().get("host");
-  const groups = GROUPS.map((g) => ({
-    ...g,
-    items: g.items.filter((m) => menuVisible(m, isOwner)).map((m) => (m.external ? { ...m, href: projectUrl(jayverse(m.href), host)! } : m)),
-  })).filter((g) => g.items.length > 0);
+  const items = MENU.filter((m) => menuVisible(m, isOwner)).map((m) => (m.external ? { ...m, href: projectUrl(jayverse(m.href), host)! } : m));
   const lang = getLang();
 
   return (
     <header className="site-header">
       <div className="topbar" style={{ justifyContent: "space-between" }}>
+        <Link href="/" className="nav-home" aria-label={pick(lang, "홈", "Home")} title={pick(lang, "홈", "Home")}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.png" alt="" width={24} height={24} />
+        </Link>
         {/* useSearchParams 는 Suspense 경계를 요구한다 — 없으면 정적 렌더링 라우트
             (/poc/[key] 등)가 빌드에서 걸린다. fallback 은 훅을 쓰지 않는 NavLinks 라
             파라미터를 읽기 전에도 메뉴가 그대로 보인다(경로 기준 강조). BackLink 와 같은 처리. */}
-        <Suspense fallback={<NavLinks items={items} groups={groups} />}>
-          <NavLinksLive items={items} groups={groups} />
+        <Suspense fallback={<NavLinks items={items} />}>
+          <NavLinksLive items={items} />
         </Suspense>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div className="seg">

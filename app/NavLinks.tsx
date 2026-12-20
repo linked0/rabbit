@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLang } from "./LangContext";
-import NavGroup, { type NavGroupItem } from "./NavGroup";
 
 // 메뉴 링크 — 현재 언어(ko/en)에 맞는 라벨을 고른다. 필터링(pub/오너)은 서버 Nav에서 끝냄.
 export type NavItem = {
@@ -16,7 +15,6 @@ export type NavItem = {
   external?: boolean;
   pub?: boolean; // 비로그인 방문자에게도 노출. 없으면 오너 로그인 시에만 보인다.
   code?: string; // 클라우드 표시 제어 키 → env ALLOW_<code>
-  note?: { ko: string; en: string }; // 펼침 메뉴에서 이름 옆에 붙는 짧은 말
 };
 
 // 라이브는 카테고리가 아니라 **필터**다 (2026-08-11) — 같은 상세 페이지가 PoCs 에서도
@@ -28,34 +26,29 @@ export type NavItem = {
 // 이 컴포넌트는 훅을 쓰지 않는다: `?from=live` 는 NavLinksLive 가 읽어 prop 으로 넘긴다.
 // useSearchParams 를 여기서 부르면 Suspense fallback 으로 자기 자신을 쓸 수 없어진다 —
 // fallback 도 같이 suspend 하기 때문이다. BackLink/BackLinkClient 와 같은 구조.
-export default function NavLinks({ items, groups, fromLive = false }: { items: NavItem[]; groups: NavGroupItem[]; fromLive?: boolean }) {
+export default function NavLinks({ items, fromLive = false }: { items: NavItem[]; fromLive?: boolean }) {
   const { lang } = useLang();
   const pathname = usePathname();
+  // 켜지는 탭은 하나다. 라이브에서 들어왔으면 라이브이고(경로가 /poc/... 여도 방문자가 온 곳도, 되돌아갈 곳도 라이브다),
+  // 아니면 경로와 가장 길게 맞는 탭이다: /live/chains 에서는 Jayverse(/live)가 아니라 체인이 켜진다.
+  const at = (m: NavItem) => m.match ?? m.href;
+  const here = fromLive ? "/live" : pathname;
+  const lit = items.filter((m) => !m.external && (here === at(m) || here.startsWith(at(m) + "/")))
+    .sort((a, b) => at(b).length - at(a).length)[0];
   return (
-    <nav style={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "center" }}>
+    <nav>
       {items.map((m) => {
         const label = lang === "en" ? m.en : m.ko;
-        const at = m.match ?? m.href;
-        const active =
-          !m.external &&
-          (fromLive
-            ? // 라이브에서 들어왔으면 켜지는 건 라이브 하나뿐이다. 경로가 /poc/... 여도
-              // 방문자가 온 곳은 라이브이고, 되돌아갈 곳도 라이브다.
-              at === "/live"
-            : at === "/"
-              ? pathname === "/"
-              : pathname.startsWith(at));
         return m.external ? (
-          <a key={m.href} href={m.href} target="_blank" rel="noreferrer" className="nav-cta">
-            {label}
+          <a key={m.href} href={m.href} target="_blank" rel="noreferrer">
+            {label}<span className="nav-out" aria-hidden="true">↗</span>
           </a>
         ) : (
-          <Link key={m.href} href={m.href} aria-current={active ? "page" : undefined}>
+          <Link key={m.href} href={m.href} aria-current={m === lit ? "page" : undefined}>
             {label}
           </Link>
         );
       })}
-      {groups.map((g) => <NavGroup key={g.en} group={g} />)}
     </nav>
   );
 }

@@ -145,7 +145,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 패널의 탭: "detail" | "uma" | 시나리오 id | "duet" | 흐름 id. 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
   const [tab, setTab] = useState<string>(initialTab && TAB_IDS.has(initialTab) ? initialTab : "detail");
   const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
-  const [casePick, setCasePick] = useState<string | null>(null); // 목록이 있는 탭(Case 가 둘 이상일 때, Duet, Flow)에서 고른 것
+  const [casePick, setCasePick] = useState<string | null>(null); // 목록 탭에서 펼친 시나리오. null 이면 첫째, "" 이면 모두 접힘
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // ?tab= 으로 들어왔을 때(Payment Stack 의 "→ x402 Combos" 등) 좁은 화면에서는 패널이 지도 아래에 있다 — 그 탭까지 내려 준다.
   useEffect(() => {
@@ -153,14 +153,16 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     const el = document.getElementById(`jv-tab-${initialTab}`);
     if (el && el.getBoundingClientRect().top > window.innerHeight) el.scrollIntoView({ block: "center" });
   }, [initialTab]);
-  // UMA · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록부터 (plan 3.5). UMA 는 옛 Case 탭이다 — 고른 칸과 상관없이
+  // UMA · Duet 은 목록 탭: 고를 것이 하나면 바로 열고, 여럿이면 제목 목록 안에서 하나를 펼친다. 목록과 단계가 한 창에 함께 보인다
+  // (jay, 2026-12-20: "this two content in one window", "apply all the scenarios"). 그전에는 고르면 목록이 단계로 바뀌었다.
+  // UMA 는 옛 Case 탭이다 — 고른 칸과 상관없이
   // 늘 열리고 사례를 모두 보인다 (jay, 2026-12-14: "change Case to UMA that should be always enabled"). Flow 는 흐름마다 탭 하나(Flow 1 …, jay, 2026-12-11:
   // "separate all the Flow case to tabs"), 시나리오 탭처럼 바로 열린다.
   // Issuer · STO (2026-12-15)도 Duet 처럼 목록 탭이다 — 흐름 다섯 중 하나를 고른다.
   // 새 기능의 데모 다섯도 목록 탭이다 (jay, 2026-12-19: "Add all the related scenarios using these new features in this table").
   const demo = DEMOS.find((d) => d.id === tab);
   const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : demo ? demo.scenarios : null;
-  const activeCase = group ? (group.length === 1 ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
+  const activeCase = group ? (group.length === 1 || casePick === null ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
     tab === "detail" ? null : group ? activeCase : flowAt >= 0 ? FLOWS[flowAt] : SCENARIOS.find((s) => s.id === tab) ?? null;
@@ -229,10 +231,17 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     tabRefs.current[j]?.focus();
   };
 
-  // 시나리오(또는 사례) 하나: 제목, 요약, (사례면) 출처, 단계 목록. 단계는 버튼 — 누르면 설명이 펼쳐지고 지도의 빛이 그 단계로 좁혀진다.
-  const scenarioBody = (s: JvScenario, heading: string) => (
+  // 목록에서 시나리오 하나를 펼치거나 접는다. 위에 펼쳐 있던 긴 시나리오가 접히면 누른 제목이 화면 위로 밀려날 수 있어, 그때만 도로 보이게 한다.
+  const toggleCase = (id: string, btn: HTMLButtonElement) => {
+    setCasePick(activeCase?.id === id ? "" : id);
+    setStep(null);
+    requestAnimationFrame(() => btn.scrollIntoView({ block: "nearest" }));
+  };
+
+  // 시나리오(또는 사례) 하나: (목록 안이 아니면) 제목, 요약, (사례면) 출처, 단계 목록. 단계는 버튼 — 누르면 설명이 펼쳐지고 지도의 빛이 그 단계로 좁혀진다.
+  const scenarioBody = (s: JvScenario, heading?: string) => (
     <>
-      <div className="stack-bubble-h">{heading}</div>
+      {heading && <div className="stack-bubble-h">{heading}</div>}
       <p>{tx(s.summary)}</p>
       {s.basedOn && (
         <p className="sub" style={{ fontSize: 12 }}>
@@ -468,7 +477,9 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
             <p><strong>{tx(COMPARE2.closing)}</strong></p>
           </>
         ) : group ? (
-          !activeCase ? (
+          group.length === 1 ? (
+            scenarioBody(group[0], `${tab === "uma" ? "UMA" : tabLabel(tab)} · ${tx(group[0].title)}`)
+          ) : (
             <>
               {demo ? (
                 <>
@@ -489,18 +500,20 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
               ) : (
                 <div className="stack-bubble-h">UMA</div>
               )}
-              <ul className="jv-list" style={demo && { listStyle: "none", paddingLeft: 0 }}>
-                {group.map((c) => (
-                  <li key={c.id}><button type="button" className="jv-link" onClick={() => { setCasePick(c.id); setStep(null); }}>{tx(c.title)}</button></li>
-                ))}
+              <ul className="jv-cases">
+                {group.map((c) => {
+                  const open = activeCase?.id === c.id;
+                  return (
+                    <li key={c.id} className={`jv-case${open ? " on" : ""}`}>
+                      <button type="button" className="jv-case-btn" aria-expanded={open} onClick={(ev) => toggleCase(c.id, ev.currentTarget)}>
+                        <span>{tx(c.title)}</span>
+                        <span className="jv-case-mark" aria-hidden>{open ? "−" : "+"}</span>
+                      </button>
+                      {open && <div className="jv-case-body">{scenarioBody(c)}</div>}
+                    </li>
+                  );
+                })}
               </ul>
-            </>
-          ) : (
-            <>
-              {group.length > 1 && (
-                <button type="button" className="jv-link" style={{ fontSize: 12 }} onClick={() => { setCasePick(null); setStep(null); }}>← {tab === "duet" ? t("Duet 흐름 목록", "All Duet flows") : tab === "issuer" ? t("Issuer · STO 흐름 목록", "All Issuer · STO flows") : demo ? t(`${demo.label} 시나리오 목록`, `All ${demo.label} scenarios`) : t("사례 목록", "All cases")}</button>
-              )}
-              {scenarioBody(activeCase, `${tab === "uma" ? "UMA" : tabLabel(tab)} · ${tx(activeCase.title)}`)}
             </>
           )
         ) : scn && flowAt >= 0 ? (
