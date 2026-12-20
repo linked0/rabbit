@@ -5,6 +5,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { CAPS } from "./jay-chat-spend";
+import { NOTES_MARK } from "./jay-chat-prompt";
 import {
   costOf,
   worstCaseCost,
@@ -353,7 +354,7 @@ const CLAUDE_MAX_TOKENS = 4000;
 /// 앞쪽만 cache_control 을 달아 두 번째 질문부터 캐시에서 읽게 한다.
 function claudeSystem(messages: ChatMessage[]): Anthropic.TextBlockParam[] {
   const sys = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
-  const cut = sys.indexOf("[Context about");
+  const cut = sys.indexOf(NOTES_MARK);
   if (cut <= 0) return [{ type: "text", text: sys }];
   return [
     { type: "text", text: sys.slice(0, cut), cache_control: { type: "ephemeral" } },

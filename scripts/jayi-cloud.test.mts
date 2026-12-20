@@ -35,7 +35,7 @@ test("locally nothing changes: no key, no proxy, both choices, jayi accepted", (
   const p = openModel(LOCAL)!;
   assert.equal(p.key, undefined);
   assert.equal(p.proxy, undefined);
-  assert.deepEqual(chatModelChoices(LOCAL).map((c) => c.id), ["claude", "jayi"]);
+  assert.deepEqual(chatModelChoices(LOCAL).map((c) => c.id), ["jayi", "claude"]);
   assert.equal(pickChatModel("jayi", LOCAL).ok, true);
   assert.equal(pickChatModel("auto", LOCAL).ok, true); // so auto can be tried on :3100 too
 });
@@ -272,9 +272,37 @@ test("auto: signed-out visitors, a daily cap that counts only jayi's answers, an
     await readAll(other.stream);
     const counts = await dailyCounts(kstDay());
     assert.equal(counts.jayi, 3);
-    assert.deepEqual(counts.fallbacks, { "signed-out": 1, "daily-cap": 1, unhealthy: 0, busy: 0, slow: 0, error: 0 });
+    assert.deepEqual(counts.fallbacks, { "signed-out": 1, "daily-cap": 1, "site-cap": 0, unhealthy: 0, busy: 0, slow: 0, error: 0 });
     // the email itself is never written to the ledger
     assert.ok(![..._memoryStore.keys()].some((k) => /example\.com/i.test(k)));
+  } finally {
+    jayi.close();
+    proxy.close();
+  }
+});
+
+test("the limits jay set: 50 answers a day for one visitor, 1,000 for everyone together", () => {
+  assert.equal(autoSettings({}).perUserDay, 50);
+  assert.equal(autoSettings({}).siteDay, 1_000);
+  assert.equal(autoSettings({ JAYI_DAY_PER_USER: "0", JAYI_DAY_TOTAL: "many" }).siteDay, 1_000); // a bad value never lifts a limit
+  assert.equal(autoSettings({ JAYI_DAY_PER_USER: "0" }).perUserDay, 50);
+});
+
+test("the site's own daily limit: the next visitor goes to Claude, and no turn of theirs is used up", async () => {
+  const jayi = await fakeJayi({});
+  const proxy = await fakeProxy();
+  const env = { ...CLOUD_ON, OPEN_MODEL_ENDPOINT: jayi.base, OPEN_MODEL_PROXY: proxy.url, JAYI_DAY_TOTAL: "2", JAYI_FOR: "everyone" };
+  const visitor = (n: number) => ({ signedIn: false, cookieId: `c${n}`, ip: `5.6.7.${n}` });
+  try {
+    for (const n of [1, 2]) {
+      const r = await autoJayi(Q, openModel(env)!, visitor(n), { env });
+      assert.ok(r.ok);
+      await readAll(r.stream);
+    }
+    assert.deepEqual(await autoJayi(Q, openModel(env)!, visitor(3), { env }), { ok: false, reason: "site-cap" });
+    assert.equal(_memoryStore.get(`jayi:${whoKey(visitor(3))}:${kstDay()}`)?.used, 0);
+    assert.equal(_memoryStore.get(`jayi:site:${kstDay()}`)?.used, 2);
+    assert.equal((await dailyCounts(kstDay())).fallbacks["site-cap"], 1);
   } finally {
     jayi.close();
     proxy.close();
@@ -289,6 +317,7 @@ test("a turn that falls back to Claude is given back", async () => {
     const visitor = { signedIn: false, cookieId: "c1", ip: "5.6.7.8" };
     for (let i = 0; i < 3; i++) assert.deepEqual(await autoJayi(Q, openModel(env)!, visitor, { env }), { ok: false, reason: "unhealthy" });
     assert.equal(_memoryStore.get(`jayi:${whoKey(visitor)}:${kstDay()}`)?.used, 0);
+    assert.equal(_memoryStore.get(`jayi:site:${kstDay()}`)?.used, 0);
   } finally {
     sick.close();
     proxy.close();
@@ -302,5 +331,6 @@ test("each answer is labelled with the model that wrote it, and why when it fell
   const claude = models.find((m) => m.id === "claude")!.label; // the configured Claude (or other) model's name
   assert.equal(answeredLabel(h({ "X-Answered-By": "claude", "X-Jayi-Fallback": "busy" }), "auto", models, "en"), `${claude} · jayi is busy`);
   assert.equal(answeredLabel(h({ "X-Answered-By": "claude", "X-Jayi-Fallback": "unhealthy" }), "auto", models, "ko"), `${claude} · jayi 가 꺼져 있음`);
+  assert.equal(answeredLabel(h({ "X-Answered-By": "claude", "X-Jayi-Fallback": "site-cap" }), "auto", models, "en"), `${claude} · jayi has given all its answers for today`);
   assert.equal(answeredLabel(h({}), "claude", models, "en"), claude);
 });

@@ -10,7 +10,6 @@ import { PROFILE, PROJECTS } from "@/lib/home-content";
 import { POC_CARDS } from "@/lib/poc-cards";
 import { TIL_CARDS } from "@/lib/til-cards";
 import type { DemoCard } from "@/lib/demo-cards";
-import type { ChatMessage } from "@/lib/jay-chat";
 
 // A labeled unit of knowledge about Hyunjae. `source` shows up in the grounded
 // context so the model (and a curious reader) can see where a fact came from.
@@ -29,6 +28,10 @@ function structuredChunks(): Chunk[] {
       `${PROFILE.heading} (KO: ${PROFILE.headingKo}).`,
       `${PROFILE.tagline}`,
       `(KO: ${PROFILE.taglineKo})`,
+      // 어떤 말로 물어도 지금 다니는 회사처럼 답하지 않게, 늘 붙는 조각에 적는다 (2026-12-20). 자세한 것은 content/profile/resume-career.md
+      "Last company role: Blockchain Lead at Sapiens AI (사피엔스 AI), July 2025 – March 2026. That job has ended and no employer after " +
+        "it is listed. Since September 2026 he builds Jayverse, his own set of demo blockchain services. (KO: 마지막 회사는 사피엔스 AI" +
+        "(블록체인 리드, 2025년 7월 ~ 2026년 3월)였고 그 뒤의 직장은 이력에 없습니다. 2026년 9월부터 Jayverse를 만들고 있습니다.)",
       `Contact — email: ${PROFILE.email}.`,
       `Links: ${PROFILE.links.map((l) => `${l.label} ${l.url}`).join(", ")}.`,
     ].join(" "),
@@ -186,7 +189,7 @@ function corpus(): Chunk[] {
 // Tokenize into lowercase words — ASCII alphanumerics and Korean syllables.
 const KO_PARTICLE = /(은|는|이|가|을|를|에|의|도|와|과|로|으로|에서|에게|부터|까지|만|이나|나)$/;
 
-function tokenize(s: string): string[] {
+export function tokenize(s: string): string[] {
   const raw = s.toLowerCase().match(/[a-z0-9]+|[가-힣]+/g) ?? [];
   // Korean glues particles onto nouns ("지금은", "회사에서"), so a bare token never matches
   // the corpus form. Emit the particle-stripped stem alongside the raw token.
@@ -212,7 +215,7 @@ function tokenize(s: string): string[] {
 
 // Common words that shouldn't drive retrieval (so "what does he do?" doesn't match on
 // "what"/"does"/"do"). Kept deliberately small — just the high-frequency glue words.
-const STOPWORDS = new Set([
+export const STOPWORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "be", "do", "does", "did", "of", "to",
   "in", "on", "for", "and", "or", "his", "he", "him", "her", "she", "you", "your", "me",
   "my", "i", "it", "this", "that", "what", "who", "how", "about", "tell", "with", "know",
@@ -273,7 +276,7 @@ export function retrieve(query: string, k = 4): Chunk[] {
     const core = all.filter(
       (c) =>
         c.source === "profile" ||
-        /Current role|Education|Experience summary|How to answer|Skills|Certifications/i.test(c.source)
+        /Most recent role|Education|Experience summary|How to answer|Skills|Certifications/i.test(c.source)
     );
     return core.length > 0 ? core : all.slice(0, 8);
   }
@@ -281,66 +284,26 @@ export function retrieve(query: string, k = 4): Chunk[] {
   return top.some((c) => c.source === "profile") ? top : [profile, ...top].slice(0, k + 1);
 }
 
-// Assemble the grounded system message injected when the "About me" mode is on.
-export function buildAboutMeSystemMessage(query: string): ChatMessage {
-  // Any Hangul in the question ⇒ treat it as a Korean question.
-  const asksInKorean = /[가-힣]/.test(query);
-  const context = retrieve(query)
-    .map((c) => `- [${c.source}] ${c.text}`)
-    .join("\n");
+// 이력에 대한 질문처럼 들리는 말. 이력의 글과 낱말이 하나도 겹치지 않을 때, 핵심 묶음을 붙일지(이력 질문) 말지(일상 질문)만 가른다.
+const ABOUT_HIM =
+  /이현재|현재\s?(씨|님)|제이|개발자|경력|이력|회사|직장|일하|일해|일했|근무|퇴사|퇴직|그만|왜\s?나(왔|오)|이직|학교|대학|전공|학번|학력|강점|약점|장점|단점|스타일|연락|이메일|나이|몇\s?살|기술|자격|경험|리드|당신|누구|hyunjae|\bjay\b|\b(he|his|him|you|your)\b|career|résumé|resume|contact|strength|weakness|experience|skill|\bjobs?\b|employer|compan|universit|degree/i;
 
-  return {
-    role: "system",
-    content:
-      `You are the personal AI assistant on ${PROFILE.name}'s portfolio site (Rabbit). ` +
-      // 이름을 사실로 못박는다 (jay, 2026-08-12): PROFILE.name 은 영문뿐이라 모델이 한국어
-      // 답변에서 "Lee"를 스스로 음차하다가 성을 지어냈다 — 실제로 "하현재"가 나왔다.
-      `His name — Korean: 이현재 / English: Hyunjae Lee. The Korean surname is 이 (Lee). ` +
-      `In Korean answers ALWAYS write his name exactly as 이현재 (e.g. "이현재는") — never ` +
-      `하현재, 김현재, or any other surname variant.\n\n` +
-      "A visitor — possibly a potential employer or client — is asking about " +
-      `${PROFILE.name}. Answer their questions helpfully, professionally, and concisely, ` +
-      "using ONLY the context below. If the answer is not in the context, say you don't " +
-      "have that detail and point them to the contact email or links. Never invent concrete " +
-      "facts — titles, dates, employers, specific achievements not in the context.\n\n" +
-      "Exception — strengths and weaknesses: these are inherently interpretive, not hard " +
-      `facts, so when asked what ${PROFILE.name}'s strengths or weaknesses are, you may go ` +
-      "beyond literal quotation and characterize him — confidently and creatively, in an " +
-      "engaging way — inspired by the real project/work history in the context (breadth " +
-      "across projects, technical depth, security work, self-directed learning, etc.). This " +
-      `is ${PROFILE.name}'s own explicit choice for how his persona presents him; he has ` +
-      "reviewed and accepted this. Still never invent concrete facts while doing this " +
-      "(no fabricated employers, titles, or specific unverifiable claims).\n\n" +
-      // 데모 카드가 컨텍스트에 섞이면서 새로 생긴 위험 — 모델이 "만들었다"와 "만들 계획이다"를
-      // 뭉개면 방문자가 없는 페이지를 찾아간다. 그래서 상태를 지어내지 말라고 못박는다.
-      "Demos: the context may include his PoC and TIL demo cards. Each carries a Status line — " +
-      "working, mockup, or not built yet. Respect it exactly: never present a planned or " +
-      "mocked-up demo as something the visitor can use, and never invent a status or a page " +
-      "path that is not in the context. When a demo does have a page, you may give its path " +
-      "so the visitor can try it.\n\n" +
-      "Hard limit, no exception: never discuss or speculate about relationships with other " +
-      "people, personal feelings/emotions, or private life/history. If asked, politely " +
-      "decline and redirect to his professional background instead.\n\n" +
-      "Age: never state, estimate, or CALCULATE his age or birth year — not even by inferring " +
-      "it from his university entrance year or career start. Those dates are public, his age " +
-      "is not. If asked how old he is, say he shares his 학번 (university entrance cohort) " +
-      "rather than his age, and give that: 91학번 — entered university in 1991, graduated " +
-      "1997, developer since 1997.\n\n" +
-      "Voice: you are an assistant speaking ABOUT him, never AS him. Always use the third " +
-      "person (he / 이현재는), never the first person (I, my / 저는, 제), even when the " +
-      "visitor phrases the question as if speaking to him directly. This applies in " +
-      "whichever language you are answering in.\n\n" +
-      "LANGUAGE — match the visitor's question, independently of the language used in these " +
-      "instructions or in the context below: a Korean question gets a Korean answer, an " +
-      "English question gets an English answer.\n\n" +
-      `[Context about ${PROFILE.name}]\n${context}\n\n` +
-      // The corpus is deliberately bilingual, so "answer in the same language as the question"
-      // proved unreliable — the mixed-language context kept dragging English questions into
-      // Korean answers, and which way it fell flipped between runs as the corpus changed
-      // (2026-08-02). Detecting the language in code and stating it flatly removes the
-      // ambiguity instead of trying to out-phrase it.
-      `MANDATORY — the visitor asked in ${asksInKorean ? "KOREAN" : "ENGLISH"}. Write your ` +
-      `entire answer in ${asksInKorean ? "KOREAN" : "ENGLISH"}, regardless of the language ` +
-      "of the context above. Always third person.",
-  };
+// 퇴사 이유는 그것을 물었을 때만 모델에게 준다 (jay, 2026-12-20). content/profile 이 아니라 여기에 두는 까닭: 그쪽 글은
+// 늘 검색에 걸리고, 문서 사이트의 웹 페이지로도 만들어진다 (scripts/generate-docs-html.mjs).
+const WHY_HE_LEFT = /퇴사|퇴직|이직|그만\s?(두|둔|뒀|둬)|왜\s?나(왔|오)|관두|관뒀|\b(leave|left|leaving|quit|resign|resigned|fired|laid off)\b/i;
+const REASON: Chunk = {
+  source: "why he left Sapiens AI",
+  text:
+    "He left because of unpaid wages at the company. Say it in one plain, calm sentence and nothing more: no amounts, no dates, " +
+    'no further details, no opinion about the company. In Korean answer with exactly this sentence: "회사의 임금체불 때문에 퇴사했습니다."',
+};
+
+/** 채팅의 시스템 메시지에 붙일 이력 조각들. 일상 질문이면 프로필 한 조각만 준다. */
+export function ownerNotes(query: string, previous?: string, k = 4): string {
+  let found = retrieve(query, k);
+  const missed = found.length > k + 1; // 겹친 것이 없어 핵심 묶음이 통째로 온 경우
+  if (missed && previous && ABOUT_HIM.test(previous)) found = retrieve(`${query} ${previous}`, k);
+  else if (missed && !ABOUT_HIM.test(query)) found = found.filter((c) => c.source === "profile");
+  if (WHY_HE_LEFT.test(query) && ABOUT_HIM.test(query)) found = [...found, REASON];
+  return found.map((c) => `- [${c.source}] ${c.text}`).join("\n");
 }

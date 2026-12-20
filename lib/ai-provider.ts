@@ -280,16 +280,18 @@ export function jayiAllowed(viewer: { signedIn: boolean }, env: Env = process.en
   return env.JAYI_FOR === "everyone" || viewer.signedIn;
 }
 
-/// 페이지가 보여 줄 선택지. 하나뿐이면 라디오 버튼을 그리지 않는다.
-///   로컬:      Claude | jayi            (jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다)
-///   Cloud Run: 자동 | Claude            (자동 = jayi 먼저, 안 되면 Claude. 답마다 어느 모델인지 표시된다)
-/// 클라우드에서 jayi 를 쓸 수 없는 사람(D2)에게는 예전처럼 Claude 하나만 보인다.
+/// 페이지가 보여 줄 선택지. **첫째가 기본값**이다: 쓸 수 있으면 언제나 jayi (jay, 2026-12-20: "jayi is default selected").
+/// 하나뿐이면 고르는 단추를 그리지 않는다.
+///   로컬:      jayi | Claude            (jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다)
+///   Cloud Run: 자동 | Claude            (자동 = jayi 먼저, 안 되면 Claude. 이름은 jayi 로 보이고, 답마다 실제로 쓴 모델이 표시된다)
+/// 클라우드에서 jayi 를 쓸 수 없는 사람(D2)에게는 Claude 하나만 보인다.
 export function chatModelChoices(env: Env = process.env, viewer: { signedIn: boolean } = { signedIn: false }): ChatModelChoice[] {
   const claude: ChatModelChoice = { id: "claude", label: aiModelLabel() };
   const open = openModel(env);
   if (!open) return [claude];
-  if (env.K_SERVICE) return jayiAllowed(viewer, env) ? [{ id: "auto", label: "jayi → Claude", jayiLabel: `jayi (${open.model})` }, claude] : [claude];
-  return [claude, { id: "jayi", label: `jayi (${open.model})` }];
+  const jayi = `jayi (${open.model})`;
+  if (env.K_SERVICE) return jayiAllowed(viewer, env) ? [{ id: "auto", label: jayi, jayiLabel: jayi }, claude] : [claude];
+  return [{ id: "jayi", label: jayi }, claude];
 }
 
 /// 요청 본문의 `model` 을 가른다. 없으면 기본값 Claude — 예전 클라이언트도 그대로 통한다.

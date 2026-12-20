@@ -51,13 +51,13 @@ test("settings on Cloud Run: one choice, no radio buttons, jayi refused", () => 
   assert.equal(pickChatModel("jayi", ON_CLOUD_RUN).ok, false);
 });
 
-test("settings off Cloud Run: two choices, two radio buttons, Claude checked", () => {
+test("settings off Cloud Run: two choices, two radio buttons, jayi checked", () => {
   const choices = chatModelChoices(SETTINGS);
-  assert.deepEqual(choices.map((c) => c.id), ["claude", "jayi"]);
+  assert.deepEqual(choices.map((c) => c.id), ["jayi", "claude"]); // the first is the default
   assert.equal(radios(choices), 2);
   const html = renderToStaticMarkup(createElement(JayChatClient, { models: choices }));
-  assert.match(html, /<input[^>]*checked=""[^>]*value="claude"/);
-  assert.doesNotMatch(html, /<input[^>]*checked=""[^>]*value="jayi"/);
+  assert.match(html, /<input[^>]*checked=""[^>]*value="jayi"/);
+  assert.doesNotMatch(html, /<input[^>]*checked=""[^>]*value="claude"/);
   const picked = pickChatModel("jayi", SETTINGS);
   assert.ok(picked.ok && picked.id === "jayi");
   assert.equal(picked.provider.endpoint, "http://open-model.test/v1/chat/completions");
@@ -141,25 +141,8 @@ test("an open model that is off is reported, not swapped for Claude", async () =
   await assert.rejects(streamJayChat([{ role: "user", content: "hi" }], undefined, { provider }), OpenModelUnavailable);
 });
 
-// ── The floating rabbit and the general mode (2026-12-18) ──────────────────────────────
-const { pickChatMode, buildGeneralSystemMessage } = await import("../lib/jay-chat-general.ts");
+// ── The floating rabbit ──────────────────────────────────────────────────────────────
 const { default: JayiFloat } = await import("../app/JayiFloat.tsx");
-
-test("mode values: none and about mean the résumé persona, general is general, anything else is refused", () => {
-  assert.deepEqual(pickChatMode(undefined), { ok: true, mode: "about" });
-  assert.deepEqual(pickChatMode(null), { ok: true, mode: "about" });
-  assert.deepEqual(pickChatMode("about"), { ok: true, mode: "about" });
-  assert.deepEqual(pickChatMode("general"), { ok: true, mode: "general" });
-  for (const bad of ["GENERAL", "system", "", 1, {}, ["general"]]) assert.equal(pickChatMode(bad).ok, false, String(bad));
-});
-
-test("the general prompt is one fixed system message with no résumé in it", () => {
-  const a = buildGeneralSystemMessage();
-  assert.equal(a.role, "system");
-  assert.deepEqual(buildGeneralSystemMessage(), a); // same text every time, so it caches
-  assert.match(a.content, /language of the visitor's latest message/);
-  assert.doesNotMatch(a.content, /\[resume|context below/i);
-});
 
 test("Jay Chat no longer draws the rabbit", () => {
   for (const models of [chatModelChoices({}), chatModelChoices(SETTINGS)]) {

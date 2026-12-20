@@ -4,7 +4,7 @@ version, and Verex as the improved version he is actively building now.
 
 ## Verex — the current, improved prediction market (현재 진행 중)
 Live: https://verex.jaylabs.xyz — "Decentralized prediction market — truth through exchange."
-Built by Hyunjae Lee as Blockchain Lead at Sapiens AI (since July 2025). This is the successor
+Built by Hyunjae Lee as Blockchain Lead at Sapiens AI (July 2025 – March 2026). This is the successor
 to Nostra: same core idea, rebuilt properly with a much deeper architecture.
 
 Verex(베렉스)는 현재 진행 중인 개선된 버전의 탈중앙화 예측 시장입니다. 이전 Nostra 프로젝트의
@@ -25,8 +25,8 @@ Verex(베렉스)는 현재 진행 중인 개선된 버전의 탈중앙화 예측
   of blocking the user's request
 - Operator-driven market resolution and redemption (winners redeem $1 per winning token)
 - A market-maker agent that re-quotes after fills
-- Deployed on Ethereum Sepolia (chain id 11155111), running on GCP Cloud Run + Cloud SQL
-  Postgres, with separate staging and production environments
+- Trades settle on the Jayverse devnet (chain id 313370), a test chain, in test jUSD; earlier versions
+  ran on Ethereum Sepolia. The web, API and Postgres run on GCP Cloud Run + Cloud SQL
 
 **On the roadmap (planned / exploratory, not yet shipped):**
 - Account abstraction (EIP-7702) — one-click betting, gasless onboarding, auto-claim
