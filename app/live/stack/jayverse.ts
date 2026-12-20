@@ -93,13 +93,13 @@ export const NODES: JvNode[] = [
     id: "chat", col: 0, row: 3, status: "live", url: "https://www.jaylabs.xyz", local: "http://localhost:3100",
     repo: { name: "rabbit", open: true },
     title: { ko: "Jay Chat", en: "Jay Chat" },
-    sub: { ko: "Claude · 이력 RAG", en: "Claude · profile RAG" },
-    role: { ko: "홈 화면의 'Jay 에 대해 묻기'. 이력과 프로젝트를 담은 RAG 로 Claude 가 스트리밍으로 답한다. Rabbit 포털 안에서 돌지만, 방문자가 가장 먼저 쓰는 서비스라 칸을 따로 둔다.", en: "The home page's 'ask about Jay'. Claude streams answers from a RAG over the profile and projects. It runs inside the Rabbit portal, but as the first service most visitors use it gets its own box." },
+    sub: { ko: "jayi · Claude · RAG", en: "jayi · Claude · RAG" },
+    role: { ko: "홈 화면의 채팅 창과 어느 페이지에나 떠 있는 토끼. 창은 둘이지만 같은 채팅이고, Jay 의 이력과 Jayverse 문서(Docs)에서 관련된 부분을 찾아 그것으로 답한다. Rabbit 포털 안에서 돌지만, 방문자가 가장 먼저 쓰는 서비스라 칸을 따로 둔다.", en: "The chat panel on the home page and the rabbit that floats on every page. They are two windows on one chat, which looks up the relevant parts of Jay's résumé and of the Jayverse Docs and answers from them. It runs inside the Rabbit portal, but as the first service most visitors use it gets its own box." },
     runs: { ko: "Rabbit 안의 /api/jay-chat · 점검은 Cloud Scheduler 가 매시간 부른다", en: "/api/jay-chat inside Rabbit · Cloud Scheduler calls the probe hourly" },
     parts: [
       { ko: "남용 막기 — 하루·주간 달러 상한(Cloud SQL 의 지출 장부), 페이지를 열 때 받는 서명된 입장권", en: "abuse guards — daily and weekly dollar caps (a spend ledger in Cloud SQL), a signed ticket issued on page load" },
       { ko: "매시간 점검 — Claude 에 아주 작은 호출 하나, 데브넷 체인 id 와 최신 블록 시각 확인, 실패하면 알림", en: "hourly probe — one tiny Claude call, a devnet chain-id and head-block clock check, an alert on failure" },
-      { ko: "모델 — 기본은 Claude, OpenAI 호환 경로는 대기용", en: "model — Claude by default, an OpenAI-compatible path on standby" },
+      { ko: "모델 — 개발자의 컴퓨터에서 도는 오픈 모델 jayi 가 연결되어 있으면 먼저 답하고(방문자 한 명 하루 50번, 모두 합쳐 1,000번), 아니면 Claude 가 답한다. 답마다 쓴 모델을 적는다", en: "model — jayi, an open model on the developer's computer, answers first when it is connected (50 answers a day per visitor, 1,000 in all); otherwise Claude does. Each answer names the model that wrote it" },
     ],
   },
   {
@@ -185,7 +185,7 @@ export const NODES: JvNode[] = [
     ],
   },
   {
-    id: "verex", col: 1, row: 4, status: "partial", url: "https://verex.jaylabs.xyz", local: "http://localhost:3000",
+    id: "verex", col: 1, row: 4, status: "live", url: "https://verex.jaylabs.xyz", local: "http://localhost:3000",
     repo: { name: "verex", open: true },
     title: { ko: "Verex 예측시장", en: "Verex prediction market" },
     sub: { ko: "CLOB + LMSR 마켓메이커", en: "CLOB + LMSR market maker" },
@@ -196,7 +196,7 @@ export const NODES: JvNode[] = [
       { ko: "Sepolia 스테이징 — 멈춤(정리하기로 함)", en: "Sepolia staging — stopped (to be retired)" },
       { ko: "Combo Vault 데모, 로컬, 가짜 시장 — 여러 시장을 묶은 베팅 하나(/live/combo)", en: "Combo Vault demo, local, fake markets — one bet on several markets (/live/combo)" },
     ],
-    note: { ko: "웹과 API 는 돈다. 하지만 설정된 데브넷 주소(거래소 · CTF · jUSD)에 컨트랙트 코드가 없어 체인 정산이 지금 막혀 있다.", en: "The web and API run, but the configured devnet addresses (exchange · CTF · jUSD) hold no contract code, so on-chain settlement is blocked right now." },
+    note: { ko: "거래와 체인 정산이 돈다(2026-12-18부터, 시험용 jUSD). 화면에 보이는 거래량은 만든 숫자이고, UMA 판정은 데브넷에 아직 없다.", en: "Trading and on-chain settlement run (since 2026-12-18, in test jUSD). The trading volume shown is made up, and UMA resolution is not on the devnet yet." },
   },
   {
     id: "street", col: 1, row: 5, status: "live", url: "https://game.jaylabs.xyz", local: "http://localhost:3050",
@@ -511,7 +511,7 @@ export const EDGES: JvEdge[] = [
   { a: "discord", b: "rabbit", kind: "run", via: "Ed25519 webhook", what: { ko: "슬래시 명령(지금은 PING → PONG)", en: "slash commands (PING → PONG for now)" } },
   // Jay Chat — Rabbit 안에서 돌지만 칸을 따로 (2026-11-30)
   { a: "rabbit", b: "chat", kind: "link", via: "home · /api/jay-chat", what: { ko: "홈 화면의 챗 창과 그 API — 같은 앱 안", en: "the home page's chat box and its API — inside the same app" } },
-  { a: "chat", b: "llm", kind: "run", via: "Messages API", what: { ko: "질문 + 소개 프롬프트 · RAG → 스트리밍 답, 매시간 아주 작은 점검 호출", en: "question + About-Jay prompt · RAG → streamed answer; a tiny hourly probe call" } },
+  { a: "chat", b: "llm", kind: "run", via: "Messages API", what: { ko: "질문 + 이력과 Docs 에서 찾은 글 → 스트리밍 답, 매시간 아주 작은 점검 호출", en: "question + the notes found in the résumé and the Docs → streamed answer; a tiny hourly probe call" } },
   { a: "chat", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "매시간 체인 id 와 최신 블록 시각 점검(10분 넘게 멈추면 알림)", en: "hourly chain-id and head-block clock check (alerts if stalled over 10 minutes)" } },
   { a: "chat", b: "cloud", kind: "run", via: "Cloud SQL · Scheduler", what: { ko: "하루·주간 달러 상한 장부, 매시간 점검 호출", en: "the daily and weekly dollar-cap ledger, the hourly probe call" } },
   // Rabbit 이 부르는 것 — 안의 페이지들 몫을 한 줄씩으로 모았다
@@ -538,7 +538,7 @@ export const EDGES: JvEdge[] = [
   { a: "rabbit", b: "street", kind: "link", via: "card · iframe", what: { ko: "게임 · Rabbit Hole 카드와 생존 점검. Rabbit Hole 빌드가 Game View 를 그린다. 라이브 저널 폴링은 계획(지금은 표본 재생)", en: "game · Rabbit Hole cards and probe; the Rabbit Hole build draws the Game View; live journal polling is planned (a sample replays now)" } },
   { a: "rabbit", b: "number", kind: "plan", via: "card · migration", what: { ko: "카드 · 포트폴리오 페이지들이 옮겨 갈 곳(계획)", en: "card · where the portfolio pages will move (planned)" } },
   // 서비스
-  { a: "verex", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "체결 정산, 지급 보고, jUSD — 지금 컨트랙트 코드가 없어 실패", en: "settle fills, report payouts, jUSD — failing now: no contract code" } },
+  { a: "verex", b: "devnet", kind: "run", via: "JSON-RPC", what: { ko: "체결 정산, 지급 보고, jUSD", en: "settle fills, report payouts, jUSD" } },
   { a: "verex", b: "stripe", kind: "run", via: "webhook", what: { ko: "카드 충전 → jUSD 발행(운영 사용은 미확인)", en: "card top-up → jUSD mint (production use unverified)" } },
   { a: "verex", b: "sepolia", kind: "run", via: "UMA OOv2", what: { ko: "스테이징 거래(멈춤)와 UMA 오라클 정산", en: "staging trades (stopped) and UMA oracle resolution" } },
   { a: "verex", b: "exchange", kind: "plan", via: "ERC-20", what: { ko: "jUSD 담보 공유, JYVE 보상(설계만)", en: "shared jUSD collateral, JYVE rewards (design only)" } },

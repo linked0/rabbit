@@ -384,9 +384,11 @@ function main() {
   // With file args, only convert those (used by the pre-commit hook for changed files).
   // With no args, do a full scan (used by `pnpm docs:html`).
   const argFiles = process.argv.slice(2).filter((a) => /\.md$/i.test(a));
-  const files = argFiles.length
+  // content/docs 는 사이트의 /live/docs 가 그린다 (lib/jayverse-docs.ts). 여기서 그리면 {{status:…}} 가 글자 그대로 남는다.
+  const files = (argFiles.length
     ? argFiles.map((f) => path.resolve(REPO_ROOT, f)).filter((f) => fs.existsSync(f))
-    : findMdFiles(REPO_ROOT);
+    : findMdFiles(REPO_ROOT)
+  ).filter((f) => !f.startsWith(path.join(REPO_ROOT, 'content', 'docs') + path.sep));
   const seenOutputs = new Map();
   const conflicts = [];
   let converted = 0;

@@ -496,6 +496,7 @@ a.ghost:hover {
 }
 
 /* ── Top navigation bar (sticky glassy header) ── */
+:root { --nav-h: 60px; } /* 상단바 높이(한 줄일 때). 두 줄이 되면 LiveRail 이 잰 값으로 바꾼다 */
 .site-header {
   position: sticky;
   top: 0;
@@ -511,9 +512,7 @@ a.ghost:hover {
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 10px 20px;
+  padding: 10px 20px; /* 화면 너비를 다 쓴다 — 탭이 열둘이라 960px 에는 한 줄로 들어가지 않는다 (2026-12-20) */
 }
 
 /* Nav links as pills with hover + active state */
@@ -527,6 +526,9 @@ a.ghost:hover {
   transition: color 0.15s ease, background 0.15s ease;
 }
 
+.nav-home { display: inline-flex; flex: none; }
+.topbar > nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-right: auto; }
+.nav-home img { display: block; border-radius: 5px; }
 .topbar nav a:hover {
   color: var(--foreground);
   background: var(--muted-surface);
@@ -539,60 +541,12 @@ a.ghost:hover {
   font-weight: 600;
 }
 
-/* 강조 링크(Verex 등 외부 CTA) — 중립 팔레트에서 튀도록 비비드한 그라디언트 필. */
-.topbar nav a.nav-cta {
-  color: #fff;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  padding: 6px 12px;
-  font-weight: 600;
-  border-radius: calc(var(--radius) - 0.125rem);
-  box-shadow: 0 1px 8px rgba(99, 102, 241, 0.45);
-}
-.topbar nav a.nav-cta:hover {
-  color: #fff;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
-  text-decoration: none;
-}
-
-/* 펼침 메뉴: 데모 · 사이트 · 콘솔 · 모니터링 (app/NavGroup.tsx). 단추는 옆의 탭과 똑같이 보인다. */
-.nav-group { position: relative; }
-.nav-group > button {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 500;
-  padding: 6px 8px;
-  border-radius: calc(var(--radius) - 0.125rem);
-}
-.nav-group > button:hover,
-.nav-group > button[aria-expanded="true"] {
-  color: var(--foreground);
-  background: var(--muted-surface);
-  opacity: 1;
-}
-.nav-pop {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 8px);
-  min-width: 210px;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
-  z-index: 60;
-}
-.topbar .nav-pop a { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; white-space: nowrap; }
-.nav-pop small { font-size: 11.5px; font-weight: 400; color: var(--muted-foreground); }
-.nav-pop a > :last-child:not(small) { margin-left: auto; font-size: 12px; }
-/* 좁은 화면에서는 단추가 어디에 있든 상단바 바로 아래에 화면 너비로 펼친다. */
+/* 다른 사이트로 나가는 탭의 화살표 */
+.nav-out { margin-left: 2px; font-size: 10px; opacity: 0.7; }
 @media (max-width: 640px) {
-  .nav-group { position: static; }
-  .nav-pop { left: 20px; right: 20px; top: 100%; }
+  /* 탭이 세 줄이라 붙여 두면 화면을 너무 차지한다 — 폰에서는 본문과 함께 올라간다. */
+  .site-header { position: static; }
+  .topbar nav a { font-size: 13px; padding: 5px 7px; }
   /* 메뉴가 오른쪽 단추들 옆에 끼어 네 줄로 접히지 않게, 단추 아래 줄을 통째로 쓴다. */
   .topbar { flex-wrap: wrap; gap: 4px; padding-block: 8px; }
   .topbar > nav { order: 1; flex-basis: 100%; margin-inline: -8px; }
@@ -1402,14 +1356,15 @@ a.ghost:hover {
 }
 
 /* ── Demo section shell: card list on the left (jay, 2026-10-29) ──
-   app/live/layout.tsx wraps each page's own <Nav/> + <main> in this grid, so the rail
-   spans the full height on the left while the header and the page sit on the right. */
+   app/live/layout.tsx wraps each page's own <Nav/> + <main> in this grid. The header spans the top and the rail sits
+   under it (jay, 2026-12-20: "EcoSystem panel should be under the topmenu bar"). --nav-h is the header's height, which
+   LiveRail measures, because the tabs take two lines on a narrower window. */
 .live-shell {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-template-areas:
-    "rail nav"
+    "nav nav"
     "rail main";
   min-height: 100vh;
 }
@@ -1420,10 +1375,12 @@ a.ghost:hover {
 .live-shell main svg[id^="mmd-"] { min-width: 820px; max-width: none !important; }
 .live-rail {
   grid-area: rail;
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100vh;
+  position: fixed; /* sticky 면 페이지 끝의 빈 자리(토끼 채팅이 앉는 곳)에서 상단바 밑으로 밀려 올라간다 */
+  top: var(--nav-h);
+  bottom: 0;
+  left: 0;
+  width: 232px;
+  box-sizing: border-box;
   overflow-y: auto;
   padding: 20px 12px 32px;
   border-right: 1px solid var(--border);
@@ -1478,17 +1435,6 @@ a.ghost:hover {
 .live-rail-title { display: flex; align-items: center; gap: 7px; color: var(--sec); font-weight: 700; }
 .live-rail-title::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--sec); flex: none; }
 .live-rail-sec + .live-rail-sec { margin-top: 18px; } /* 가로줄은 뺐다 (jay, 2026-12-02: "horizontal line we don't need") — 색만으로 충분 */
-/* 레일 닫기 (2026-12-01): × 는 레일 오른쪽 위, 닫으면 페이지가 전체 폭을 쓰고 왼쪽 끝의 › 로 다시 연다. 폰에서는 숨긴다. */
-.live-rail-close, .live-rail-open {
-  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted);
-  font-size: 15px; line-height: 1; cursor: pointer;
-}
-.live-rail-close:hover, .live-rail-open:hover { color: var(--text); border-color: var(--accent); }
-.live-rail-close { position: absolute; top: 14px; right: 10px; }
-.live-rail-open { position: fixed; top: 14px; left: 8px; z-index: 60; } /* 위 메뉴줄(z-index 50)보다 위 */
-.live-shell[data-rail="closed"] { grid-template-columns: 0 minmax(0, 1fr); }
-.live-shell[data-rail="closed"] > .live-rail { display: none; }
 @media (max-width: 900px) {
   .live-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -1497,16 +1443,13 @@ a.ghost:hover {
   }
   .live-rail {
     position: static;
-    height: auto;
+    width: auto;
     overflow-x: auto;
     padding: 8px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
   .live-rail-title { display: none; }
-  .live-rail-close, .live-rail-open { display: none; }
-  .live-shell[data-rail="closed"] { grid-template-columns: minmax(0, 1fr); }
-  .live-shell[data-rail="closed"] > .live-rail { display: flex; }
   /* 두 칸을 한 줄의 띠로 이어 붙인다 */
   .live-rail { display: flex; gap: 6px; }
   .live-rail-sec { display: contents; }
@@ -1658,7 +1601,7 @@ main.stack-main { max-width: none; }
 .jv-site-link:hover .jv-site-hit, .jv-site-link:focus-visible .jv-site-hit { fill: var(--muted-surface); }
 .jv-site-link:hover .jv-site-arrow, .jv-site-link:focus-visible .jv-site-arrow { stroke: var(--accent); }
 .jv-site-link:focus-visible { outline: none; }
-.jv-panel { position: sticky; top: 76px; box-sizing: border-box; background: var(--panel); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; max-height: calc(100vh - 96px); overflow: auto; }
+.jv-panel { position: sticky; top: calc(var(--nav-h) + 20px); box-sizing: border-box; background: var(--panel); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; max-height: calc(100vh - var(--nav-h) - 40px); overflow: auto; }
 .jv-panel p { margin: 6px 0 0; }
 .jv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .jv-note { padding: 6px 8px; border-left: 3px solid var(--jv-warn); background: var(--muted-surface); border-radius: 4px; }
@@ -1710,6 +1653,16 @@ main.stack-main { max-width: none; }
 .jv-tab.on { background: var(--accent); border-color: var(--accent); color: var(--primary-foreground); }
 .jv-tab[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .jv-tab[aria-disabled="true"]:hover { color: var(--muted); border-color: var(--border); }
+/* 목록 탭 — 시나리오 제목 아래에 그 단계가 그 자리에서 펼쳐진다 (2026-12-20) */
+.jv-cases { list-style: none; margin: 10px 0 0; padding: 0; border-bottom: 1px solid var(--border); }
+.jv-case { border-top: 1px solid var(--border); }
+.jv-case-btn { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; text-align: left; white-space: normal; line-height: 1.45; font-size: 12.5px; font-weight: 600; background: none; border: none; border-radius: 0; padding: 9px 0; color: var(--text); }
+.jv-case-btn:hover { opacity: 1; }
+.jv-case-btn:hover > span:first-child { text-decoration: underline; text-underline-offset: 2px; }
+.jv-case.on > .jv-case-btn { font-weight: 700; }
+.jv-case-mark { flex: none; width: 19px; text-align: center; color: var(--muted); }
+.jv-case-body { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--accent); }
+.jv-case-body > p:first-child { margin-top: 0; }
 .jv-steps { list-style: none; margin: 10px 0 0; padding: 0; }
 .jv-step { border-top: 1px solid var(--border); }
 .jv-step-btn { display: flex; justify-content: flex-start; align-items: flex-start; gap: 8px; width: 100%; text-align: left; white-space: normal; line-height: 1.45; font-size: 12.5px; font-weight: 500; background: none; border: none; border-radius: 0; padding: 7px 0; color: var(--text); }
@@ -1722,7 +1675,7 @@ main.stack-main { max-width: none; }
 .jv-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .jv-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .jv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
-@media (max-width: 1180px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } }
+@media (max-width: 1180px) { .jv-wrap { grid-template-columns: minmax(0, 1fr); } .jv-panel { position: static; max-height: none; } .jv-case-btn { scroll-margin-top: 130px; } }
 /* Universe Ecosystem (/live/universe, 2026-12-15) — 판 · 패널 · 탭은 위의 .jv- 를 그대로 쓰고, 새로 필요한 것만:
    Effect/Reset 줄, 트리거 체크 상자, 패널의 방향 표시. */
 .uv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; }
@@ -1788,3 +1741,30 @@ main.stack-main { max-width: none; }
   .office-list { height: 60vh; }
   .office-jump { display: inline; }
 }
+
+/* ── Jayverse 문서 (/live/docs, 2026-12-20) ── */
+.doc > h1 { margin-top: 14px; }
+.doc > .post-body, .doc-scn { max-width: 780px; }
+.doc-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.doc-pages a { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; text-decoration: none; color: var(--muted-foreground); }
+.doc-pages a:hover { color: var(--foreground); }
+.doc-pages a[aria-current="page"] { color: var(--foreground); border-color: var(--foreground); font-weight: 600; }
+.doc-status { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: 11.5px; font-weight: 600; letter-spacing: 0; color: var(--muted-foreground); }
+.doc-status[data-s="live"] { color: #15803d; }
+.doc-status[data-s="partial"] { color: #b45309; }
+.doc-status[data-s="down"] { color: #b91c1c; }
+:root[data-theme="dark"] .doc-status[data-s="live"] { color: #4ade80; }
+:root[data-theme="dark"] .doc-status[data-s="partial"] { color: #fbbf24; }
+:root[data-theme="dark"] .doc-status[data-s="down"] { color: #f87171; }
+.doc-table { overflow-x: auto; }
+.doc-table table { min-width: 480px; }
+.doc-scn h2 { margin: 28px 0 8px; font-size: 18px; }
+.doc-scn h2 a { margin-left: 10px; font-size: 12.5px; font-weight: 400; }
+.doc-scn details { border-top: 1px solid var(--border); }
+.doc-scn details:last-child { border-bottom: 1px solid var(--border); }
+.doc-scn summary { padding: 11px 2px; cursor: pointer; font-weight: 600; font-size: 14.5px; }
+.doc-scn details p { margin: 0 0 8px; }
+.doc-scn ol { margin: 0 0 16px; padding-left: 22px; }
+.doc-scn li { margin: 8px 0; line-height: 1.6; font-size: 14.5px; }
+.doc-scn li strong { display: block; }
+.doc-next { margin-top: 28px; }
