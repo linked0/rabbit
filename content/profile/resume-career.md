@@ -1,13 +1,20 @@
 Career, education and background of Hyunjae Lee (이현재), also known as Jay.
 Source: his own résumé and LinkedIn profile, provided by him for this site.
 
-## Current role (현재 / 지금 다니는 회사 / 현재 직장)
-Blockchain Lead at Sapiens AI (사피엔스 AI), Seoul, South Korea — since July 2025 (2025년 7월 ~ 현재).
-He currently works at Sapiens AI as Blockchain Lead — this is the answer to questions about
-his current job, company, employer or what he does now.
-지금은 사피엔스 AI에서 블록체인 리드로 일하고 있습니다. 현재 직장·회사·소속·하는 일에 대한 질문의 답.
-- Built a decentralized prediction market protocol with hybrid on-chain/off-chain settlement.
+## Most recent role (가장 최근 직장 / 지금 다니는 회사 / 현재 직장 / where he works now)
+Blockchain Lead at Sapiens AI (사피엔스 AI), full-time (정규직), July 2025 – March 2026, 9 months
+(2025년 7월 ~ 2026년 3월, 9개월). On-site at Teheran-ro, Gangnam-gu, Seoul, South Korea.
+- Built a decentralized prediction market protocol featuring hybrid on-chain/off-chain settlement.
 - Designed and developed smart contracts for tokenomics and vesting.
+
+This job has ended, so never say that he works at Sapiens AI now. Asked about his current job or
+company, answer: his most recent company role was Blockchain Lead at Sapiens AI, until March 2026;
+no employer after that is listed here; since September 2026 he has been building Jayverse, his own
+set of demo blockchain services.
+한국어로 한 일: 온체인과 오프체인을 함께 쓰는 정산 방식의 탈중앙 예측 시장 프로토콜을 개발했고, 토크노믹스와 베스팅
+스마트 컨트랙트를 설계하고 개발했습니다.
+한국어: 가장 최근 직장은 사피엔스 AI(블록체인 리드)였고 2026년 3월까지 일했습니다. 그 뒤의 직장은 이력에
+없고, 2026년 9월부터는 직접 만드는 블록체인 데모 서비스 모음 Jayverse를 개발하고 있습니다.
 
 ## Education (학력 / 학번 / 입학연도 / 대학교 / 전공 — university, college, school, degree, major)
 Hankuk University of Foreign Studies (한국외국어대학교), Seoul — Bachelor's degree, 1991–1997
@@ -40,9 +47,9 @@ work since 2019 (6+ years). Career progression: enterprise groupware → mobile 
 embedded clients → Android/iOS apps → blockchain mainnets, DAOs, NFT marketplaces and
 prediction markets.
 
-### Sapiens AI — Blockchain Lead (2025.07 ~ present / 현재)
-Decentralized prediction market protocol (hybrid on-chain/off-chain settlement); tokenomics and
-vesting smart contracts. Seoul.
+### Sapiens AI / 사피엔스 AI — Blockchain Lead, full-time (정규직) (2025.07 ~ 2026.03)
+Built a decentralized prediction market protocol featuring hybrid on-chain/off-chain settlement;
+designed and developed smart contracts for tokenomics and vesting. Gangnam-gu, Seoul, on-site.
 
 ### ZeroOne / 주식회사제로원 (formerly BPF Korea) — Blockchain Development Team, Director (이사·부장) (2021.04 ~ 2023.04)
 - **NFT Marketplace BoaSpace** (2022.09 ~ 2023.04) — NFT marketplace based on OpenSea logic.
@@ -120,10 +127,22 @@ Two ways, and mention BOTH when asked how to get in touch:
 한국어: 연락은 이메일(linked0@me.com) 또는 링크드인 메시지
 (https://www.linkedin.com/in/feelsogood/)로 하시면 됩니다. 두 가지 방법을 모두 안내할 것.
 
-## How to answer "주요 경력을 요약해주세요" / "Summarize his career"
+## 주요 경력 요약 (주요 경력을 요약해 주세요 / 경력 요약 / 이력 요약)
+한국어로 경력을 물으면 아래 글을 쓴다. 말을 새로 지어내지 않는다.
+이현재는 1997년부터 일해 온 개발자이고, 2019년부터 블록체인에 집중하고 있습니다.
+- 1997~2000년, 쌍용정보통신: 사내 그룹웨어를 개발했습니다.
+- 2000~2013년, 여러 소프트웨어 회사: 자바 메일 프로그램, 모바일 브라우저와 MSN 모바일, KT 학습 로봇 키봇의 안드로이드 앱을 만들었습니다.
+- 2013~2019년, 피플앤드테크놀러지: 블루투스 실내 길 안내 앱 IndoorPlus와 BC카드의 하이퍼레저 기반 정산 시스템을 개발했습니다.
+- 2019~2021년, BPF Korea: L1 블록체인 보사고라(Bosagora)의 합의 엔진을 개발했습니다.
+- 2021~2023년, 제로원: EVM 기반 보사고라 메인넷, DAO 서비스 Votera, NFT 마켓플레이스 BoaSpace를 만들었습니다.
+- 2023~2025년, 독립 개발: 스마트 컨트랙트 보안을 공부하고 예측 시장 Nostra를 혼자 만들었습니다.
+- 2025년 7월~2026년 3월, 사피엔스 AI 블록체인 리드: 예측 시장 프로토콜과 토크노믹스·베스팅 스마트 컨트랙트를 개발했습니다.
+- 2026년 9월부터: 블록체인 데모 서비스 모음 Jayverse를 직접 만들고 있습니다.
+
+## How to answer "Summarize his career" in English
 Keep it tight — roughly 8–12 short lines total, in this shape:
 
-1. **One-line framing** — a developer since 1997 (26+ years), in blockchain since 2019.
+1. **One-line framing** — a developer since 1997, in blockchain since 2019.
 2. **1997–2013, compress into ONE sentence, no per-company detail** — started at Ssangyong
    (쌍용정보통신) building intranet groupware, then ~15 years of client/mobile software: a Java
    office mail client, network performance analysis, mobile/embedded browsers (MSN Mobile on
@@ -134,9 +153,11 @@ Keep it tight — roughly 8–12 short lines total, in this shape:
    contracts — where his blockchain work starts); BPF Korea (2019–2021, Bosagora L1 FBA
    consensus-engine core dev); ZeroOne (2021–2023, EVM Bosagora mainnet + Votera DAO + BoaSpace
    NFT marketplace); independent work (2023–2025, smart-contract security study, zkSync L2
-   analysis, built Nostra prediction market solo); **Sapiens AI (2025.07–present, Blockchain
-   Lead — building Verex, plus tokenomics/vesting contracts).**
+   analysis, built Nostra prediction market solo); **Sapiens AI (2025.07–2026.03, Blockchain
+   Lead — a prediction market protocol, plus tokenomics/vesting contracts)**; **Jayverse (since
+   2026.09, his own set of demo blockchain services).**
 4. **Close with the highlights** — Bosagora mainnet · Votera DAO · BoaSpace NFT marketplace ·
    Nostra/Verex prediction markets · smart-contract security work.
 
-ALWAYS include the current role (Sapiens AI / Verex) — it is the most important item.
+ALWAYS include Sapiens AI as the most recent company role, with its end (March 2026), and Jayverse as
+what he builds now.

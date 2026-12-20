@@ -10,9 +10,9 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 // pill under it. Drag the rabbit to move it anywhere; the place is kept in this browser. The
 // conversation box opens only from the pencil button in the pill, and × or Escape folds it
 // back (the conversation stays until "+" starts a new one). A click on the rabbit does
-// nothing: the box has its own close button (jay, 2026-12-18). It answers everyday questions
-// ("when was the French Revolution?"), not only questions about the site owner. That is the
-// server's "general" mode (lib/jay-chat-general.ts), with the same limits as Jay Chat.
+// nothing: the box has its own close button (jay, 2026-12-18). It is the same chat as Jay Chat on the
+// home page in another window: the site owner, Jayverse and everyday questions, one prompt
+// (lib/jay-chat-prompt.ts) and the same limits (jay, 2026-12-20).
 // It is on every page: app/layout.tsx mounts it (jay, 2026-12-18: "this should be shown all the page").
 // On a local server with the open model the box header has a Claude | jayi toggle (jay, 2026-12-18:
 // "make a user select between Claude LLM and jayi"). It starts on jayi (free), and the pick is kept in
@@ -71,9 +71,8 @@ const round = (size: number, background: string, color: string): CSSProperties =
 
 export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   const { lang } = useLang();
-  // The open model when this server has one: "auto" on the public site (jayi first, then Claude), "jayi" on a local
-  // server. Otherwise Claude.
-  const preferred: ChatModelId = models.some((m) => m.id === "auto") ? "auto" : models.some((m) => m.id === "jayi") ? "jayi" : "claude";
+  // The first choice is the default: jayi wherever this server offers it (lib/ai-provider.ts chatModelChoices).
+  const preferred: ChatModelId = models[0]?.id ?? "claude";
   const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? id;
   const [model, setModel] = useState<ChatModelId>(preferred);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -202,7 +201,6 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: history.map(({ role, content }) => ({ role, content })),
-          mode: "general",
           // Same as Jay Chat: `model` goes out only when the server offers a choice.
           ...(models.length > 1 ? { model: using } : {}),
         }),

@@ -2,7 +2,8 @@
 // alice plan-rabbit-cloud-chat-via-local-llm S4 · plan-rabbit-jay-chat-local-first LF-2/LF-3).
 //
 //   1. 쓸 수 있는 사람인가 (D2, jayiAllowed)          아니면 Claude ("signed-out")
-//   2. 오늘 몫이 남았나 (D3, 한 사람 하루 20번)         아니면 Claude ("daily-cap")
+//   2. 오늘 몫이 남았나 (D3: 한 사람 하루 50번,          아니면 Claude ("daily-cap")
+//      사이트 전체 하루 1,000번)                       아니면 Claude ("site-cap")
 //   3. jayi 가 살아 있나 (/health, 5초 캐시)            아니면 Claude ("unhealthy")
 //   4. 이미 답을 쓰는 중인가 (JAYI_QUEUE, 기본 1)        그렇다면 Claude ("busy")
 //   5. 첫 글자가 20초 안에 오나                         아니면 끊고 Claude ("slow"). jayi 의 429 는 "busy", 그 밖의 실패는 "error"
@@ -14,6 +15,9 @@
 // 시스템 프롬프트로 잰 결과, 혼자면 첫 글자 2.4초·답 23초, 같은 때 두 번째 사람은 첫 글자가 28초였다. 두 번째를 jayi
 // 에 줄 세우면 20초를 기다렸다가 결국 Claude 로 가므로, 바로 Claude 로 보내는 편이 낫다. 2 로 바꾸려면 env 하나.
 //
+// 50 과 1,000 은 jay 가 정했다 (2026-12-20: "50 answer for a customer and total 1000 in a day"). 1,000번은 보통 길이로 Mac 이 약 6시간
+// 반 일하는 양이다. 돈은 들지 않고, 한도는 한 사람이 Mac 을 독차지하거나 하루 종일 돌리는 일을 막는다.
+//
 // 하루 횟수(jayi 가 쓴 답, Claude 로 넘어간 답과 까닭)와 한 사람의 하루 몫은 ChatSpend 장부(lib/jay-chat-spend.ts)에
 // 센다 — 표를 새로 만들지 않고, 키 앞머리 `jayi:` · `jayi-count:` 로 다른 줄과 섞이지 않는다.
 
@@ -24,7 +28,7 @@ import { ipPrefix } from "./jay-chat-gate";
 import { kstDay, reserve, settle, usedOf } from "./jay-chat-spend";
 import { fetchMaybeProxied } from "./proxy-fetch";
 
-export const FALLBACK_REASONS = ["signed-out", "daily-cap", "unhealthy", "busy", "slow", "error"] as const;
+export const FALLBACK_REASONS = ["signed-out", "daily-cap", "site-cap", "unhealthy", "busy", "slow", "error"] as const;
 export type FallbackReason = (typeof FALLBACK_REASONS)[number];
 type Env = Record<string, string | undefined>;
 
@@ -37,7 +41,8 @@ export function autoSettings(env: Env = process.env) {
   return {
     firstTokenMs: positive(env.JAYI_FIRST_TOKEN_MS, 20_000),
     queue: positive(env.JAYI_QUEUE, 1),
-    perUserDay: positive(env.JAYI_DAY_PER_USER, 20),
+    perUserDay: positive(env.JAYI_DAY_PER_USER, 50),
+    siteDay: positive(env.JAYI_DAY_TOTAL, 1_000),
     healthTtlMs: 5_000,
   };
 }
@@ -193,12 +198,12 @@ export async function autoJayi(
   let result: JayiTry;
   if (!jayiAllowed(viewer, env)) result = { ok: false, reason: "signed-out" };
   else {
-    const giveBack = await takeTurn(whoKey(viewer), settings.perUserDay);
-    if (!giveBack) result = { ok: false, reason: "daily-cap" };
-    else {
-      result = await tryJayi(messages, provider, { signal: opts.signal, settings });
-      if (!result.ok) await giveBack(); // 하루 몫은 jayi 가 실제로 쓴 답만 센다
-    }
+    const mine = await takeTurn(whoKey(viewer), settings.perUserDay);
+    const site = mine && (await takeTurn("site", settings.siteDay)); // whoKey 의 앞머리(u: · ck: · ip:)와 겹치지 않는 이름
+    if (!mine) result = { ok: false, reason: "daily-cap" };
+    else if (!site) result = { ok: false, reason: "site-cap" };
+    else result = await tryJayi(messages, provider, { signal: opts.signal, settings });
+    if (!result.ok) await Promise.all([mine?.(), site?.()]); // 하루 몫은 jayi 가 실제로 쓴 답만 센다
   }
   await count(result.ok ? "jayi" : `claude:${result.reason}`);
   return result;

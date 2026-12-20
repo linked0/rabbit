@@ -23,7 +23,8 @@ export function withBold(text: string) {
 // (app/api/jay-chat/route.ts, lib/jayi-auto.ts). Claude 로 넘어갔으면 그 까닭을 짧게 붙인다 — 조용한 전환이 아니게.
 const FALLBACK_WHY: Record<string, [string, string]> = {
   "signed-out": ["jayi 는 로그인한 사람만", "jayi is for signed-in users"],
-  "daily-cap": ["오늘 jayi 몫을 다 씀", "today's jayi answers are used up"],
+  "daily-cap": ["오늘 jayi 몫을 다 씀", "your jayi answers for today are used up"],
+  "site-cap": ["jayi 의 오늘 답이 다 나감", "jayi has given all its answers for today"],
   unhealthy: ["jayi 가 꺼져 있음", "jayi is off"],
   busy: ["jayi 가 다른 답을 쓰는 중", "jayi is busy"],
   slow: ["jayi 가 늦음", "jayi was slow"],
@@ -43,10 +44,10 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 Claude — 공개 사이트에 "자동"
-  // (jayi 먼저)이 있으면 그것 (D4, 2026-12-19). 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
+  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 첫째 — 있으면 언제나 jayi (2026-12-20,
+  // lib/ai-provider.ts chatModelChoices). 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
   const choosing = models.length > 1;
-  const [model, setModel] = useState<ChatModelId>(models.some((m) => m.id === "auto") ? "auto" : "claude");
+  const [model, setModel] = useState<ChatModelId>(models[0]?.id ?? "claude");
   const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? models[0]?.label ?? "";
   // 오픈 모델이 실패했을 때만 켜진다: 무엇이 실패했는지 말하고 "Claude 로 다시 묻기"를 보여 준다.
   // 조용히 Claude 로 바꾸지 않는다.
@@ -164,6 +165,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
   const PROMPT_POOL =
     lang === "ko"
       ? [
+          "Jayverse가 뭐예요?",
           "주요 경력을 요약해주세요",
           "예측 시장 프로젝트가 뭐죠?",
           "어떻게 연락하나요?",
@@ -172,6 +174,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
           "블록체인은 언제부터 했나요?",
           "지금은 어디서 일하나요?",
           "Verex는 어떤 프로젝트인가요?",
+          "Jayverse에서 가짜인 부분은 뭐예요?",
           "스마트 컨트랙트 경험을 알려주세요",
           "합의 알고리즘을 개발한 적이 있나요?",
           "DAO 관련 작업을 했나요?",
@@ -195,6 +198,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
           "Nostra는 어떤 프로젝트인가요?",
         ]
       : [
+          "What is Jayverse?",
           "Summarize his career.",
           "Tell me about the prediction market project.",
           "How do I contact him?",
@@ -203,6 +207,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
           "When did he start working in blockchain?",
           "Where does he work now?",
           "What is Verex?",
+          "Which parts of Jayverse are made up?",
           "Tell me about his smart contract experience.",
           "Has he built consensus algorithms?",
           "Has he worked on DAOs?",
@@ -239,15 +244,15 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
               남아 있었다 (jay, 2026-10-28). lib/ai-provider.ts aiModelLabel(). */}
           {pick(
             lang,
-            `이현재에 대해 물어보세요 — ${labelOf(model)} + 이력 기반 RAG. 대화는 저장되지 않습니다.`,
-            `Ask anything about Hyunjae Lee — ${labelOf(model)} + RAG over his résumé. Nothing is stored.`
+            `이현재의 이력, Jayverse, 그 밖에 궁금한 것을 물어보세요. ${labelOf(model)} 모델이 이력과 Jayverse 문서를 읽고 답합니다. 대화는 저장되지 않습니다.`,
+            `Ask about Hyunjae Lee, Jayverse or anything else. ${labelOf(model)} reads his résumé and the Jayverse docs before it answers. Nothing is stored.`
           )}
           {/* 자동을 고르면 질문이 jay 의 Mac(jayi)을 지나간다 — 알리고 간다 (plan-rabbit-cloud-chat-via-local-llm §4). */}
           {model === "auto" &&
             pick(
               lang,
-              " jayi 가 답할 때는 질문이 이 사이트 주인의 컴퓨터에서 처리되며, 거기에도 내용은 남기지 않습니다.",
-              " When jayi answers, your question is processed on the site owner's own computer, which keeps no record of it either."
+              " jayi 는 이 사이트 주인의 컴퓨터에서 돌고, 거기에도 내용은 남기지 않습니다. 바쁘거나 꺼져 있으면 Claude 가 대신 답합니다.",
+              " jayi runs on the site owner's own computer, which keeps no record of it either. When it is busy or off, Claude answers instead."
             )}
         </p>
       </div>
