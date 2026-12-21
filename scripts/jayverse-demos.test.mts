@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS } from "../app/live/stack/jayverse-demos";
+import { GUIDES } from "../app/live/stack/jayverse-guides";
+import { DOCS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
 import type { DemoScenario } from "../lib/demo-scenarios";
@@ -13,7 +15,7 @@ import { WEEKEND_SCENARIOS } from "../lib/weekend-scenarios";
 const REAL: Record<string, DemoScenario[]> = {
   jkrw: JKRW_SCENARIOS, "bridge-swap": BRIDGE_SCENARIOS, "hook-trap": HOOK_SCENARIOS, "combo-vault": COMBO_SCENARIOS, "weekend-price": WEEKEND_SCENARIOS,
 };
-const all = DEMOS.flatMap((d) => d.scenarios);
+const all = [...DEMOS, ...GUIDES].flatMap((d) => d.scenarios);
 
 test("every scenario a demo runs is on the map, in the same order", () => {
   assert.deepEqual(DEMOS.map((d) => d.id), Object.keys(REAL));
@@ -33,4 +35,8 @@ test("each one has steps, in both languages, along lines that are drawn", () => 
       });
     }
   }
+});
+
+test("the CRE and Harness tabs link to a docs page of their own", () => {
+  for (const g of GUIDES) assert.ok(DOCS.some((d) => docHref(d.slug) === g.links[0].href && d.slug === g.id), g.id);
 });

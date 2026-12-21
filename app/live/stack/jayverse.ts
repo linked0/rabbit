@@ -25,7 +25,7 @@ export type JvId =
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
-  | "oracle" | "aml" | "relayer" | "auditlog";
+  | "oracle" | "aml" | "relayer" | "auditlog" | "cre";
 
 export type JvNode = {
   id: JvId;
@@ -492,6 +492,15 @@ export const NODES: JvNode[] = [
     ],
     note: { ko: "네트워크는 돌고 있지만 Jayverse 와는 이어져 있지 않다. 판정 방식은 회사 발표로만 확인했고, 정확도 수치는 찾지 못했다.", en: "The network is running, but Jayverse is not connected to it. How it judges is known only from the company's own announcement, and no accuracy figure was found." },
   },
+  // Chainlink CRE (jay, 2026-12-21). 바깥 서비스이고 Jayverse 에서 도는 워크플로는 아직 없어서 점선 칸이다. CRE 탭이 지나간다.
+  {
+    id: "cre", col: 1, row: 14, status: "plan", url: "/live/docs/cre",
+    title: { ko: "Chainlink CRE", en: "Chainlink CRE" },
+    sub: { ko: "여러 노드가 도는 코드", en: "code run by many nodes" },
+    role: { ko: "내가 쓴 코드를 Chainlink 노드 여러 대에서 돌려 주는 서비스. 정해진 시각이나 체인의 이벤트에 시작하고, API 에서 값을 가져오고, 노드들이 합의한 결과를 서명해 체인에 적는다. 2026년에 지원이 끝난 Chainlink Functions 와 Automation 을 대신한다.", en: "A service that runs your code on many Chainlink nodes. It starts on a schedule or on a chain event, fetches from APIs, and writes a result the nodes agreed on and signed. It replaces Chainlink Functions and Automation, both deprecated in 2026." },
+    runs: { ko: "바깥 서비스 — Chainlink 의 노드들", en: "an outside service, on Chainlink's nodes" },
+    note: { ko: "설계만 있다. Jayverse 에서 도는 워크플로는 아직 없다.", en: "Design only. No workflow runs in Jayverse yet." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -601,6 +610,11 @@ export const EDGES: JvEdge[] = [
   { a: "relayer", b: "auditlog", kind: "run", via: "append", what: { ko: "보낸 송금과 거절한 송금을 남긴다", en: "records the transfers it sent and the ones it refused" } },
   { a: "auditlog", b: "devnet", kind: "plan", via: "anchor", what: { ko: "장부의 마지막 해시를 체인에 남긴다 — 지금은 로컬 포크에만", en: "stores the record's latest hash on chain; today only on a local fork" } },
   // 체인
+  // Chainlink CRE (2026-12-21)
+  { a: "claudecode", b: "cre", kind: "plan", via: "cre CLI", what: { ko: "워크플로를 만들고, 돌려 보고, 배포한다(설계)", en: "creates, simulates and deploys a workflow (design)" } },
+  { a: "cre", b: "bank", kind: "plan", via: "HTTP", what: { ko: "노드마다 신탁 잔액을 읽는다(설계)", en: "each node reads the trust balance (design)" } },
+  { a: "cre", b: "apis", kind: "plan", via: "HTTP", what: { ko: "노드마다 바깥 API 에서 결과를 읽는다(설계)", en: "each node reads a result from an outside API (design)" } },
+  { a: "cre", b: "sepolia", kind: "plan", via: "log · report", what: { ko: "컨트랙트의 이벤트에 시작하고, 서명된 보고서를 적는다(설계)", en: "starts on a contract's event and writes a signed report (design)" } },
   // 사람 증명 (2026-12-15)
   { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
   { a: "dsrv", b: "dep", kind: "plan", via: "validates", what: { ko: "거래를 검증하고 블록을 만든다 — 최대 24곳 중 하나(2026-12-15 발표)", en: "verifies transactions and produces blocks, as one of up to 24 (announced 2026-12-15)" } },

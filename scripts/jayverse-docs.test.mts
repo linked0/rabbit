@@ -46,6 +46,7 @@ const FINDS: [string, RegExp][] = [
   ["Which blockchains does Jayverse run on?", /chain/i], ["Is JYSE a real stock exchange?", /JYSE/], ["Which parts are only plans?", /plan/i],
   ["가짜인 부분은 뭐예요?", /가짜|지어낸|진짜/], ["What is jayi?", /jayi/], ["What happens if the bridge relay stops halfway?", /relay|bridge/i],
   ["Hook Trap에서는 뭘 보여 주나요?", /Hook/],
+  ["What is Chainlink CRE?", /CRE/], ["CRE는 어떻게 써요?", /CRE/], ["What is harness engineering?", /harness/i], ["하네스 엔지니어링이 뭐예요?", /하네스/],
 ];
 test("a question about Jayverse gets the part that answers it", () => {
   for (const [q, want] of FINDS) {
