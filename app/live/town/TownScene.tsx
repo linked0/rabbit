@@ -10,7 +10,7 @@ import type { Bi } from "@/lib/demo-scenarios";
 import { BALL, BOX, CONE, DISC, Decal, Many, PLANE, Part, Pill, TUBE, lit, m, pavement, setNightInk, type V3 } from "./art";
 import { Building, House, TURN } from "./Buildings";
 import { JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
-import { Alice } from "./alice";
+import { Visitor } from "./alice";
 import { DancingRabbit, Jay, Stroller } from "./people";
 import type { Play } from "./trade";
 import { RUN } from "./run";
@@ -18,7 +18,7 @@ import { DoorSigns, JAY_LINES, MiniMap, PlayBar, Say, TickCard, agentLine, pinOn
 import { useTalk, type Talk } from "./talk";
 import Inside from "./Inside";
 import { ROOMS, seatOf, type Facts } from "./rooms";
-import { MOVES, SPEED, entry, pose, pushed, stride, wrap, type Walker } from "./walk";
+import { MOVES, SPEED, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
 
 // J-Town 의 3D 화면 (jay, 2026-12-21). 방문자는 앨리스, 안내는 토끼가 한다. 그림체는 art.tsx, 건물은 Buildings.tsx, 사람은 people.tsx, 건물 안은 Inside.tsx 와
 // rooms.tsx, 가격판과 결제 에이전트는 trade.tsx(베렉스 홀 안), 화면 위의 대화 상자와 막대는 hud.tsx.
@@ -246,7 +246,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
     if ((moved || first) && stage.current) stage.current.dataset.at = `${w.x.toFixed(2)},${w.z.toFixed(2)}`;
     if (++at.frames === 3) onReady();
   });
-  return <group ref={body}><Alice calm={calm} /></group>;
+  return <Visitor body={body} calm={calm} onTurn={() => turnAround(walker.current, view.current.yaw)} />;
 }
 
 /** Does the line from the visitor to the camera pass over this footprint? */
