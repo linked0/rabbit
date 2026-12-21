@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useState, type CSSProperties, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
+import { PLACES, STREETS, frame, type Place } from "./places";
 
-// 화면 위에 얹는 게임 화면들: 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는 거래 기록과 재생 막대. 예전 3D 거리와 토끼굴의 것을 옮겼다.
-// 작은 지도는 없다 (jay, 2026-12-21: "shown like game which is our previous version", "not map").
+// 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
+// 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
 
 export const JAY_LINES: { mood: string; text: Bi }[] = [
   { mood: "👋", text: bi("Hi, I'm Jay. Welcome to J-Town! I'm glad you're here.", "안녕하세요, Jay예요. 제이타운에 어서 오세요! 와 주셔서 반가워요.") },
-  { mood: "👉", text: bi("Walk up the street. Every building with a signboard is one of my services.", "길을 따라 걸어 보세요. 간판이 선 건물은 모두 제가 만든 서비스예요.") },
+  { mood: "🐇", text: bi("Today you're Alice, and this is your Wonderland. The rabbit is your guide. It's waiting inside every building.", "오늘은 당신이 앨리스예요. 여기가 이상한 나라고요. 안내는 토끼가 맡았어요. 건물마다 안에서 기다리고 있어요.") },
+  { mood: "👉", text: bi("Walk up the street. Every building with a sign over its door is one of my services.", "길을 따라 걸어 보세요. 문 위에 간판이 달린 건물은 모두 제가 만든 서비스예요.") },
   { mood: "🚪", text: bi("Stop at a door and pick one: go inside and look around, or open the real site.", "문 앞에 멈추면 고를 수 있어요. 안에 들어가 둘러보거나, 실제 사이트를 열거나.") },
   { mood: "📈", text: bi("In the Verex hall, my payment agent walks from board to board and trades on evidence.", "베렉스 홀에서는 제 결제 에이전트가 가격판을 돌며 근거가 있을 때만 사요.") },
   { mood: "🏢", text: bi("In the Agent Office, you can listen in while the agents talk a topic through.", "에이전트 오피스에서는 에이전트들이 한 주제를 두고 나누는 이야기를 들을 수 있어요.") },
-  { mood: "🐇", text: bi("That's all from me. Enjoy your walk!", "제 이야기는 여기까지예요. 즐겁게 둘러보세요!") },
+  { mood: "✨", text: bi("That's all from me. Enjoy your walk!", "제 이야기는 여기까지예요. 즐겁게 둘러보세요!") },
 ];
 
 /** Text that types itself out. All of it is on the page from the start, so the box doesn't grow and a screen reader reads it once. */
@@ -39,6 +41,42 @@ export function Say({ who, mood, color, text, calm, live, onNext, lang, children
       <p><Typed key={text} text={text} calm={calm} /></p>
       {children}
       {onNext && <button type="button" className="jt-next" onClick={onNext}>{pick(lang, "다음", "Next")} <kbd>{pick(lang, "스페이스", "Space")}</kbd></button>}
+    </div>
+  );
+}
+
+/** At a door: the name and what the place is over it, and a way in on each side (jay, 2026-12-21: "the two button … both side of the gate",
+ *  "the title and explanation … over the gate and under the roof"). TownScene writes where the door is on screen into this element's style. */
+export function DoorSigns({ at, on, place, lang, enter, site, children }: { at: RefObject<HTMLDivElement>; on: boolean; place: Place; lang: Lang; enter: () => void; site: ReactNode; children?: ReactNode }) {
+  return (
+    <div ref={at} className="jt-door" data-on={on || undefined}>
+      <div className="jt-over" aria-live="polite"><b>{place.icon} {pick(lang, place.name.ko, place.name.en)}</b><p>{pick(lang, place.blurb.ko, place.blurb.en)}</p>{children}</div>
+      <button type="button" className="jt-go" data-kind="in" onClick={enter}><span>🚪 {pick(lang, "안으로 들어가기", "Go inside")}</span> <kbd>Enter ↵</kbd></button>
+      {site}
+    </div>
+  );
+}
+
+// 지도가 담는 땅 (m): 왼쪽 위 모퉁이와 너비 · 높이
+const LAND = { x: -50, z: -66, w: 100, h: 112 };
+const on = (x: number, z: number, w = 0, d = 0): CSSProperties => ({ left: `${((x - w / 2 - LAND.x) / LAND.w) * 100}%`, top: `${((z - d / 2 - LAND.z) / LAND.h) * 100}%`, ...(w && { width: `${(w / LAND.w) * 100}%`, height: `${(d / LAND.h) * 100}%` }) });
+/** Put the visitor on the map. `heading` is the way they look: 0 is south. */
+export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) => { Object.assign(el.style, on(x, z)); el.style.setProperty("--turn", `${180 - (heading * 180) / Math.PI}deg`); };
+
+// 이름을 쓰는 자리: 보통은 건물 아래(갈라진 거리에서는 길 위), 아래에 다른 건물이 있으면 위
+const NAMED: Record<string, "over"> = { verex: "over", map: "over", arcade: "over", universe: "over" };
+/** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
+ *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */
+export function MiniMap({ me, near, lang, onPick }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void }) {
+  const [big, setBig] = useState(false);
+  return (
+    <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
+      {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
+      {PLACES.map((p) => {
+        const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
+        return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={() => onPick(p)}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
+      })}
+      <div ref={me} className="jt-me" aria-hidden />
     </div>
   );
 }

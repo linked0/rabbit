@@ -88,7 +88,7 @@ test("askLocal: fails loudly after two wrong answers, or on an HTTP error, so th
 });
 
 test("Agent Office is a top-menu tab at /office, and no longer in the Jayverse rail", () => {
-  assert.match(src("app/Nav.tsx"), /\{ href: "\/office", ko: "Agent Office", en: "Agent Office", code: "LIVE", pub: true \}/);
+  assert.match(src("app/Nav.tsx"), /\{ href: "\/office", ko: "에이전트 오피스", en: "Agent Office", code: "LIVE", pub: true \}/);
   assert.doesNotMatch(src("app/live/layout.tsx"), /\/live\/office|OFFICE/);
   assert.match(src("app/live/office/page.tsx"), /permanentRedirect\("\/office"\)/);
   assert.equal(existsSync(new URL("../app/live/office/OfficeClient.tsx", import.meta.url)), false);

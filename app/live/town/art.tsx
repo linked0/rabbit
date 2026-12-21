@@ -27,7 +27,7 @@ export const GABLE = (() => {
 /* ── materials ── */
 
 // 두 단계로만 밝아지는 만화 음영
-const STEPS = (() => {
+export const STEPS = (() => {
   const t = new THREE.DataTexture(new Uint8Array([90, 255]), 2, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
   return t;

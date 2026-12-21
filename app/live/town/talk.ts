@@ -4,14 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 
 // 에이전트 오피스 건물 안의 대화 — 에이전트 오피스의 최근 주제를 한 마디씩 말풍선으로 되돌려 보여 준다. GET /api/office 는 읽기만 하고
-// 모델을 부르지 않는다(누구나 볼 수 있는 대화다). 한 번만 읽는다. 읽지 못하거나 주제가 없으면 예시 대화를 쓰고, 화면에 예시라고 적는다.
+// 모델을 부르지 않는다(누구나 볼 수 있는 대화다). 한 번만 읽는다. 읽지 못하거나 아직 아무도 말하지 않았으면 예시 대화를 쓰고, 화면에 예시라고 적는다.
 
 type Raw = {
   topic: { no: number; title: string; agents: { key: string; name: string; nameKo?: string }[] } | null;
   turns: { agent: string; text: string; ko: string | null }[];
 };
 export type Line = { key: string; who: string; text: string };
-export type Talk = { live: boolean; no?: number; title: string; lines: Line[] };
+/** `quiet`: Agent Office answered, but nobody has spoken on its latest topic yet. */
+export type Talk = { live: boolean; quiet?: boolean; no?: number; title: string; lines: Line[] };
 
 const LAST = 8; // 최근 몇 마디를 돌려 볼지
 const EVERY = 5200; // 한 마디에 머무는 시간(ms)
@@ -34,22 +35,22 @@ const plain = (s: string) => s.replace(/```[\s\S]*?```/g, " ").replace(/[*_`#>]+
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 export function useTalk(lang: Lang) {
-  const [raw, setRaw] = useState<Raw | "none" | null>(null);
+  const [raw, setRaw] = useState<Raw | "none" | "quiet" | null>(null);
   const [now, setNow] = useState(0);
 
   useEffect(() => {
     let on = true;
     fetch("/api/office", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<Raw>) : Promise.reject(new Error(String(r.status)))))
-      .then((x) => { if (on) setRaw(x.topic && x.turns?.length ? x : "none"); })
+      .then((x) => { if (on) setRaw(x.topic && x.turns?.length ? x : "quiet"); })
       .catch(() => { if (on) setRaw("none"); });
     return () => { on = false; };
   }, []);
 
   const talk = useMemo<Talk | null>(() => {
     if (!raw) return null;
-    if (raw === "none" || !raw.topic) {
-      return { live: false, title: SAMPLE[lang], lines: SAMPLE.lines.map((l) => ({ key: l.key, who: NAMES[l.key][lang], text: l[lang] })) };
+    if (raw === "none" || raw === "quiet" || !raw.topic) {
+      return { live: false, quiet: raw === "quiet", title: SAMPLE[lang], lines: SAMPLE.lines.map((l) => ({ key: l.key, who: NAMES[l.key][lang], text: l[lang] })) };
     }
     const { topic, turns } = raw;
     const who = (key: string) => {

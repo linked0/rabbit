@@ -8,7 +8,7 @@ export const MOVES: Record<string, [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
 };
-/** `into` is the building to enter at the end of the path. `busy` is set while the door opens and the rabbit walks in: keys wait. */
+/** `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
 export type Walker = { x: number; z: number; path: [number, number][]; face?: number; into?: string; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -31,15 +31,15 @@ export function stride(w: Walker, [dx, dz]: [number, number], dt: number, free: 
   return false;
 }
 
-/** The rabbit itself: a hop in its step, and turning the way it walks. */
+/** The visitor on the ground: a spring in the step, and turning the way they walk. */
 export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: number) {
-  g.position.set(w.x, moved && !calm ? Math.abs(Math.sin(w.step * 11)) * 0.28 : 0, w.z);
+  g.position.set(w.x, moved && !calm ? Math.abs(Math.sin(w.step * 11)) * 0.1 : 0, w.z);
   g.rotation.y += wrap(w.heading - g.rotation.y) * Math.min(1, dt * 12);
 }
 
 /* ── indoors ── */
 
-const BODY = 0.6; // 토끼 반지름
+const BODY = 0.6; // 방문자의 반지름
 export type Floor = { size: [w: number, d: number, h: number]; blocks: Rect[] };
 /** Where you come in, and the mat you leave by. The door is always in the middle of the open side. */
 export const entry = ([, d]: Floor["size"]): [number, number] => [0, d / 2 - 2.5];

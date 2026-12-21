@@ -20,17 +20,17 @@ export const STREETS: { key: StreetKey; name: Bi; rect: Rect; axisZ?: number }[]
   { key: "defi", name: bi("DeFi Street", "디파이 거리"), rect: [-48, -32, -4, -24], axisZ: -28 },
 ];
 
-// 방문자가 서는 첫 자리와, 광장에서 방문자를 맞는 두 사람 (예전 3D 거리에서처럼 Jay 는 왼쪽, 춤추는 이는 오른쪽)
+// 방문자가 서는 첫 자리와, 광장에서 방문자를 맞는 둘 (Jay 는 왼쪽, 춤추는 토끼는 오른쪽)
 export const START: [number, number] = [0, 35];
 export const JAY: [number, number] = [-4.4, 30.6];
-export const DANCER: [number, number] = [4.7, 30.3];
+export const RABBIT: [number, number] = [4.7, 30.3];
 
 export type Face = "n" | "s" | "e" | "w"; // 문이 난 쪽 — 거리를 본다
 export type Shape = "hall" | "box" | "tower" | "bank" | "dome" | "station" | "office" | "gate";
 export type Place = {
   key: string; street: StreetKey; href: string; icon: string; shape: Shape;
   name: Bi; blurb: Bi;
-  sign: Bi; // 문 앞 간판에 쓰는 짧은 이름
+  sign: Bi; // 문 위 간판에 쓰는 짧은 이름
   at: [x: number, z: number]; size: [w: number, h: number, d: number]; face: Face;
   color: string; roof: string; trim: string; awning?: string; // 벽 · 지붕 · 창틀과 문 · 차양의 줄무늬
 };
@@ -50,19 +50,19 @@ export const PLACES: Place[] = [
     blurb: bi("The Jayverse map: how every service connects to the others.", "제이버스 지도입니다. 서비스들이 서로 어떻게 이어지는지 보여 줍니다."),
   },
   {
-    key: "docs", street: "verex", href: "/live/docs", icon: "📚", shape: "box", at: [9, 18.5], size: [8, 7, 8], face: "w", color: "#f9d5d8", roof: "#ee5a72", trim: "#8f7fdc", awning: "#a99be3",
+    key: "docs", street: "verex", href: "/live/docs", icon: "📚", shape: "box", at: [9, 18.5], size: [8, 8.8, 8], face: "w", color: "#f9d5d8", roof: "#ee5a72", trim: "#8f7fdc", awning: "#a99be3",
     sign: bi("Library", "도서관"),
     name: bi("Library", "도서관"),
     blurb: bi("The Jayverse docs: what each service is and how it works.", "제이버스 문서입니다. 서비스마다 무엇이고 어떻게 움직이는지 적혀 있습니다."),
   },
   {
-    key: "store", street: "verex", href: "/store", icon: "🛍️", shape: "box", at: [-9, 17.5], size: [8, 6, 8], face: "e", color: "#fdf0da", roof: "#f07059", trim: "#5b9fe3", awning: "#f3a6cc",
+    key: "store", street: "verex", href: "/store", icon: "🛍️", shape: "box", at: [-9, 17.5], size: [8, 8.6, 8], face: "e", color: "#fdf0da", roof: "#f07059", trim: "#5b9fe3", awning: "#f3a6cc",
     sign: bi("Store", "스토어"),
     name: bi("Store", "스토어"),
     blurb: bi("Collectibles you buy with jUSD. What you buy goes straight to your own account.", "jUSD로 사는 수집품 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다."),
   },
   {
-    key: "universe", street: "verex", href: "/live/universe", icon: "🔭", shape: "dome", at: [9, -44], size: [8, 6, 8], face: "w", color: "#d3e6ff", roof: "#5b8fe8", trim: "#a99be3", awning: "#f8d648",
+    key: "universe", street: "verex", href: "/live/universe", icon: "🔭", shape: "dome", at: [9, -44], size: [8, 9.8, 8], face: "w", color: "#d3e6ff", roof: "#5b8fe8", trim: "#a99be3", awning: "#f8d648",
     sign: bi("Observatory", "전망대"),
     name: bi("Observatory", "전망대"),
     blurb: bi("The market map: pick a trigger, such as a rate move, and see which way it pushes stocks and coins.", "시장 지도입니다. 금리 인상 같은 계기를 고르면 주식과 코인을 어느 쪽으로 미는지 보여 줍니다."),
@@ -74,7 +74,7 @@ export const PLACES: Place[] = [
     blurb: bi("The street J-Town grew from, as it was. Its gate shows how a card payment settles.", "J-Town이 시작된 옛 거리입니다. 그 거리 끝의 문에서는 카드 결제가 어떻게 정산되는지 보여 줍니다."),
   },
   {
-    key: "arcade", street: "verex", href: "/live/hole", icon: "🕹️", shape: "box", at: [-9, -44], size: [8, 7, 8], face: "e",
+    key: "arcade", street: "verex", href: "/live/hole", icon: "🕹️", shape: "box", at: [-9, -44], size: [8, 8.8, 8], face: "e",
     color: "#e4e0ec", roof: "#a99be3", trim: "#e8506e", awning: "#ee5a72",
     sign: bi("Arcade", "오락실"),
     name: bi("Arcade", "오락실"),
@@ -83,7 +83,7 @@ export const PLACES: Place[] = [
 
   // 거래소 거리
   {
-    key: "exchange", street: "exchange", href: "/live/exchange", icon: "🔄", shape: "hall", at: [13, -0.5], size: [10, 7, 7], face: "s", color: "#d2f3e0", roof: "#f08a3a", trim: "#2fa58a", awning: "#f07059",
+    key: "exchange", street: "exchange", href: "/live/exchange", icon: "🔄", shape: "hall", at: [13, -0.5], size: [10, 8, 7], face: "s", color: "#d2f3e0", roof: "#f08a3a", trim: "#2fa58a", awning: "#f07059",
     sign: bi("Exchange", "거래소"),
     name: bi("Exchange", "거래소"),
     blurb: bi("Trade JYVE and jUSD against each other in one pool. The pool sets the price.", "JYVE와 jUSD를 한 풀에서 서로 바꿉니다. 값은 풀이 정합니다."),
@@ -95,7 +95,7 @@ export const PLACES: Place[] = [
     blurb: bi("A make-believe stock exchange for testing. Every company and price is made up.", "시험용 가짜 증권거래소입니다. 회사도 값도 모두 지어낸 것입니다."),
   },
   {
-    key: "jkrw", street: "exchange", href: "/live/jkrw/reserve", icon: "🏦", shape: "bank", at: [26, -0.5], size: [10, 6, 7], face: "s", color: "#fff29a", roof: "#f08a3a", trim: "#d9774f",
+    key: "jkrw", street: "exchange", href: "/live/jkrw/reserve", icon: "🏦", shape: "bank", at: [26, -0.5], size: [10, 8, 7], face: "s", color: "#fff29a", roof: "#f08a3a", trim: "#d9774f",
     sign: bi("Bank", "은행"),
     name: bi("jKRW Bank", "jKRW 은행"),
     blurb: bi("What the bank signed for holding, against how much jKRW the chain says exists.", "은행이 가지고 있다고 서명한 금액과, 체인에 발행된 jKRW의 양을 나란히 보여 줍니다."),
@@ -109,7 +109,7 @@ export const PLACES: Place[] = [
     blurb: bi("An office where AI agents talk one topic through, each from their own side.", "AI 에이전트들이 저마다의 입장에서 한 주제를 끝까지 이야기하는 사무실입니다."),
   },
   {
-    key: "agent", street: "agents", href: "/live/agent", icon: "🤖", shape: "box", at: [-28, -1], size: [8, 6, 8], face: "s", color: "#fff29a", roof: "#ef5148", trim: "#f08a3a", awning: "#8fd98a",
+    key: "agent", street: "agents", href: "/live/agent", icon: "🤖", shape: "box", at: [-28, -1], size: [8, 8.6, 8], face: "s", color: "#fff29a", roof: "#ef5148", trim: "#f08a3a", awning: "#8fd98a",
     sign: bi("Workshop", "공방"),
     name: bi("Agent Workshop", "에이전트 공방"),
     blurb: bi("A shopping agent that watches the Store's price and buys for you, within your limits.", "스토어의 가격을 지켜보다가 대신 사 주는 에이전트입니다. 내가 정한 한도 안에서만 삽니다."),
@@ -117,13 +117,13 @@ export const PLACES: Place[] = [
 
   // 지갑 거리
   {
-    key: "wallet", street: "wallet", href: "/live/wallet", icon: "👛", shape: "box", at: [16, -36], size: [8, 7, 8], face: "s", color: "#ffdfae", roof: "#f0633f", trim: "#3fae93", awning: "#f8d648",
+    key: "wallet", street: "wallet", href: "/live/wallet", icon: "👛", shape: "box", at: [16, -36], size: [8, 8.8, 8], face: "s", color: "#ffdfae", roof: "#f0633f", trim: "#3fae93", awning: "#f8d648",
     sign: bi("Wallet", "지갑"),
     name: bi("Wallet", "지갑 가게"),
     blurb: bi("A wallet inside the page and a browser extension. Both show what a transaction will do before you sign it.", "페이지 안의 지갑과 브라우저 확장입니다. 둘 다 서명하기 전에 거래가 무엇을 하는지 보여 줍니다."),
   },
   {
-    key: "chains", street: "wallet", href: "/live/chains", icon: "🚉", shape: "station", at: [34, -37.5], size: [16, 5, 9], face: "s", color: "#d3e6ff", roof: "#5b8fe8", trim: "#ef6a5a",
+    key: "chains", street: "wallet", href: "/live/chains", icon: "🚉", shape: "station", at: [34, -37.5], size: [16, 7.6, 9], face: "s", color: "#d3e6ff", roof: "#5b8fe8", trim: "#ef6a5a",
     sign: bi("Station", "체인 역"),
     name: bi("Chain Station", "체인 역"),
     blurb: bi("The networks Jayverse runs on, side by side.", "제이버스가 도는 네트워크들을 나란히 보여 줍니다."),
@@ -131,23 +131,35 @@ export const PLACES: Place[] = [
 
   // 디파이 거리
   {
-    key: "defi", street: "defi", href: "/live/defi", icon: "🌱", shape: "dome", at: [-22, -38], size: [11, 7, 10], face: "s", color: "#fdf0da", roof: "#6fcb84", trim: "#3f9d6e", awning: "#8fd98a",
+    key: "defi", street: "defi", href: "/live/defi", icon: "🌱", shape: "dome", at: [-22, -38], size: [11, 9.8, 10], face: "s", color: "#fdf0da", roof: "#6fcb84", trim: "#3f9d6e", awning: "#8fd98a",
     sign: bi("DeFi", "디파이"),
     name: bi("DeFi Greenhouse", "디파이 온실"),
     blurb: bi("jeETH: deposit ETH and it grows with staking rewards.", "jeETH입니다. ETH를 맡기면 스테이킹 보상으로 불어납니다."),
   },
   {
-    key: "trader", street: "defi", href: "/live/trader", icon: "💹", shape: "box", at: [-39, -36], size: [8, 7, 8], face: "s", color: "#f9d5d8", roof: "#ee5a72", trim: "#a99be3", awning: "#f3a6cc",
+    key: "trader", street: "defi", href: "/live/trader", icon: "💹", shape: "box", at: [-39, -36], size: [8, 8.8, 8], face: "s", color: "#f9d5d8", roof: "#ee5a72", trim: "#a99be3", awning: "#f3a6cc",
     sign: bi("Trading Agent", "트레이딩 에이전트"),
     name: bi("Trading Agent", "트레이딩 에이전트"),
     blurb: bi("An agent that buys on Verex from your own account, up to a total and a deadline.", "내 계정으로 베렉스에서 사 주는 에이전트입니다. 정한 총액과 시각까지만 삽니다."),
   },
 ];
 
-/** Which side of its door a building's signboard stands on, seen from the street: the side visitors come from. */
-export const signSide = (p: Place) => (p.face === "e" ? -1 : p.face === "w" ? 1 : p.at[0] > 0 ? -1 : 1);
-/** How far along the front that is. A station's roof and an open gate reach past the walls, so their boards stand further out. */
-export const signAt = (p: Place) => signSide(p) * ((p.face === "e" || p.face === "w" ? p.size[2] : p.size[0]) / 2 + (p.shape === "station" || p.shape === "gate" ? 1.6 : -0.1));
+/** A building seen from its own front: width along the street, depth, and height. */
+export const frame = (p: Place) => { const [x, H, z] = p.size, side = p.face === "e" || p.face === "w"; return { W: side ? z : x, D: side ? x : z, H }; };
+/** A building's door (`w` by `h`, its middle at `y`, `z` in front of the building's centre), and the wall over it: the sign hangs there,
+ *  from `up` to the roof (jay, 2026-12-21: "over the gate and under the roof"). A station's sign hangs from the edge of its roof, at `out`. */
+export function frontOf(p: Place): { w: number; h: number; y: number; z: number; up: number; out: number } {
+  const { W, D } = frame(p), f = D / 2, out = f + 0.3;
+  switch (p.shape) {
+    case "hall": return { w: 3.4, h: 3.2, y: 1.7, z: f + 0.15, up: 4.85, out };
+    case "bank": return { w: 2.6, h: 2.8, y: 1.95, z: f + 0.13, up: 3.6, out: f + 1.2 };
+    case "tower": return { w: 2.6, h: 2.8, y: 1.45, z: f + 0.12, up: 4.35, out };
+    case "station": return { w: 2.8, h: 2.8, y: 1.45, z: D * 0.1 + 0.13, up: 3.75, out: f };
+    case "office": return { w: 2.8, h: 2.7, y: 1.4, z: f + 0.13, up: 4.1, out };
+    case "gate": return { w: W - 3.2, h: 4.4, y: 2.25, z: 0, up: 4.65, out: f + 0.3 };
+    default: return { w: 1.8, h: 2.6, y: 1.36, z: f + 0.13, up: 4.1, out }; // box · dome
+  }
+}
 export const placeOf = (key: string | null | undefined) => PLACES.find((p) => p.key === key);
 
 /** The spot in front of a building's door, on the street. */
@@ -159,7 +171,7 @@ export function doorOf(p: Place): [number, number] {
   return [x, z - d / 2 - out];
 }
 
-/** Just past a building's door, where the rabbit goes when it walks in. A station's door is under its roof, further back. */
+/** Just past a building's door, where the visitor goes when they walk in. A station's door is under its roof, further back. */
 export function sill(p: Place): [number, number] {
   const [x, z] = p.at, deep = p.face === "e" || p.face === "w" ? p.size[0] : p.size[2];
   const k = (p.shape === "station" ? deep * 0.1 : p.shape === "gate" ? 0 : deep / 2) - 1.3;
@@ -167,7 +179,7 @@ export function sill(p: Place): [number, number] {
 }
 
 const inRect = ([x0, z0, x1, z1]: Rect, x: number, z: number, m = 0) => x >= x0 + m && x <= x1 - m && z >= z0 + m && z <= z1 - m;
-const EDGE = 0.7; // 토끼 반지름 — 길 가장자리에서 이만큼 안쪽까지만 걷는다
+const EDGE = 0.7; // 방문자의 반지름 — 길 가장자리에서 이만큼 안쪽까지만 걷는다
 const sides = STREETS.filter((s) => s.axisZ !== undefined);
 
 /** Which street a spot is on. A side street starts where Verex Street ends. */
@@ -182,9 +194,9 @@ export function walkable(x: number, z: number): boolean {
   return Math.abs(x) <= 4 + EDGE && (sides.some((s) => Math.abs(z - s.axisZ!) <= 4 - EDGE) || (z >= 27 && z <= 31 && Math.abs(x) <= 4 - EDGE));
 }
 
-/** Step around the people standing in the square instead of through them. */
+/** Step around Jay and the rabbit in the square instead of through them. */
 export function around(x: number, z: number): [number, number] {
-  for (const [px, pz] of [JAY, DANCER]) {
+  for (const [px, pz] of [JAY, RABBIT]) {
     const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
     if (d < 1.4) return d > 0.01 ? [px + (dx / d) * 1.4, pz + (dz / d) * 1.4] : [px + 1.4, pz];
   }

@@ -6,12 +6,13 @@ import * as THREE from "three";
 import { pick } from "@/lib/i18n";
 import { Decal, PLANE, Part, Pill, canvasTexture, shade } from "./art";
 import { Words } from "./kit";
-import { Bot, Rabbit } from "./people";
+import { Alice } from "./alice";
+import { Rabbit } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
 import { onMat, pose, pushed, roomFree, stride, type Walker } from "./walk";
 
-// 건물 안의 방 하나. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 토끼를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다.
+// 건물 안의 방 하나. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 방문자를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다. 토끼가 안내원이다.
 // 걷는 법은 거리와 같다. 문 앞의 깔개를 밟거나 Esc 를 누르면 나간다.
 
 const LOOK = 0.55; // 끌어서 둘러볼 수 있는 각도(라디안) — 더 돌면 옆벽이 방을 가린다
@@ -58,8 +59,8 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
           <ringGeometry args={[0.72, 0.92, 32]} /><meshBasicMaterial color={near === s.key ? "#ffb800" : "#ffffff"} transparent opacity={near === s.key ? 1 : 0.8} />
         </mesh>
       ))}
-      <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Bot color={place.trim} /></group>
-      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 2.95, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
+      <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Rabbit /></group>
+      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 3.4, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
       <Stuff {...ctx} />
       <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} {...{ walker, view, stage, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
@@ -106,5 +107,5 @@ function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave,
     if (!c.gone && onMat(room.size, w.x, w.z)) { c.gone = true; onLeave(); }
     if (++c.frames === 3) onReady();
   });
-  return <group ref={body}><Rabbit /></group>;
+  return <group ref={body}><Alice calm={calm} /></group>;
 }
