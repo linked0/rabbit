@@ -1785,7 +1785,7 @@ main.stack-main { max-width: none; }
 .doc-scn li strong { display: block; }
 .doc-next { margin-top: 28px; }
 
-/* /live/town — J-Town (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 거리 이름과 거래 기록, 아래에 대화 상자와 재생 막대. 건물 목록은 그 아래. */
+/* /live/town — J-Town (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 거리 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 건물 목록은 그 아래. */
 .jt-main { max-width: none; padding: 0; position: relative; }
 .jt-name { position: absolute; top: 14px; left: 18px; z-index: 2; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: #fff; pointer-events: none; text-shadow: 0 0 2px #2b2430, 0 2px 0 #2b2430, 0 0 10px rgb(43 36 48 / .5); }
 .jt-stage { position: relative; height: calc(100vh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); min-height: 480px; overflow: hidden; background: #d3edfc; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -1832,6 +1832,38 @@ main.stack-main { max-width: none; }
 .jt-go[data-kind="site"]:hover, .jt-go[data-kind="leave"]:hover { background: #334155; }
 .jt-go kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
 .jt-doors { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+/* 문 앞에서: 이름과 설명은 문 위 지붕 아래, 두 단추는 문 양옆. 자리(--x …)와 글자 크기(--k)는 TownScene 이 건물 그림에 맞춰 적는다 */
+.jt-door { position: absolute; inset: 0; font-size: calc(var(--k, 1) * 15px); pointer-events: none; visibility: hidden; opacity: 0; }
+.jt-door[data-on] { visibility: visible; opacity: 1; transition: opacity .18s; }
+.jt-over { position: absolute; left: var(--x, -999px); top: var(--y, 0); width: var(--w, 340px); transform: translate(-50%, -100%); box-sizing: border-box; padding: .45em .85em .55em; border: 3px solid #3b3340; border-radius: .5em; background: #fffaf0; box-shadow: inset 0 0 0 4px #f0a35e; color: #2b2430; text-align: center; }
+.jt-over > b { font-size: 1.2em; line-height: 1.35; }
+.jt-over p { margin: .1em 0 0; font-weight: 600; line-height: 1.4; text-wrap: balance; word-break: keep-all; }
+.jt-over .jt-talk { font-size: .87em; }
+.jt-over .jt-talk span { font-size: .92em; opacity: .85; }
+.jt-door .jt-go { position: absolute; top: var(--by, 0); transform: translateY(-50%); flex-direction: column; justify-content: center; gap: .35em; box-sizing: border-box; padding: .5em .5em .55em; border: 3px solid #3b3340; border-radius: .7em; box-shadow: 0 4px 0 #3b3340; font-size: 1em; line-height: 1.25; text-align: center; word-break: keep-all; pointer-events: auto; }
+.jt-door .jt-go[data-kind="in"] { right: calc(100% - var(--x0, 0px)); width: min(8.7em, var(--x0, 0px) - 8px); }
+.jt-door .jt-go[data-kind="site"] { left: var(--x1, 100%); width: min(8.7em, 100% - var(--x1, 100%) - 8px); background: #fffaf0; color: #2b2430; }
+.jt-door .jt-go[data-kind="site"]:hover { background: #ffd84d; }
+.jt-door .jt-go[data-kind="site"] kbd { background: rgb(43 36 48 / .12); }
+/* 작은 지도: 길, 건물, 나. 북쪽이 위 */
+.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 100 / 112; container-type: inline-size; overflow: hidden; border: 3px solid #3b3340; border-radius: 14px; background: #a5dd78; box-shadow: 0 6px 18px rgb(43 36 48 / .28); }
+.jt-map i { position: absolute; background: #f6cfc0; }
+.jt-map button { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #3b3340; border-radius: 3px; color: #2b2430; font-size: 4.4cqw; line-height: 1; cursor: pointer; }
+.jt-map b { position: absolute; left: 50%; top: calc(100% + 1px); width: max-content; max-width: 14cqw; transform: translateX(-50%); font-size: 3.2cqw; font-weight: 800; line-height: 1.05; letter-spacing: -.01em; text-align: center; white-space: normal; word-break: keep-all; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.jt-map [data-key="exchange"] b, .jt-map [data-key="agent"] b { transform: translateX(-58%); } /* 옆 가게 이름과 떨어지게 */
+.jt-map [data-key="office"] b { transform: translateX(-44%); }
+.jt-map [data-name="over"] b { top: auto; bottom: calc(100% + 1px); max-width: none; }
+.jt-map [data-name="over"][data-face="w"] b { left: 0; transform: none; }
+.jt-map [data-name="over"][data-face="e"] b { left: auto; right: 0; transform: none; }
+.jt-map [data-key="street"] b { max-width: none; }
+.jt-map button:hover, .jt-map button:focus-visible { z-index: 1; outline: 2px solid #fff; }
+.jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
+.jt-me { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; background: #db2777; box-shadow: 0 0 0 1.5px #3b3340; transform: rotate(var(--turn, 0deg)); pointer-events: none; }
+.jt-me::before { content: ""; position: absolute; left: 50%; top: -10px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 8px solid #db2777; }
+.jt-stage[data-time="night"] .jt-map { background: #3f6a4c; }
+.jt-stage[data-time="night"] .jt-map i { background: #8d7f97; }
+.jt-stage[data-time="night"] .jt-map b { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
+.jt-stage[data-in=""] .jt-top { right: 332px; }
 /* 문을 드나들 때 잠깐 어두워진다 */
 .jt-fade { position: absolute; inset: 0; background: #2b2430; opacity: 0; pointer-events: none; transition: opacity .22s; }
 .jt-fade[data-on] { opacity: 1; }
@@ -1859,9 +1891,15 @@ main.stack-main { max-width: none; }
 @media (max-width: 700px) {
   /* 대화 상자는 위로: 아래에는 방향 단추, 재생 막대, 채팅 토끼가 있다 */
   .jt-bottom { display: contents; }
-  .jt-say { position: absolute; top: 92px; left: 10px; right: 10px; padding: 10px 14px 12px; }
+  .jt-say { position: absolute; top: 134px; left: 10px; right: 10px; padding: 10px 14px 12px; }
   .jt-say p { font-size: 15px; }
-  .jt-stage:not([data-in=""]) .jt-say { top: 134px; }
+  .jt-map { top: 10px; right: 10px; width: 108px; border-width: 2px; border-radius: 10px; }
+  /* 작을 때는 모양만. 누르면 커지고, 이름이 보이고, 건물을 고를 수 있다 */
+  .jt-map:not([data-big]) button { border-width: 1px; border-radius: 2px; pointer-events: none; }
+  .jt-map:not([data-big]) button > * { display: none; }
+  .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
+  .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
+  .jt-stage[data-in=""] .jt-top { right: 128px; }
   .jt-go kbd, .jt-say kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }

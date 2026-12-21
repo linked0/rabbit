@@ -1,15 +1,17 @@
 "use client";
 
-import { useRef, type ReactNode, type Ref } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BALL, Part, Pill, TUBE, lit, type V3 } from "./art";
 
-// J-Town 에 사는 이들. 방문자는 토끼, 에이전트는 로봇, Jay 와 춤추는 이는 사람이다. Jay 와 춤추는 이는 예전 3D 거리
-// (jayverse-game 의 Jay.tsx · Dancer.tsx)에서 옮겨 와 만화풍으로 다시 그렸다 (jay, 2026-12-21: "shown like game which is our previous version").
+// J-Town 에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 토끼, 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
+// (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). Jay 는 예전 3D 거리에서 옮겨 와
+// 만화풍으로 다시 그렸다.
 
 const L = 0.045; // 사람의 먹선은 건물보다 가늘게
 
+/** The guide: it dances in the square and waits inside every building. */
 export function Rabbit() {
   return (
     <group scale={1.05}>
@@ -63,13 +65,11 @@ export function Stroller({ from, to, color, pace = 2.4, still }: { from: [number
 /* ── people with arms and legs ── */
 
 const SKIN = "#ffdcc0", DARK = "#2b2430";
-type Pivot = Ref<THREE.Group>;
 
 /** A limb that hangs from its joint. */
-const Limb = ({ c, len, r, end, endAt = 0, children }: { c: string; len: number; r: number; end?: string; endAt?: number; children?: ReactNode }) => (<>
+const Limb = ({ c, len, r, end, endAt = 0 }: { c: string; len: number; r: number; end?: string; endAt?: number }) => (<>
   <Part g={TUBE} c={c} at={[0, -len / 2, 0]} s={[r, len, r]} line={L} />
   {end && <Part g={BALL} c={end} at={[0, -len - endAt, 0]} s={[r * 1.15, r * 1.15, r * 1.15]} line={L} />}
-  {children}
 </>);
 const Eyes = ({ y, z, gap }: { y: number; z: number; gap: number }) => <>{[-1, 1].map((k) => <Part key={k} g={BALL} c={DARK} at={[k * gap, y, z]} s={[0.05, 0.075, 0.03]} line={0} />)}</>;
 
@@ -102,52 +102,18 @@ export function Jay({ at, turn = 0, line = 0, still, seated, chatter }: { at: V3
   );
 }
 
-/** The street dancer: long black hair, white tee, baggy blue sweatpants. One looping dance, no words. */
-export function Dancer({ at, turn = 0, still }: { at: V3; turn?: number; still: boolean }) {
-  const root = useRef<THREE.Group>(null), hips = useRef<THREE.Group>(null), chest = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null);
-  const arms = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)], legs = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)], shins = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)], fore = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
+/** The rabbit in the square, dancing where the street dancer used to be: it bounces, sways, and squashes a little as it lands. */
+export function DancingRabbit({ at, turn = 0, still }: { at: V3; turn?: number; still: boolean }) {
+  const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (!root.current || still) return;
-    const t = clock.elapsedTime * 3.4, s = Math.sin(t), off = Math.sin(t * 2), c = Math.cos(t);
-    root.current.position.y = at[1] + Math.abs(off) * 0.09; root.current.rotation.y = turn + s * 0.22;
-    // 엉덩이가 먼저 가고 가슴이 반대로 돈다 — 춤으로 보이는 것은 이 어긋남 때문이다
-    hips.current!.position.x = s * 0.11; hips.current!.rotation.z = s * 0.09;
-    chest.current!.rotation.set(0.03 + off * 0.05, off * 0.2, -s * 0.11);
-    head.current!.rotation.set(0, -s * 0.24, s * 0.12);
-    hair.current!.rotation.set(0.1 + Math.abs(off) * 0.12, 0, -Math.sin(t - 0.5) * 0.1);
-    [-1, 1].forEach((k, i) => {
-      const up = Math.max(0, -k * s);
-      arms[i].current!.rotation.set(-k * c * 0.3, 0, k * (0.45 + up * 1.5));
-      fore[i].current!.rotation.x = -0.3 - Math.abs(i ? c : off) * 0.5;
-      legs[i].current!.rotation.set(-up * 0.5, 0, -k * 0.06 + s * 0.08);
-      shins[i].current!.rotation.x = up * 0.85;
-    });
+    if (!g.current || still) return;
+    const t = clock.elapsedTime * 3.4, up = Math.abs(Math.sin(t)), low = Math.max(0, 0.25 - up);
+    g.current.position.y = at[1] + up * 0.42;
+    g.current.rotation.set(0, turn + Math.sin(t / 2) * 0.45, Math.sin(t) * 0.13);
+    g.current.scale.set(1.3 + low * 0.35, 1.3 - low * 0.5, 1.3 + low * 0.35);
   });
-  const blue = "#3f7fe0", limb = (refs: Pivot[], i: number, at: V3, inner: ReactNode) => <group ref={refs[i]} position={at}>{inner}</group>;
-  return (
-    <group ref={root} position={at} rotation={[0, turn, 0]}>
-      <group scale={1.2}>
-        <group ref={hips} position={[0, 1.08, 0]}>
-          <Part g={TUBE} c={blue} at={[0, 0, 0]} s={[0.3, 0.28, 0.26]} line={L} />
-          {[0, 1].map((i) => <group key={i}>{limb(legs, i, [(i ? 1 : -1) * 0.18, -0.08, 0], <Limb c={blue} len={0.46} r={0.18}>
-            {limb(shins, i, [0, -0.46, 0], <><Limb c={blue} len={0.38} r={0.17} /><Part g={BALL} c="#ffffff" at={[0, -0.47, 0.07]} s={[0.17, 0.12, 0.27]} line={L} /></>)}
-          </Limb>)}</group>)}
-        </group>
-        <group ref={chest} position={[0, 1.16, 0]}>
-          <Part g={TUBE} c="#ffffff" at={[0, 0.38, 0]} s={[0.36, 0.74, 0.28]} line={L} />
-          {[0, 1].map((i) => <group key={i}>{limb(arms, i, [(i ? 1 : -1) * 0.34, 0.66, 0], <Limb c="#ffffff" len={0.3} r={0.14}>
-            {limb(fore, i, [0, -0.3, 0], <Limb c={SKIN} len={0.42} r={0.08} end={SKIN} />)}
-          </Limb>)}</group>)}
-          <group ref={head} position={[0, 0.86, 0]}>
-            <group ref={hair} position={[0, 0.3, -0.16]}><Part g={BALL} c={DARK} at={[0, -0.42, -0.06]} s={[0.3, 0.68, 0.16]} line={0.03} /></group>
-            <Part g={BALL} c={SKIN} at={[0, 0.24, 0]} s={[0.36, 0.37, 0.34]} line={L} />
-            <Part g={BALL} c={DARK} at={[0, 0.38, -0.05]} s={[0.4, 0.31, 0.38]} line={0.03} />
-            {[-1, 1].map((k) => <Part key={k} g={BALL} c={DARK} at={[k * 0.33, 0.12, 0.04]} s={[0.08, 0.32, 0.12]} line={0.03} />)}
-            <Eyes y={0.19} z={0.33} gap={0.13} />
-          </group>
-        </group>
-      </group>
-      <Pill text="♪ ♫" at={[0, 3.7, 0]} h={0.72} bg="#fff29a" />
-    </group>
-  );
+  return (<>
+    <group ref={g} position={at} rotation={[0, turn, 0]} scale={1.3}><Rabbit /></group>
+    <Pill text="♪ ♫" at={[at[0], 4.75, at[2]]} h={0.72} bg="#fff29a" />
+  </>);
 }

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
-import { signAt, signSide, type Place } from "./places";
+import { frame, frontOf, type Place } from "./places";
 import { BALL, Decal, DOME, FONT, GABLE, PLANE, Part, SPIRE, TUBE, canvasTexture, drawing, glass, lit, m, shade, type Pic, type V3 } from "./art";
 
 // 건물은 모두 문이 +z 를 보게 짓고, 거리를 보도록 돌려 놓는다.
@@ -23,13 +23,13 @@ const leaf = (from: number, to: number, side: 1 | -1) => {
 };
 const LEAF = { one: leaf(0, 1, 1), left: leaf(0, 0.5, 1), right: leaf(0.5, 1, -1) };
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-/** Buildings between the camera and the rabbit are hidden, and a click must pass through them. */
+/** Buildings between the camera and the visitor are hidden, and a click must pass through them. */
 const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
 
 type Way = { open: boolean; calm: boolean; onGo: () => void; onOver: (on: boolean) => void };
 const Doorway = createContext<Way | null>(null);
 
-/** A door. On a service's building it swings open for the rabbit, stands ajar under the pointer, and a click on it means "go in"
+/** A door. On a service's building it swings open for the visitor, stands ajar under the pointer, and a click on it means "go in"
  *  (jay, 2026-12-21: "when click the gate of a store, the rabbit can go to there and open the gate"). On a cottage it is a picture. */
 type GateProps = { k: "door" | "doors" | "bars"; c: string; night: boolean; w: number; h: number; at: V3 };
 function Gate(d: GateProps) {
@@ -97,6 +97,7 @@ export function House({ W, D, H, look, }: { W: number; D: number; H: number; loo
 
 function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number; night: boolean }) {
   const look: Look = { wall: p.color, roof: p.roof, trim: p.trim, awning: p.awning, night }, f = D / 2;
+  const { w: gw, h: gh, y: gy, z: gz } = frontOf(p), gate = { c: look.trim, night, w: gw, h: gh, at: [0, gy, gz] as V3 };
   switch (p.shape) {
     case "hall": // 평평한 지붕의 큰 가게
       return (<>
@@ -104,25 +105,25 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
         <Part c={shade(look.wall, 0.86)} at={[0, H + 0.25, 0]} s={[W + 1, 0.9, D + 1]} />
         <Part c={look.roof} at={[0, H + 1.2, 0]} s={[W - 0.4, 1.1, D - 0.4]} />
         <Part c={look.roof} at={[0, 0.3, 0]} s={[W + 0.2, 0.6, D + 0.2]} line={0.04} />
-        <Gate k="doors" c={look.trim} night={night} w={3.4} h={3.2} at={[0, 1.7, f + 0.15]} />
+        <Gate k="doors" {...gate} />
         <Row k="arch" w={W} y={H * 0.72} size={[1.8, 2.4]} look={look} at={f + 0.11} />
         <Row k="square" w={W} y={2.1} size={[1.8, 1.8]} look={look} at={f + 0.12} skip={2.5} />
         {look.awning && <Awning c={look.awning} w={Math.min(W * 0.55, 6.4)} y={4.05} z={f} night={night} />}
         {BOTH.map((k) => <group key={k}><Row k="arch" w={D} y={H * 0.7} size={[1.8, 2.4]} look={look} at={W / 2 + 0.11} side={k} /><Row k="square" w={D} y={2.3} size={[1.8, 1.8]} look={look} at={W / 2 + 0.12} side={k} /></group>)}
-        <Planter at={[-signSide(p) * Math.min(W * 0.36, 4.6), 0, f + 0.75]} />
+        <Planter at={[Math.min(W * 0.42, 6.6), 0, f + 0.75]} />
       </>);
     case "bank":
       return (<>
         <Part c={shade(look.wall, 0.85)} at={[0, 0.25, 0.5]} s={[W + 0.8, 0.5, D + 1.6]} />
         <Part c={look.wall} at={[0, H * 0.36, 0]} s={[W, H * 0.72, D]} />
-        <Gate k="doors" c={look.trim} night={night} w={2.6} h={2.8} at={[0, 1.95, f + 0.13]} />
+        <Gate k="doors" {...gate} />
         <Row k="arch" w={W} y={2.3} size={[1.4, 2.1]} look={look} at={f + 0.11} skip={2} gap={3.2} />
         {[-0.4, -0.18, 0.18, 0.4].map((k) => <Part key={k} g={TUBE} c="#ffffff" at={[k * W, H * 0.36 + 0.4, f + 0.75]} s={[0.32, H * 0.7, 0.32]} />)}
         <group position={[0, 0, 0.5]}><Roof W={W} D={D + 1.2} y={H * 0.74} rise={H * 0.42} look={look} /></group>
         <Part g={TUBE} c="#ffd84d" at={[0, H * 0.9, f + 1.15]} s={[0.62, 0.16, 0.62]} r={[Math.PI / 2, 0, 0]} />
       </>);
     case "tower": {
-      const low = H * 0.55, w = W * 0.56, d = D * 0.56;
+      const low = H * 0.6, w = W * 0.56, d = D * 0.56;
       return (<>
         <Part c={look.wall} at={[0, low / 2, 0]} s={[W, low, D]} />
         <Part c={look.roof} at={[0, low + 0.2, 0]} s={[W + 0.8, 0.6, D + 0.8]} />
@@ -131,7 +132,7 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
         <Part g={BALL} mat={lit("#ffd84d")} at={[0, H * 1.3 + 0.2, 0]} s={[0.28, 0.28, 0.28]} />
         <Decal k="clock" c={look.trim} night={night} w={2.4} h={2.4} at={[0, low + H * 0.22, d / 2 + 0.11]} />
         {BOTH.map((k) => <Decal key={k} k="clock" c={look.trim} night={night} w={2.4} h={2.4} at={[k * (w / 2 + 0.11), low + H * 0.22, 0]} r={[0, (k * Math.PI) / 2, 0]} />)}
-        <Gate k="doors" c={look.trim} night={night} w={2.6} h={2.8} at={[0, 1.45, f + 0.12]} />
+        <Gate k="doors" {...gate} />
         <Row k="arch" w={W} y={low * 0.5} size={[1.6, 2.2]} look={look} at={f + 0.11} skip={2} gap={W < 11 ? 3.1 : 2.8} />
         {look.awning && <Awning c={look.awning} w={4.4} y={3.6} z={f} night={night} />}
         {BOTH.map((k) => <Row key={k} k="arch" w={D} y={low * 0.5} size={[1.7, 2.3]} look={look} at={W / 2 + 0.11} side={k} />)}
@@ -146,7 +147,7 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
         {green
           ? [-1.8, 0, 1.8].map((x) => <Part key={x} g={BALL} c={x ? "#6fcb84" : "#8fdc6b"} at={[x, wall + 1.2, 0]} s={[0.95, x ? 1 : 1.5, 0.95]} />)
           : <Part g={TUBE} c="#ffd84d" at={[0, wall + R * 0.95, 1.1]} s={[0.5, 3.6, 0.5]} r={[Math.PI / 3, 0, 0]} />}
-        <Gate k="door" c={look.trim} night={night} w={1.8} h={2.6} at={[0, 1.36, f + 0.12]} />
+        <Gate k="door" {...gate} />
         <Row k="round" w={W} y={2.1} size={[1.6, 1.6]} look={look} at={f + 0.11} skip={1.8} />
         {look.awning && <Awning c={look.awning} w={4.2} y={3.35} z={f} night={night} />}
         {BOTH.map((k) => <Row key={k} k="round" w={D} y={2.1} size={[1.7, 1.7]} look={look} at={W / 2 + 0.11} side={k} />)}
@@ -156,7 +157,7 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
       return (<>
         <Part c={look.wall} at={[0, H * 0.4, -D / 5]} s={[W, H * 0.8, D * 0.6]} />
         <Row k="arch" w={W} y={H * 0.36} size={[1.7, 2.3]} look={look} at={D * 0.1 + 0.11} skip={1.6} />
-        <Gate k="doors" c={look.trim} night={night} w={2.8} h={2.8} at={[0, 1.45, D * 0.1 + 0.13]} />
+        <Gate k="doors" {...gate} />
         {[-0.45, -0.2, 0.2, 0.45].map((k) => <Part key={k} g={TUBE} c="#ffffff" at={[k * W, H * 0.42, f - 0.5]} s={[0.2, H * 0.84, 0.2]} />)}
         <Decal k="awning" c={look.roof} night={night} w={W + 1} h={1.9} at={[0, H * 0.8, f + 0.45]} r={[-0.35, 0, 0]} />
         <Part c={look.roof} at={[0, H * 0.94, 0]} s={[W + 1.2, 0.6, D + 0.6]} />
@@ -174,7 +175,7 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
         <Part c="#ffffff" at={[-W * 0.28, H + 1, -0.6]} s={[1.6, 1, 1.4]} line={0.06} />
         <Part g={TUBE} c="#8b7fc9" at={[W * 0.3, H + 1.5, -0.4]} s={[0.07, 2, 0.07]} line={0.04} />
         <Part g={BALL} mat={lit("#7df3e6")} at={[W * 0.3, H + 2.6, -0.4]} s={[0.22, 0.22, 0.22]} />
-        <Gate k="doors" c={look.trim} night={night} w={2.8} h={2.7} at={[0, 1.4, f + 0.13]} />
+        <Gate k="doors" {...gate} />
         <Row k="square" w={W} y={1.75} size={[1.7, 1.7]} look={look} at={f + 0.12} skip={2} gap={2.8} />
         {[1, 2].map((i) => <Row key={i} k="square" w={W} y={0.42 + floor * (i + 0.5)} size={[1.9, 1.9]} look={look} at={f + 0.12} gap={2.2} />)}
         {look.awning && <Awning c={look.awning} w={3.6} y={3.3} z={f} night={night} />}
@@ -188,7 +189,7 @@ function Body({ p, W, D, H, night }: { p: Place; W: number; D: number; H: number
         <Part c={look.wall} at={[0, H - 0.5, 0]} s={[W, 1.5, D]} />
         <group position={[0, H + 0.2, 0]}><Roof W={W + 0.4} D={D + 0.6} y={0} rise={2.4} look={look} /></group>
         <Decal k="clock" c={look.trim} night={night} w={1.5} h={1.5} at={[0, H - 0.4, D / 2 + 0.12]} />
-        <Gate k="bars" c={look.trim} night={night} w={W - 3.2} h={4.4} at={[0, 2.25, 0]} />
+        <Gate k="bars" {...gate} />
       </>);
     default:
       return <House W={W} D={D} H={H} look={look} />;
@@ -204,41 +205,37 @@ export function Planter({ at }: { at: V3 }) {
   );
 }
 
-/** The signboard by the door (jay, 2026-12-21: "each building or store has the sign in front of the gate like Verex, Exchange, bank").
- *  It is turned towards the side visitors come from, and has the name on both faces. */
-function Signboard({ text, near, at, turn }: { text: string; near: boolean; at: V3; turn: number }) {
-  const h = 1.3, { map, w } = useMemo(() => {
+/** The sign over the door, with the building's short name. It is the only sign a building has: boards standing in the street cluttered it
+ *  (jay, 2026-12-21). While you stand at the door the page writes the name and what the place is there instead (DoorSigns in hud.tsx). */
+function Sign({ text, near, at, wide }: { text: string; near: boolean; at: V3; wide: number }) {
+  const { map, w, h } = useMemo(() => {
     const g0 = document.createElement("canvas").getContext("2d")!, font = `800 64px ${FONT}`;
     g0.font = font;
-    const W = Math.ceil(g0.measureText(text).width) + 56;
-    return { w: (W / 110) * h, map: canvasTexture(W, 110, (g) => { g.fillStyle = near ? "#ffd84d" : "#fffaf0"; g.fillRect(0, 0, W, 110); g.font = font; g.textBaseline = "middle"; g.fillStyle = "#2b2430"; g.fillText(text, 28, 58); }) };
-  }, [text, near]);
+    const W = Math.ceil(g0.measureText(text).width) + 56, h = Math.min(1.3, (wide * 110) / W);
+    return { h, w: (W / 110) * h, map: canvasTexture(W, 110, (g) => { g.fillStyle = near ? "#ffd84d" : "#fffaf0"; g.fillRect(0, 0, W, 110); g.font = font; g.textBaseline = "middle"; g.fillStyle = "#2b2430"; g.fillText(text, 28, 58); }) };
+  }, [text, near, wide]);
   useEffect(() => () => map.dispose(), [map]);
   return (
-    <group position={at} rotation={[0, turn, 0]}>
-      {[-1, 1].map((k) => <Part key={k} g={TUBE} c="#e58a62" at={[k * (w / 2 - 0.25), 1.4, 0]} s={[0.1, 2.8, 0.1]} line={0.05} />)}
-      <Part c="#f0a35e" at={[0, 3, 0]} s={[w + 0.3, h + 0.3, 0.2]} />
-      {[0, Math.PI].map((r) => <mesh key={r} geometry={PLANE} position={[0, 3, r ? -0.12 : 0.12]} rotation={[0, r, 0]} scale={[w, h, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>)}
-      <Part c="#ee5a72" at={[0, 3.85, 0]} s={[w + 0.7, 0.22, 0.6]} line={0.06} />
+    <group position={[at[0], at[1] + h / 2 + 0.15, at[2]]}>
+      <Part c="#f0a35e" at={[0, 0, 0]} s={[w + 0.3, h + 0.3, 0.2]} line={0.06} />
+      <mesh geometry={PLANE} position={[0, 0, 0.12]} scale={[w, h, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>
     </group>
   );
 }
 
-export function Building({ p, lang, night, near, open, calm, onPick, onGate, onOver }: {
-  p: Place; lang: Lang; night: boolean; near: boolean; open: boolean; calm: boolean; onPick: (p: Place) => void; onGate: (p: Place) => void; onOver: (gate: string) => void;
+export function Building({ p, lang, night, near, read, open, calm, onPick, onGate, onOver }: {
+  p: Place; lang: Lang; night: boolean; near: boolean; read: boolean; open: boolean; calm: boolean; onPick: (p: Place) => void; onGate: (p: Place) => void; onOver: (gate: string) => void;
 }) {
-  const turned = p.face === "e" || p.face === "w";
-  const W = turned ? p.size[2] : p.size[0], D = turned ? p.size[0] : p.size[2], H = p.size[1];
+  const { W, D, H } = frame(p), { up, out } = frontOf(p);
   const go = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8 || !shown(e.eventObject)) return; e.stopPropagation(); onPick(p); };
   const way = useMemo<Way>(() => ({ open, calm, onGo: () => onGate(p), onOver: (on) => { document.body.style.cursor = on ? "pointer" : ""; onOver(on ? p.key : ""); } }), [open, calm, p, onGate, onOver]);
-  const side = signSide(p); // 간판은 문 옆, 방문자가 걸어오는 쪽에 선다
   return (
     <group position={[p.at[0], 0, p.at[1]]} userData={{ solid: p.shape !== "gate", w: p.size[0], d: p.size[2] }}>
       <group rotation={[0, TURN[p.face], 0]} onClick={go}
         onPointerOver={(e) => { if (!shown(e.eventObject)) return; e.stopPropagation(); document.body.style.cursor = "pointer"; }}
         onPointerOut={() => { document.body.style.cursor = ""; }}>
         <Doorway.Provider value={way}><Body p={p} W={W} D={D} H={H} night={night} /></Doorway.Provider>
-        <Signboard text={`${p.icon} ${pick(lang, p.sign.ko, p.sign.en)}`} near={near} at={[signAt(p), 0, D / 2 + 0.6]} turn={p.shape === "gate" ? 0 : side * 0.6} />
+        {!read && <Sign text={`${p.icon} ${pick(lang, p.sign.ko, p.sign.en)}`} near={near} at={[0, up, out]} wide={Math.min(W, 10) - 1} />}
       </group>
     </group>
   );
