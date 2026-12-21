@@ -6,11 +6,11 @@ import * as THREE from "three";
 import { pick } from "@/lib/i18n";
 import { Decal, PLANE, Part, Pill, canvasTexture, shade } from "./art";
 import { Words } from "./kit";
-import { Alice } from "./alice";
+import { Visitor } from "./alice";
 import { Rabbit } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
-import { onMat, pose, pushed, roomFree, stride, type Walker } from "./walk";
+import { onMat, pose, pushed, roomFree, stride, turnAround, type Walker } from "./walk";
 
 // 건물 안의 방 하나. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 방문자를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다. 토끼가 안내원이다.
 // 걷는 법은 거리와 같다. 문 앞의 깔개를 밟거나 Esc 를 누르면 나간다.
@@ -107,5 +107,5 @@ function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave,
     if (!c.gone && onMat(room.size, w.x, w.z)) { c.gone = true; onLeave(); }
     if (++c.frames === 3) onReady();
   });
-  return <group ref={body}><Alice calm={calm} /></group>;
+  return <Visitor body={body} calm={calm} onTurn={() => turnAround(walker.current, view.current.yaw)} />;
 }

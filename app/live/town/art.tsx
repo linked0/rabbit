@@ -38,6 +38,8 @@ export const m = (c: string) => keep(c, () => new THREE.MeshToonMaterial({ color
 export const lit = (c: string) => keep(`!${c}`, () => new THREE.MeshBasicMaterial({ color: c }));
 export const glass = () => keep("glass", () => new THREE.MeshToonMaterial({ color: "#c9f5e4", gradientMap: STEPS, transparent: true, opacity: 0.6 }));
 export const ink = new THREE.MeshBasicMaterial({ color: "#3b3340", side: THREE.BackSide });
+/** Takes clicks and draws nothing. */
+export const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export const setNightInk = (night: boolean) => ink.color.set(night ? "#070a14" : "#3b3340");
 export const shade = (c: string, k = 0.8) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
 

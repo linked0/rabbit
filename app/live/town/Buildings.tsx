@@ -5,7 +5,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { frame, frontOf, type Place } from "./places";
-import { BALL, Decal, DOME, FONT, GABLE, PLANE, Part, SPIRE, TUBE, canvasTexture, drawing, glass, lit, m, shade, type Pic, type V3 } from "./art";
+import { BALL, Decal, DOME, FONT, GABLE, PLANE, Part, SPIRE, TUBE, UNSEEN, canvasTexture, drawing, glass, lit, m, shade, type Pic, type V3 } from "./art";
 
 // 건물은 모두 문이 +z 를 보게 짓고, 거리를 보도록 돌려 놓는다.
 
@@ -22,7 +22,6 @@ const leaf = (from: number, to: number, side: 1 | -1) => {
   return g;
 };
 const LEAF = { one: leaf(0, 1, 1), left: leaf(0, 0.5, 1), right: leaf(0.5, 1, -1) };
-const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 /** Buildings between the camera and the visitor are hidden, and a click must pass through them. */
 const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
 

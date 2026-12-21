@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef, type RefObject } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { STEPS, canvasTexture, m, type V3 } from "./art";
+import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
 
 // 방문자 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
 // lego charactor"). 공과 원기둥을 쌓지 않고 모양을 직접 빚는다: 턱이 갸름한 얼굴에 눈을 그려 넣고, 머리카락은 끝이 뾰족한 가닥으로 흐르고,
@@ -148,7 +148,23 @@ const Bit = ({ s, c, at, r }: { s: Shape; c: string; at?: V3; r?: V3 }) => (
   <group position={at} rotation={r}><mesh geometry={s.g} material={c === SKIN ? skin : m(c)} castShadow />{s.line && <mesh geometry={s.line} material={LINES[c]} />}</group>
 );
 
-export function Alice({ calm }: { calm: boolean }) {
+/** What a click on her has to hit: her outline and no more, so the door behind her can still be clicked beside her. */
+const OUTLINE = new THREE.LatheGeometry(([[0, 0], [0.2, 0], [0.2, 0.7], [0.62, 0.7], [0.5, 0.95], [0.2, 1.26], [0.3, 1.5], [0.4, 1.72], [0.42, 2.3], [0.28, 2.72], [0, 2.72]] as const).map(([x, y]) => new THREE.Vector2(x, y)), 14);
+/** Alice as the visitor. A click on her turns her round to show her face, and another turns her back (jay, 2026-12-21: "When click the
+ *  charactor, make it turn around 180 degree which make me see the face"). */
+export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; calm: boolean; onTurn: () => void }) {
+  const point = (on: boolean) => { document.body.style.cursor = on ? "pointer" : ""; };
+  return (
+    <group ref={body}>
+      <Alice calm={calm} />
+      <mesh geometry={OUTLINE} material={UNSEEN} scale={1.04}
+        onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onTurn(); }}
+        onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
+    </group>
+  );
+}
+
+function Alice({ calm }: { calm: boolean }) {
   const a = useMemo(() => (made ??= sculpt()), []);
   const g = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null), skirt = useRef<THREE.Group>(null), face = useRef<THREE.Mesh>(null), joints = useRef<Record<string, THREE.Group | null>>({}), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
   useFrame(({ clock }, raw) => {

@@ -37,6 +37,13 @@ export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: 
   g.rotation.y += wrap(w.heading - g.rotation.y) * Math.min(1, dt * 12);
 }
 
+/** Turn the visitor to look at the camera, or away again if they already do. The camera stands on the `yaw` side of them. */
+export function turnAround(w: Walker, yaw: number) {
+  if (w.busy || w.keys.size) return;
+  w.path = []; w.face = w.into = undefined;
+  w.heading = Math.abs(wrap(w.heading - yaw)) < Math.PI / 2 ? yaw + Math.PI : yaw;
+}
+
 /* ── indoors ── */
 
 const BODY = 0.6; // 방문자의 반지름
