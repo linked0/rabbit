@@ -260,4 +260,5 @@ const WEEKEND: JvDemo = {
   }),
 };
 
-export const DEMOS: JvDemo[] = [BRIDGE, JKRW, HOOK, COMBO, WEEKEND];
+// jKRW 가 Bridge & Swap 앞이다 (jay, 2026-12-21). 왼쪽 패널(app/live/layout.tsx)도 같은 순서다.
+export const DEMOS: JvDemo[] = [JKRW, BRIDGE, HOOK, COMBO, WEEKEND];
