@@ -1,10 +1,8 @@
-import { headers } from "next/headers";
 import Nav from "../../Nav";
 import BackLink from "../../BackLink";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 import { appMode } from "@/lib/mode";
-import { verexUrl } from "@/lib/verex";
 import Console from "./Console";
 
 // Trading Agent (/live/trader) — 세션 키로 Verex 에서 매수하는 에이전트 (jay, 2026-12-15). 주문의 maker 는 소유자의 계정이고
@@ -58,7 +56,7 @@ export default function TraderPage() {
             </div>
           </>
         ) : (
-          <Console portfolioUrl={new URL("portfolio", verexUrl(headers().get("host"))).href}>{how}</Console>
+          <Console>{how}</Console>
         )}
       </main>
     </>

@@ -129,18 +129,20 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const tx = (x: Txt) => (lang === "ko" ? x.ko : x.en);
   const [sel, setSel] = useState<JvId | null>(null);
+  // 이 사이트 안의 화면이 된 서비스는 주소가 "/" 로 시작하고 그대로 쓴다 (2026-12-20).
   // 칸을 누르면 그 칸의 사이트가 열린다 (jay, 2026-12-01): 이 판을 로컬에서 열었으면 로컬 서버로, 클라우드에서 열었으면
   // 클라우드 주소로. 서버 렌더와 어긋나지 않게 마운트 뒤에 정한다.
   // Tailscale 로 연 것도 로컬이다 (2026-12-15) — 그때 localhost 는 폰 자신이라, 지금 연 호스트에 포트만 붙인다.
   const [host, setHost] = useState("");
   useEffect(() => { setHost(window.location.host); }, []);
   const isLocal = isLocalHost(host);
+  const onThisSite = (n: JvNode) => !!n.url?.startsWith("/");
   const siteOf = (n: JvNode) => ((isLocal && n.local && localUrlOn(n.local, host)) || n.url);
   const [origin, setOrigin] = useState("");
   useEffect(() => { setOrigin(window.location.origin); }, []);
   // 링크는 제목 옆의 **↗ 에만** 건다 (jay, 2026-12-01: 제목 글자에만 → 2026-12-02: 글자 대신 ↗). 칸의 나머지는 선택만.
   // 이미 이 사이트인 칸(Rabbit 포털 · Jay Chat)은 링크로 만들지 않는다.
-  const linkOf = (n: JvNode) => { const h = siteOf(n); return h && origin && new URL(h).origin !== origin ? h : undefined; };
+  const linkOf = (n: JvNode) => { const h = siteOf(n); return h && (onThisSite(n) || (origin && new URL(h).origin !== origin)) ? h : undefined; };
 
   // 패널의 탭: "detail" | "uma" | 시나리오 id | "duet" | 흐름 id. 탭은 탭을 누를 때만 바뀐다(E7 은 뺐다). 칸을 누르면 어느 탭이든 sel 이 정해진다.
   const [tab, setTab] = useState<string>(initialTab && TAB_IDS.has(initialTab) ? initialTab : "detail");
@@ -279,7 +281,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className="jv-wrap jv-wide">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 사이트가 있는 칸은 오른쪽 위의 ↗ 를 누르면 새 탭에 열립니다(로컬에서 보면 로컬 서버, 클라우드에서 보면 클라우드 주소). 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩, Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, 맨 뒤의 Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a site, press the ↗ in its top-right corner to open the site in a new tab (the local server when you view this locally, the cloud address otherwise). The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the last five tabs, Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price, show the scenarios our local demos really run.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩, Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, 맨 뒤의 Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 줍니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the last five tabs, Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price, show the scenarios our local demos really run.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -331,8 +333,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
                     // 위(아래 끝 cy-12)에 두고 누르는 판도 칸 위쪽 15px 만 — 제목 끝 글자를 눌러도 칸 선택이 되게.
                     const ax = cx + W / 2 - 14, ay = cy - H / 2 + 11;
                     return (
-                      <a href={linkOf(n)} target="_blank" rel="noopener noreferrer" className="jv-site-link"
-                        aria-label={t(`${tx(n.title)} 사이트 열기 (새 탭)`, `Open ${tx(n.title)} (new tab)`)}
+                      <a href={linkOf(n)} {...(onThisSite(n) ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="jv-site-link"
+                        aria-label={onThisSite(n) ? t(`${tx(n.title)} 열기`, `Open ${tx(n.title)}`) : t(`${tx(n.title)} 사이트 열기 (새 탭)`, `Open ${tx(n.title)} (new tab)`)}
                         onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
                         <title>{linkOf(n)}</title>
                         <rect x={ax - 10} y={cy - H / 2 + 1} width={20} height={ay + 5 - (cy - H / 2 + 1)} rx={5} className="jv-site-hit" />
@@ -539,7 +541,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
             <p>{tx(node.role)}</p>
             <dl className="jv-dl">
               <dt>{t("어디서 도나", "Runs on")}</dt><dd>{tx(node.runs)}</dd>
-              {siteOf(node) && (<><dt>URL</dt><dd><a href={siteOf(node)} target="_blank" rel="noopener noreferrer">{siteOf(node)!.replace(/^https?:\/\//, "")}</a> <span className="sub">({isLocal && node.local ? t("로컬", "local") : t("클라우드", "cloud")})</span></dd></>)}
+              {siteOf(node) && (<><dt>URL</dt><dd><a href={siteOf(node)} {...(onThisSite(node) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{siteOf(node)!.replace(/^https?:\/\//, "")}</a> <span className="sub">({onThisSite(node) ? t("이 사이트", "this site") : isLocal && node.local ? t("로컬", "local") : t("클라우드", "cloud")})</span></dd></>)}
               {node.repo && (<><dt>{t("저장소", "Repo")}</dt><dd>{node.repo.name} <span className="sub">({node.repo.open ? t("공개", "public") : t("비공개", "private")})</span></dd></>)}
             </dl>
             {node.parts && node.parts.length > 0 && (

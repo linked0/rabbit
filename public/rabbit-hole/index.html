@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rabbit Hole</title>
+<!-- Rabbit Hole loader (2026-12-20), framed by /live/hole. This is the September 2026 build, not the one in ../game-view/:
+     the newer build drops Unity's default GUI skin, so the street loses its info panel and its playback buttons.
+     One canvas pixel per CSS pixel keeps that panel readable on high-density screens. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0f1c; overflow: hidden; font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; color: #e2e8f0; }
+  #c { width: 100%; height: 100%; display: block; }
+  #bar { position: absolute; left: 50%; top: 50%; width: 220px; height: 6px; margin: -3px 0 0 -110px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+  #bar > i { display: block; height: 100%; width: 0; background: #3b82f6; transition: width .2s; }
+  #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="bar"><i></i></div>
+<div id="msg"></div>
+<script>
+  var bar = document.getElementById("bar"), msg = document.getElementById("msg");
+  function fail(text) { bar.remove(); msg.style.display = "grid"; msg.textContent = text; }
+  var s = document.createElement("script");
+  s.src = "Build/WebGL.loader.js";
+  s.onerror = function () { fail("The Unity build is not published here yet (Build/WebGL.loader.js is missing)."); };
+  s.onload = function () {
+    createUnityInstance(document.getElementById("c"), {
+      dataUrl: "Build/WebGL.data.unityweb",
+      frameworkUrl: "Build/WebGL.framework.js.unityweb",
+      codeUrl: "Build/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      devicePixelRatio: 1,
+      companyName: "jaylabs", productName: "Burrow", productVersion: "1.0",
+    }, function (p) { bar.firstChild.style.width = (p * 100) + "%"; })
+      .then(function () { bar.remove(); })
+      .catch(function (e) { fail("Unity could not start: " + e); });
+  };
+  document.body.appendChild(s);
+</script>
+</body>
+</html>

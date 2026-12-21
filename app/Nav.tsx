@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { auth, isOwnerEmail } from "@/auth";
 import ThemeToggle from "./ThemeToggle";
 import LangToggle from "./LangToggle";
@@ -10,7 +9,7 @@ import NavLinks, { type NavItem } from "./NavLinks";
 import NavLinksLive from "./NavLinksLive";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
-import { jayverse, projectUrl } from "@/lib/jayverse";
+import { jayverse } from "@/lib/jayverse";
 
 // Target IA 최상단 메뉴 (docs/features/README.md).
 // `pub` 항목(홈·프로젝트·PoCs)만 비로그인 방문자에게 보인다. 나머지는 오너(= ALLOWED_EMAILS
@@ -114,15 +113,15 @@ const MENU: NavItem[] = [
   site("token", "거래소", "Exchange"),
   site("defi", "DeFi", "DeFi"),
   site("verex", "Verex", "Verex"),
-  // 3D 거리(game.jaylabs.xyz)는 탭이 없다 — Rabbit Hole 이 같은 거리라 하나만 둔다 (jay, 2026-12-20). 사이트는 그대로다.
+  // 3D 거리(/live/street)는 탭이 없다 — Rabbit Hole 이 같은 거리라 하나만 둔다 (jay, 2026-12-20). 왼쪽 패널에는 둘 다 있다.
   site("hole", "Rabbit Hole", "Rabbit Hole"),
   { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
   { href: "/live/jkrw/reserve", ko: "jKRW 준비금", en: "jKRW reserve", code: "LIVE", pub: true },
 ];
 
-// 자기 주소가 있는 사이트. href 는 lib/jayverse.ts 의 key 이고, Nav 가 지금 호스트에 맞는 주소(로컬이면 그 호스트의 포트)로 바꾼다.
+// lib/jayverse.ts 의 서비스 하나. 모두 이 사이트 안의 화면이다 (2026-12-20).
 function site(key: string, ko: string, en: string): NavItem {
-  return { href: key, ko, en, code: "LIVE", pub: true, external: true };
+  return { href: jayverse(key).url!, ko, en, code: "LIVE", pub: true };
 }
 
 // 메뉴 표시 제어 — 로컬·운영 동일 규칙 (2026-07-27, jay).
@@ -136,13 +135,17 @@ function menuVisible(item: NavItem, isOwner: boolean): boolean {
   return !!item.pub || isOwner;
 }
 
+// 이 방문자에게 보이는 탭들. /live 의 왼쪽 패널도 이 목록으로 제 탭이 있는 페이지를 가린다 (app/live/LiveShell.tsx).
+export function menuFor(isOwner: boolean): NavItem[] {
+  return MENU.filter((m) => menuVisible(m, isOwner));
+}
+
 // 공통 상단바: Target IA 메뉴 + 언어/테마 토글 + 로그인/로그아웃
 export default async function Nav() {
   const session = await auth();
   const loggedIn = !!session?.user;
   const isOwner = isOwnerEmail(session?.user?.email);
-  const host = headers().get("host");
-  const items = MENU.filter((m) => menuVisible(m, isOwner)).map((m) => (m.external ? { ...m, href: projectUrl(jayverse(m.href), host)! } : m));
+  const items = menuFor(isOwner);
   const lang = getLang();
 
   return (

@@ -15,7 +15,7 @@ Jayverse started in September 2026, and there are three reasons for it.
 ## How it fits together
 
 - **The front door** is Rabbit, the site you are on. It has the map, the demos, the docs and the chat.
-- **The services** have their own sites, such as [Verex](https://verex.jaylabs.xyz), the [Wallet](https://wallet.jaylabs.xyz) and the [Exchange](https://exchange.jaylabs.xyz).
+- **The services** have pages here too, such as [Verex](/live/verex), the [Wallet](/live/wallet) and the [Exchange](/live/exchange).
 - **The chains** are test chains: the Jayverse devnet, which the cloud services share, the public Sepolia testnet, and a local chain where the newest demos run first.
 - **The money** is jUSD, a test dollar, and jKRW, a test won. JYVE is Jayverse's own token. None of them has any real value.
 
@@ -25,7 +25,7 @@ Five minutes is enough.
 
 1. Open the [Jayverse map](/live/stack?s=jayverse) and press a box. You see what that part does and what it talks to.
 2. Pick a tab in the box beside the map, such as Agent Team, and press a step. The map lights up the path that step takes.
-3. Visit [Verex](https://verex.jaylabs.xyz), the prediction market, and open a question.
+3. Visit [Verex](/live/verex), the prediction market, and open a question.
 4. Open a demo such as [Hook Trap](/live/hooks) and read how it works.
 5. Ask the rabbit on this page anything. It has read these docs.
 

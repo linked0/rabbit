@@ -19,17 +19,7 @@ export default function LiveRail({ label, sections }: { label: string; sections:
   const path = usePathname();
   const sp = useSearchParams();
   const ref = useRef<HTMLElement>(null);
-  // 레일은 늘 열려 있다. 닫기 단추는 뺐다 (jay, 2026-12-20: "no "x" button which mean it shows everytime"). 전에 닫아 둔
-  // 브라우저에 남은 localStorage 의 live-rail-closed 는 이제 아무도 읽지 않는다.
-  // 레일은 상단바 바로 아래에 붙는다. 상단바는 창이 좁으면 두 줄이 되므로 높이를 재서 CSS 에 넘긴다 (--nav-h).
-  useEffect(() => {
-    const shell = ref.current?.parentElement;
-    const bar = shell?.querySelector<HTMLElement>(":scope > .site-header");
-    if (!shell || !bar) return;
-    const watch = new ResizeObserver(() => shell.style.setProperty("--nav-h", `${bar.offsetHeight}px`));
-    watch.observe(bar);
-    return () => watch.disconnect();
-  }, [path]); // 상단바는 페이지마다 새로 그려진다
+  // 닫기 단추는 없다 (jay, 2026-12-20: "no "x" button which mean it shows everytime"). 레일이 뜨고 안 뜨고는 LiveShell 이 정한다.
 
   // Longest-prefix match: /live/aa/scenarios/* lights AA, while /live/agent/console still
   // beats /live/agent because its href is longer. "All demos" stays an exact match on /live.

@@ -11,20 +11,9 @@
 import { CAPS, UNDER_ATTACK_VISITOR_FACTOR, kstDay, kstWeek, msToKstMidnight, reserve, settle, usedOf, topPrefixes } from "./jay-chat-spend";
 import { CHEAP_MODEL, worstCaseCost } from "./ai-provider";
 import { notifySpend } from "./visitor-notify";
+import { ipPrefix } from "./client-ip";
 
 // ── IP 대역 ─────────────────────────────────────────────────────────────
-/** IPv4 는 /24, IPv6 는 /64 로 묶는다. 주소를 돌려도 보통 한 대역 안이다 (§1.9 item 1). */
-export function ipPrefix(ip: string): string {
-  if (!ip || ip === "unknown") return "unknown";
-  if (ip.includes(":")) {
-    const groups = ip.split(":");
-    return groups.slice(0, 4).join(":") + "::/64";
-  }
-  const octets = ip.split(".");
-  if (octets.length !== 4) return ip;
-  return `${octets[0]}.${octets[1]}.${octets[2]}.0/24`;
-}
-
 /** env 로 막는 대역 목록 — 알림을 보고 코드 배포 없이 늘릴 수 있다 (§1.9 item 9). */
 function denyList(): string[] {
   return (process.env.JAY_CHAT_DENY_PREFIXES || "")

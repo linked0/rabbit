@@ -28,19 +28,19 @@ Two agents act for a person. The Shopping Agent watches a price in the Store and
 
 ### Verex {{status:verex}}
 
-A prediction market: people trade Yes and No on questions about the future, and the price shows how likely the market thinks each answer is. It has an order book, a market maker that always offers a price, and settlement on the Jayverse devnet. Site: [verex.jaylabs.xyz](https://verex.jaylabs.xyz)
+A prediction market: people trade Yes and No on questions about the future, and the price shows how likely the market thinks each answer is. It has an order book, a market maker that always offers a price, and settlement on the Jayverse devnet. Page: [Verex](/live/verex)
 
 ### Jayverse Wallet {{status:wallet}}
 
-A wallet that tries a transaction out before you sign it, then tells you in plain words what would leave your account, what would arrive and what looks dangerous. Site: [wallet.jaylabs.xyz](https://wallet.jaylabs.xyz)
+A wallet that tries a transaction out before you sign it, then tells you in plain words what would leave your account, what would arrive and what looks dangerous. Page: [Wallet](/live/wallet)
 
 ### JYVE token and Exchange {{status:exchange}}
 
-JYVE is Jayverse's own token. The Exchange swaps it with jUSD in a pool, and the balance of the two in the pool sets the price. The fee is 0.30%. The live contracts are on the Sepolia testnet. Site: [exchange.jaylabs.xyz](https://exchange.jaylabs.xyz)
+JYVE is Jayverse's own token. The Exchange swaps it with jUSD in a pool, and the balance of the two in the pool sets the price. The fee is 0.30%. The live contracts are on the Sepolia testnet. Page: [Exchange](/live/exchange)
 
 ### DeFi, jeETH {{status:defi}}
 
-EtherFi's liquid staking, rebuilt from scratch to study it: a staking token whose balance grows (jeETH), a wrapped version (jweETH), pretend restaking and a queue for withdrawals. Site: [defi.jaylabs.xyz](https://defi.jaylabs.xyz)
+EtherFi's liquid staking, rebuilt from scratch to study it: a staking token whose balance grows (jeETH), a wrapped version (jweETH), pretend restaking and a queue for withdrawals. Page: [DeFi](/live/defi)
 
 ### JYVE Bridge {{status:bridge}}
 
@@ -64,7 +64,7 @@ An API that agents pay for: one JYVE price quote costs 0.01 jUSD. x402 is a way 
 
 ### Street game and Rabbit Hole {{status:street}}
 
-A 3D street where market boards replay what the payment agent did. It replays a saved sample, not live activity. Site: [game.jaylabs.xyz](https://game.jaylabs.xyz)
+A 3D street where market boards replay what the payment agent did. It replays a saved sample, not live activity. Pages: [3D street](/live/street), [Rabbit Hole](/live/hole)
 
 ### Number {{status:number}}
 

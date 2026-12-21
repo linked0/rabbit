@@ -1,11 +1,9 @@
 import Nav from "../../Nav";
 import AutoRefresh from "./AutoRefresh";
 import CopyButton from "./CopyButton";
-import {
-  fetchStatus, fetchRegistry, probe,
-  SERVICES, REGISTRY_NAMES, DEVNET_URL, DEVNET_EXPLORER,
-  type ContractSet,
-} from "@/lib/devnet";
+import DevnetTools from "./DevnetTools";
+import Link from "next/link";
+import { fetchStatus, fetchRegistry, probe, SERVICES, DEVNET_EXPLORER, type ContractSet } from "@/lib/devnet";
 import {
   CHAINS, CAPABILITIES, chainDef, readChains, IN_CLOUD,
   type ChainDef, type ChainKey, type ChainReading, type Cell,
@@ -91,13 +89,18 @@ const fmtUptime = (sec?: number) => {
   return `${d ? `${d}d ` : ""}${h ? `${h}h ` : ""}${m}m`;
 };
 
+/** A link into our own look-up page stays in this tab; somebody else's explorer opens a new one. */
+function Out({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+  return href.startsWith("/")
+    ? <Link href={href} className={className}>{children}</Link>
+    : <a href={href} target="_blank" rel="noreferrer" className={className}>{children}</a>;
+}
+
 function Addr({ address, explorer }: { address: string; explorer?: string }) {
   return (
     <span style={{ whiteSpace: "nowrap" }}>
       {explorer ? (
-        <a href={`${explorer}/address/${address}`} target="_blank" rel="noreferrer" className="gf-mono">
-          {address}
-        </a>
+        <Out href={`${explorer}/address/${address}`} className="gf-mono">{address}</Out>
       ) : (
         <span className="gf-mono">{address}</span>
       )}
@@ -154,14 +157,15 @@ export default async function ChainsPage() {
   // The Registry address comes from the status payload, but the CONTENTS are
   // read from the contract — see the note in lib/devnet.ts.
   const registryAddress = status.registry?.registry as Address | undefined;
+  const groups = status.registry?.groups ?? {};
+  const toCheck = PLACEMENTS.flatMap((pl) => ("urls" in pl.check ? pl.check.urls : []));
   const [{ book, count }, liveness] = await Promise.all([
     registryAddress
-      ? fetchRegistry(registryAddress, REGISTRY_NAMES)
+      ? fetchRegistry(registryAddress, Object.values(groups).flatMap((g) => Object.keys(g)))
       : Promise.resolve({ book: {} as Record<string, Address>, count: null as number | null }),
-    Promise.all(SERVICES.map((svc) => probe(svc.url))),
+    Promise.all(toCheck.map((url) => probe(url))),
   ]);
   const dbUp = await pingDatabase();
-  const found = Object.keys(book).length;
   const devnetRead = readings.devnet;
 
   const chainName = (c: ChainDef) => pick(lang, c.nameKo, c.name);
@@ -184,7 +188,7 @@ export default async function ChainsPage() {
           )}
           <Fact
             label={pick(lang, "Registry 이름", "Registry names")}
-            value={count != null ? `${count} (${pick(lang, `${found}개 표시`, `${found} shown`)})` : "—"}
+            value={count ?? "—"}
           />
         </>
       );
@@ -328,6 +332,11 @@ export default async function ChainsPage() {
           })}
         </div>
 
+        {/* ---- 데브넷에서 방문자가 직접 해 볼 것: 지갑에 추가, 시험용 ETH, 찾아보기 (2026-12-20) ---- */}
+        <Panel title={pick(lang, "데브넷 써 보기", "Try the devnet")}>
+          <DevnetTools left={status.faucet?.remainingTodayEth} payout={status.faucet?.payoutEth} />
+        </Panel>
+
         {/* ---- where it runs (jay, 2026-11-01) — provider and city only; see lib/cloud.ts for what is left out ---- */}
         <Panel title={pick(lang, "어디서 돌아가나", "Where it runs")}>
           <table className="gf-table gf-where">
@@ -354,7 +363,7 @@ export default async function ChainsPage() {
                     state = "up";
                     label = IN_CLOUD ? pick(lang, "이 페이지를 보내는 중", "serving this page") : pick(lang, "로컬 실행 중", "running locally");
                   } else if ("urls" in ck) {
-                    const ups = ck.urls.filter((u) => liveness[SERVICES.findIndex((s) => s.url === u)] === "up").length;
+                    const ups = ck.urls.filter((u) => liveness[toCheck.indexOf(u)] === "up").length;
                     state = ups === ck.urls.length ? "up" : "down";
                     label = ups === ck.urls.length ? pick(lang, "응답함", "up") : pick(lang, "무응답", "no answer");
                   } else if ("db" in ck) {
@@ -437,9 +446,7 @@ export default async function ChainsPage() {
                           <tr key={b.hash}>
                             <td className="gf-mono">
                               {c.explorer ? (
-                                <a href={`${c.explorer}/block/${b.number}`} target="_blank" rel="noreferrer">
-                                  {b.number.toLocaleString()}
-                                </a>
+                                <Out href={`${c.explorer}/block/${b.number}`}>{b.number.toLocaleString()}</Out>
                               ) : (
                                 b.number.toLocaleString()
                               )}
@@ -447,22 +454,7 @@ export default async function ChainsPage() {
                             <td style={{ opacity: 0.65, whiteSpace: "nowrap" }}>
                               {fmtAge((r.headTime ?? b.timestamp) - b.timestamp, ko)}
                             </td>
-                            {/* 트랜잭션이 있는 블록만 링크한다 — 0 을 눌렀는데 빈 목록이
-                                나오는 것은 고장처럼 보인다 (jay, 2026-09-15). Otterscan 만
-                                /txs 하위 경로를 갖는다. */}
-                            <td>
-                              {b.txCount ? (
-                                c.explorerName === "Otterscan" ? (
-                                  <a href={`${c.explorer}/block/${b.number}/txs`} target="_blank" rel="noreferrer">
-                                    {b.txCount}
-                                  </a>
-                                ) : (
-                                  b.txCount
-                                )
-                              ) : (
-                                <span style={{ opacity: 0.4 }}>—</span>
-                              )}
-                            </td>
+                            <td>{b.txCount || <span style={{ opacity: 0.4 }}>—</span>}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -503,14 +495,7 @@ export default async function ChainsPage() {
                   <td>
                     {c.explorer && (
                       <div>
-                        <a href={c.explorer} target="_blank" rel="noreferrer">{c.explorerName}</a>
-                      </div>
-                    )}
-                    {c.statusUrl && (
-                      <div>
-                        <a href={DEVNET_URL} target="_blank" rel="noreferrer">
-                          {pick(lang, "상태 페이지", "status page")}
-                        </a>
+                        <Out href={c.explorer}>{pick(lang, c.explorerNameKo ?? c.explorerName ?? "", c.explorerName ?? "")}</Out>
                       </div>
                     )}
                     <div className="gf-note" style={{ margin: 0 }}>{pick(lang, c.faucetKo, c.faucet)}</div>
@@ -519,15 +504,14 @@ export default async function ChainsPage() {
               ))}
             </tbody>
           </table>
-          {/* 로컬 체인을 다른 기기에서 여는 법 — Tailscale (brief §4). 이 문단이 없으면
-              위의 100.111.162.0 주소가 왜 지금은 안 붙는지 설명할 데가 없다. */}
-          <p className="gf-note">
+          {/* 로컬 체인을 다른 기기에서 여는 법. 개발자의 컴퓨터에서 TAILSCALE_HOST 를 넣었을 때만 나온다. */}
+          {chainDef("local").altRpc && <p className="gf-note">
             {pick(
               lang,
               `로컬 Anvil 의 두 번째 주소(${chainDef("local").altRpc})는 Tailscale 용입니다 — 폰에서는 localhost 가 폰 자신을 가리키므로, 테일넷 주소라야 닿습니다. 다만 Anvil 은 기본적으로 127.0.0.1 에만 바인딩하므로 --host 0.0.0.0 으로 다시 띄워야 열립니다(상태 파일은 그대로). 노출은 테일넷까지만 — 공유기 포트 개방이나 공개 터널은 쓰지 마세요. Anvil 에는 인증이 없고 anvil_setBalance 같은 메서드가 그대로 열려 있습니다. MetaMask 모바일은 커스텀 RPC 에 http 를 허용하므로 그대로 넣으면 됩니다.`,
               `The local Anvil's second address (${chainDef("local").altRpc}) is for Tailscale — on a phone, localhost means the phone, so only a tailnet address reaches the Mac. Anvil binds to 127.0.0.1 by default, so it answers there only after a restart with --host 0.0.0.0 (the state file is unaffected). Keep the exposure to the tailnet: no router port-forward, no public tunnel. Anvil has no auth and anvil_setBalance is wide open to anyone who can reach the port. MetaMask mobile accepts http for a custom RPC, so the address goes in as-is.`,
             )}
-          </p>
+          </p>}
         </Panel>
 
         {/* ---- capability matrix — 이 페이지가 "데브넷 페이지 세 장"이 아닌 이유 ---- */}
@@ -617,8 +601,7 @@ export default async function ChainsPage() {
             </p>
           )}
 
-          {SERVICES.map((svc, i) => {
-            const up = liveness[i] === "up";
+          {SERVICES.map((svc) => {
             // Group this service's contract sets by chain, in the page's chain
             // order, so every service reads the same way top to bottom.
             const byChain = CHAINS.map((c) => ({
@@ -630,26 +613,12 @@ export default async function ChainsPage() {
               <div key={svc.name} className="svc">
                 <div className="svc-head">
                   <span className="svc-name">{svc.name}</span>
-                  {svc.url && (
-                    <a href={svc.url} target="_blank" rel="noreferrer" className="svc-url">
-                      {svc.url.replace(/^https?:\/\//, "")}
-                    </a>
-                  )}
+                  {svc.url && <Out href={svc.url} className="svc-url">{svc.url === "/" ? pick(lang, "이 사이트", "this site") : pick(lang, "화면 열기", "open the page")}</Out>}
                   {svc.chains.map((k) => (
                     <span key={k} className={`gf-badge gf-badge-${k}`}>
                       {chainName(chainDef(k))}
                     </span>
                   ))}
-                  <span className="svc-live">
-                    {svc.url ? (
-                      <>
-                        <span className="gf-dot" style={{ background: up ? "#17803d" : "rgba(128,128,128,0.55)" }} />
-                        {up ? pick(lang, "응답함", "up") : pick(lang, "무응답", "no answer")}
-                      </>
-                    ) : (
-                      <span style={{ opacity: 0.4 }}>—</span>
-                    )}
-                  </span>
                 </div>
                 <div className="gf-note" style={{ marginTop: 2 }}>{pick(lang, svc.blurbKo, svc.blurb)}</div>
                 {svc.note && <div className="gf-note">{pick(lang, svc.noteKo ?? svc.note, svc.note)}</div>}
@@ -719,13 +688,27 @@ export default async function ChainsPage() {
             );
           })}
 
+          {count != null && (
+            <details style={{ marginTop: 12 }}>
+              <summary className="ctr-title" style={{ cursor: "pointer" }}>{pick(lang, `데브넷 주소록 전체 보기 (${count}개)`, `See the whole devnet address book (${count})`)}</summary>
+              <div className="ctr-set" style={{ marginTop: 8 }}>
+                {Object.entries(book).sort(([a], [b]) => a.localeCompare(b)).map(([name, address]) => (
+                  <div key={name} className="ctr-row">
+                    <span className="ctr-name">{name}</span>
+                    <Addr address={address} explorer={DEVNET_EXPLORER} />
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+
           <p className="gf-note">
             {pick(
               lang,
-              `“무응답”이 고장을 뜻하지는 않습니다 — 대부분 아무도 안 쓰면 0 으로 줄어들고, 자고 있는 서비스와 멈춘 서비스는 밖에서 구분되지 않습니다. 로컬 포크에는 Registry 가 없고 데브넷 시드도 돌지 않습니다(seed 는 313370 에서만 돈다). 같은 배포 계정이라 주소가 겹치는 곳이 있지만 안의 컨트랙트는 다릅니다 — 데브넷 주소를 로컬에 쓰지 마세요.${
+              `로컬 포크에는 Registry 가 없고 데브넷 시드도 돌지 않습니다(seed 는 313370 에서만 돈다). 같은 배포 계정이라 주소가 겹치는 곳이 있지만 안의 컨트랙트는 다릅니다 — 데브넷 주소를 로컬에 쓰지 마세요.${
                 devnetRead.reachable ? "" : " 지금 데브넷을 읽지 못해 Registry 주소가 비어 있습니다."
               }`,
-              `“No answer” does not mean broken: most of these scale to zero when nobody is using them, and a sleeping service looks identical to a stopped one from out here. The local fork has no Registry and the devnet seed never runs on it (the seed refuses any chain but 313370). The same deployer account makes some addresses coincide, but the contracts behind them differ — do not use a devnet address on the local fork.${
+              `The local fork has no Registry and the devnet seed never runs on it (the seed refuses any chain but 313370). The same deployer account makes some addresses coincide, but the contracts behind them differ — do not use a devnet address on the local fork.${
                 devnetRead.reachable ? "" : " The devnet is not answering right now, so the Registry addresses are empty."
               }`,
             )}

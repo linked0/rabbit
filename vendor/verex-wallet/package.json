@@ -1,0 +1,21 @@
+{
+  "name": "@verex/wallet",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./wallet-kinds": {
+      "types": "./dist/wallet-kinds/index.d.ts",
+      "default": "./dist/wallet-kinds/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "peerDependencies": {
+    "@metamask/smart-accounts-kit": "1.7.0",
+    "@verex/sdk": "*",
+    "viem": "^2.21.0"
+  }
+}

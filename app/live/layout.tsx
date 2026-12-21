@@ -1,4 +1,5 @@
-import LiveRail from "./LiveRail";
+import LiveShell from "./LiveShell";
+import { menuFor } from "../Nav";
 import { liveCards, railLabel } from "@/lib/live-cards";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
@@ -8,12 +9,13 @@ import { auth, isOwnerEmail } from "@/auth";
 // Each page still renders its own <Nav/> + <main>; .live-shell is a grid that puts the
 // rail beside both, so no page had to change. Cards whose page lives outside /live
 // (/market, /xyz, /til/…) are listed too, but the rail does not follow you there.
+// The rail shows only under the Jayverse tab (jay, 2026-12-21); LiveShell.tsx holds that rule.
 // 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
 // Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
-//   ECOSYSTEM       — Jayverse Ecosystem(시스템 지도), Docs, 에이전트 셋, 로컬 데모 다섯, Markets(시장의 원인과 결과, 2026-12-15 — 처음 이름은 Universe Ecosystem), Chains. Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다.
+//   ECOSYSTEM       — Jayverse Ecosystem(시스템 지도), Docs, 서비스 넷(지갑 · 거래소 · DeFi · Verex), 에이전트 셋, 로컬 데모 다섯, Markets(시장의 원인과 결과, 2026-12-15 — 처음 이름은 Universe Ecosystem), Chains. Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다.
 //                     칸 이름은 JAYVERSE 였다. 상단 메뉴의 Jayverse 와 헷갈려서 바꿨고, 상단의 데모와 콘솔 묶음도 이리로 왔다 (jay, 2026-12-20)
 //   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. Payment Stack · Tokenization Stack
-//   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View
+//   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View · Rabbit Hole · 3D street
 //   POCS       — "전체 보기"와 나머지 데모 (jay, 2026-11-30: "change 전체 보기 under PoCs sections that is like JAYVERSE section text")
 const VIEWS = ["agent-stack", "agent-metaverse", "agent-game"];
 
@@ -37,6 +39,13 @@ export default async function LiveLayout({ children }: { children: React.ReactNo
   // Chains — 상단 메뉴에서 옮겨 왔다 (jay, 2026-12-03: "Chain top menu move to the JAYVERSE section in Jayverse page").
   // 세 체인(로컬 Anvil · 데브넷 · Sepolia)의 상태와 주소록. 레일이 따라오도록 라우트도 /chains → /live/chains.
   const CHAINS = { key: "chains", href: "/live/chains", label: "Chains" };
+  // Verex — 예측 시장. 다른 주소의 사이트였던 것을 이 사이트의 화면으로 옮겼다 (2026-12-20).
+  const VEREX = { key: "verex", href: "/live/verex", label: "Verex" };
+  // 저마다 다른 주소에 있던 서비스들 (2026-12-20, docs/features/one-site-others.md).
+  const WALLET = { key: "wallet", href: "/live/wallet", label: "Wallet" };
+  const EXCHANGE = { key: "exchange", href: "/live/exchange", label: "Exchange" };
+  const DEFI = { key: "defi", href: "/live/defi", label: "DeFi" };
+  const STREETS = [{ key: "hole", href: "/live/hole", label: "Rabbit Hole" }, { key: "street", href: "/live/street", label: "3D street" }];
   // Autonomous Agent — PoCs 에서 옮겨 왔다 (jay, 2026-12-10: "we move the Autonomous Payment agent under JAYVERSE section").
   // 카드(key "agent")는 lib/poc-cards.ts 와 "전체 보기" 그리드에 그대로 남고, 레일의 PoCs 목록에서만 빠진다.
   // 조작판(/live/agent/console)은 바로 아래의 Shopping Agent 를 밝힌다 — LiveRail 은 가장 긴 href 접두사로 현재 항목을 고른다.
@@ -77,24 +86,22 @@ export default async function LiveLayout({ children }: { children: React.ReactNo
     ] : undefined,
   }));
   return (
-    // Rail after the page in the DOM: the grid areas place it on the left (or as a strip under
-    // the header on a phone), while tab and screen-reader order stay header → page → rail.
-    <div className="live-shell">
+    <LiveShell
+      label="Jayverse"
+      tabs={menuFor(isOwner)}
+      sections={[
+        // 순서 (jay, 2026-12-15: "The menu order is like Jayverse Ecosystem, Autonomous Agent, Agent Office, Markets, Chains")
+        { title: "Ecosystem", items: [MAP, DOCS, WALLET, EXCHANGE, DEFI, VEREX, AGENT, SHOPPER, TRADER, ...DEMOS, UNIVERSE, CHAINS] },
+        { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
+        { title: "PoCs View", items: [...VIEWS.flatMap((k) => items.filter((i) => i.key === k)), ...STREETS] },
+        {
+          title: "PoCs",
+          all: pick(lang, "전체 보기", "All demos"),
+          items: items.filter((i) => ![...VIEWS, AGENT.key, SHOPPER.key].includes(i.key)),
+        },
+      ]}
+    >
       {children}
-      <LiveRail
-        label="Jayverse"
-        sections={[
-          // 순서 (jay, 2026-12-15: "The menu order is like Jayverse Ecosystem, Autonomous Agent, Agent Office, Markets, Chains")
-          { title: "Ecosystem", items: [MAP, DOCS, AGENT, SHOPPER, TRADER, ...DEMOS, UNIVERSE, CHAINS] },
-          { title: "Protocol Stacks", items: [PAYMENT_STACK, TOKENIZATION_STACK] },
-          { title: "PoCs View", items: VIEWS.flatMap((k) => items.filter((i) => i.key === k)) },
-          {
-            title: "PoCs",
-            all: pick(lang, "전체 보기", "All demos"),
-            items: items.filter((i) => ![...VIEWS, AGENT.key, SHOPPER.key].includes(i.key)),
-          },
-        ]}
-      />
-    </div>
+    </LiveShell>
   );
 }

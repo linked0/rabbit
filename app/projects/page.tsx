@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import Nav from "../Nav";
 import VerexBallLazy from "../home/VerexBallLazy";
 import { PROFILE, PROJECTS } from "@/lib/home-content";
-import { verexUrl } from "@/lib/verex";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 
@@ -18,7 +16,6 @@ export const metadata = {
 
 export default function ProjectsPage() {
   const lang = getLang();
-  const host = headers().get("host");
   // 최신순(날짜 내림차순) 정렬 — 날짜는 "YYYY-MM-DD" 문자열이라 문자열 비교로 충분.
   const projects = [...PROJECTS].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -28,17 +25,17 @@ export default function ProjectsPage() {
       <main>
         <h1>{pick(lang, "프로젝트", "Projects")}</h1>
 
-        {/* 피처드: Verex — 라이브 앱으로 외부 링크. */}
+        {/* 피처드: Verex — 이 사이트 안의 화면. */}
         <section className="panel">
           <h2>{pick(lang, "피처드", "Featured")}</h2>
-          <a href={verexUrl(host)} target="_blank" rel="noreferrer" className="kpi featured-card">
+          <Link href="/live/verex" className="kpi featured-card">
             <div className="featured-mark-wrap">
               <VerexBallLazy />
             </div>
             <div style={{ flex: 1, minWidth: 220 }}>
               <div className="label">{pick(lang, "라이브 · 예측 시장", "Live · Prediction market")}</div>
               <div className="value" style={{ fontSize: 18 }}>
-                Verex ↗
+                Verex
               </div>
               <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
                 {pick(
@@ -48,7 +45,7 @@ export default function ProjectsPage() {
                 )}
               </div>
             </div>
-          </a>
+          </Link>
         </section>
 
         {/* 프로젝트 (linked0.github.io 미러) — 이전 직장에서 한 일. 위의 피처드(Verex)나

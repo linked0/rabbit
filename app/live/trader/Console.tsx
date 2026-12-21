@@ -20,7 +20,7 @@ export type Send = (url: string, method: string, body?: unknown) => Promise<unkn
 export type Act = (url: string, method: string, body?: unknown) => Promise<string | null>;
 
 /// children: 조작판 위에 놓일 설명.
-export default function Console({ portfolioUrl, children }: { portfolioUrl: string; children: ReactNode }) {
+export default function Console({ children }: { children: ReactNode }) {
   const { lang } = useLang();
   const [owner, setOwner] = useState<TraderOwner | null>(null);
   const [desk, setDesk] = useState<TraderDesk | null>(null);
@@ -72,7 +72,7 @@ export default function Console({ portfolioUrl, children }: { portfolioUrl: stri
         )}
         {address && err && <p className="err">{pick(lang, "에이전트의 상태를 읽지 못했습니다.", "The agent's state couldn't be read.")} ({err})</p>}
       </div>
-      <ScenarioPanel owner={address} send={send} onLoad={(p) => { setPreset(p); setMarket(p.marketSlug); }} portfolioUrl={portfolioUrl} />
+      <ScenarioPanel owner={address} send={send} onLoad={(p) => { setPreset(p); setMarket(p.marketSlug); }} />
     </div>
   );
 }

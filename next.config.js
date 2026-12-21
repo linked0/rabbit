@@ -12,6 +12,8 @@ const nextConfig = {
       // (로컬 Anvil·데브넷·Sepolia)을 함께 보여 주는 페이지가 됐다. 공유된 링크와
       // 북마크가 살아 있도록 영구 리다이렉트를 남긴다 — /etc → /poc 와 같은 처리.
       { source: "/devnet", destination: "/chains", permanent: true },
+      // 옛 마켓 화면 → Verex 화면 (2026-12-20). 견적만 내고 다른 사이트로 보내던 페이지였고, 이제 거래까지 이 사이트에서 된다.
+      { source: "/markets", destination: "/live/verex", permanent: true },
       { source: "/etc", destination: "/poc", permanent: true },
       { source: "/etc/:path*", destination: "/poc/:path*", permanent: true },
       // live 상세 5개(ap2·7702·aa·agent·toss)가 /poc → /live 로 옮겨졌다 (2026-08-26, jay).
