@@ -14,7 +14,9 @@ export type RailItem = { key: string; href: string; label: string; subs?: RailSu
 // JAYVERSE — Bird View 와 그 두 보기, POCS — "전체 보기" 링크와 나머지 데모. 두 머리말은 같은 글꼴.
 export type RailSection = { title: string; items: RailItem[]; all?: string };
 
-export default function LiveRail({ label, sections }: { label: string; sections: RailSection[] }) {
+export default function LiveRail({ label, sections, onClose, closeLabel }: {
+  label: string; sections: RailSection[]; onClose?: () => void; closeLabel?: string;
+}) {
   const items = sections.flatMap((x) => x.items);
   const path = usePathname();
   const sp = useSearchParams();
@@ -79,6 +81,12 @@ export default function LiveRail({ label, sections }: { label: string; sections:
 
   return (
     <aside className="live-rail" aria-label={label} ref={ref}>
+      {/* 패널 닫기 (2026-12-21). 다시 여는 › 는 LiveShell 에 있다. 폰의 가로 띠에서는 CSS 가 숨긴다. */}
+      {onClose && (
+        <button type="button" className="live-rail-close" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
+          ×
+        </button>
+      )}
       {sections.map((sec, i) => (
         <section key={sec.title} className="live-rail-sec" data-sec={i % 3}>
           {/* 칸마다 제 색 (2026-12-02) — globals.css 의 .live-rail-sec[data-sec] */}
