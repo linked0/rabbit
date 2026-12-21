@@ -9,7 +9,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import type { Bi } from "@/lib/demo-scenarios";
 import { BALL, BOX, CONE, DISC, Decal, Many, PLANE, Part, Pill, TUBE, lit, m, pavement, setNightInk, type V3 } from "./art";
 import { Building, House, TURN } from "./Buildings";
-import { JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { ARCH, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
 import { Visitor } from "./alice";
 import { DancingRabbit, Jay, Stroller } from "./people";
 import type { Play } from "./trade";
@@ -133,13 +133,13 @@ function Signs({ lang, facing, street }: { lang: Lang; facing: number; street: S
   return (
     <group>
       {[-4.9, 4.9].map((x) => (
-        <group key={x} position={[x, 0, 28.5]}>
+        <group key={x} position={[x, 0, ARCH[1]]}>
           {Array.from({ length: 8 }, (_, i) => <Part key={i} g={TUBE} c={i % 2 ? "#ffffff" : "#ee5a72"} at={[0, 0.55 + i * 1.1, 0]} s={[0.45, 1.1, 0.45]} line={0.05} />)}
           <Part g={BALL} c="#ffd84d" at={[0, 9, 0]} s={[0.6, 0.6, 0.6]} />
         </group>
       ))}
-      <Part c="#a99be3" at={[0, 8.6, 28.5]} s={[9.2, 0.7, 0.5]} />
-      <Pill text={`🐇 ${pick(lang, "제이타운에 어서 오세요", "Welcome to J-Town")}`} at={[0, 10.35, 28.5]} h={1.5} bg="#fff29a" />
+      <Part c="#a99be3" at={[0, 8.6, ARCH[1]]} s={[9.2, 0.7, 0.5]} />
+      <Pill text={`🐇 ${pick(lang, "제이타운에 어서 오세요", "Welcome to J-Town")}`} at={[0, 10.35, ARCH[1]]} h={1.5} bg="#fff29a" />
       {sign("exchange", 4.7, 3)}{sign("agents", -4.7, 3)}{sign("wallet", 4.7, -33)}{sign("defi", -4.7, -33)}
       {/* 표지판은 사거리 북쪽 모퉁이에 — 남쪽 모퉁이는 상점과 도서관 지붕에 가린다. 갈라진 거리에서 돌아올 때 보이는 큰길 이름 */}
       {cross !== undefined && <Pill text={name("verex")} at={[0, 5.6, cross]} h={0.9} bg="#c9f0d2" />}
@@ -361,6 +361,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const onOver = useCallback((gate: string) => { if (stage.current) stage.current.dataset.gate = gate; }, []);
   const onGround = useCallback((x: number, z: number) => walkTo(x, z), [walkTo]);
   const onBuilding = useCallback((p: Place) => walkTo(...doorOf(p), TURN[p.face]), [walkTo]);
+  const onSquare = useCallback(() => walkTo(...START), [walkTo]);
   const onMove = useCallback(() => setMoved(true), []);
   const onSpot = useCallback((k: string) => { setSpot(k); setLine(0); }, []);
   const onThere = useCallback(() => setPlay((p) => ({ ...p, there: true })), []);
@@ -468,7 +469,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러봐요", "Walk with the arrow keys or WASD, click a door to go in, drag to look around")}</span>}
       </div>
 
-      {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} />}
+      {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} />}
 
       {trading && <div className="jt-side">
         <button type="button" className="jt-tick-btn" aria-expanded={card} onClick={() => setCard((c) => !c)}>ⓘ {pick(lang, "거래 기록", "Trades")}</button>

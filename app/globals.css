@@ -1856,6 +1856,11 @@ main.stack-main { max-width: none; }
 .jt-map [data-name="over"][data-face="w"] b { left: 0; transform: none; }
 .jt-map [data-name="over"][data-face="e"] b { left: auto; right: 0; transform: none; }
 .jt-map [data-key="street"] b { max-width: none; }
+/* 광장 문: 노란 간판 아래 빨강과 하양 기둥 둘 */
+.jt-map [data-key="gate"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; background: #fff29a; font-size: 3cqw; }
+.jt-stage .jt-map button[data-key="gate"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
+.jt-map [data-key="gate"]::before, .jt-map [data-key="gate"]::after { content: ""; position: absolute; top: 100%; left: 12%; width: 1.3cqw; height: 2.7cqw; border: 1px solid #3b3340; border-top: 0; background: repeating-linear-gradient(#ee5a72 0 .9cqw, #fff .9cqw 1.8cqw); }
+.jt-map [data-key="gate"]::after { left: auto; right: 12%; }
 .jt-map button:hover, .jt-map button:focus-visible { z-index: 1; outline: 2px solid #fff; }
 .jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
 .jt-me { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; background: #db2777; box-shadow: 0 0 0 1.5px #3b3340; transform: rotate(var(--turn, 0deg)); pointer-events: none; }

@@ -20,6 +20,8 @@ export const STREETS: { key: StreetKey; name: Bi; rect: Rect; axisZ?: number }[]
   { key: "defi", name: bi("DeFi Street", "디파이 거리"), rect: [-48, -32, -4, -24], axisZ: -28 },
 ];
 
+// 광장에서 베렉스 거리로 들어가는 문. Jay 와 토끼가 그 앞에 서 있다
+export const ARCH: [number, number] = [0, 28.5];
 // 방문자가 서는 첫 자리와, 광장에서 방문자를 맞는 둘 (Jay 는 왼쪽, 춤추는 토끼는 오른쪽)
 export const START: [number, number] = [0, 35];
 export const JAY: [number, number] = [-4.4, 30.6];
