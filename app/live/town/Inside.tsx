@@ -11,6 +11,7 @@ import { Rabbit } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
 import { onMat, pose, pushed, roomFree, stride, turnAround, type Walker } from "./walk";
+import { aim } from "./zoom";
 
 // 건물 안의 방 하나. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 방문자를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다. 토끼가 안내원이다.
 // 걷는 법은 거리와 같다. 문 앞의 깔개를 밟거나 Esc 를 누르면 나간다.
@@ -30,7 +31,7 @@ function floorMap(kind: Room["floor"], c: string, w: number, d: number) {
 }
 
 export default function Inside({ place, room, ctx, walker, view, stage, near, onSpot, onLeave, onReady, onMove }: {
-  place: Place; room: Room; ctx: Ctx; walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number }>; stage: MutableRefObject<HTMLDivElement | null>;
+  place: Place; room: Room; ctx: Ctx; walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   near: string; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { lang, night } = ctx, [W, D, H] = room.size, wall = shade(place.color, 0.97);
@@ -69,11 +70,11 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
 
 function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave, onReady, onMove }: {
   room: Room; spots: { key: string; at: [number, number]; r?: number }[]; trader: MutableRefObject<{ x: number; z: number }> | null; calm: boolean;
-  walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number }>; stage: MutableRefObject<HTMLDivElement | null>;
+  walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { camera, size } = useThree(), [W, D, H] = room.size;
-  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, frame: 0, spot: "?", frames: 0, gone: false });
+  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, zoom: 0, frame: 0, spot: "?", frames: 0, gone: false });
   useFrame((_, raw) => {
     const w = walker.current, v = view.current, c = at.current, dt = Math.min(raw, 0.1);
     const free = (x: number, z: number) => roomFree(room, x, z) && Math.hypot(x - room.host.at[0], z - room.host.at[1]) > 1.2;
@@ -94,8 +95,8 @@ function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave,
     const side = Math.max(0, W / 2 - (narrow ? 4.5 : 9)), tx = Math.max(-side, Math.min(side, w.x * (narrow ? 1 : 0.75))), tz = w.z * 0.5;
     c.x += (tx - c.x) * k; c.z += (tz - c.z) * k;
     const back = D / 2 + 6.2 + (H - 7) * 1.1;
-    camera.position.set(c.x + Math.sin(v.yaw) * back, 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, c.z + Math.cos(v.yaw) * back);
-    camera.rotation.set((-(19 + Math.max(-0.1, v.lift) * 20) * Math.PI) / 180, v.yaw, 0, "YXZ");
+    c.zoom += (v.zoom - c.zoom) * k;
+    aim(camera, { x: c.x, z: c.z, y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 }, v.yaw, c.zoom, w);
     const lens = camera as THREE.PerspectiveCamera, fov = narrow ? 64 : 52;
     if (lens.fov !== fov) { lens.fov = fov; lens.updateProjectionMatrix(); }
 

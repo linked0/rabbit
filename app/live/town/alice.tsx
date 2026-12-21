@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useRef, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
+import { Vivi } from "./vivi";
 
-// 방문자 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
+// 방문자 앨리스. 보통은 vivi.tsx 의 모델이 나오고, 그 파일을 받지 못하면 아래에서 코드로 빚은 앨리스가 대신 나온다.
+// 코드로 빚은 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
 // lego charactor"). 공과 원기둥을 쌓지 않고 모양을 직접 빚는다: 턱이 갸름한 얼굴에 눈을 그려 넣고, 머리카락은 끝이 뾰족한 가닥으로 흐르고,
 // 치마에는 주름이 잡히고, 팔다리는 가늘어지면서 무릎과 팔꿈치가 굽는다. 받아 온 모델 파일은 없다. 대개 뒷모습이 보인다.
 
@@ -149,15 +151,20 @@ const Bit = ({ s, c, at, r }: { s: Shape; c: string; at?: V3; r?: V3 }) => (
 );
 
 /** What a click on her has to hit: her outline and no more, so the door behind her can still be clicked beside her. */
-const OUTLINE = new THREE.LatheGeometry(([[0, 0], [0.2, 0], [0.2, 0.7], [0.62, 0.7], [0.5, 0.95], [0.2, 1.26], [0.3, 1.5], [0.4, 1.72], [0.42, 2.3], [0.28, 2.72], [0, 2.72]] as const).map(([x, y]) => new THREE.Vector2(x, y)), 14);
+const outline = (p: [number, number][]) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 14);
+const OUTLINE = {
+  model: outline([[0, 0], [0.17, 0], [0.19, 0.95], [0.5, 0.98], [0.46, 1.2], [0.36, 1.7], [0.3, 2], [0.32, 2.2], [0.3, 2.55], [0, 2.64]]),
+  coded: outline([[0, 0], [0.21, 0], [0.21, 0.73], [0.65, 0.73], [0.52, 0.99], [0.21, 1.31], [0.31, 1.56], [0.42, 1.79], [0.44, 2.39], [0.29, 2.83], [0, 2.83]]),
+};
 /** Alice as the visitor. A click on her turns her round to show her face, and another turns her back (jay, 2026-12-21: "When click the
  *  charactor, make it turn around 180 degree which make me see the face"). */
 export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; calm: boolean; onTurn: () => void }) {
+  const [failed, setFailed] = useState(false), onFail = useCallback(() => setFailed(true), []);
   const point = (on: boolean) => { document.body.style.cursor = on ? "pointer" : ""; };
   return (
     <group ref={body}>
-      <Alice calm={calm} />
-      <mesh geometry={OUTLINE} material={UNSEEN} scale={1.04}
+      {failed ? <Alice calm={calm} /> : <Vivi calm={calm} onFail={onFail} />}
+      <mesh geometry={failed ? OUTLINE.coded : OUTLINE.model} material={UNSEEN}
         onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onTurn(); }}
         onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
     </group>
