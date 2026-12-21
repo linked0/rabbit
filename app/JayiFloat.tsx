@@ -29,6 +29,10 @@ const POSES: Pose[] = ["front", "look", "blink"];
 const RABBIT_W = 48;
 const RABBIT_H = 60;
 const MODEL_KEY = "jayi-float-model";
+// How solid the window is (jay, 2026-12-20: one switch with three states, no % buttons). The knob sits left, middle or
+// right, and a press moves it one step. Only the background lets the page through; the words stay solid.
+const OPACITIES = [100, 90, 80];
+const OPACITY_KEY = "jayi-float-opacity";
 
 // Where the widget sits: x is its centre from the left edge, y its bottom from the bottom
 // edge, both in CSS pixels. Null means the default place, bottom centre.
@@ -75,6 +79,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   const preferred: ChatModelId = models[0]?.id ?? "claude";
   const labelOf = (id: ChatModelId) => models.find((m) => m.id === id)?.label ?? id;
   const [model, setModel] = useState<ChatModelId>(preferred);
+  const [opacity, setOpacity] = useState(OPACITIES[0]);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -123,6 +128,16 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     }
   }
 
+  const nextOpacity = OPACITIES[(OPACITIES.indexOf(opacity) + 1) % OPACITIES.length];
+  function switchOpacity() {
+    setOpacity(nextOpacity);
+    try {
+      localStorage.setItem(OPACITY_KEY, String(nextOpacity));
+    } catch {
+      // not remembered, still used for now
+    }
+  }
+
   // Put it back where it was last left, and keep it on screen when the window shrinks.
   useEffect(() => {
     try {
@@ -134,8 +149,10 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     try {
       const m = localStorage.getItem(MODEL_KEY);
       if (models.some((c) => c.id === m)) setModel(m as ChatModelId);
+      const o = Number(localStorage.getItem(OPACITY_KEY));
+      if (OPACITIES.includes(o)) setOpacity(o);
     } catch {
-      // storage blocked: the default model
+      // storage blocked: the default model and a solid window
     }
     const onResize = () => setPos((p) => (p ? clamp(p) : p));
     window.addEventListener("resize", onResize);
@@ -414,7 +431,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
           style={{
             pointerEvents: "auto",
             width: "100%",
-            background: "var(--panel)",
+            background: `color-mix(in srgb, var(--panel) ${opacity}%, transparent)`,
             color: "var(--text)",
             border: `1px solid ${focused ? "var(--ring)" : "var(--border)"}`,
             borderRadius: 22,
@@ -434,7 +451,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
               >
                 {models.length > 1 ? (
                   // Claude | jayi. Locked while an answer is coming in; the next question uses the pick.
-                  <div role="group" aria-label={pick(lang, "모델", "Model")} style={{ display: "flex", gap: 4 }}>
+                  <div role="group" aria-label={pick(lang, "모델", "Model")} style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                     {models.map((m) => {
                       const on = model === m.id;
                       return (
@@ -452,12 +469,12 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                                 : undefined
                           }
                           style={{
-                            padding: "3px 10px",
+                            padding: "3px 9px", // both names, the switch and the × fit on one line at 390 px
                             borderRadius: 999,
                             fontSize: 12,
                             lineHeight: 1.4,
                             border: `1px solid ${on ? "var(--text)" : "var(--border)"}`,
-                            background: on ? "var(--text)" : "transparent",
+                            background: on ? "var(--text)" : "var(--panel)", // solid, so it stays readable over the page
                             color: on ? "var(--panel)" : "var(--muted)",
                             cursor: busy ? "default" : "pointer",
                           }}
@@ -470,14 +487,38 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                 ) : (
                   <span>{labelOf(model)}</span>
                 )}
-                <button
-                  type="button"
-                  onClick={close}
-                  aria-label={pick(lang, "대화창 닫기", "Hide the chat")}
-                  style={{ ...round(26, "transparent", "var(--muted)"), fontSize: 18, lineHeight: 1 }}
-                >
-                  ×
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <button
+                    type="button"
+                    onClick={switchOpacity}
+                    aria-label={pick(lang, `창의 불투명도 ${opacity}%, 누르면 ${nextOpacity}%`, `Window opacity ${opacity}%, press for ${nextOpacity}%`)}
+                    title={pick(lang, `창의 불투명도 ${opacity}%`, `Window opacity ${opacity}%`)}
+                    style={{ padding: "6px 0", border: 0, background: "transparent", cursor: "pointer", lineHeight: 0 }}
+                  >
+                    <span style={{ display: "block", position: "relative", width: 48, height: 20, borderRadius: 999, background: "color-mix(in srgb, var(--text) 10%, var(--panel))" }}>
+                      <span
+                        style={{
+                          position: "absolute",
+                          top: 4,
+                          left: 3 + OPACITIES.indexOf(opacity) * 13.5,
+                          width: 15,
+                          height: 12,
+                          borderRadius: 999,
+                          background: "#407bd7",
+                          transition: "left 0.15s",
+                        }}
+                      />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={close}
+                    aria-label={pick(lang, "대화창 닫기", "Hide the chat")}
+                    style={{ ...round(26, "transparent", "var(--muted)"), fontSize: 18, lineHeight: 1 }}
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
           {showLog && (
               <div
