@@ -5,7 +5,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
-import { PLACES, STREETS, frame, type Place } from "./places";
+import { ARCH, PLACES, STREETS, frame, type Place } from "./places";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -67,8 +67,8 @@ export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) =>
 const NAMED: Record<string, "over"> = { verex: "over", map: "over", arcade: "over", universe: "over" };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */
-export function MiniMap({ me, near, lang, onPick }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void }) {
-  const [big, setBig] = useState(false);
+export function MiniMap({ me, near, lang, onPick, onSquare }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void }) {
+  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate");
   return (
     <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
       {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
@@ -76,6 +76,8 @@ export function MiniMap({ me, near, lang, onPick }: { me: RefObject<HTMLDivEleme
         const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
         return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={() => onPick(p)}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
       })}
+      {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘") */}
+      <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={onSquare}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );
