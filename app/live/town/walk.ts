@@ -1,0 +1,48 @@
+import type { Object3D } from "three";
+import type { Rect } from "./places";
+
+// 거리(TownScene)와 건물 안(Inside)이 같이 쓰는 걸음. 방향키 · WASD 는 한글 자판에서도 되게 e.code 로 읽는다.
+
+export const SPEED = 9;
+export const MOVES: Record<string, [number, number]> = {
+  ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
+};
+/** `into` is the building to enter at the end of the path. `busy` is set while the door opens and the rabbit walks in: keys wait. */
+export type Walker = { x: number; z: number; path: [number, number][]; face?: number; into?: string; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */
+export function pushed(w: Walker, frame: number): [number, number] | null {
+  let kx = 0, kz = 0;
+  for (const k of w.keys) { const d = MOVES[k]; if (d) { kx += d[0]; kz += d[1]; } }
+  if (!kx && !kz) return null;
+  const cos = Math.cos(frame), sin = Math.sin(frame);
+  return [kx * cos + kz * sin, kz * cos - kx * sin];
+}
+
+/** One step in a direction. Walking into a wall at an angle slides along it. */
+export function stride(w: Walker, [dx, dz]: [number, number], dt: number, free: (x: number, z: number) => boolean) {
+  const n = SPEED * dt / Math.hypot(dx, dz), nx = w.x + dx * n, nz = w.z + dz * n;
+  w.heading = Math.atan2(dx, dz);
+  if (free(nx, nz)) { w.x = nx; w.z = nz; return true; }
+  if (Math.abs(dx) > 0.05 && free(nx, w.z)) { w.x = nx; return true; }
+  if (Math.abs(dz) > 0.05 && free(w.x, nz)) { w.z = nz; return true; }
+  return false;
+}
+
+/** The rabbit itself: a hop in its step, and turning the way it walks. */
+export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: number) {
+  g.position.set(w.x, moved && !calm ? Math.abs(Math.sin(w.step * 11)) * 0.28 : 0, w.z);
+  g.rotation.y += wrap(w.heading - g.rotation.y) * Math.min(1, dt * 12);
+}
+
+/* ── indoors ── */
+
+const BODY = 0.6; // 토끼 반지름
+export type Floor = { size: [w: number, d: number, h: number]; blocks: Rect[] };
+/** Where you come in, and the mat you leave by. The door is always in the middle of the open side. */
+export const entry = ([, d]: Floor["size"]): [number, number] => [0, d / 2 - 2.5];
+export const onMat = ([, d]: Floor["size"], x: number, z: number) => Math.abs(x) < 1.5 && z > d / 2 - 1.3;
+export const roomFree = ({ size: [w, d], blocks }: Floor, x: number, z: number) =>
+  Math.abs(x) <= w / 2 - 0.9 && z >= -d / 2 + 0.9 && z <= d / 2 - 0.6 && !blocks.some(([x0, z0, x1, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);

@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { pick, type Lang } from "@/lib/i18n";
+import { BOX, FONT, PLANE, Part, Pill, TUBE, canvasTexture, lit } from "./art";
+import { Bot } from "./people";
+import { BOARDS_AT, MARKETS, REASONS, RUN, marketOf, quotesAt, standAt, type Quote } from "./run";
+
+// 베렉스 홀 안의 가격판과 그 앞을 도는 결제 에이전트. 예전 3D 거리의 놀이를 그대로 옮겼다 (jayverse-game 의 Board.tsx · Agent.tsx):
+// 판 앞에 서서 사면 초록 고리, 막히면 이유가 적힌 차단봉, 대부분은 잠깐 보고 지나간다.
+// 다만 예전에는 시계가 걸음을 끌고 갔고, 여기서는 도착해야 다음으로 넘어간다 — 화면의 말과 에이전트의 자리가 어긋나지 않게.
+
+export type Play = { tick: number; there: boolean; playing: boolean; speed: number };
+export const SPEEDS = [1, 2, 4];
+const PACE = 7.5; // 1초에 가는 거리(m)
+const HOLD = { none: 1.5, act: 3.8 }; // 판 앞에 머무는 시간(초)
+export const actOf = (i: number) => (RUN[i].buy ? "buy" : RUN[i].refused ? "refused" : "none");
+
+/** What the agent did at tick `i`, in a few words. */
+export function actText(i: number, lang: Lang) {
+  const t = RUN[i];
+  if (t.buy) return lang === "ko" ? `${t.buy[0]} ${t.buy[1]}개 매수 · ${t.buy[2].toFixed(2)}` : `BUY ${t.buy[0]} ${t.buy[1]} @ ${t.buy[2].toFixed(2)}`;
+  if (t.refused) return `${pick(lang, "거절", "REFUSED")} · ${pick(lang, REASONS[t.refused].ko, REASONS[t.refused].en)}`;
+  return pick(lang, "지켜보는 중", "Watching");
+}
+
+function Board({ id, quote, active, lang }: { id: string; quote: Quote; active: boolean; lang: Lang }) {
+  const { title, x } = marketOf(id);
+  const [bid, ask, last] = quote, name = pick(lang, title.ko, title.en);
+  const map = useMemo(() => canvasTexture(384, 240, (g) => {
+    g.fillStyle = active ? "#173a6b" : "#1d2436"; g.fillRect(0, 0, 384, 240);
+    g.textBaseline = "alphabetic"; g.fillStyle = "#ffffff";
+    let size = 27;
+    do g.font = `800 ${size--}px ${FONT}`; while (g.measureText(name).width > 348 && size > 15);
+    g.fillText(name, 18, 50);
+    g.font = `600 17px ${FONT}`; g.fillStyle = "#9fb0cf"; g.fillText(id, 18, 80);
+    ([["BID", bid, "#4ade80"], ["ASK", ask, "#fb7185"], ["LAST", last, "#ffffff"]] as const).forEach(([k, v, c], i) => {
+      const x = 14 + i * 121;
+      g.fillStyle = "#0e1424"; g.beginPath(); g.roundRect(x, 108, 114, 112, 12); g.fill();
+      g.fillStyle = "#9fb0cf"; g.font = `700 19px ${FONT}`; g.fillText(k, x + 14, 142);
+      g.fillStyle = c; g.font = `800 40px ${FONT}`; g.fillText(v.toFixed(2), x + 13, 194);
+    });
+  }), [id, name, bid, ask, last, active]);
+  useEffect(() => () => map.dispose(), [map]);
+  return (
+    <group position={[x, 0, BOARDS_AT]}>
+      {[-1.5, 1.5].map((x) => <Part key={x} g={TUBE} c="#e58a62" at={[x, 1.1, -0.05]} s={[0.11, 2.2, 0.11]} line={0.05} />)}
+      <Part c={active ? "#ffd84d" : "#f0a35e"} at={[0, 3, -0.06]} s={[4, 2.6, 0.22]} />
+      <mesh geometry={PLANE} position={[0, 3, 0.07]} scale={[3.68, 2.3, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+      <Part c="#ee5a72" at={[0, 4.42, 0.05]} s={[4.4, 0.26, 0.7]} line={0.06} />
+    </group>
+  );
+}
+
+export function Trade({ play, spot, lang, calm, onThere, onNext }: {
+  play: Play; spot: MutableRefObject<{ x: number; z: number }>; lang: Lang; calm: boolean; onThere: () => void; onNext: () => void;
+}) {
+  const { tick, there } = play, act = actOf(tick), t = RUN[tick];
+  const body = useRef<THREE.Group>(null), ring = useRef<THREE.Mesh>(null), bar = useRef<THREE.Group>(null);
+  const me = useRef({ tick: -1, wait: 0, step: 0 });
+  const quotes = useMemo(() => quotesAt(there ? tick : tick - 1), [tick, there]);
+
+  useFrame(({ clock }, raw) => {
+    const g = body.current, s = me.current, p = spot.current, dt = Math.min(raw, 0.1);
+    if (!g) return;
+    if (s.tick !== tick) { s.tick = tick; s.wait = 0; }
+    const [tx, tz] = standAt(t.market), dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    let face = Math.PI; // 판을 본다
+    if (d > 0.05) {
+      const n = Math.min(PACE * play.speed * dt, d);
+      p.x += (dx / d) * n; p.z += (dz / d) * n; s.step += dt; face = Math.atan2(dx, dz);
+    } else {
+      if (!there) onThere();
+      else if (play.playing) { s.wait += dt * play.speed; if (s.wait > HOLD[act === "none" ? "none" : "act"]) { s.wait = -9; onNext(); } }
+    }
+    const time = clock.elapsedTime, bob = d > 0.05 ? Math.abs(Math.sin(s.step * 11)) * 0.16 : there && act === "buy" ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
+    g.position.set(p.x + (there && act === "refused" && !calm ? Math.sin(time * 22) * 0.05 : 0), calm ? 0 : bob, p.z);
+    const turn = Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y));
+    g.rotation.y += turn * Math.min(1, dt * 10);
+    if (ring.current) { const k = calm ? 1 : 1 + ((time * 1.2) % 1) * 1.1; ring.current.scale.set(k, k, 1); }
+    if (bar.current) bar.current.position.y += ((there && act === "refused" ? 1.25 : 5.5) - bar.current.position.y) * (calm ? 1 : Math.min(1, dt * 9));
+  });
+
+  const [sx, sz] = standAt(t.market);
+  return (
+    <group>
+      {MARKETS.map((x) => <Board key={x.id} id={x.id} quote={quotes[x.id]} active={x.id === t.market} lang={lang} />)}
+      <group ref={body} position={[spot.current.x, 0, spot.current.z]}>
+        <group scale={1.1}><Bot color="#2f8fe8" /></group>
+        <Pill key={`${tick} ${there}`} text={there ? `${act === "buy" ? "💰" : act === "refused" ? "🛑" : "👀"} ${actText(tick, lang)}` : `🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`}
+          at={[0, 3.35, 0]} h={0.78} bg={!there || act === "none" ? "#ffffff" : act === "buy" ? "#8af0b4" : "#ffb3b8"} />
+      </group>
+      {there && act === "buy" && <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[sx, 0.12, sz]} material={lit("#34d399")}><ringGeometry args={[1, 1.18, 36]} /></mesh>}
+      {/* 막히면 빨강과 흰색 줄무늬 차단봉이 판 앞으로 내려온다 */}
+      {there && act === "refused" && (
+        <group ref={bar} position={[sx, 5.5, sz - 1.25]}>
+          {Array.from({ length: 6 }, (_, i) => <mesh key={i} geometry={BOX} material={lit(i % 2 ? "#ffffff" : "#ef4444")} position={[(i - 2.5) * 0.5, 0, 0]} scale={[0.5, 0.36, 0.24]} />)}
+          <Part c="#ef4444" at={[0, 0, 0]} s={[3, 0.34, 0.22]} line={0.07} />
+        </group>
+      )}
+    </group>
+  );
+}

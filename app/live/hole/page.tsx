@@ -12,6 +12,7 @@ export default function HolePage() {
   const lang = getLang();
   return (
     <ServicePage
+      back={{ href: "/live/town", label: bi("J-Town", "제이타운") }}
       title={bi("Rabbit Hole", "Rabbit Hole")}
       sub={bi(
         "The 3D street, rebuilt in Unity. It replays the same saved run of the payment agent. Loading takes a few seconds.",
