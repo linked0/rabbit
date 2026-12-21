@@ -11,7 +11,7 @@ import { JKRW_SCENARIOS } from "../lib/jkrw-scenarios";
 import { WEEKEND_SCENARIOS } from "../lib/weekend-scenarios";
 
 const REAL: Record<string, DemoScenario[]> = {
-  "bridge-swap": BRIDGE_SCENARIOS, jkrw: JKRW_SCENARIOS, "hook-trap": HOOK_SCENARIOS, "combo-vault": COMBO_SCENARIOS, "weekend-price": WEEKEND_SCENARIOS,
+  jkrw: JKRW_SCENARIOS, "bridge-swap": BRIDGE_SCENARIOS, "hook-trap": HOOK_SCENARIOS, "combo-vault": COMBO_SCENARIOS, "weekend-price": WEEKEND_SCENARIOS,
 };
 const all = DEMOS.flatMap((d) => d.scenarios);
 

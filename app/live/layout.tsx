@@ -57,13 +57,13 @@ export default async function LiveLayout({ children }: { children: React.ReactNo
   // 로컬 데모 다섯 개 (jay, 2026-12-19: "test menu under Jayverse menu on left panel" → "You create test pages under Jayverse panel ok").
   // 인터페이스와 검사는 진짜이고 바깥 상대(체인링크, 은행, 공격자, 마켓, 가격)는 우리가 흉내 낸다. 배포된 사이트에는 설명만 있다. 카드는 없다.
   const DEMOS = [
-    { key: "demo-bridge", href: "/live/bridge", label: "Bridge & Swap" },
     // 준비금은 상단 탭이던 것을 여기로 옮겼다 (jay, 2026-12-21: "jKRW 준비금 to Ecosystem"). 운영 콘솔은 오너에게만 보인다.
     { key: "demo-jkrw", href: "/live/jkrw", label: "jKRW",
       subs: [
         { key: "jkrw-reserve", href: "/live/jkrw/reserve", label: pick(lang, "준비금", "Reserve") },
         ...(isOwner ? [{ key: "jkrw-console", href: "/live/jkrw/console", label: pick(lang, "운영 콘솔", "Operations") }] : []),
       ] },
+    { key: "demo-bridge", href: "/live/bridge", label: "Bridge & Swap" },
     { key: "demo-hooks", href: "/live/hooks", label: "Hook Trap" },
     { key: "demo-combo", href: "/live/combo", label: "Combo Vault" },
     { key: "demo-weekend", href: "/live/weekend", label: "Weekend Price" },
