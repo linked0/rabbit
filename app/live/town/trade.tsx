@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
-import { BOX, FONT, PLANE, Part, Pill, TUBE, canvasTexture, lit } from "./art";
+import { BOX, FONT, PLANE, Part, Pill, canvasTexture, lit, type V3 } from "./art";
+import { Kit } from "./kit";
 import { Bot } from "./people";
 import { BOARDS_AT, MARKETS, REASONS, RUN, marketOf, quotesAt, standAt, type Quote } from "./run";
 
@@ -46,10 +47,9 @@ function Board({ id, quote, active, lang }: { id: string; quote: Quote; active: 
   useEffect(() => () => map.dispose(), [map]);
   return (
     <group position={[x, 0, BOARDS_AT]}>
-      {[-1.5, 1.5].map((x) => <Part key={x} g={TUBE} c="#e58a62" at={[x, 1.1, -0.05]} s={[0.11, 2.2, 0.11]} line={0.05} />)}
-      <Part c={active ? "#ffd84d" : "#f0a35e"} at={[0, 3, -0.06]} s={[4, 2.6, 0.22]} />
+      <Kit id="board" puts={() => [...[-1.55, 1.55].map((x) => ({ p: "Corner_ExteriorWide_Wood", at: [x, 0, -0.16] as V3, s: [0.9, 1.45, 0.8] as V3 })), { p: "Roof_Wooden_2x1", at: [0, 4.32, -0.3], s: [1.95, 0.5, 0.62], tint: { paint: "#ee5a72" } }]} />
+      <Part c={active ? "#ffd84d" : "#a8693c"} at={[0, 3, -0.06]} s={[4, 2.6, 0.2]} />
       <mesh geometry={PLANE} position={[0, 3, 0.07]} scale={[3.68, 2.3, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>
-      <Part c="#ee5a72" at={[0, 4.42, 0.05]} s={[4.4, 0.26, 0.7]} line={0.06} />
     </group>
   );
 }
@@ -75,7 +75,7 @@ export function Trade({ play, spot, lang, calm, onThere, onNext }: {
       if (!there) onThere();
       else if (play.playing) { s.wait += dt * play.speed; if (s.wait > HOLD[act === "none" ? "none" : "act"]) { s.wait = -9; onNext(); } }
     }
-    const time = clock.elapsedTime, bob = d > 0.05 ? Math.abs(Math.sin(s.step * 11)) * 0.16 : there && act === "buy" ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
+    const time = clock.elapsedTime, bob = d > 0.05 ? 0 : there && act === "buy" ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
     g.position.set(p.x + (there && act === "refused" && !calm ? Math.sin(time * 22) * 0.05 : 0), calm ? 0 : bob, p.z);
     const turn = Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y));
     g.rotation.y += turn * Math.min(1, dt * 10);
@@ -88,16 +88,16 @@ export function Trade({ play, spot, lang, calm, onThere, onNext }: {
     <group>
       {MARKETS.map((x) => <Board key={x.id} id={x.id} quote={quotes[x.id]} active={x.id === t.market} lang={lang} />)}
       <group ref={body} position={[spot.current.x, 0, spot.current.z]}>
-        <group scale={1.1}><Bot color="#2f8fe8" /></group>
+        <group scale={1.1}><Bot color="#2f8fe8" moving={() => { const [x, z] = standAt(t.market); return Math.hypot(x - spot.current.x, z - spot.current.z) > 0.05; }} /></group>
         <Pill key={`${tick} ${there}`} text={there ? `${act === "buy" ? "💰" : act === "refused" ? "🛑" : "👀"} ${actText(tick, lang)}` : `🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`}
-          at={[0, 3.35, 0]} h={0.78} bg={!there || act === "none" ? "#ffffff" : act === "buy" ? "#8af0b4" : "#ffb3b8"} />
+          at={[0, 3.2, 0]} h={0.78} bg={!there || act === "none" ? "#ffffff" : act === "buy" ? "#8af0b4" : "#ffb3b8"} />
       </group>
       {there && act === "buy" && <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[sx, 0.12, sz]} material={lit("#34d399")}><ringGeometry args={[1, 1.18, 36]} /></mesh>}
       {/* 막히면 빨강과 흰색 줄무늬 차단봉이 판 앞으로 내려온다 */}
       {there && act === "refused" && (
         <group ref={bar} position={[sx, 5.5, sz - 1.25]}>
           {Array.from({ length: 6 }, (_, i) => <mesh key={i} geometry={BOX} material={lit(i % 2 ? "#ffffff" : "#ef4444")} position={[(i - 2.5) * 0.5, 0, 0]} scale={[0.5, 0.36, 0.24]} />)}
-          <Part c="#ef4444" at={[0, 0, 0]} s={[3, 0.34, 0.22]} line={0.07} />
+          <Part c="#ef4444" at={[0, 0, 0]} s={[3, 0.34, 0.22]} />
         </group>
       )}
     </group>

@@ -1870,6 +1870,8 @@ main.stack-main { max-width: none; }
 .jt-stage[data-time="night"] .jt-map b { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
 .jt-stage[data-in=""] .jt-top { right: 332px; }
 /* 문을 드나들 때 잠깐 어두워진다 */
+.jt-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; font-weight: 800; color: #2b2430; background: #d3edfc; pointer-events: none; }
+[data-theme="dark"] .jt-wait { color: #dfe6ff; background: #141b3c; }
 .jt-fade { position: absolute; inset: 0; background: #2b2430; opacity: 0; pointer-events: none; transition: opacity .22s; }
 .jt-fade[data-on] { opacity: 1; }
 .jt-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgb(18 24 38 / .88); color: #cbd5e1; font-size: 13px; font-variant-numeric: tabular-nums; }
