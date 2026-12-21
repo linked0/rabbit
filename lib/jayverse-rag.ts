@@ -40,7 +40,7 @@ const SAME: Record<string, string[]> = {
 const ALIAS: Record<string, string> = { jverse: "jayverse", 제이버스: "jayverse", 베렉스: "verex" };
 // 이 이름이 나오면 Jayverse 이야기다 — 덮인 몫을 묻지 않는다.
 const NAMES =
-  /jay\s?verse|jverse|제이버스|verex|베렉스|jyve|jusd|jkrw|jyse|jayi|j?w?eeth|hook\s?trap|combo\s?vault|weekend\s?price|bridge\s?(&|and)\s?swap|x402|rabbit\s?hole|agent\s?(office|team)|golden carrot|황금 당근/i;
+  /jay\s?verse|jverse|제이버스|verex|베렉스|jyve|jusd|jkrw|jyse|jayi|j?w?eeth|hook\s?trap|combo\s?vault|weekend\s?price|bridge\s?(&|and)\s?swap|x402|rabbit\s?hole|agent\s?(office|team)|golden carrot|황금 당근|chainlink|체인링크|\bcre\b|(harness|loop) engineering|하네스|루프 엔지니어링/i;
 
 const undouble = (t: string) => (/([b-df-hj-np-tv-z])\1$/.test(t) ? t.slice(0, -1) : t); // planned → plann → plan
 const bare = (t: string) => (/^[가-힣]{3,}$/.test(t) ? t.replace(/(입니다|인가요|이에요|예요|인)$/, "") : t); // 가짜인 · 가짜입니다 → 가짜

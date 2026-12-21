@@ -5,6 +5,7 @@ import { pick, type Lang } from "./i18n";
 import { NODES, type Status } from "@/app/live/stack/jayverse";
 import { CASES, COMPARE2, DUET, FLOWS, ISSUER, SCENARIOS, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
 import { DEMOS } from "@/app/live/stack/jayverse-demos";
+import { GUIDES } from "@/app/live/stack/jayverse-guides";
 import type { Txt } from "@/app/live/stack/std";
 
 // Jayverse 문서 (2026-12-20). 글은 content/docs/<slug>.<lang>.md 에 있고, 페이지(/live/docs)와 채팅(lib/jayverse-rag.ts)이 같은
@@ -18,6 +19,8 @@ export const DOCS = [
   { slug: "parts", title: { ko: "구성 요소", en: "The parts" } },
   { slug: "real-and-fake", title: { ko: "진짜와 가짜", en: "What is real and what is not" } },
   { slug: "scenarios", title: { ko: "시나리오", en: "Scenarios" } },
+  { slug: "cre", title: { ko: "코드로 보는 Chainlink CRE", en: "Chainlink CRE, in code" } },
+  { slug: "harness-loop", title: { ko: "하네스와 루프 엔지니어링", en: "Harness and loop engineering" } },
 ] as const satisfies readonly { slug: string; title: Txt }[];
 export type DocSlug = (typeof DOCS)[number]["slug"];
 export const isDoc = (slug: string): slug is DocSlug => DOCS.some((d) => d.slug === slug);
@@ -83,6 +86,7 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
   ...FLOWS.map(oneTab),
   { tab: "issuer", label: "Issuer · STO", kind: "design", scenarios: ISSUER.map(own) },
   ...DEMOS.map((d): ScenarioGroup => ({ tab: d.id, label: d.label, kind: "demo", intro: d.intro, scenarios: d.scenarios.map(own) })),
+  ...GUIDES.map((g): ScenarioGroup => ({ tab: g.id, label: g.label, kind: "design", intro: g.intro, scenarios: g.scenarios.map(own) })),
 ];
 export const KIND: Record<ScenarioGroup["kind"], Txt> = {
   demo: { ko: "로컬 데모", en: "Local demo" },
