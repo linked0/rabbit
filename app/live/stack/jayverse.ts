@@ -203,7 +203,7 @@ export const NODES: JvNode[] = [
     repo: { name: "jayverse-game · rabbit-hole", open: false },
     title: { ko: "거리 게임 · Rabbit Hole", en: "Street game · Rabbit Hole" },
     sub: { ko: "3D + Unity", en: "3D + Unity" },
-    role: { ko: "결제 에이전트의 저널을 3D 거리의 마켓 게시판 위에서 다시 보여 주는 화면(three.js)과, 같은 거리를 Unity WebGL 로 옮긴 Rabbit Hole(/live/hole). Rabbit Hole 빌드가 Bird View 의 Game View 도 그린다.", en: "A 3D street (three.js) that replays the payment agent's journal on market boards, and Rabbit Hole (/live/hole), the same street ported to Unity WebGL. The Rabbit Hole build also draws Bird View's Game View." },
+    role: { ko: "결제 에이전트의 저널을 3D 거리의 마켓 게시판 위에서 다시 보여 주는 화면(three.js)과, 같은 거리를 Unity WebGL 로 옮긴 Rabbit Hole(/live/hole). Rabbit Hole 빌드가 Bird View 의 Game View 도 그린다. J-Town(/live/town)은 둘을 품은 동네로, 서비스마다 건물이 하나씩 있다.", en: "A 3D street (three.js) that replays the payment agent's journal on market boards, and Rabbit Hole (/live/hole), the same street ported to Unity WebGL. The Rabbit Hole build also draws Bird View's Game View. J-Town (/live/town) is the town built around them, with a building for every service." },
     runs: { ko: "Rabbit 안의 정적 파일 — /live/street 와 /live/hole", en: "static files inside Rabbit — /live/street and /live/hole" },
     note: { ko: "지금은 저장해 둔 표본 저널을 재생한다. 라이브 저널과 Verex 호가 연결은 계획.", en: "It replays a bundled sample journal for now; the live journal and Verex quotes are planned." },
   },

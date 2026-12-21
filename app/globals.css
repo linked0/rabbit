@@ -1784,3 +1784,85 @@ main.stack-main { max-width: none; }
 .doc-scn li { margin: 8px 0; line-height: 1.6; font-size: 14.5px; }
 .doc-scn li strong { display: block; }
 .doc-next { margin-top: 28px; }
+
+/* /live/town — J-Town (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 거리 이름과 거래 기록, 아래에 대화 상자와 재생 막대. 건물 목록은 그 아래. */
+.jt-main { max-width: none; padding: 0; position: relative; }
+.jt-name { position: absolute; top: 14px; left: 18px; z-index: 2; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: #fff; pointer-events: none; text-shadow: 0 0 2px #2b2430, 0 2px 0 #2b2430, 0 0 10px rgb(43 36 48 / .5); }
+.jt-stage { position: relative; height: calc(100vh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); min-height: 480px; overflow: hidden; background: #d3edfc; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+:root[data-theme="dark"] .jt-stage { background: #141b3c; }
+.jt-stage:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, #db2777 45%, transparent); }
+.jt-nogl { padding: 60px 24px; }
+.jt-top { position: absolute; top: 52px; left: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.jt-where, .jt-hint { padding: 6px 11px; border-radius: 999px; font-size: 13px; line-height: 1.35; background: rgb(18 24 38 / .86); color: #f1f5f9; }
+.jt-where { font-weight: 700; }
+.jt-hint { background: rgb(255 255 255 / .92); color: #1e293b; }
+/* 거래 기록 (예전 토끼굴의 오른쪽 판) */
+.jt-side { position: absolute; top: 14px; right: 16px; display: grid; justify-items: end; gap: 8px; }
+.jt-tick-btn { padding: 7px 12px; border: 1px solid #334155; border-radius: 8px; font-size: 13px; font-weight: 700; background: rgb(18 24 38 / .92); color: #e7ecf5; cursor: pointer; }
+.jt-tick { width: 236px; padding: 13px 15px 12px; border-radius: 12px; background: rgb(18 24 38 / .9); color: #e7ecf5; box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
+.jt-tick-n { font-size: 12px; color: #9fb0cf; }
+.jt-tick-m { display: block; margin-top: 3px; font-size: 15px; line-height: 1.35; }
+.jt-tick-a { margin-top: 7px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
+.jt-tick[data-act="buy"] .jt-tick-a { color: #34d399; }
+.jt-tick[data-act="refused"] .jt-tick-a { color: #fb7185; }
+.jt-tick dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 9px 0 0; }
+.jt-tick dt { font-size: 11px; color: #9fb0cf; }
+.jt-tick dd { margin: 1px 0 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.jt-tick dl > :nth-child(1) dd { color: #4ade80; }
+.jt-tick dl > :nth-child(2) dd { color: #fb7185; }
+.jt-tick p { margin: 9px 0 0; font-size: 13px; line-height: 1.45; }
+.jt-tick p small { display: block; font-size: 11px; color: #9fb0cf; }
+.jt-tick-s { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid #334155; font-size: 11.5px; line-height: 1.45; color: #9fb0cf; }
+/* 대화 상자와 재생 막대 (예전 3D 거리의 아래쪽) */
+.jt-bottom { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(720px, calc(100% - 190px)); display: grid; gap: 10px; pointer-events: none; }
+.jt-bottom > * { pointer-events: auto; }
+.jt-say { position: relative; padding: 13px 18px 14px; border: 2px solid #f472b6; border-radius: 14px; background: rgb(14 20 30 / .9); color: #f1f5f9; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.jt-say-h { display: flex; align-items: center; gap: 8px; font-size: 15.5px; color: #f9a8d4; }
+.jt-say-h span { font-size: 20px; line-height: 1; }
+.jt-say p { margin: 6px 0 0; font-size: 17.5px; font-weight: 600; line-height: 1.45; }
+.jt-say kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
+.jt-next { position: absolute; right: 14px; top: 11px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; color: #cbd5e1; font-size: 13px; cursor: pointer; }
+.jt-next:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.jt-talk { margin-top: 7px; font-size: 13px; line-height: 1.5; }
+.jt-talk span { display: block; opacity: .75; font-size: 12px; }
+.jt-choice { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.jt-go { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid transparent; border-radius: 999px; background: #db2777; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; text-decoration: none; cursor: pointer; }
+.jt-go:hover { background: #be185d; }
+.jt-go[data-kind="site"], .jt-go[data-kind="leave"] { border-color: #64748b; background: #1e293b; color: #f1f5f9; }
+.jt-go[data-kind="site"]:hover, .jt-go[data-kind="leave"]:hover { background: #334155; }
+.jt-go kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
+.jt-doors { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+/* 문을 드나들 때 잠깐 어두워진다 */
+.jt-fade { position: absolute; inset: 0; background: #2b2430; opacity: 0; pointer-events: none; transition: opacity .22s; }
+.jt-fade[data-on] { opacity: 1; }
+.jt-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgb(18 24 38 / .88); color: #cbd5e1; font-size: 13px; font-variant-numeric: tabular-nums; }
+.jt-bar button { flex: none; min-width: 38px; height: 32px; padding: 0 8px; border: 1px solid #334155; border-radius: 8px; background: #1e293b; color: #f1f5f9; font-size: 14px; line-height: 1; cursor: pointer; }
+.jt-bar button:hover { background: #334155; }
+.jt-bar input { flex: 1; min-width: 60px; width: auto; margin: 0; padding: 0; accent-color: #4da3ff; }
+.jt-bar span { flex: none; min-width: 48px; text-align: right; }
+.jt-pad { position: absolute; left: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+.jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(18 24 38 / .62); color: #fff; font-size: 17px; touch-action: none; }
+.jt-pad button:first-child { grid-column: 2; }
+.jt-pad button:nth-child(2) { grid-column: 1; }
+.jt-places { max-width: 1180px; margin: 0 auto; padding: 26px 20px 40px; }
+.jt-places h2 { font-size: 18px; margin: 0; }
+.jt-places > .sub { margin-top: 6px; }
+.jt-streets { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px 24px; margin-top: 12px; }
+.jt-streets h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted, inherit); }
+.jt-streets ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.jt-streets a { display: flex; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 11px; text-decoration: none; color: inherit; }
+.jt-streets a:hover { border-color: #db2777; }
+.jt-i { font-size: 20px; line-height: 1.3; }
+.jt-streets b { display: block; font-size: 14px; }
+.jt-b { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; opacity: .78; }
+/* 화면 아래 가운데에는 사이트의 토끼 채팅이 앉는다. 좁은 화면에서는 건물 카드를 위로 옮겨 겹치지 않게 한다. */
+@media (max-width: 700px) {
+  /* 대화 상자는 위로: 아래에는 방향 단추, 재생 막대, 채팅 토끼가 있다 */
+  .jt-bottom { display: contents; }
+  .jt-say { position: absolute; top: 92px; left: 10px; right: 10px; padding: 10px 14px 12px; }
+  .jt-say p { font-size: 15px; }
+  .jt-stage:not([data-in=""]) .jt-say { top: 134px; }
+  .jt-go kbd, .jt-say kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
+  .jt-side { z-index: 1; }
+}

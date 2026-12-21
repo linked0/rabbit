@@ -118,8 +118,9 @@ const MENU: NavItem[] = [
   site("token", "거래소", "Exchange"),
   site("defi", "디파이", "DeFi"),
   site("verex", "베렉스", "Verex"),
-  // 3D 거리(/live/street)는 탭이 없다 — Rabbit Hole 이 같은 거리라 하나만 둔다 (jay, 2026-12-20). 왼쪽 패널에는 둘 다 있다.
-  site("hole", "토끼굴", "Rabbit Hole"),
+  // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과
+  // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
+  { href: "/live/town", ko: "제이타운", en: "J-Town", code: "LIVE", pub: true },
   // 체인은 상단 탭에만 있다. 왼쪽 패널에서는 뺐다 (jay, 2026-12-21: "We don't need Chains in Ecosystem which is already on topmenu").
   { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
   // jKRW 준비금은 탭이 아니라 왼쪽 패널의 jKRW 아래에 있다 (jay, 2026-12-21: "jKRW 준비금 to Ecosystem"). app/live/layout.tsx.

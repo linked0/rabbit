@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { usePathname } from "next/navigation";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
 import { withBold, answeredLabel } from "./JayChatClient";
@@ -339,6 +340,8 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   }
 
   const bottom = pos?.y ?? DEFAULT_BOTTOM;
+  // In J-Town the bottom centre is where the game talks, so until it is dragged the rabbit waits in the corner there (2026-12-21).
+  const corner = usePathname() === "/live/town" && !open;
   const showLog = messages.length > 0 || Boolean(error);
   const close = () => {
     backToPen.current = true;
@@ -362,7 +365,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
         style={{
           position: "fixed",
           zIndex: 900,
-          left: pos ? pos.x : "50%",
+          left: pos ? pos.x : corner ? "calc(100% - 40px)" : "50%",
           bottom,
           transform: "translateX(-50%)",
           width: open ? "min(560px, calc(100vw - 24px))" : "auto",
