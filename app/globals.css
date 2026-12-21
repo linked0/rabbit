@@ -507,13 +507,16 @@ a.ghost:hover {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
+/* 로고 | 메뉴 | 단추. 바깥 두 칸이 남는 너비를 똑같이 나눠 가져서 메뉴가 화면 한가운데에 온다 (jay, 2026-12-21: "make the topmenu
+   horizontally center"). 메뉴가 한 줄에 다 들어가지 않으면 가운데 칸이 넓어지고, 줄이 바뀌어도 각 줄이 가운데에 놓인다. */
 .topbar {
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
   padding: 10px 20px; /* 화면 너비를 다 쓴다 — 탭이 열둘이라 960px 에는 한 줄로 들어가지 않는다 (2026-12-20) */
 }
+.topbar > nav + div { justify-self: end; }
 
 /* Nav links as pills with hover + active state */
 .topbar nav a {
@@ -526,8 +529,10 @@ a.ghost:hover {
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.nav-home { display: inline-flex; flex: none; }
-.topbar > nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-right: auto; }
+.nav-home { display: inline-flex; flex: none; justify-self: start; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--foreground); }
+.nav-home:hover { text-decoration: none; }
+.nav-home:hover span { text-decoration: underline; text-underline-offset: 2px; }
+.topbar > nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; }
 .nav-home img { display: block; border-radius: 5px; }
 .topbar nav a:hover {
   color: var(--foreground);
@@ -546,8 +551,8 @@ a.ghost:hover {
   .site-header { position: static; }
   .topbar nav a { font-size: 13px; padding: 5px 7px; }
   /* 메뉴가 오른쪽 단추들 옆에 끼어 네 줄로 접히지 않게, 단추 아래 줄을 통째로 쓴다. */
-  .topbar { flex-wrap: wrap; gap: 4px; padding-block: 8px; }
-  .topbar > nav { order: 1; flex-basis: 100%; margin-inline: -8px; }
+  .topbar { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 8px; }
+  .topbar > nav { order: 1; flex-basis: 100%; } /* 가운데 정렬이라 첫 탭을 로고 줄에 맞추던 -8px 은 뺐다 (2026-12-21) */
   .topbar > nav + div { margin-left: auto; }
 }
 
@@ -1382,6 +1387,18 @@ a.ghost:hover {
   border-right: 1px solid var(--border);
   background: var(--bg);
 }
+/* 패널 닫기 (jay, 2026-12-21: "add x button in Ecosystem panel"; 12/01 의 모양 그대로). × 는 패널 오른쪽 위, 닫으면 페이지가
+   전체 폭을 쓰고 왼쪽 가장자리의 › 로 다시 연다. › 는 상단바 아래, 페이지 여백(20px) 안에 붙어 본문을 가리지 않는다. */
+.live-rail-close, .live-rail-open {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.live-rail-close:hover, .live-rail-open:hover { color: var(--text); border-color: var(--accent); }
+.live-rail-close { position: absolute; top: 14px; right: 10px; width: 24px; height: 24px; border-radius: 6px; }
+.live-rail-open { position: fixed; top: calc(var(--nav-h) + 14px); left: 0; z-index: 40; width: 18px; height: 32px; border-left: 0; border-radius: 0 6px 6px 0; }
+.live-shell.rail-closed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "nav" "main"; }
+.live-shell.rail-closed > .live-rail { display: none; }
 .live-rail-title {
   font-size: 12px;
   font-weight: 600;
@@ -1456,6 +1473,9 @@ a.ghost:hover {
   .live-rail li:has(> ol.live-rail-sub) { display: contents; }
   .live-rail ol.live-rail-sub { display: contents; }
   .live-rail-sub a { font-size: 12.5px; }
+  /* 폰의 가로 띠는 닫지 않는다 — 단추를 숨기고, 닫아 둔 브라우저에서도 띠를 보인다. */
+  .live-rail-close, .live-rail-open { display: none; }
+  .live-shell.rail-closed > .live-rail { display: flex; }
 }
 
 /* /chains "Where it runs" (2026-11-01): text columns read left to right; project rows group the resources */
