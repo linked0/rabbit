@@ -19,6 +19,7 @@ import { useTalk, type Talk } from "./talk";
 import Inside from "./Inside";
 import { ROOMS, seatOf, type Facts } from "./rooms";
 import { MOVES, SPEED, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
+import { aim, onWheel } from "./zoom";
 
 // J-Town 의 3D 화면 (jay, 2026-12-21). 방문자는 앨리스, 안내는 토끼가 한다. 그림체는 art.tsx, 건물은 Buildings.tsx, 사람은 people.tsx, 건물 안은 Inside.tsx 와
 // rooms.tsx, 가격판과 결제 에이전트는 trade.tsx(베렉스 홀 안), 화면 위의 대화 상자와 막대는 hud.tsx.
@@ -34,7 +35,7 @@ import { MOVES, SPEED, entry, pose, pushed, stride, turnAround, wrap, type Walke
 // - 밝은 테마는 낮, 어두운 테마는 밤이다.
 
 /** Where the camera looks. `yaw` is now, `to` is where it is turning; 0 looks north. `front` means it stands in front of a building. */
-type View = { yaw: number; to: number; lift: number; front: boolean };
+type View = { yaw: number; to: number; lift: number; front: boolean; zoom: number };
 const Q = Math.PI / 2;
 const quarter = (a: number) => Math.round(a / Q) * Q;
 
@@ -170,7 +171,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
   onFaced: (on: boolean) => void; onNear: (k: string) => void; onWho: (k: "" | "jay") => void; onStreet: (k: StreetKey) => void; onTurn: (q: number) => void; onReady: () => void; onMove: () => void; onDoor: (k: string) => void;
 }) {
   const { camera, size, scene } = useThree();
-  const cam = useRef({ x: walker.current.x, z: walker.current.z, y: 4.7, back: 11.5, tilt: 5, frame: 0, turning: 0, sx: walker.current.x, sz: walker.current.z, idle: 0, met: false, way: undefined as number | undefined });
+  const cam = useRef({ x: walker.current.x, z: walker.current.z, y: 4.7, back: 11.5, tilt: 5, zoom: 0, frame: 0, turning: 0, sx: walker.current.x, sz: walker.current.z, idle: 0, met: false, way: undefined as number | undefined });
   const solids = useRef<THREE.Object3D[]>([]);
   const body = useRef<THREE.Group>(null);
   const seen = useRef({ near: "?", who: "?", street: "", turn: -1, faced: false, frames: 0 });
@@ -219,9 +220,9 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
     c.y += (eye.y + v.lift * 13 - c.y) * ease; c.back += (eye.back - c.back) * ease; c.tilt += (eye.tilt + v.lift * 38 - c.tilt) * ease;
     const [ax, az] = v.front && door && !w.busy ? toStreet(...doorOf(door)) : [w.x, w.z]; // 건물 앞에서는 문이 화면 가운데에 온다
     c.x += (ax - c.x) * k; c.z += (az - c.z) * k;
-    const cx = c.x + Math.sin(v.yaw) * c.back, cz = c.z + Math.cos(v.yaw) * c.back;
-    camera.position.set(cx, c.y, cz);
-    camera.rotation.set((-c.tilt * Math.PI) / 180, v.yaw, 0, "YXZ");
+    c.zoom += (v.zoom - c.zoom) * k;
+    aim(camera, c, v.yaw, c.zoom, w);
+    const { x: cx, z: cz } = camera.position;
     const lens = camera as THREE.PerspectiveCamera, fov = size.width / size.height < 0.9 ? 64 : 52;
     if (lens.fov !== fov) { lens.fov = fov; lens.updateProjectionMatrix(); }
     // 카메라와 방문자 사이에 끼는 집은 잠시 숨긴다
@@ -233,7 +234,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
       o.visible = !crosses(c.sx, c.sz, cx, cz, o.position.x, o.position.z, o.userData.w / 2 + (beside ? 1.3 : room), o.userData.d / 2 + 1.3);
     }
 
-    const faced = !!door && v.front && !w.busy && Math.abs(wrap(TURN[door.face] - v.yaw)) < 0.3;
+    const faced = !!door && v.front && !w.busy && c.zoom < 0.2 && Math.abs(wrap(TURN[door.face] - v.yaw)) < 0.3;
     if (faced && signs.current) onDoorSigns(signs.current, door, camera, size);
     if (faced !== at.faced) { at.faced = faced; onFaced(faced); }
     if (me.current) pinOn(me.current, w.x, w.z, w.heading);
@@ -276,9 +277,9 @@ function useNight() {
 /** Where a visit starts: the square, a building's door (`into` false) or just inside it. The Settlement Gate and the rest all have a room. */
 function spotOf(key: string | null, into: boolean): { inside: Place | null; walker: { x: number; z: number; heading: number }; view: View } {
   const p = placeOf(key);
-  if (p && into && ROOMS[p.key]) { const [x, z] = entry(ROOMS[p.key].size); return { inside: p, walker: { x, z, heading: Math.PI }, view: { yaw: 0, to: 0, lift: 0, front: false } }; }
+  if (p && into && ROOMS[p.key]) { const [x, z] = entry(ROOMS[p.key].size); return { inside: p, walker: { x, z, heading: Math.PI }, view: { yaw: 0, to: 0, lift: 0, front: false, zoom: 0 } }; }
   const [x, z] = p ? toStreet(...doorOf(p)) : START, yaw = p ? TURN[p.face] : 0;
-  return { inside: null, walker: { x, z, heading: into ? yaw : yaw + Math.PI }, view: { yaw, to: yaw, lift: 0, front: !!p } };
+  return { inside: null, walker: { x, z, heading: into ? yaw : yaw + Math.PI }, view: { yaw, to: yaw, lift: 0, front: !!p, zoom: 0 } };
 }
 
 const PAD: [string, string, string, string][] = [["ArrowUp", "▲", "앞으로", "Forward"], ["ArrowLeft", "◀", "왼쪽", "Left"], ["ArrowDown", "▼", "뒤로", "Back"], ["ArrowRight", "▶", "오른쪽", "Right"]];
@@ -369,6 +370,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
 
   useEffect(() => { stage.current?.focus({ preventScroll: true }); return () => { document.body.style.cursor = ""; }; }, []);
   useEffect(() => { setNightInk(night); }, [night]);
+  useEffect(() => onWheel(stage.current!, view), []);
 
   // Jay 와 안내원은 가까이 있는 동안 한 마디씩 이어서 말한다. 직접 넘기면 거기서부터 다시 센다. 안내원은 다 말하면 멈춘다
   const nextLine = useCallback(() => setLine((l) => (l + 1) % Math.max(lines, 1)), [lines]);
@@ -466,7 +468,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
         </div>}
         {!moved && !inside && <span className="jt-hint">{touch
           ? pick(lang, "아래 단추로 걷고, 문을 누르면 들어가요", "Walk with the pad, or tap a door to go in")
-          : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러봐요", "Walk with the arrow keys or WASD, click a door to go in, drag to look around")}</span>}
+          : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러보고, 휠을 굴리면 가까이 봐요", "Walk with the arrow keys or WASD, click a door to go in, drag to look around, scroll to zoom")}</span>}
       </div>
 
       {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} />}

@@ -30,6 +30,7 @@
     "@anthropic-ai/sdk": "^1.3.0",
     "@metamask/smart-accounts-kit": "^1.7.0",
     "@nktkas/hyperliquid": "^0.33.2",
+    "@pixiv/three-vrm": "^3.6.1",
     "@prisma/client": "5.22.0",
     "@react-three/fiber": "^8.18.0",
     "@verex/sdk": "file:./vendor/verex-sdk",
