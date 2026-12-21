@@ -149,17 +149,19 @@ export const PLACES: Place[] = [
 /** A building seen from its own front: width along the street, depth, and height. */
 export const frame = (p: Place) => { const [x, H, z] = p.size, side = p.face === "e" || p.face === "w"; return { W: side ? z : x, D: side ? x : z, H }; };
 /** A building's door (`w` by `h`, its middle at `y`, `z` in front of the building's centre), and the wall over it: the sign hangs there,
- *  from `up` to the roof (jay, 2026-12-21: "over the gate and under the roof"). A station's sign hangs from the edge of its roof, at `out`. */
-export function frontOf(p: Place): { w: number; h: number; y: number; z: number; up: number; out: number } {
-  const { W, D } = frame(p), f = D / 2, out = f + 0.3;
+ *  from `up` to the roof (jay, 2026-12-21: "over the gate and under the roof"), `out` in front of the centre and no wider than `wide`.
+ *  Every door has the size of the kit's round door (DOOR in houses.ts); upper floors lean out over the street, so the sign does too. */
+export function frontOf(p: Place): { w: number; h: number; y: number; z: number; up: number; out: number; wide: number } {
+  const { W, D } = frame(p), f = D / 2, door = { w: 1.62, h: 3.06, y: 1.53, z: f, up: 3.45 };
   switch (p.shape) {
-    case "hall": return { w: 3.4, h: 3.2, y: 1.7, z: f + 0.15, up: 4.85, out };
-    case "bank": return { w: 2.6, h: 2.8, y: 1.95, z: f + 0.13, up: 3.6, out: f + 1.2 };
-    case "tower": return { w: 2.6, h: 2.8, y: 1.45, z: f + 0.12, up: 4.35, out };
-    case "station": return { w: 2.8, h: 2.8, y: 1.45, z: D * 0.1 + 0.13, up: 3.75, out: f };
-    case "office": return { w: 2.8, h: 2.7, y: 1.4, z: f + 0.13, up: 4.1, out };
-    case "gate": return { w: W - 3.2, h: 4.4, y: 2.25, z: 0, up: 4.65, out: f + 0.3 };
-    default: return { w: 1.8, h: 2.6, y: 1.36, z: f + 0.13, up: 4.1, out }; // box · dome
+    case "hall": return { ...door, out: f + 1.05, wide: W > 13 ? 7 : 5.6 };
+    case "bank": return { ...door, out: f + 1.3, wide: 6 };
+    case "tower": return { ...door, out: f + 0.3, wide: 5.2 };
+    case "station": return { ...door, z: D * 0.1, up: 4.05, out: f + 0.1, wide: 7 };
+    case "office": return { ...door, out: f + 0.75, wide: 7 };
+    case "gate": return { w: 4.6, h: 3.7, y: 1.85, z: 0, up: 6.7, out: 0.85, wide: 5.4 };
+    case "dome": return { ...door, out: f + (p.key === "defi" ? 0.95 : 0.3), wide: 6 };
+    default: return { ...door, out: f + 0.75, wide: 7 }; // box
   }
 }
 export const placeOf = (key: string | null | undefined) => PLACES.find((p) => p.key === key);

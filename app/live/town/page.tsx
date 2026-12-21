@@ -11,10 +11,10 @@ import { BOXES, RULES, CHECKED as RULES_CHECKED } from "../universe/universe";
 
 // J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town"). 상단 메뉴의 토끼굴 자리에 온 동네 —
 // 서비스마다 건물이 하나씩, 거리마다 나뉘어 있다. Unity 로 만든 토끼굴(/live/hole)과 3D 거리(/live/street)는 동네 안의 건물이 됐다.
-// 게임이 상단바 아래 창을 다 쓰고, 설명과 건물 목록은 그 아래에 있다. ?at=<건물> 은 그 건물 문 앞, ?in=<건물> 은 건물 안에서 시작한다(예: /live/town?in=office).
+// 게임이 상단바 아래 창을 다 쓰고, 설명과 건물 목록은 그 아래에 있다. ?at=<건물> 은 그 건물 문 앞, ?in=<건물> 은 건물 안에서 시작한다(예: /live/town?in=office). 그 밖에는 늘 Gate 앞에서 시작한다.
 export const metadata = { title: "J-Town — Jayverse" };
 
-/** What the rooms show from the site's own data: the map's statuses, the four docs and the first rules of the market map. */
+/** What the rooms show from the site's own data: the map's statuses, the docs and the first rules of the market map. */
 function factsFor(lang: Lang): Facts {
   const tx = (x: { ko: string; en: string }) => pick(lang, x.ko, x.en);
   return {

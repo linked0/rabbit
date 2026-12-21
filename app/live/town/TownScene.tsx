@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import type { Bi } from "@/lib/demo-scenarios";
-import { BALL, BOX, CONE, DISC, Decal, Many, PLANE, Part, Pill, TUBE, lit, m, pavement, setNightInk, type V3 } from "./art";
-import { Building, House, TURN } from "./Buildings";
-import { ARCH, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { Building, TURN } from "./Buildings";
+import { Land, Signs } from "./land";
+import { setNightGlass, useKit } from "./pieces";
+import { JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
 import { Visitor } from "./alice";
 import { DancingRabbit, Jay, Stroller } from "./people";
 import type { Play } from "./trade";
@@ -38,115 +39,6 @@ import { aim, onWheel } from "./zoom";
 type View = { yaw: number; to: number; lift: number; front: boolean; zoom: number };
 const Q = Math.PI / 2;
 const quarter = (a: number) => Math.round(a / Q) * Q;
-
-/* ── ground, crossroads, trees and the view beyond the town ──────────────── */
-
-type Item = { at: V3; s: V3 };
-// 뭉게뭉게 나무 · 뾰족 나무 · 꽃 덤불
-const ROUND: [number, number, number][] = [
-  [-8.6, 24.8, 1], [8.7, 25, 0.95], [-9, 0.2, 0.85], [-15.5, -44, 1.1], [7.2, -51.5, 1.1], [-7.4, -52, 1.15],
-  [-22, 0.6, 0.8], [33, -0.5, 1], [20.8, -37, 0.9], [-30.8, -37, 1], [-15.6, -36.5, 0.9], [47, -2, 1], [-35, -1, 1], [-46, -37, 1],
-  [-17, 30, 1.2], [17, 30, 1.2], [-18, 41, 1.1], [18, 40, 1.2], [-24, 25, 1.1], [26, 26, 1.1], [35, 25, 1.1], [27.6, -11.5, 1], [38, -11.5, 1.1], [-29.6, -11, 1], [-40, -11.5, 1.1],
-  [-9, 51, 1.2], [7, 53, 1.1], [-27, 50, 1.2], [26, 51, 1.2],
-];
-const PINES: [number, number, number][] = [
-  [-14, 26, 1], [14.5, 25.5, 1.1], [-16, 55, 1.3], [0, 57, 1.3], [15, 57, 1.2], [36, 46, 1.3], [-36, 45, 1.3], [-19, 27, 1.1], [21, 27, 1.1], [41, 27, 1.2], [-38, 25, 1.2],
-  [-14, -52, 1.3], [-10.5, -56.5, 1.1], [10.5, -56, 1.2], [14.5, -52, 1.3], [-14, -61, 1.4], [14, -61, 1.4], [-20, -57, 1.3], [20, -56, 1.3], [-9, -66, 1.3], [9, -66, 1.3], [28, -52, 1.2], [-29, -53, 1.2], [42, -51, 1.3], [-42, -50, 1.3], [-22, 34, 1.2], [23, 35, 1.2],
-];
-const BUSHES: [number, number][] = [[-7.6, 23], [7.8, 26.6], [-7.4, 26.8], [7.4, -1.4], [-7.4, -22.2], [-6.1, -38.6], [6.2, -38.6], [-6.3, -49.6], [6.1, -49.4], [32, 2], [-22.4, 2.2], [20.8, -33.4], [-31, -33.6], [-13.4, 32], [13.4, 32], [-13.4, 40], [13.4, 40]];
-const crown: Item[] = ROUND.flatMap(([x, z, k]) => ([[0, 3.1, 0, 1.45], [-0.95, 2.4, 0.25, 1.1], [0.95, 2.5, 0.2, 1.15], [0.1, 4.2, -0.1, 1]] as const).map(([a, y, b, r]) => ({ at: [x + a * k, y * k, z + b * k] as V3, s: [r * k, r * k, r * k] as V3 })));
-const pine: Item[] = PINES.flatMap(([x, z, k]) => ([[1.9, 1.75, 2.2], [3.2, 1.4, 2], [4.4, 1, 1.8]] as const).map(([y, r, h]) => ({ at: [x, y * k, z] as V3, s: [r * k, h * k, r * k] as V3 })));
-const trunks: Item[] = [...ROUND, ...PINES].map(([x, z, k]) => ({ at: [x, 0.75 * k, z], s: [0.28 * k, 1.5 * k, 0.28 * k] }));
-const bush: Item[] = BUSHES.flatMap(([x, z]) => [{ at: [x, 0.55, z], s: [0.85, 0.75, 0.8] }, { at: [x + 0.75, 0.4, z + 0.15], s: [0.6, 0.5, 0.55] }] as Item[]);
-const berries: Item[] = BUSHES.flatMap(([x, z]) => ([[-0.35, 0.8, 0.68], [0.25, 0.55, 0.78], [0.05, 1.12, 0.52], [0.9, 0.5, 0.62]] as const).map(([a, y, b]) => ({ at: [x + a, y, z + b] as V3, s: [0.12, 0.12, 0.12] as V3 })));
-const HILLS: Item[] = [[-92, -118, 52, 20], [-40, -122, 46, 15], [44, -124, 50, 16], [98, -116, 54, 21], [-118, -50, 34, 17], [120, -48, 34, 17], [-116, 20, 32, 14], [118, 22, 32, 14], [-70, 104, 52, 18], [6, 112, 62, 21], [84, 102, 50, 17]].map(([x, z, r, h]) => ({ at: [x, -1, z], s: [r, h, r * 0.45] }));
-const SNOW: Item[] = [[-66, -150, 34, 27], [-22, -158, 24, 18], [74, -150, 38, 28], [128, -140, 34, 25], [-128, -138, 36, 25]].map(([x, z, r, h]) => ({ at: [x, -1, z], s: [r, h, 12] }));
-// 울타리: 집과 집 사이 — [x0, z0, x1, z1]
-const FENCES: [number, number, number, number][] = [[-5.3, -39.6, -5.3, -33.4], [5.3, -39.6, 5.3, -33.4], [-5.3, -58, -5.3, -48.4], [5.3, -58, 5.3, -48.4], [-23.6, 3.2, -19.8, 3.2], [31.6, 3.2, 34.6, 3.2], [-33.6, -33.2, -28, -33.2], [20.4, -33.2, 25.4, -33.2], [23.8, 14.4, 27.2, 14.4], [34.8, 14.4, 38.2, 14.4], [-26, 14.4, -22, 14.4], [-33.4, 14.4, -36, 14.4], [25.8, -21.8, 29.2, -21.8], [36.8, -21.8, 39.4, -21.8], [-31.6, -21.8, -27.8, -21.8], [-41.4, -21.8, -38.8, -21.8]];
-const LAMPS: [number, number][] = [[-4.7, 13], [4.7, 13], [-4.7, 3], [4.7, 3], [-4.7, -23], [4.7, -23], [-4.7, -33], [4.7, -33], [-4.7, -50], [4.7, -50], [22, 12.7], [34, 12.7], [46, 12.7], [-24, 12.7], [-32, 12.7], [18, -23.4], [32, -23.4], [46, -23.4], [-18, -23.4], [-32, -23.4], [-46, -23.4]];
-const lampPosts: Item[] = LAMPS.map(([x, z]) => ({ at: [x, 1.7, z], s: [0.09, 3.4, 0.09] }));
-const CROSSINGS = [8, -28]; // 사거리 두 곳의 z
-const zebra: Item[] = CROSSINGS.flatMap((z) => [-1, 1].flatMap((k) => Array.from({ length: 6 }, (_, i) => i).flatMap((i) => [
-  { at: [-3.35 + i * 1.34, 0.05, z + k * 5.1], s: [0.72, 0.02, 1.7] }, { at: [k * 5.1, 0.05, z - 3.35 + i * 1.34], s: [1.7, 0.02, 0.72] },
-] as Item[])));
-// 서비스가 없는 집들: 거리의 끝과, 갈라지는 거리의 남쪽
-const COTTAGES: { at: V3; turn: number; look: [string, string, string, string] }[] = [
-  { at: [52, 0, 8], turn: -Math.PI / 2, look: ["#fff29a", "#f08a3a", "#5b9fe3", "#8fc6f5"] }, { at: [-38, 0, 8], turn: Math.PI / 2, look: ["#fdf0da", "#ee5a72", "#3fae93", "#8fd98a"] },
-  { at: [52, 0, -28], turn: -Math.PI / 2, look: ["#fdf0da", "#ef5148", "#a99be3", "#f3a6cc"] }, { at: [-52, 0, -28], turn: Math.PI / 2, look: ["#ffdfae", "#f07059", "#5b9fe3", "#f8d648"] },
-  { at: [20, 0, 17.4], turn: Math.PI, look: ["#d3e6ff", "#5b8fe8", "#ef6a5a", "#8fc6f5"] }, { at: [31, 0, 17.4], turn: Math.PI, look: ["#f9d5d8", "#ee5a72", "#5b9fe3", "#f3a6cc"] }, { at: [42, 0, 17.4], turn: Math.PI, look: ["#d2f3e0", "#6fcb84", "#a99be3", "#f8d648"] },
-  { at: [-18.4, 0, 17.4], turn: Math.PI, look: ["#fff29a", "#f0633f", "#3fae93", "#8fd98a"] }, { at: [-29.6, 0, 17.4], turn: Math.PI, look: ["#e4e0ec", "#a99be3", "#e8506e", "#f3a6cc"] },
-  { at: [22, 0, -18.8], turn: Math.PI, look: ["#fdf0da", "#f08a3a", "#5b9fe3", "#f8d648"] }, { at: [33, 0, -18.8], turn: Math.PI, look: ["#f9d5d8", "#e8506e", "#8f7fdc", "#a99be3"] }, { at: [43.4, 0, -18.8], turn: Math.PI, look: ["#fff29a", "#ef5148", "#3fae93", "#8fc6f5"] },
-  { at: [-24, 0, -18.8], turn: Math.PI, look: ["#ffdfae", "#ee5a72", "#5b9fe3", "#f07059"] }, { at: [-35, 0, -18.8], turn: Math.PI, look: ["#d3e6ff", "#f07059", "#a99be3", "#8fd98a"] }, { at: [-45, 0, -18.8], turn: Math.PI, look: ["#d2f3e0", "#f08a3a", "#e8506e", "#f8d648"] },
-];
-
-function Ground({ night, onPick }: { night: boolean; onPick: (x: number, z: number) => void }) {
-  // 길은 건물 벽까지 1m 넓게 깐다. 타일 줄은 거리끼리 이어진다.
-  const roads = useMemo(() => STREETS.map(({ key, rect: [x0, z0, x1, z1] }, i) => {
-    const side = key !== "plaza" && key !== "verex", a = side ? x0 : x0 - 1, b = side ? x1 : x1 + 1, c = z0 - 1, d = z1 + 1;
-    return { key, mat: pavement(a, c, b - a, d - c), at: [(a + b) / 2, 0.02 + i * 0.002, (c + d) / 2] as V3, s: [b - a, d - c, 1] as V3 };
-  }), []);
-  useEffect(() => () => roads.forEach((r) => { r.mat.map?.dispose(); r.mat.dispose(); }), [roads]);
-  const land = useMemo(() => new THREE.MeshLambertMaterial({ color: "#a5dd78" }), []);
-  return (
-    <group>
-      <mesh geometry={BOX} material={land} position={[0, -0.5, 0]} scale={[300, 1, 250]} receiveShadow
-        onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta <= 8) onPick(e.point.x, e.point.z); }} />
-      {roads.map((r) => <mesh key={r.key} geometry={PLANE} material={r.mat} position={r.at} rotation={[-Math.PI / 2, 0, 0]} scale={r.s} receiveShadow />)}
-      <Many g={BOX} c="#ffffff" items={zebra} line={0} />
-      <Many g={TUBE} c="#c77a52" items={trunks} />
-      <Many g={BALL} c="#6fcb84" items={crown} />
-      <Many g={CONE} c="#8ed66f" items={pine} />
-      <Many g={BALL} c="#58b877" items={bush} line={0.06} />
-      <Many g={BALL} c="#f0544f" items={berries} line={0.025} />
-      <Many g={TUBE} c="#8b7fc9" items={lampPosts} line={0.04} />
-      {LAMPS.map(([x, z]) => (
-        <group key={`${x} ${z}`} position={[x, 0, z]}>
-          <Part g={BALL} mat={lit(night ? "#ffe9a0" : "#fffbe6")} at={[0, 3.6, 0]} s={[0.34, 0.34, 0.34]} line={0.05} cast={false} />
-          {night && <mesh geometry={DISC} position={[0, 0.07, 0]} scale={[2.8, 1, 2.8]}><meshBasicMaterial color="#ffd97a" transparent opacity={0.22} depthWrite={false} /></mesh>}
-        </group>
-      ))}
-      {FENCES.map(([x0, z0, x1, z1]) => {
-        const len = Math.hypot(x1 - x0, z1 - z0);
-        return <Decal key={`${x0} ${z0}`} k="fence" c="#fff" night={night} at={[(x0 + x1) / 2, 0.55, (z0 + z1) / 2]} r={[0, x0 === x1 ? Math.PI / 2 : 0, 0]} w={len} h={1.1} repeat={Math.max(1, Math.round(len / 2.2))} />;
-      })}
-      {COTTAGES.map(({ at, turn, look: [wall, roof, trim, awning] }) => {
-        const side = Math.abs(Math.sin(turn)) > 0.5; // 옆으로 돌린 집은 너비와 깊이가 바뀐다
-        return <group key={at.join()} position={at} userData={{ solid: true, w: side ? 6 : 7.4, d: side ? 7.4 : 6 }}><group rotation={[0, turn, 0]}><House W={7.4} D={6} H={6.5} look={{ wall, roof, trim, awning, night }} /></group></group>;
-      })}
-      {/* 동네 너머: 바다, 모래 언덕, 언덕, 눈 덮인 산 */}
-      <mesh geometry={BOX} material={m("#a6d3fa")} position={[0, -1.2, -300]} scale={[1200, 1, 360]} />
-      <Part g={BALL} c="#f7cd92" at={[4, -1, -122]} s={[30, 6, 12]} line={0.3} cast={false} />
-      <Many g={BALL} c="#ffffff" items={SNOW} line={0.35} />
-      <Many g={BALL} c="#a5dd78" items={HILLS} line={0.3} />
-    </group>
-  );
-}
-
-/** The arch between the square and Verex Street, and a sign for each street at its crossroads. The arrows are right for the way you face. */
-function Signs({ lang, facing, street }: { lang: Lang; facing: number; street: StreetKey }) {
-  const name = (k: StreetKey) => { const s = STREETS.find((x) => x.key === k)!; return pick(lang, s.name.ko, s.name.en); };
-  // facing: 0 북 · 1 서 · 2 남 · 3 동
-  const sign = (k: StreetKey, x: number, z: number) => {
-    const arrow = "→↓←↑"[(facing + (x > 0 ? 0 : 2)) % 4], left = arrow === "←";
-    return <Pill key={k} text={left ? `← ${name(k)}` : `${name(k)} ${arrow}`} at={[x, 4.7, z]} h={0.78} bg="#c9f0d2" />;
-  };
-  const cross = CROSSINGS.find((z) => STREETS.some((s) => s.key === street && s.axisZ === z));
-  return (
-    <group>
-      {[-4.9, 4.9].map((x) => (
-        <group key={x} position={[x, 0, ARCH[1]]}>
-          {Array.from({ length: 8 }, (_, i) => <Part key={i} g={TUBE} c={i % 2 ? "#ffffff" : "#ee5a72"} at={[0, 0.55 + i * 1.1, 0]} s={[0.45, 1.1, 0.45]} line={0.05} />)}
-          <Part g={BALL} c="#ffd84d" at={[0, 9, 0]} s={[0.6, 0.6, 0.6]} />
-        </group>
-      ))}
-      <Part c="#a99be3" at={[0, 8.6, ARCH[1]]} s={[9.2, 0.7, 0.5]} />
-      <Pill text={`🐇 ${pick(lang, "제이타운에 어서 오세요", "Welcome to J-Town")}`} at={[0, 10.35, ARCH[1]]} h={1.5} bg="#fff29a" />
-      {sign("exchange", 4.7, 3)}{sign("agents", -4.7, 3)}{sign("wallet", 4.7, -33)}{sign("defi", -4.7, -33)}
-      {/* 표지판은 사거리 북쪽 모퉁이에 — 남쪽 모퉁이는 상점과 도서관 지붕에 가린다. 갈라진 거리에서 돌아올 때 보이는 큰길 이름 */}
-      {cross !== undefined && <Pill text={name("verex")} at={[0, 5.6, cross]} h={0.9} bg="#c9f0d2" />}
-    </group>
-  );
-}
 
 /* ── the frame loop: walking, the camera, what's nearby ───────────────────── */
 
@@ -282,14 +174,23 @@ function spotOf(key: string | null, into: boolean): { inside: Place | null; walk
   return { inside: null, walker: { x, z, heading: into ? yaw : yaw + Math.PI }, view: { yaw, to: yaw, lift: 0, front: !!p, zoom: 0 } };
 }
 
+let opened = false; // 이 문서에서 동네를 한 번이라도 열었는지
+/** The building the address asks for, `?at=` its door or `?in=` its room: a link, or the way Back from a real site. It counts once. A refresh always
+ *  starts at the Gate (jay, 2026-12-21: "Alice's starting point is the Gate not Workshop"). */
+function asked(query: { get(k: string): string | null }): [key: string | null, into: boolean] {
+  const doc = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (!opened && doc?.type === "reload" && new URL(doc.name).pathname === "/live/town") return [null, false];
+  return [query.get("in") ?? query.get("at"), !!query.get("in")];
+}
+
 const PAD: [string, string, string, string][] = [["ArrowUp", "▲", "앞으로", "Forward"], ["ArrowLeft", "◀", "왼쪽", "Left"], ["ArrowDown", "▼", "뒤로", "Back"], ["ArrowRight", "▶", "오른쪽", "Right"]];
 
 export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts }) {
   const router = useRouter(), query = useSearchParams();
-  const night = useNight();
+  const night = useNight(), kit = useKit();
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
-  const [begin] = useState(() => spotOf(query.get("in") ?? query.get("at"), !!query.get("in")));
+  const [begin] = useState(() => spotOf(...asked(query)));
   const walker = useRef<Walker>({ ...begin.walker, path: [], keys: new Set(), fresh: true, step: 0 });
   const view = useRef<View>({ ...begin.view });
   const trader = useRef({ x: 0, z: 0 });
@@ -327,7 +228,6 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     if (into) soon.current = false;
     Object.assign(walker.current, s.walker, { path: [], face: undefined, into: undefined, busy: false, fresh: true }); view.current = { ...s.view };
     setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setWho(""); setLine(0); setReady(false); setOpen(into ? "" : p.key);
-    window.history.replaceState(null, "", `/live/town?${into ? "in" : "at"}=${p.key}`);
   }, []);
   const leave = useCallback((p: Place) => {
     if (pass.current) { soon.current = true; return; } // 방이 나타나는 동안 누른 것은 다 나타난 뒤에 듣는다
@@ -368,8 +268,9 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const onThere = useCallback(() => setPlay((p) => ({ ...p, there: true })), []);
   const onNext = useCallback(() => setPlay((p) => ({ ...p, tick: (p.tick + 1) % RUN.length, there: false })), []);
 
+  useEffect(() => { opened = true; if (window.location.search) window.history.replaceState(null, "", "/live/town"); }, []); // 부탁받은 자리는 한 번만 쓴다
   useEffect(() => { stage.current?.focus({ preventScroll: true }); return () => { document.body.style.cursor = ""; }; }, []);
-  useEffect(() => { setNightInk(night); }, [night]);
+  useEffect(() => { if (kit === "here") setNightGlass(night); }, [night, kit]);
   useEffect(() => onWheel(stage.current!, view), []);
 
   // Jay 와 안내원은 가까이 있는 동안 한 마디씩 이어서 말한다. 직접 넘기면 거기서부터 다시 센다. 안내원은 다 말하면 멈춘다
@@ -433,14 +334,16 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
         fallback={<p className="jt-nogl">{pick(lang, "이 브라우저에서는 3D를 그릴 수 없습니다. 아래 건물 목록으로 들어가 주세요.", "This browser can't draw 3D. Use the list of buildings below.")}</p>}>
         <color attach="background" args={[sky]} />
         <fog attach="fog" args={[sky, 150, 520]} />
-        <ambientLight color={night ? "#8d9ff0" : "#ffffff"} intensity={night ? 1.05 : 2.35} />
-        <directionalLight position={[-38, 62, 34]} intensity={night ? 0.4 : 0.9} color={night ? "#b6c8ff" : "#fffaf0"} castShadow
+        {/* 밤이라도 방 안에는 등불이 켜져 있다 */}
+        <ambientLight color={!night ? "#ffffff" : inside ? "#ffdcae" : "#8d9ff0"} intensity={!night ? 1.7 : inside ? 1.25 : 1} />
+        <hemisphereLight args={night ? ["#7f90e6", "#3a3f66", 0.3] : ["#dff1ff", "#cdbb95", 0.9]} />
+        <directionalLight position={[-38, 62, 34]} intensity={!night ? 1.6 : inside ? 0.9 : 0.5} color={!night ? "#fff4de" : inside ? "#ffd59a" : "#b6c8ff"} castShadow
           shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-camera-left={-75} shadow-camera-right={75} shadow-camera-top={75} shadow-camera-bottom={-75} shadow-camera-near={5} shadow-camera-far={190} />
-        {inside && room ? (
+        {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
             ctx={{ lang, night, calm, facts, talk, now, play, trader, onThere, onNext }} />
         ) : (<>
-          <Ground night={night} onPick={onGround} />
+          <Land night={night} onPick={onGround} />
           <Signs lang={lang} facing={facing} street={street} />
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} night={night} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={enter} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={0.45} line={line} still={calm} chatter={`👋 ${pick(lang, "어서 오세요!", "Welcome to J-Town!")}`} />
@@ -454,6 +357,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
         </>)}
       </Canvas>
 
+      {kit !== "here" && <p className="jt-wait" role="status">{kit === "wait" ? pick(lang, "동네를 짓고 있어요…", "Building the town…")
+        : pick(lang, "동네의 모델을 불러오지 못했습니다. 새로 고침하거나 아래 건물 목록으로 들어가 주세요.", "The town's models couldn't be loaded. Reload the page, or use the list of buildings below.")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
 
       {place && <DoorSigns at={signs} on={faced} place={place} lang={lang} enter={() => enter(place)} site={site(place, false)}>
