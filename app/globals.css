@@ -496,7 +496,7 @@ a.ghost:hover {
 }
 
 /* ── Top navigation bar (sticky glassy header) ── */
-:root { --nav-h: 60px; } /* 상단바 높이(한 줄일 때). 두 줄이 되면 LiveRail 이 잰 값으로 바꾼다 */
+:root { --nav-h: 60px; } /* 상단바 높이(한 줄일 때). 두 줄이 되면 LiveShell 이 잰 값으로 바꾼다 */
 .site-header {
   position: sticky;
   top: 0;
@@ -541,8 +541,6 @@ a.ghost:hover {
   font-weight: 600;
 }
 
-/* 다른 사이트로 나가는 탭의 화살표 */
-.nav-out { margin-left: 2px; font-size: 10px; opacity: 0.7; }
 @media (max-width: 640px) {
   /* 탭이 세 줄이라 붙여 두면 화면을 너무 차지한다 — 폰에서는 본문과 함께 올라간다. */
   .site-header { position: static; }
@@ -1083,10 +1081,6 @@ a.ghost:hover {
   font-size: 13.5px;
   line-height: 1.3;
 }
-.eco-card .eco-ext {
-  opacity: 0.45;
-  font-weight: 400;
-}
 @media (max-width: 760px) {
   .eco-split {
     grid-template-columns: 1fr;
@@ -1358,7 +1352,7 @@ a.ghost:hover {
 /* ── Demo section shell: card list on the left (jay, 2026-10-29) ──
    app/live/layout.tsx wraps each page's own <Nav/> + <main> in this grid. The header spans the top and the rail sits
    under it (jay, 2026-12-20: "EcoSystem panel should be under the topmenu bar"). --nav-h is the header's height, which
-   LiveRail measures, because the tabs take two lines on a narrower window. */
+   LiveShell measures, because the tabs take two lines on a narrower window. */
 .live-shell {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -1368,6 +1362,8 @@ a.ghost:hover {
     "rail main";
   min-height: 100vh;
 }
+/* Opened from another tab (Verex, Wallet, Chains): no rail, and the page takes the whole width (jay, 2026-12-21). */
+.live-shell.no-rail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "nav" "main"; }
 .live-shell > .site-header { grid-area: nav; }
 .live-shell > main { grid-area: main; width: 100%; }
 /* The rail takes 232px from main, which shrank the Technical Notes diagrams to ~7px text
@@ -1436,7 +1432,7 @@ a.ghost:hover {
 .live-rail-title::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--sec); flex: none; }
 .live-rail-sec + .live-rail-sec { margin-top: 18px; } /* 가로줄은 뺐다 (jay, 2026-12-02: "horizontal line we don't need") — 색만으로 충분 */
 @media (max-width: 900px) {
-  .live-shell {
+  .live-shell:not(.no-rail) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     grid-template-areas: "nav" "rail" "main";

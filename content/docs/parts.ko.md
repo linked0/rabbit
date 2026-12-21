@@ -10,7 +10,7 @@
 
 ### Rabbit {{status:rabbit}}
 
-지금 보고 있는 사이트, [www.jaylabs.xyz](https://www.jaylabs.xyz)입니다. 지도, 데모, 이 문서, 채팅이 들어 있습니다.
+지금 보고 있는 사이트, www.jaylabs.xyz입니다. 지도, 데모, 이 문서, 채팅이 들어 있습니다.
 
 ### Jay Chat과 jayi {{status:chat}}
 
@@ -28,19 +28,19 @@
 
 ### Verex {{status:verex}}
 
-예측시장입니다. 앞으로 일어날 일에 대한 질문을 두고 "예"와 "아니오"를 사고팔며, 가격은 시장이 보는 가능성을 나타냅니다. 호가창이 있고, 언제나 가격을 내는 마켓메이커가 있고, 정산은 Jayverse 데브넷에서 합니다. 사이트: [verex.jaylabs.xyz](https://verex.jaylabs.xyz)
+예측시장입니다. 앞으로 일어날 일에 대한 질문을 두고 "예"와 "아니오"를 사고팔며, 가격은 시장이 보는 가능성을 나타냅니다. 호가창이 있고, 언제나 가격을 내는 마켓메이커가 있고, 정산은 Jayverse 데브넷에서 합니다. 화면: [Verex](/live/verex)
 
 ### Jayverse 지갑 {{status:wallet}}
 
-서명하기 전에 트랜잭션을 미리 돌려 보는 지갑입니다. 계정에서 무엇이 나가고, 무엇이 들어오고, 무엇이 위험해 보이는지 쉬운 말로 알려 줍니다. 사이트: [wallet.jaylabs.xyz](https://wallet.jaylabs.xyz)
+서명하기 전에 트랜잭션을 미리 돌려 보는 지갑입니다. 계정에서 무엇이 나가고, 무엇이 들어오고, 무엇이 위험해 보이는지 쉬운 말로 알려 줍니다. 화면: [지갑](/live/wallet)
 
 ### JYVE 토큰과 거래소 {{status:exchange}}
 
-JYVE는 Jayverse의 자체 토큰입니다. 거래소는 풀에서 JYVE와 jUSD를 바꿔 주고, 풀에 든 두 토큰의 비율이 곧 가격입니다. 수수료는 0.30%입니다. 실제로 도는 컨트랙트는 Sepolia 테스트넷에 있습니다. 사이트: [exchange.jaylabs.xyz](https://exchange.jaylabs.xyz)
+JYVE는 Jayverse의 자체 토큰입니다. 거래소는 풀에서 JYVE와 jUSD를 바꿔 주고, 풀에 든 두 토큰의 비율이 곧 가격입니다. 수수료는 0.30%입니다. 실제로 도는 컨트랙트는 Sepolia 테스트넷에 있습니다. 화면: [거래소](/live/exchange)
 
 ### DeFi, jeETH {{status:defi}}
 
-EtherFi의 리퀴드 스테이킹을 공부하려고 처음부터 다시 만든 것입니다. 잔고가 늘어나는 스테이킹 토큰(jeETH), 감싼 버전(jweETH), 흉내만 낸 리스테이킹, 출금 대기열이 있습니다. 사이트: [defi.jaylabs.xyz](https://defi.jaylabs.xyz)
+EtherFi의 리퀴드 스테이킹을 공부하려고 처음부터 다시 만든 것입니다. 잔고가 늘어나는 스테이킹 토큰(jeETH), 감싼 버전(jweETH), 흉내만 낸 리스테이킹, 출금 대기열이 있습니다. 화면: [DeFi](/live/defi)
 
 ### JYVE 브리지 {{status:bridge}}
 
@@ -64,7 +64,7 @@ Jay Stock Exchange, 지어낸 증권거래소입니다. 데모들이 주식의 �
 
 ### 거리 게임과 Rabbit Hole {{status:street}}
 
-결제 에이전트가 한 일을 3D 거리의 게시판에서 다시 보여 줍니다. 지금 일어나는 일이 아니라 저장해 둔 표본을 재생합니다. 사이트: [game.jaylabs.xyz](https://game.jaylabs.xyz)
+결제 에이전트가 한 일을 3D 거리의 게시판에서 다시 보여 줍니다. 지금 일어나는 일이 아니라 저장해 둔 표본을 재생합니다. 화면: [3D 거리](/live/street), [Rabbit Hole](/live/hole)
 
 ### Number {{status:number}}
 

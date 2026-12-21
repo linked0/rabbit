@@ -9,7 +9,7 @@ import { SCENARIOS, presetText, type Bi, type Helper, type Preset, type Scenario
 import type { Tried } from "@/lib/trader-try";
 import type { Send } from "./Console";
 
-type Props = { owner: string | null; send: Send; onLoad: (p: Preset) => void; portfolioUrl: string };
+type Props = { owner: string | null; send: Send; onLoad: (p: Preset) => void };
 
 export default function ScenarioPanel(props: Props) {
   const { lang } = useLang();
@@ -48,7 +48,7 @@ export default function ScenarioPanel(props: Props) {
 /// 버튼을 누른 결과. said 는 Verex 나 거래소가 한 말 그대로다.
 type Result = { text: string; said?: string; bad?: boolean };
 
-function Steps({ s, owner, send, onLoad, portfolioUrl }: Props & { s: Scenario }) {
+function Steps({ s, owner, send, onLoad }: Props & { s: Scenario }) {
   const { lang } = useLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
   const tx = (b: Bi) => pick(lang, b.ko, b.en);
@@ -105,7 +105,7 @@ function Steps({ s, owner, send, onLoad, portfolioUrl }: Props & { s: Scenario }
               <td>
                 {tx(st.do)}
                 <span className="jv-sub" style={{ marginTop: 3 }}>→ {tx(st.expect)}</span>
-                <Help st={st} portfolioUrl={portfolioUrl} off={busy !== null || (st.helper !== "load" && !owner)} busy={busy === i} onPress={(h) => press(i, h)} />
+                <Help st={st} off={busy !== null || (st.helper !== "load" && !owner)} busy={busy === i} onPress={(h) => press(i, h)} />
                 {results[i] && (
                   <span role="status" style={{ display: "block", marginTop: 5, overflowWrap: "anywhere", color: results[i].bad ? "var(--red)" : undefined }}>
                     <strong>{results[i].text}</strong>
@@ -128,12 +128,12 @@ function Steps({ s, owner, send, onLoad, portfolioUrl }: Props & { s: Scenario }
   );
 }
 
-function Help({ st, portfolioUrl, off, busy, onPress }: { st: Step; portfolioUrl: string; off: boolean; busy: boolean; onPress: (h: Exclude<Helper, "portfolio">) => void }) {
+function Help({ st, off, busy, onPress }: { st: Step; off: boolean; busy: boolean; onPress: (h: Exclude<Helper, "portfolio">) => void }) {
   const { lang } = useLang();
   const h = st.helper;
   if (!h) return null;
   if (h === "portfolio")
-    return <a href={portfolioUrl} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 6, textDecoration: "underline" }}>{pick(lang, "Verex 포트폴리오 열기 ↗", "Open Verex's Portfolio ↗")}</a>;
+    return <a href="/live/verex/portfolio" target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 6, textDecoration: "underline" }}>{pick(lang, "Verex 포트폴리오 열기 ↗", "Open Verex's Portfolio ↗")}</a>;
   const names: Record<Exclude<Helper, "portfolio">, string> = {
     load: pick(lang, "값 채우기", "Load values"),
     over: pick(lang, "YES 매도호가 올리기", "Move the YES ask up"),

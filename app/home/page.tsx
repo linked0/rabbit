@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import Nav from "../Nav";
 import VerexBallLazy from "./VerexBallLazy";
 import ProfileLinks from "./ProfileLinks";
 import JayChatClient from "../JayChatClient";
 import { chatModelsForViewer } from "@/lib/chat-models";
 import { PROFILE } from "@/lib/home-content";
-import { JAYVERSE, projectUrl, isLocalHost } from "@/lib/jayverse";
-import { verexUrl } from "@/lib/verex";
+import { JAYVERSE } from "@/lib/jayverse";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 
@@ -19,10 +17,6 @@ export const metadata = {
 
 export default async function HomePage() {
   const lang = getLang();
-  // The Host the browser actually used. On a phone over Tailscale that is
-  // 100.x.y.z:3100, and every ecosystem link has to carry the same address —
-  // "localhost" there would mean the phone (jay, 2026-09-15).
-  const host = headers().get("host");
   const models = await chatModelsForViewer();
   return (
     <>
@@ -58,8 +52,8 @@ export default async function HomePage() {
         {/* 전체 보기로 나가는 문(섹션 머리 링크 → 카드 아래 서브카드)은 둘 다 어색해서
             뺐다 — 섹션 구성은 jay가 나중에 직접 다듬는다 (2026-08-06). */}
         <div className="eco-split">
-          {/* 좌: 수행 프로젝트 쪽 대표 — 라이브 앱으로 외부 링크. */}
-          <a href={verexUrl(host)} target="_blank" rel="noreferrer" className="kpi featured-card">
+          {/* 좌: 수행 프로젝트 쪽 대표 — 이 사이트 안의 Verex 화면. */}
+          <Link href="/live/verex" className="kpi featured-card">
             <div className="featured-mark-wrap">
               <VerexBallLazy />
             </div>
@@ -68,7 +62,7 @@ export default async function HomePage() {
                 {pick(lang, "프로젝트 · 라이브", "Project · Live")}
               </div>
               <div className="value" style={{ fontSize: 18 }}>
-                Verex ↗
+                Verex
               </div>
               <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
                 {pick(
@@ -78,7 +72,7 @@ export default async function HomePage() {
                 )}
               </div>
             </div>
-          </a>
+          </Link>
 
           {/* 우: 나머지 생태계 프로젝트 — 제목과 링크만. 설명을 넣으면 섹션이 길어져
               Jay Chat 이 한 화면에서 밀려난다 (jay, 2026-09-15). 목록은
@@ -86,25 +80,9 @@ export default async function HomePage() {
           <div className="eco-grid">
             {/* verex 는 왼쪽 큰 카드로 이미 있고, rabbit 은 이 페이지 자신이다 —
                 자기 자신으로 가는 링크를 카드로 두지 않는다 (jay, 2026-09-15). */}
-            {JAYVERSE.filter((p) => p.key !== "verex" && p.key !== "rabbit").map((p) => {
-              const href = projectUrl(p, host);
-              if (!href) return null;
-              const label = (
-                <span className="eco-name">
-                  {p.name}
-                  {href.startsWith("http") && <span className="eco-ext"> ↗</span>}
-                </span>
-              );
-              return href.startsWith("http") ? (
-                <a key={p.key} href={href} target="_blank" rel="noreferrer" className="eco-card">
-                  {label}
-                </a>
-              ) : (
-                <Link key={p.key} href={href} className="eco-card">
-                  {label}
-                </Link>
-              );
-            })}
+            {JAYVERSE.filter((p) => p.url && p.key !== "verex" && p.key !== "rabbit").map((p) => (
+              <Link key={p.key} href={p.url!} className="eco-card"><span className="eco-name">{p.name}</span></Link>
+            ))}
           </div>
         </div>
       </section>

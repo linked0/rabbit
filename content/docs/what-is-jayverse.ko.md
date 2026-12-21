@@ -15,7 +15,7 @@ Jayverse는 2026년 9월에 시작했고, 만든 이유는 세 가지입니다.
 ## 어떻게 이어져 있나
 
 - **입구**는 지금 보고 있는 사이트 Rabbit입니다. 지도, 데모, 문서, 채팅이 여기에 있습니다.
-- **서비스**는 저마다 사이트가 있습니다. [Verex](https://verex.jaylabs.xyz), [지갑](https://wallet.jaylabs.xyz), [거래소](https://exchange.jaylabs.xyz)가 그 예입니다.
+- **서비스**도 여기에 화면이 있습니다. [Verex](/live/verex), [지갑](/live/wallet), [거래소](/live/exchange)가 그 예입니다.
 - **체인**은 모두 시험용입니다. 클라우드 서비스가 함께 쓰는 Jayverse 데브넷, 공개 테스트넷 Sepolia, 새 데모가 먼저 도는 로컬 체인이 있습니다.
 - **돈**은 시험용 달러 jUSD와 시험용 원화 jKRW입니다. JYVE는 Jayverse의 자체 토큰입니다. 셋 다 실제 가치는 없습니다.
 
@@ -25,7 +25,7 @@ Jayverse는 2026년 9월에 시작했고, 만든 이유는 세 가지입니다.
 
 1. [Jayverse 지도](/live/stack?s=jayverse)를 열고 칸을 하나 눌러 보세요. 그 부분이 무슨 일을 하고 무엇과 이어져 있는지 나옵니다.
 2. 지도 옆 상자에서 Agent Team 같은 탭을 고르고 단계를 눌러 보세요. 그 단계가 지나가는 길이 지도에 켜집니다.
-3. 예측시장 [Verex](https://verex.jaylabs.xyz)에 들어가 질문을 하나 열어 보세요.
+3. 예측시장 [Verex](/live/verex)에 들어가 질문을 하나 열어 보세요.
 4. [Hook Trap](/live/hooks) 같은 데모를 하나 열고 어떻게 동작하는지 읽어 보세요.
 5. 화면의 토끼에게 무엇이든 물어보세요. 토끼는 이 문서를 읽었습니다.
 

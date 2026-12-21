@@ -21,6 +21,7 @@ import { defineChain } from "viem";
 import { erc7715ProviderActions, erc7710WalletActions } from "@metamask/smart-accounts-kit/actions";
 import { useLang } from "../../LangContext";
 import { pick } from "@/lib/i18n";
+import { DEVNET_FOR_WALLET, DEVNET_PAGES } from "@/lib/devnet-public";
 
 declare global {
   interface Window {
@@ -35,7 +36,6 @@ declare global {
 // 않았다는 위험은 남아 있다 — 권한 요청이 거부되면 그 지점이 원인이다.
 const DEVNET_CHAIN_ID = 313370;
 const DEVNET_RPC = process.env.NEXT_PUBLIC_DEVNET_RPC || "https://devnet.jaylabs.xyz/rpc";
-const DEVNET_EXPLORER = process.env.NEXT_PUBLIC_DEVNET_EXPLORER || "https://explorer.devnet.jaylabs.xyz";
 // jUSD — Jayverse 의 달러. 시드가 배포하며, 주소는 데브넷 Registry 의 `token:JUSD` 와 같다.
 const JUSD_DEVNET = (process.env.NEXT_PUBLIC_DEVNET_JUSD ||
   "0x55F1b740d15c097eD1FfD0520540131A5B7127e6") as `0x${string}`;
@@ -45,7 +45,6 @@ const jayverseDevnet = defineChain({
   name: "Jayverse Devnet",
   nativeCurrency: { name: "Test Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: [DEVNET_RPC] } },
-  blockExplorers: { default: { name: "Otterscan", url: DEVNET_EXPLORER } },
 });
 
 const ALLOWANCE_JUSD = "5"; // 최대 5 jUSD
@@ -163,7 +162,7 @@ export default function SessionKeyDemo() {
             chainName: "Jayverse Devnet",
             nativeCurrency: { name: "Test Ether", symbol: "ETH", decimals: 18 },
             rpcUrls: [DEVNET_RPC],
-            blockExplorerUrls: [DEVNET_EXPLORER],
+            blockExplorerUrls: DEVNET_FOR_WALLET.blockExplorerUrls,
           },
         ],
       });
@@ -379,16 +378,13 @@ export default function SessionKeyDemo() {
             {t(
               "그 전송은 세션 계정이 스스로 브로드캐스트하므로 가스도 이 계정이 직접 냅니다. 새로 생성된 계정은 잔액이 0이니, MetaMask를 연결하면 아래에 표시되는 세션 계정 주소로 먼저 보내세요. 데브넷 포싯은 주소당 하루 10 ETH를 줍니다.",
               "That transfer is broadcast by the session account itself, so it pays its own gas. A freshly generated account holds nothing — fund the session address shown below once MetaMask is connected. The devnet faucet pays 10 ETH per address per day."
-            )}
-            <code style={{ display: "block", marginTop: 4, fontSize: 11, wordBreak: "break-all" }}>
-              curl -X POST https://devnet.jaylabs.xyz/faucet -H &apos;content-type: application/json&apos; -d
-              &apos;{"{"}&quot;address&quot;:&quot;&lt;session&gt;&quot;{"}"}&apos;
-            </code>
+            )}{" "}
+            <a href="/live/chains" target="_blank" rel="noreferrer">{t("체인 화면에서 받기", "Get it on the Chains page")} ↗</a>
           </li>
         </ol>
         <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
           {t("토큰", "Token")}:{" "}
-          <a href={`${DEVNET_EXPLORER}/address/${JUSD_DEVNET}`} target="_blank" rel="noreferrer">
+          <a href={`${DEVNET_PAGES}/address/${JUSD_DEVNET}`} target="_blank" rel="noreferrer">
             {t("jUSD — Jayverse 달러", "jUSD — the Jayverse dollar")} ↗
           </a>{" "}
           — {t("소수점 6자리, 실제 가치 없음.", "6 decimals, no real value.")}{" "}
@@ -429,7 +425,7 @@ export default function SessionKeyDemo() {
                 "Upgraded via EIP-7702 — the code slot holds a delegation designator. Implementation: "
               )}
               <a
-                href={`${DEVNET_EXPLORER}/address/${ownerCode.implementation}`}
+                href={`${DEVNET_PAGES}/address/${ownerCode.implementation}`}
                 target="_blank"
                 rel="noreferrer"
                 style={{ fontFamily: "ui-monospace, monospace" }}
@@ -479,7 +475,7 @@ export default function SessionKeyDemo() {
             <p style={{ margin: "2px 0 0" }}>
               DelegationManager:{" "}
               <a
-                href={`${DEVNET_EXPLORER}/address/${permission.delegationManager}`}
+                href={`${DEVNET_PAGES}/address/${permission.delegationManager}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -517,15 +513,15 @@ export default function SessionKeyDemo() {
             {funded
               ? t("충전 완료 — 이제 전송을 실행할 수 있습니다. ", "Funded — you can run the transfer now. ")
               : t("충전 트랜잭션 전송됨, 채굴 대기 중… ", "Funding transaction sent, waiting for it to be mined… ")}
-            <a href={`${DEVNET_EXPLORER}/tx/${fundHash}`} target="_blank" rel="noreferrer">
-              {t("Etherscan", "Etherscan")} ↗
+            <a href={`${DEVNET_PAGES}/tx/${fundHash}`} target="_blank" rel="noreferrer">
+              {t("트랜잭션 보기", "See the transaction")} ↗
             </a>
           </p>
         )}
         {txHash && (
           <p className="sub" style={{ marginTop: 4, fontSize: 13 }}>
-            <a href={`${DEVNET_EXPLORER}/tx/${txHash}`} target="_blank" rel="noreferrer">
-              {t("Etherscan에서 트랜잭션 보기", "View transaction on Etherscan")} ↗
+            <a href={`${DEVNET_PAGES}/tx/${txHash}`} target="_blank" rel="noreferrer">
+              {t("트랜잭션 보기", "See the transaction")} ↗
             </a>
           </p>
         )}

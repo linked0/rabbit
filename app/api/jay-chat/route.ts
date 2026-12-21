@@ -8,6 +8,7 @@ import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-t
 import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
 import { autoJayi, type FallbackReason } from "@/lib/jayi-auto";
 import { auth } from "@/auth";
+import { clientIp, foreignOrigin } from "@/lib/client-ip";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
 // Jay Chat on the home page and the floating rabbit both call this and get the same answers: one system
@@ -32,40 +33,6 @@ const MAX_ASSISTANT_CHARS = 8000;
 // 하나씩에만 있어서(user 2,000자 · assistant 8,000자), 꼬리 6개를 꽉 채우면 한 요청이
 // 48,000자 ≈ 20k 토큰까지 갔다. 요청 하나의 최악 비용을 눌러야 예약(acquire)도 정확해진다.
 const MAX_TOTAL_CHARS = 12000;
-
-// X-Forwarded-For 는 프록시가 **뒤에 덧붙인다**. 그래서 맨 앞 값은 호출자가 마음대로 쓸 수
-// 있고, 맨 뒤 값만 우리 앞단이 쓴 값이다. 예전엔 [0] 을 키로 써서, 매 요청 가짜 IP 를 넣는
-// 스크립트는 분당 제한에 **한 번도** 걸리지 않았다 (T1 §1.8).
-// 앞에 로드밸런서를 두게 되면 신뢰 홉이 하나 늘어난다 — 그때 TRUSTED_PROXY_HOPS=1.
-// 다른 사이트가 방문자의 브라우저로 이 API 를 부르지 못하게 한다 (§1.9 item 2).
-// Origin 이 아예 없는 요청(서버 간 호출, curl)은 막지 않는다 — 쿠키 검사가 그쪽을 맡는다.
-function foreignOrigin(req: Request): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
-  const host = req.headers.get("host");
-  try {
-    return new URL(origin).host !== host;
-  } catch {
-    return true;
-  }
-}
-
-const TRUSTED_PROXY_HOPS = Number(process.env.TRUSTED_PROXY_HOPS || 0);
-let loggedHops = false;
-
-function clientIp(req: Request): string {
-  const parts = (req.headers.get("x-forwarded-for") ?? "")
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean);
-  if (!loggedHops) {
-    // 배포 뒤 한 번만, **IP 는 빼고** 홉 개수만 남긴다 — 신뢰 홉 설정이 맞는지 확인용.
-    loggedHops = true;
-    console.log(`jay-chat: x-forwarded-for hops=${parts.length} trusted=${TRUSTED_PROXY_HOPS}`);
-  }
-  if (!parts.length) return "unknown";
-  return parts[Math.max(0, parts.length - 1 - TRUSTED_PROXY_HOPS)] || "unknown";
-}
 
 export async function POST(req: Request) {
   const ip = clientIp(req);

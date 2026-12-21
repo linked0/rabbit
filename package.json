@@ -33,6 +33,7 @@
     "@prisma/client": "5.22.0",
     "@react-three/fiber": "^8.18.0",
     "@verex/sdk": "file:./vendor/verex-sdk",
+    "@verex/wallet": "file:./vendor/verex-wallet",
     "@x402/core": "^2.20.0",
     "@x402/evm": "^2.20.0",
     "@x402/svm": "^2.20.0",

@@ -71,7 +71,10 @@ const isPublicDemoPath = (p: string) =>
 
 // 로컬 데모 다섯 개의 API (2026-12-19). 로그인 대신 라우트 자신이 막는다: 배포된 사이트에서는 전부 403 "local only" 이고,
 // 로컬에서도 루프백의 Anvil 과 가짜 데이터만 건드린다 (lib/demo-local.ts 의 demoRoute). jKRW 의 운영 콘솔은 라우트가 오너 세션을 또 본다.
-const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/"];
+//
+// /api/verex/ 는 Verex 화면(/live/verex)의 브라우저가 부르는 문이다 (2026-12-20). 역시 라우트가 막는다: 목록에 있는 경로만
+// 넘기고, 운영자 일과 0번 계좌는 거절한다 (lib/verex-gate.ts).
+const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/", "/api/verex/"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -104,10 +107,9 @@ export default auth((req) => {
 
 export const config = {
   // Next 정적 리소스/아이콘(파비콘·App Router icon) 제외, 나머지 전부 미들웨어 통과.
-  // 게임 번들 제외는 2026-09-22 에 빠졌다 — 게임이 서브모듈 임베드를 그만두고
-  // game.jaylabs.xyz 로 나갔으므로 이 앱이 게임 에셋을 서빙할 일이 없다.
+  // `street-game/` 는 /live/street 가 틀에 넣는 3D 거리의 정적 파일이다 (2026-12-20, scripts/sync-street.sh).
   // `jayi/` 는 Jay Chat 토끼 그림 — 홈의 공개 채팅이 쓰므로 로그인 없이 보여야 한다 (2026-12-18).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|shan-shui/|jayi/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|rabbit-hole/|street-game/|shan-shui/|jayi/).*)",
   ],
 };

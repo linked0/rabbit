@@ -24,7 +24,7 @@
 import crypto from "node:crypto";
 import { jayiAllowed, type AiProvider } from "./ai-provider";
 import { streamJayChat, OpenModelUnavailable, type ChatMessage } from "./jay-chat";
-import { ipPrefix } from "./jay-chat-gate";
+import { ipPrefix } from "./client-ip";
 import { kstDay, reserve, settle, usedOf } from "./jay-chat-spend";
 import { fetchMaybeProxied } from "./proxy-fetch";
 

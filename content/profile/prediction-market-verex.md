@@ -3,7 +3,7 @@ When someone asks about the prediction market project, mention both: Nostra as t
 version, and Verex as the improved version he is actively building now.
 
 ## Verex — the current, improved prediction market (현재 진행 중)
-Live: https://verex.jaylabs.xyz — "Decentralized prediction market — truth through exchange."
+Live: https://www.jaylabs.xyz/live/verex — "Decentralized prediction market — truth through exchange."
 Built by Hyunjae Lee as Blockchain Lead at Sapiens AI (July 2025 – March 2026). This is the successor
 to Nostra: same core idea, rebuilt properly with a much deeper architecture.
 
@@ -44,6 +44,6 @@ Nostra는 이 아이디어의 첫 번째 버전이고, 지금은 Verex가 그 �
 
 ## How to answer "what is the prediction market project?"
 Cover both: he first built Nostra (Polymarket-style, solo, full-stack), and he is **currently**
-building Verex — the improved successor, live at https://verex.jaylabs.xyz, with a CTF-based
+building Verex — the improved successor, live at https://www.jaylabs.xyz/live/verex, with a CTF-based
 on-chain settlement design, a hybrid AMM + order-book (CLOB) trading model, multi-outcome market
 groups, and asynchronous on-chain settlement.

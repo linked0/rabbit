@@ -16,18 +16,20 @@
 // /chains (jay, 2026-09-16). What stays here is what has no counterpart on
 // the local fork or on Sepolia: a /status endpoint and a seeded Registry.
 
-import { createPublicClient, http, type Address } from "viem";
+import { createPublicClient, http, keccak256, toBytes, type Address } from "viem";
 import { jayverse } from "./jayverse";
 import { chainDef, type ChainKey } from "./chains";
+import { DEVNET_PUBLIC_URL } from "./devnet-public";
+import { EXCHANGE, JEETH, JUSD, JWEETH, JYVE, POOL } from "./sepolia";
 
 const devnet = chainDef("devnet");
 
-export const DEVNET_URL = process.env.DEVNET_URL ?? "https://devnet.jaylabs.xyz";
+const DEVNET_URL = process.env.DEVNET_URL ?? DEVNET_PUBLIC_URL;
 export const DEVNET_RPC = devnet.rpc;
 export const DEVNET_EXPLORER = devnet.explorer!;
 export const DEVNET_CHAIN_ID = devnet.chainId;
 
-const client = createPublicClient({
+export const devnetRead = createPublicClient({
   chain: {
     id: DEVNET_CHAIN_ID,
     name: devnet.name,
@@ -38,8 +40,6 @@ const client = createPublicClient({
 });
 
 const registryAbi = [
-  { type: "function", name: "count", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-  { type: "function", name: "get", stateMutability: "view", inputs: [{ type: "string" }], outputs: [{ type: "address" }] },
   {
     type: "function", name: "entries", stateMutability: "view", inputs: [],
     outputs: [{ name: "keys", type: "bytes32[]" }, { name: "addrs", type: "address[]" }],
@@ -57,7 +57,8 @@ export type DevnetStatus = {
   rpcUrl: string;
   wsUrl: string;
   explorerUrl: string;
-  registry?: { registry?: string; contracts?: Record<string, string> } | null;
+  /** `groups` is only used for its names. The addresses come from the contract. */
+  registry?: { registry?: string; groups?: Record<string, Record<string, string>> } | null;
   faucet?: {
     remainingTodayEth?: string;
     dailyBudgetEth?: string;
@@ -284,8 +285,14 @@ export const SERVICES: Service[] = [
     ],
   }),
   svc("token", {
-    chains: ["devnet", "local"],
+    chains: ["sepolia", "devnet", "local"],
     contracts: [
+      {
+        chain: "sepolia",
+        fixed: [{ name: "JYVE", address: JYVE }, { name: "jUSD", address: JUSD }, { name: "Exchange", address: EXCHANGE }],
+        note: "The ones the Exchange page uses.",
+        noteKo: "거래소 화면이 쓰는 컨트랙트.",
+      },
       {
         chain: "devnet",
         names: ["JYVE", "JUSD", "Exchange"],
@@ -306,8 +313,14 @@ export const SERVICES: Service[] = [
     ],
   }),
   svc("defi", {
-    chains: ["devnet", "local"],
+    chains: ["sepolia", "devnet", "local"],
     contracts: [
+      {
+        chain: "sepolia",
+        fixed: [{ name: "LiquidityPool", address: POOL }, { name: "jeETH", address: JEETH }, { name: "jweETH", address: JWEETH }],
+        note: "The ones the DeFi page uses.",
+        noteKo: "DeFi 화면이 쓰는 컨트랙트.",
+      },
       {
         chain: "devnet",
         names: ["LiquidityPool", "jeETH", "jweETH", "MockAVS"],
@@ -328,7 +341,7 @@ export const SERVICES: Service[] = [
     ],
   }),
   svc("wallet", {
-    chains: ["devnet", "local"],
+    chains: ["sepolia", "devnet", "local"],
     contracts: [
       {
         chain: "local",
@@ -337,9 +350,8 @@ export const SERVICES: Service[] = [
         noteKo: "지갑의 /demo 페이지가 그때그때 배포한다(jayverse-wallet app/demo/page.tsx). " + LOCAL_SRC_KO,
       },
     ],
-    note: "No contracts of its own beyond a demo token on the local fork. It lists this chain as a network and its simulate API forks from the devnet, so a preview and the real thing agree.",
-    noteKo:
-      "로컬 포크의 데모 토큰 말고는 자체 컨트랙트가 없다. 이 체인을 네트워크로 등록해 두고, simulate API 가 데브넷을 포크하므로 미리보기와 실제가 일치한다.",
+    note: "No contracts of its own beyond a demo token on the local fork. The page on this site tries transactions out on Sepolia.",
+    noteKo: "로컬 포크의 데모 토큰 말고는 자체 컨트랙트가 없다. 이 사이트의 화면은 Sepolia에서 트랜잭션을 미리 돌려 본다.",
   }),
   svc("number", {
     chains: ["devnet"],
@@ -348,17 +360,15 @@ export const SERVICES: Service[] = [
     noteKo: "체인을 읽기만 하고, 아무것도 배포하지 않는다.",
   }),
   svc("game", {
-    chains: ["devnet"],
+    chains: [],
     contracts: [],
-    note: "Runs inside the Rabbit service and reads markets from the devnet through Verex.",
-    noteKo: "Rabbit 서비스 안에서 돌고, Verex 를 통해 데브넷의 마켓을 읽는다.",
+    note: "Replays one saved run. It reads no chain.",
+    noteKo: "저장해 둔 기록 하나를 되돌려 보여 준다. 체인은 읽지 않는다.",
   }),
 ];
 
-/** Every Registry name any service asks for, deduplicated — one read per name. */
-export const REGISTRY_NAMES: string[] = Array.from(
-  new Set(SERVICES.flatMap((s) => s.contracts.flatMap((c) => c.names ?? []))),
-);
+/** Every Registry name a service below asks for. */
+const SERVICE_NAMES = SERVICES.flatMap((s) => s.contracts.flatMap((c) => c.names ?? []));
 
 /** Is a service answering right now? Unknown beats a wrong "down". */
 export async function probe(url?: string): Promise<"up" | "unknown"> {
@@ -389,29 +399,20 @@ export async function fetchStatus(): Promise<DevnetStatus> {
   }
 }
 
-/** Read the address book from the Registry contract — the on-chain authority. */
-export async function fetchRegistry(
-  registryAddress: Address,
-  names: string[],
-): Promise<{ book: Record<string, Address>; count: number | null }> {
-  const book: Record<string, Address> = {};
-  let count: number | null = null;
+/**
+ * Read the address book from the Registry contract — the on-chain authority. One call returns every entry, but the
+ * contract keys them by the hash of the name, so the names have to come from outside (`listed`: the devnet's own list).
+ * An entry nobody can name still counts in `count`.
+ */
+export async function fetchRegistry(registryAddress: Address, listed: string[]): Promise<{ book: Record<string, Address>; count: number | null }> {
   try {
-    count = Number(await client.readContract({ address: registryAddress, abi: registryAbi, functionName: "count" }));
+    const [keys, addrs] = await devnetRead.readContract({ address: registryAddress, abi: registryAbi, functionName: "entries" });
+    const at = new Map(keys.map((k, i) => [k, addrs[i]]));
+    const names = [...new Set([...listed, ...SERVICE_NAMES])].filter((n) => at.has(keccak256(toBytes(n))));
+    return { book: Object.fromEntries(names.map((n) => [n, at.get(keccak256(toBytes(n)))!])), count: keys.length };
   } catch {
     // A reset between the seed and this read leaves no contract here. Not fatal:
     // the page should say the book is unavailable rather than fail to render.
-    return { book, count: null };
+    return { book: {}, count: null };
   }
-  const results = await Promise.allSettled(
-    names.map((n) =>
-      client.readContract({ address: registryAddress, abi: registryAbi, functionName: "get", args: [n] }),
-    ),
-  );
-  results.forEach((r, i) => {
-    if (r.status === "fulfilled" && r.value !== "0x0000000000000000000000000000000000000000") {
-      book[names[i]] = r.value as Address;
-    }
-  });
-  return { book, count };
 }

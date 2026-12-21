@@ -25,6 +25,7 @@
 
 import { createPublicClient, defineChain, http, type Chain } from "viem";
 import { sepolia } from "viem/chains";
+import { DEVNET_PAGES, DEVNET_PUBLIC_URL } from "./devnet-public";
 
 export type ChainKey = "local" | "devnet" | "sepolia";
 
@@ -41,12 +42,13 @@ export type ChainDef = {
   chainId: number;
   /** Server-side RPC URL. */
   rpc: string;
-  /** A second address for the same node, when there is one worth printing
-   *  (the local chain over Tailscale — see `TAILSCALE_HOST`). */
+  /** A second address for the same node, when there is one worth printing (see `TAILSCALE_HOST`). */
   altRpc?: string;
   ws?: string;
+  /** Where block, tx and address links go. For the devnet this is a page of this site. */
   explorer?: string;
   explorerName?: string;
+  explorerNameKo?: string;
   /** What this chain is for, in one line. */
   role: string;
   roleKo: string;
@@ -61,12 +63,9 @@ export type ChainDef = {
   faucetKo: string;
 };
 
-// jay's Mac on the tailnet. The local chain is only worth listing for other
-// devices if they can actually reach it, and on a phone `localhost` means the
-// phone — so the Tailscale address is printed beside 127.0.0.1 rather than
-// instead of it. Anvil binds to 127.0.0.1 by default, so this address only
-// answers after a restart with `--host 0.0.0.0`; the page says so.
-const TAILSCALE_HOST = process.env.TAILSCALE_HOST ?? "100.111.162.0";
+// The developer's own machine, as another device of theirs sees it: on a phone `localhost` means the phone.
+// Set by hand and only read off the cloud, so the public site never prints a private address (2026-12-20).
+const TAILSCALE_HOST = process.env.K_SERVICE ? undefined : process.env.TAILSCALE_HOST;
 
 // ANVIL_RPC_URL does NOT mean "the local Anvil" in the cloud.
 //
@@ -81,7 +80,7 @@ const LOCAL_RPC = process.env.K_SERVICE
   ? "http://127.0.0.1:8545"
   : process.env.ANVIL_RPC_URL ?? "http://127.0.0.1:8545";
 
-const DEVNET_URL = process.env.DEVNET_URL ?? "https://devnet.jaylabs.xyz";
+const DEVNET_URL = process.env.DEVNET_URL ?? DEVNET_PUBLIC_URL;
 
 // Sepolia's RPC is a server-side secret today and is NOT forwarded to Cloud Run
 // (scripts/deploy.sh binds rabbit-sepolia-rpc to ANVIL_RPC_URL only when
@@ -97,7 +96,7 @@ export const CHAINS: ChainDef[] = [
     nameKo: "로컬 Anvil",
     chainId: 11155111,
     rpc: LOCAL_RPC, // see the note above — not ANVIL_RPC_URL in the cloud
-    altRpc: `http://${TAILSCALE_HOST}:8545`,
+    altRpc: TAILSCALE_HOST && `http://${TAILSCALE_HOST}:8545`,
     ws: LOCAL_RPC.replace(/^http/, "ws"), // Anvil answers ws on the same port
     role: "The inner loop — a Sepolia fork that keeps Sepolia's id on purpose, so MetaMask's real delegation framework works here. Instant reset, snapshots, break it freely; just remember a tx signed here is also valid on real Sepolia.",
     roleKo: "개발 루프 — 일부러 Sepolia 아이디를 그대로 쓰는 Sepolia 포크라 MetaMask 의 실제 delegation framework 가 여기서 동작한다. 즉시 초기화, 스냅샷, 마음껏 망가뜨려도 되지만, 여기서 서명한 트랜잭션은 실제 Sepolia 에서도 유효하다는 점만 기억할 것.",
@@ -116,17 +115,15 @@ export const CHAINS: ChainDef[] = [
     chainId: 313370,
     rpc: `${DEVNET_URL}/rpc`,
     ws: `${DEVNET_URL.replace(/^http/, "ws")}/ws`,
-    // Otterscan is its own host, not /explorer (jay, 2026-09-15): it is a SPA
-    // built for the root of a domain, and under a path prefix its assets
-    // resolved to the status page. /explorer still redirects here.
-    explorer: process.env.NEXT_PUBLIC_DEVNET_EXPLORER ?? "https://explorer.devnet.jaylabs.xyz",
-    explorerName: "Otterscan",
+    explorer: DEVNET_PAGES,
+    explorerName: "Look up a block, transaction or address",
+    explorerNameKo: "블록 · 트랜잭션 · 주소 찾아보기",
     role: "Shared state every cloud service targets. Always on, seeded with the whole Jayverse address book.",
     roleKo: "클라우드 서비스 전부가 바라보는 공유 상태. 상시 가동이고 Jayverse 주소록 전체가 시드돼 있다.",
     blockTimeSec: 12, // measured 2026-12-01: 5 blocks in 60 s
     statusUrl: `${DEVNET_URL}/status`,
-    faucet: `${DEVNET_URL}/faucet — budgeted, rate limited per address and per day.`,
-    faucetKo: `${DEVNET_URL}/faucet — 예산제. 주소별·일별로 한도가 있다.`,
+    faucet: "Free test ETH from the box above, with a limit per address and per day.",
+    faucetKo: "위의 상자에서 시험용 ETH를 무료로 받는다. 주소별·일별 한도가 있다.",
   },
   {
     key: "sepolia",
