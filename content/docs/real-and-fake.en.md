@@ -20,13 +20,14 @@ Jayverse mixes working code with made-up money and made-up companies. This page 
 | Hook Trap | Uniswap v4 pools with two bad hooks, on a local chain | The coins. The bad hooks never leave that local chain |
 | Combo Vault | The ticket contract and the published price formula | The markets, the chances and the money |
 | Weekend Price | The five price rules and New York trading hours | Every price |
+| JBacked | The token, the share feed and the desk contracts, and the rule that the token refuses to mint more than the reported shares | The company, the broker, the custodian, the shares and every price |
 | Card payments (Stripe, Toss) | The checkout screens | The payments: both run in test mode |
 | The agents | The signatures, and the limits the chain enforces | The money. They run only on a local chain |
 
 ## What you can try on this site
 
 - **You can use** the map, the docs, the chat, JYSE, Verex, the Wallet, the Exchange and DeFi. The last three need your own wallet to send anything.
-- **You can read about, but not run**, the newest demos: Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price. They need a test chain on the developer's own computer.
+- **You can read about, but not run**, the newest demos: Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price and JBacked. They need a test chain on the developer's own computer.
 
 ## Two cautions
 

@@ -25,7 +25,7 @@ export type JvId =
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
-  | "oracle" | "aml" | "relayer" | "auditlog" | "cre";
+  | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked";
 
 export type JvNode = {
   id: JvId;
@@ -501,6 +501,22 @@ export const NODES: JvNode[] = [
     runs: { ko: "바깥 서비스 — Chainlink 의 노드들", en: "an outside service, on Chainlink's nodes" },
     note: { ko: "설계만 있다. Jayverse 에서 도는 워크플로는 아직 없다.", en: "Design only. No workflow runs in Jayverse yet." },
   },
+  // JBacked (jay, 2026-12-22, alice docs/tasks/plan-rabbit-jbacked.md). 발행사 묶음 아래의 빈 칸(첫 줄 맨 아래)에 둔다. JBacked 탭이 지나간다.
+  {
+    id: "jbacked", col: 0, row: 14, status: "partial", url: "/live/jbacked",
+    repo: { name: "jayverse-token · rabbit", open: false },
+    title: { ko: "JBacked", en: "JBacked" },
+    sub: { ko: "주식 토큰 발행사 · 로컬 데모", en: "Stock-token issuer · local demo" },
+    role: { ko: "주식을 토큰으로 바꿔 주는 가상의 발행사. 승인된 고객에게서 jUSD를 받아 증권사를 시켜 JYSE에서 JAYX를 사고, 수탁 기관이 알린 주식 한 주마다 jJAYX 하나를 발행한다. 알린 주식보다 많이 발행하는 것은 토큰이 스스로 거절한다. 실제 발행사는 이 약속을 회사, 수탁 기관, 법에 맡긴다. 배당과 분할은 배수로 모든 잔고를 한꺼번에 바꾼다. 발행사가 망하면 담보 관리인이 주식을 팔아 토큰 하나에 똑같은 금액을 나눠 준다.", en: "A make-believe issuer of tokenized stocks. It takes jUSD from approved clients, has a broker buy JAYX on JYSE, and issues one jJAYX for each share the custodian reports. The token itself refuses to mint more than the reported shares; real issuers leave that promise to the company, the custodian and the law. Dividends and splits change every balance at once through a multiplier. If the issuer fails, a Security Agent sells the shares and pays every holder the same amount per token." },
+    runs: { ko: "로컬 Sepolia 포크의 컨트랙트 · 증권사는 Rabbit 안의 함수", en: "contracts on a local Sepolia fork · the broker is a function inside Rabbit" },
+    parts: [
+      { ko: "발행 · 되사기 — 승인된 지갑만 창구에서", en: "issue · redeem — only approved wallets, at the desk" },
+      { ko: "주식 수 피드 — 수탁 기관의 보고, 한 시간 안의 것만", en: "share feed — the custodian's report, no more than an hour old" },
+      { ko: "배수 — 배당과 분할이 모든 잔고에 닿는다", en: "multiplier — dividends and splits reach every balance" },
+      { ko: "부도 — 담보 관리인이 팔고 똑같이 나눈다", en: "default — the Security Agent sells and pays everyone alike" },
+    ],
+    note: { ko: "로컬에서만 돌고, 회사도 주식도 가격도 지어낸 것이다. 코드는 수탁 기관의 보고를 믿을 뿐 진짜 금고를 볼 수 없다.", en: "It runs only locally, and the company, the shares and the prices are made up. The code trusts the custodian's report; it can't see a real vault." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -615,6 +631,10 @@ export const EDGES: JvEdge[] = [
   { a: "cre", b: "bank", kind: "plan", via: "HTTP", what: { ko: "노드마다 신탁 잔액을 읽는다(설계)", en: "each node reads the trust balance (design)" } },
   { a: "cre", b: "apis", kind: "plan", via: "HTTP", what: { ko: "노드마다 바깥 API 에서 결과를 읽는다(설계)", en: "each node reads a result from an outside API (design)" } },
   { a: "cre", b: "sepolia", kind: "plan", via: "log · report", what: { ko: "컨트랙트의 이벤트에 시작하고, 서명된 보고서를 적는다(설계)", en: "starts on a contract's event and writes a signed report (design)" } },
+  // JBacked (2026-12-22)
+  { a: "rabbit", b: "jbacked", kind: "run", via: "orders · broker", what: { ko: "페이지가 주문을 넣고, Rabbit 안의 증권사가 JYSE의 공식 가격으로 JAYX를 사고판다(로컬)", en: "the page places orders, and the broker inside Rabbit buys and sells JAYX at JYSE's official price (local)" } },
+  { a: "jbacked", b: "devnet", kind: "plan", via: "mint · burn · multiplier", what: { ko: "jJAYX, 주식 수 피드, 창구 컨트랙트 — 지금은 로컬 포크에만", en: "the jJAYX token, the share feed and the desk contract; today only on a local fork" } },
+  { a: "jbacked", b: "defi", kind: "plan", via: "collateral", what: { ko: "대출 서비스가 jJAYX를 담보로 받는다(Weekend Price, 설계)", en: "a lender takes jJAYX as collateral (Weekend Price, design)" } },
   // 사람 증명 (2026-12-15)
   { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
   { a: "dsrv", b: "dep", kind: "plan", via: "validates", what: { ko: "거래를 검증하고 블록을 만든다 — 최대 24곳 중 하나(2026-12-15 발표)", en: "verifies transactions and produces blocks, as one of up to 24 (announced 2026-12-15)" } },

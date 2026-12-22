@@ -84,7 +84,7 @@ Ethereum's public testnet. The Exchange, the DeFi app and several wallet demos u
 
 ### Local test chain {{status:=partial}}
 
-A chain on the developer's own computer. New demos run here first: Bridge & Swap, jKRW, Hook Trap, Combo Vault and Weekend Price. On the public site those pages explain the demo but don't run it.
+A chain on the developer's own computer. New demos run here first: Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price and JBacked. On the public site those pages explain the demo but don't run it.
 
 ## Only planned
 

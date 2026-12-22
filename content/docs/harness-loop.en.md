@@ -7,7 +7,7 @@ A coding agent can write good code and still not finish the job. Two things deci
 
 The rule that joins them: **a command says "done", not the agent.** "It should pass" is not proof. The output of a test is.
 
-**In Jayverse this is a written policy that has not been tried on a full build yet.** The scenarios are on the [map's Harness · Loop tab](/live/stack?s=jayverse&tab=harness-loop).
+**In Jayverse this is a written policy that has not been tried on a full build yet.**
 
 ## The harness: what surrounds the agent
 

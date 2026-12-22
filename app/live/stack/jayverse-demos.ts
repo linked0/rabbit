@@ -6,6 +6,7 @@ import { BRIDGE_SCENARIOS } from "@/lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "@/lib/combo-scenarios";
 import { bi, type DemoScenario } from "@/lib/demo-scenarios";
 import { HOOK_SCENARIOS } from "@/lib/hook-scenarios";
+import { SCENARIOS as JBACKED_SCENARIOS } from "@/lib/jbacked-scenarios";
 import { JKRW_SCENARIOS } from "@/lib/jkrw-scenarios";
 import { WEEKEND_SCENARIOS } from "@/lib/weekend-scenarios";
 import type { JvScenario, JvStep } from "./jayverse-scenarios";
@@ -256,6 +257,66 @@ const WEEKEND: JvDemo = {
       step(["defi"], bi("Stop new risk", "새 위험을 막는다"), bi("New loans and withdrawals stop while the token is under $95. The loans that exist are left alone.", "토큰이 $95 아래인 동안 새 대출과 출금을 멈춥니다. 이미 있는 대출은 건드리지 않습니다.")),
       step(["defi"], bi("Open again", "다시 연다"), bi("An hour later the token is back, and so are loans and withdrawals.", "한 시간 뒤 토큰이 돌아오자 대출과 출금도 다시 열립니다.")),
       step(["rabbit", "defi"], bi("Wait for the official price", "공식 가격을 기다린다"), bi("This rule liquidates only on JYSE's price. It reopens at $100.20, so the loan is safe.", "이 규칙은 JYSE의 가격으로만 청산합니다. $100.20에 다시 열려서 대출은 무사합니다.")),
+    ],
+  }),
+};
+
+// JBacked (jay, 2026-12-22, alice docs/tasks/plan-rabbit-jbacked.md 4절). 탭은 맨 뒤 묶음에서 Issuer · STO 다음이다
+// (jay: "move Issuer/STO to last which will be Group last with the scenario for the JBacked"). 그래서 DEMOS 와 따로 내보낸다.
+const CLIENT = bi("Client", "고객");
+const ISSUER = bi("Issuer", "발행사");
+const BROKER = bi("Broker", "증권사");
+const CUSTODIAN = bi("Custodian", "수탁 기관");
+const AGENT = bi("Security Agent", "담보 관리인");
+const LENDER = bi("Lender", "대출 서비스");
+
+export const JBACKED: JvDemo = {
+  id: "jbacked", label: "JBacked", href: "/live/jbacked",
+  intro: bi(
+    "A make-believe company that turns shares into tokens. JBacked takes jUSD, has a broker buy JAYX on JYSE, and issues one jJAYX for each share the custodian holds. The exchange is only where a token trades; the issuer decides whether it is worth anything. The company, the shares and the prices are made up, and it runs only on a local chain.",
+    "주식을 토큰으로 바꿔 주는 가상의 회사입니다. JBacked는 jUSD를 받아 증권사를 시켜 JYSE에서 JAYX를 사고, 수탁 기관이 보관한 주식 한 주마다 jJAYX 하나를 발행합니다. 거래소는 토큰을 사고파는 곳일 뿐이고, 토큰에 값어치가 있는지는 발행사가 정합니다. 회사도 주식도 가격도 지어낸 것이고, 로컬 체인에서만 돕니다."),
+  scenarios: onMap("jbacked", JBACKED_SCENARIOS, {
+    "1": [
+      step(["visitors", "rabbit", "jbacked"], bi("Order", "주문한다"), bi("The client sends 1,000 jUSD to the JBacked desk, which holds it while the broker works.", "고객이 JBacked 창구에 1,000 jUSD를 보냅니다. 증권사가 일하는 동안 창구가 맡아 둡니다."), CLIENT),
+      step(["jbacked", "rabbit"], bi("Buy on JYSE", "JYSE에서 산다"), bi("The broker buys 10 shares of JAYX on JYSE at $100.", "증권사가 JYSE에서 JAYX 10주를 100달러에 삽니다."), BROKER),
+      step(["jbacked", "devnet"], bi("Report the shares", "주식 수를 알린다"), bi("The custodian reports 10 shares to the feed on the chain.", "수탁 기관이 체인의 피드에 10주를 알립니다."), CUSTODIAN),
+      step(["jbacked", "devnet"], bi("Issue the tokens", "토큰을 발행한다"), bi("The desk mints 10 jJAYX to the client, and the 1,000 jUSD pays the broker.", "창구가 고객에게 10 jJAYX를 발행하고, 1,000 jUSD는 증권사에 갑니다."), ISSUER),
+    ],
+    "2": [
+      step(["jbacked", "devnet"], bi("10 shares on record", "기록된 10주"), bi("The feed says the custodian holds 10 shares, and 10 jJAYX exist.", "피드에는 수탁 기관이 10주를 가졌다고 나오고, jJAYX도 10개 있습니다."), CUSTODIAN),
+      step(["jbacked", "devnet"], bi("Ask for 5 more", "5개를 더 찍으려 한다"), bi("The issuer asks the token for 5 more jJAYX with no new shares behind them.", "발행사가 새 주식 없이 jJAYX 5개를 더 찍으려 합니다."), ISSUER),
+      step(["jbacked", "devnet"], bi("The token refuses", "토큰이 거절한다"), bi("15 tokens would stand on 10 shares, so the token reverts and nothing is minted.", "토큰 15개가 주식 10주에 기대게 되므로 토큰이 되돌리고, 아무것도 발행되지 않습니다.")),
+    ],
+    "3": [
+      step(["visitors", "rabbit", "jbacked"], bi("Ask the desk", "창구에 묻는다"), bi("A wallet that isn't approved asks the desk to buy.", "승인되지 않은 지갑이 창구에 사겠다고 합니다."), bi("Outside wallet", "바깥 지갑")),
+      step(["jbacked", "devnet"], bi("Refused at the desk", "창구가 거절한다"), bi("The desk takes orders only from approved wallets, so it refuses.", "창구는 승인된 지갑의 주문만 받아서 거절합니다."), ISSUER),
+      step(["visitors", "devnet"], bi("Sent by a holder", "보유자가 보낸다"), bi("A client who holds jJAYX sends some to that wallet, and it arrives without trouble.", "jJAYX를 가진 고객이 그 지갑에 조금 보내고, 문제없이 도착합니다."), CLIENT),
+    ],
+    "4": [
+      step(["visitors", "rabbit", "jbacked"], bi("Hand in 4 jJAYX", "4 jJAYX를 맡긴다"), bi("The client gives 4 jJAYX to the desk to sell.", "고객이 팔려고 4 jJAYX를 창구에 맡깁니다."), CLIENT),
+      step(["jbacked", "rabbit"], bi("Sell on JYSE", "JYSE에서 판다"), bi("The broker sells 4 shares of JAYX on JYSE at $100.", "증권사가 JYSE에서 JAYX 4주를 100달러에 팝니다."), BROKER),
+      step(["jbacked", "devnet"], bi("Pay and burn", "돈을 주고 태운다"), bi("The client gets 400 jUSD, the 4 tokens are burned, and the custodian reports 6 shares. Supply and shares are both 6.", "고객이 400 jUSD를 받고, 토큰 4개는 소각되고, 수탁 기관은 6주를 알립니다. 토큰과 주식이 모두 6입니다.")),
+    ],
+    "5": [
+      step(["visitors", "rabbit", "jbacked"], bi("Order on Saturday", "토요일에 주문한다"), bi("The client places an order while JYSE is closed for the weekend.", "JYSE가 주말이라 닫혀 있을 때 고객이 주문합니다."), CLIENT),
+      step(["jbacked", "rabbit"], bi("JYSE is closed", "JYSE가 닫혀 있다"), bi("The broker can't buy, so the order waits at the desk with the client's money held.", "증권사가 살 수 없어서, 주문은 고객의 돈을 맡은 채 창구에서 기다립니다."), BROKER),
+      step(["visitors", "devnet"], bi("The token still moves", "토큰은 계속 오간다"), bi("Holders keep sending jJAYX between wallets all weekend.", "보유자들은 주말 내내 jJAYX를 지갑 사이로 보냅니다.")),
+      step(["jbacked", "defi"], bi("Where Weekend Price begins", "Weekend Price의 시작"), bi("A lender holding jJAYX as collateral has no official price until JYSE opens. That is the Weekend Price demo.", "jJAYX를 담보로 잡은 대출 서비스는 JYSE가 열릴 때까지 공식 가격이 없습니다. 그 이야기가 Weekend Price 데모입니다."), LENDER),
+    ],
+    "6": [
+      step(["jbacked", "rabbit"], bi("Reinvest the dividend", "배당을 다시 넣는다"), bi("JAYX pays $1 a share. With the $10, the custodian buys 0.1 more share at $100.", "JAYX가 한 주에 1달러를 배당합니다. 수탁 기관이 그 10달러로 100달러짜리 주식 0.1주를 더 삽니다."), CUSTODIAN),
+      step(["jbacked", "devnet"], bi("Report 10.1 shares", "10.1주를 알린다"), bi("The feed now shows 10.1 shares.", "피드에 이제 10.1주가 나옵니다."), CUSTODIAN),
+      step(["jbacked", "devnet"], bi("Raise the multiplier", "배수를 올린다"), bi("The multiplier goes from 1.00 to 1.01, and the client's 10 jJAYX become 10.1 without anyone sending anything.", "배수가 1.00에서 1.01이 되고, 아무도 보내지 않았는데 고객의 10 jJAYX가 10.1이 됩니다."), ISSUER),
+    ],
+    "7": [
+      step(["rabbit", "jbacked"], bi("A 2-for-1 split", "1주가 2주로"), bi("JAYX splits 2 for 1, and its price on JYSE drops from $100 to $50.", "JAYX가 1주를 2주로 나누고, JYSE의 가격은 100달러에서 50달러가 됩니다.")),
+      step(["jbacked", "defi"], bi("A late multiplier", "늦은 배수"), bi("If the multiplier is still 1.00, the lender sees 10 tokens at $50, $500 of collateral instead of $1,000, and would liquidate a healthy loan.", "배수가 아직 1.00이면 대출 서비스는 50달러짜리 토큰 10개, 1,000달러가 아니라 500달러의 담보를 보고 멀쩡한 대출을 청산하려 합니다."), LENDER),
+      step(["jbacked", "devnet"], bi("Scheduled for the same moment", "같은 순간으로 예약"), bi("With the change scheduled for the moment of the split, the client holds 20 jJAYX at $50, still $1,000. Nothing happens.", "분할하는 순간에 바뀌도록 예약해 두면 고객은 50달러짜리 jJAYX 20개, 여전히 1,000달러를 가집니다. 아무 일도 없습니다."), ISSUER),
+    ],
+    "8": [
+      step(["jbacked", "devnet"], bi("Stop the desk", "창구를 멈춘다"), bi("The Security Agent declares a default, and the desk stops taking orders.", "담보 관리인이 부도를 알리고, 창구는 주문을 받지 않습니다."), AGENT),
+      step(["jbacked", "rabbit"], bi("Sell the shares", "주식을 판다"), bi("It sells the shares on JYSE at $95 each.", "주식을 JYSE에서 한 주에 95달러에 팝니다."), AGENT),
+      step(["jbacked", "devnet"], bi("Every holder claims", "보유자마다 받아 간다"), bi("Each holder hands in their tokens and gets the same $95 for each one.", "보유자마다 토큰을 내고 토큰 하나에 똑같이 95달러를 받습니다."), bi("Holders", "보유자")),
     ],
   }),
 };

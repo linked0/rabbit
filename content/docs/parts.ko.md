@@ -84,7 +84,7 @@ Ethereum의 공개 테스트넷입니다. 거래소, DeFi 앱, 여러 지갑 데
 
 ### 로컬 시험 체인 {{status:=partial}}
 
-개발자의 컴퓨터에서 도는 체인입니다. 새 데모는 여기서 먼저 돕니다. Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price가 그렇습니다. 공개 사이트의 해당 페이지는 데모를 설명만 하고 실제로 돌리지는 않습니다.
+개발자의 컴퓨터에서 도는 체인입니다. 새 데모는 여기서 먼저 돕니다. Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price, JBacked가 그렇습니다. 공개 사이트의 해당 페이지는 데모를 설명만 하고 실제로 돌리지는 않습니다.
 
 ## 계획만 있는 것
 

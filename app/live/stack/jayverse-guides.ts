@@ -1,4 +1,4 @@
-// 지도의 안내 탭 둘 (jay, 2026-12-21: "CRE 사용법(코드 레벨)하고, Harness and Loop engineering 에 대해서 Scenario table에 추가하고
+// 지도의 안내 탭 (jay, 2026-12-21: "CRE 사용법(코드 레벨)하고, Harness and Loop engineering 에 대해서 Scenario table에 추가하고
 // 관련 페이지 링크도 붙여줘"). 데모 탭(jayverse-demos.ts)과 달리 **도는 것이 아니라 설계다**. 코드와 긴 설명은 문서 페이지
 // (content/docs/cre · harness-loop)에 있고, 여기에는 지도 위의 단계와 링크만 둔다.
 import { bi } from "@/lib/demo-scenarios";
@@ -11,8 +11,6 @@ export type JvGuide = { id: string; label: string; intro: Txt; links: { text: Tx
 const step = (path: JvId[], title: Txt, what: Txt, actor?: Txt): JvStep => ({ path, title, what, actor });
 const DEV = bi("Developer", "개발자");
 const NODES = bi("Nodes", "노드들");
-const AGENT = bi("Agent", "에이전트");
-const OWNER = bi("Owner", "소유자");
 
 const CRE: JvGuide = {
   id: "cre", label: "CRE",
@@ -60,50 +58,5 @@ const CRE: JvGuide = {
   ],
 };
 
-const HARNESS: JvGuide = {
-  id: "harness-loop", label: "Harness · Loop",
-  intro: bi(
-    "How a coding agent finishes a job. The harness is what surrounds it: rules, tools, memory and checks. The loop repeats the work until a command proves it is done. This is a written policy, not yet tried on a full build.",
-    "코딩 에이전트가 일을 끝까지 해내는 방법입니다. 하네스는 에이전트를 둘러싼 규칙, 도구, 기억, 검사이고, 루프는 끝났다는 것을 명령이 증명할 때까지 일을 되풀이합니다. 글로 정한 정책이고, 빌드 하나를 통째로 해 본 적은 아직 없습니다."),
-  links: [
-    { text: bi("The full guide", "자세한 안내"), href: "/live/docs/harness-loop" },
-    { text: bi("Agent Office", "Agent Office"), href: "/office" },
-    { text: bi("Trading Agent", "Trading Agent"), href: "/live/trader" },
-    { text: bi("Principles of Loop Engineering", "Principles of Loop Engineering (영어)"), href: "https://jonathannen.com/principles-of-loop-engineering/" },
-  ],
-  scenarios: [
-    {
-      id: "harness-step", title: bi("1. One step, proved by a command", "1. 명령이 증명하는 단계 하나"),
-      summary: bi("The agent never says it is done. The check does.", "끝났다는 말은 에이전트가 아니라 검사가 합니다."),
-      steps: [
-        step(["claudecode"], bi("Agree on the step", "단계를 정한다"), bi("One goal, the files this step owns, and done_when lines that are commands.", "목표 하나, 이 단계가 맡은 파일, 그리고 명령으로 적은 done_when 줄을 정합니다."), OWNER),
-        step(["claudecode"], bi("See the check fail", "검사가 실패하는 것을 본다"), bi("The new test runs before any change and must be red. A check that never failed proves nothing.", "고치기 전에 새 테스트를 돌려 빨간불을 봅니다. 실패한 적 없는 검사는 아무것도 증명하지 못합니다."), AGENT),
-        step(["claudecode", "llm"], bi("Build", "만든다"), bi("The model writes the change, inside the step's own files only.", "모델이 코드를 고칩니다. 이 단계가 맡은 파일 안에서만 고칩니다."), AGENT),
-        step(["claudecode"], bi("Run the check again", "검사를 다시 돌린다"), bi("The same command is now green. Its output goes in the report as proof.", "같은 명령이 이제 초록불입니다. 그 출력을 증명으로 보고서에 붙입니다."), AGENT),
-        step(["claudecode", "github"], bi("A person merges", "사람이 머지한다"), bi("A merge is hard to undo, so the owner signs it.", "머지는 되돌리기 어려우므로 소유자가 허락합니다."), OWNER),
-      ],
-    },
-    {
-      id: "harness-stop", title: bi("2. The loop knows when to stop", "2. 멈출 때를 아는 루프"),
-      summary: bi("The same failure twice, or three attempts, and the agent asks for help instead of burning money.", "같은 실패가 두 번 나오거나 세 번 시도하면, 돈을 더 쓰지 않고 도움을 청합니다."),
-      steps: [
-        step(["claudecode", "llm"], bi("First attempt", "첫 시도"), bi("The change is made, and the check fails.", "코드를 고쳤지만 검사가 실패합니다."), AGENT),
-        step(["claudecode", "llm"], bi("Second attempt, same failure", "두 번째 시도, 같은 실패"), bi("The output is the same as before. Trying again would only repeat it.", "출력이 앞과 똑같습니다. 다시 해도 되풀이될 뿐입니다."), AGENT),
-        step(["claudecode"], bi("Don't loosen the check", "검사를 느슨하게 만들지 않는다"), bi("No skipped test, no added retry, no longer timeout. Only the owner may change a check.", "테스트를 건너뛰거나, 재시도를 넣거나, 시간 제한을 늘리지 않습니다. 검사는 소유자만 바꿀 수 있습니다."), AGENT),
-        step(["claudecode"], bi("Stop and report", "멈추고 보고한다"), bi("The report says what was expected, what happened, where, and what was tried.", "무엇을 기대했고, 무엇이 나왔고, 어디서였고, 무엇을 해 봤는지 보고합니다."), AGENT),
-      ],
-    },
-    {
-      id: "harness-learn", title: bi("3. A real failure becomes a check", "3. 실제 실패가 검사가 된다"),
-      summary: bi("The harness gets better each time something breaks.", "무언가 깨질 때마다 하네스가 좋아집니다."),
-      steps: [
-        step(["cloud", "rabbit"], bi("Something breaks", "무언가 깨진다"), bi("A page that passed every check fails on the live site.", "검사를 모두 통과한 페이지가 실제 사이트에서 깨집니다.")),
-        step(["claudecode"], bi("Find the missing part", "빠진 것을 찾는다"), bi("Was it a rule, a permission, a memory or a check? Here no check ever opened the page on a phone.", "규칙, 권한, 기억, 검사 가운데 무엇이 없었나? 여기서는 그 페이지를 폰 크기로 열어 보는 검사가 없었습니다."), OWNER),
-        step(["claudecode", "github"], bi("Add the check first", "검사부터 넣는다"), bi("The new check fails on the broken page, then passes after the fix. Both go in together.", "새 검사가 깨진 페이지에서 실패하고, 고친 뒤에 통과합니다. 둘을 함께 넣습니다."), AGENT),
-        step(["github", "cloud"], bi("It can't come back unseen", "몰래 돌아오지 못한다"), bi("Every later change runs the same check before it ships.", "그 뒤의 모든 변경은 나가기 전에 같은 검사를 거칩니다.")),
-      ],
-    },
-  ],
-};
-
-export const GUIDES: JvGuide[] = [CRE, HARNESS];
+// Harness · Loop 탭은 뺐다 (jay, 2026-12-22: "You can remove Harness/Loop"). 그 문서 페이지(content/docs/harness-loop)는 그대로 있다.
+export const GUIDES: JvGuide[] = [CRE];
