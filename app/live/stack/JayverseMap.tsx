@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { isLocalHost, localUrlOn } from "@/lib/jayverse";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE2, DUET, FLOWS, ISSUER, ONCALL, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE2, DUET, FLOWS, ISSUER, ONCALL, OTC, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "./jayverse-demos";
 import { GUIDES } from "./jayverse-guides";
 
@@ -165,7 +165,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 새 기능의 데모 다섯도 목록 탭이다 (jay, 2026-12-19: "Add all the related scenarios using these new features in this table").
   const demo = [...DEMOS, JBACKED].find((d) => d.id === tab);
   const guide = GUIDES.find((g) => g.id === tab); // CRE · Harness Loop: 도는 데모가 아니라 설계 (jay, 2026-12-21)
-  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : demo ? demo.scenarios : guide ? guide.scenarios : null;
+  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : tab === "otc" ? OTC : demo ? demo.scenarios : guide ? guide.scenarios : null;
   const activeCase = group ? (group.length === 1 || casePick === null ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
@@ -215,6 +215,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     // 그리고 주식 토큰 발행사 JBacked.
     { id: "issuer", g: 3, label: "Issuer · STO", title: t("원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름", "How a won stablecoin issuer and tokenized securities work") },
     demoTab(JBACKED, 3),
+    // 장외거래(OTC) — 기사에 나온 흐름 셋 (jay, 2026-12-22: "add this scenarios to Orange group"). 주황 묶음의 마지막.
+    { id: "otc", g: 3, label: "OTC", title: t("기관 장외거래의 세 흐름: KDAC, 넥스트블록, 법안의 한국 딜러", "Three OTC flows for institutions: KDAC, NextBlock, and the draft law's Korean dealer") },
     { id: ONCALL.id, g: 4, label: ONCALL.tabLabel!, title: `${ONCALL.tabLabel} · ${tx(ONCALL.title)}` },
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
@@ -292,7 +294,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className="jv-wrap jv-wide">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을, OTC 탭은 기사에 나온 기관 장외거래의 흐름 셋(연결만 하는 수탁사 KDAC, 해외 딜러에게 가격을 묻는 넥스트블록, 법안대로라면 생길 한국 딜러)을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens, and the OTC tab shows three OTC flows for institutions from the news: KDAC, a custodian that only matches; NextBlock, which asks global dealers for prices; and the Korean dealer the draft law would allow. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"

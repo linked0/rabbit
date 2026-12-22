@@ -25,7 +25,8 @@ export type JvId =
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
-  | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer";
+  | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
+  | "institution" | "otc" | "dealer";
 
 export type JvNode = {
   id: JvId;
@@ -357,8 +358,8 @@ export const NODES: JvNode[] = [
   {
     id: "regulator", col: 0, row: 8, status: "plan",
     title: { ko: "감독기관 · 법원", en: "Regulator · court" },
-    sub: { ko: "동결 · 해제 명령", en: "freeze and release orders" },
-    role: { ko: "동결이 시작되는 곳. 법원 명령이나 수사기관 · 감독기관의 요청이 공식 경로로 발행사에 온다. 발행사는 스스로 판단해서가 아니라 이 명령을 근거로 움직이고, 그 근거를 나중에 보일 수 있어야 한다.", en: "Where a freeze starts. A court order or a request from law enforcement or a supervisor reaches the issuer through an official channel. The issuer acts on that order, not on its own judgment, and must be able to show it later." },
+    sub: { ko: "동결 명령 · 인가", en: "freeze orders · licences" },
+    role: { ko: "동결이 시작되는 곳. 법원 명령이나 수사기관 · 감독기관의 요청이 공식 경로로 발행사에 온다. 발행사는 스스로 판단해서가 아니라 이 명령을 근거로 움직이고, 그 근거를 나중에 보일 수 있어야 한다. 인가도 여기서 나온다. OTC 탭에서는 KDAC의 중개 신고를 수리하고, 법안은 매매업과 중개업 인가를 따로 둔다.", en: "Where a freeze starts. A court order or a request from law enforcement or a supervisor reaches the issuer through an official channel. The issuer acts on that order, not on its own judgment, and must be able to show it later. It also grants licences: on the OTC tab it accepts KDAC's brokering filing, and the draft law would add separate licences to deal and to broker." },
     runs: { ko: "바깥 기관 — 설계", en: "an outside authority — design" },
   },
   {
@@ -526,6 +527,36 @@ export const NODES: JvNode[] = [
     runs: { ko: "아직 없음", en: "nowhere yet" },
     note: { ko: "설계만 있다.", en: "Design only." },
   },
+  // 장외거래(OTC) 세 칸 (jay, 2026-12-22: "add this scenarios to Orange group"). 맨 아래 빈 줄에 나란히 둔다. OTC 탭이 지나간다.
+  // 우리 서비스가 아니라 기사에 나온 바깥 회사들이라 상태는 계획(설계)이다. alice docs/tasks/plan-rabbit-otc-desk.md 1절.
+  {
+    id: "institution", col: 0, row: 16, status: "plan",
+    title: { ko: "기관 투자자", en: "Institution" },
+    sub: { ko: "큰 주문 · 장외에서", en: "big orders · off-exchange" },
+    role: { ko: "한 번에 크게 사고파는 회사나 기금. 큰 주문을 거래소에 넣으면 자기 주문이 가격을 밀기 때문에, 거래소 밖에서 상대방과 직접 거래한다. 법이 기업의 가상자산 투자를 열면 이런 고객이 늘어난다.", en: "A company or fund that buys and sells in size. A big order on an exchange pushes its own price, so it trades off-exchange, directly with one counterparty. Once the law lets companies invest in crypto, there will be more of them." },
+    runs: { ko: "바깥 — 기사 속 고객", en: "outside: the clients in the news" },
+    note: { ko: "설계만 있다. 기사(2026-12)에 나온 흐름을 보여 준다.", en: "Design only. It shows the flows in the news (2026-12)." },
+  },
+  {
+    id: "otc", col: 1, row: 16, status: "plan",
+    title: { ko: "장외 중개", en: "OTC broker" },
+    sub: { ko: "KDAC · 넥스트블록", en: "KDAC · NextBlock" },
+    role: { ko: "사고팔 양쪽을 이어 주지만 거래 상대는 되지 않는 곳. 수탁사 KDAC는 자기 수탁 고객끼리를 이어 주고(2026-12 승인), 넥스트블록은 기관의 견적 요청을 해외 딜러들에게 보내 가격을 받아 온다(아직 출시 전).", en: "Connects the two sides of a trade but never takes a side. The custodian KDAC matches its own custody clients (approved 2026-12); NextBlock sends an institution's request for a quote to global dealers and brings back their prices (not live yet)." },
+    runs: { ko: "바깥 — 한국 회사들", en: "outside: Korean firms" },
+    parts: [
+      { ko: "KDAC — 장외거래 데스크와 중개 게시판, 수탁 고객끼리만", en: "KDAC: an OTC desk and a brokerage board, custody clients only" },
+      { ko: "넥스트블록 — 견적 요청(RFQ) 라우팅", en: "NextBlock: request-for-quote routing" },
+    ],
+    note: { ko: "설계만 있다. Jayverse의 OTC Desk 계획은 이 자리에 우리 브로커를 둔다.", en: "Design only. The Jayverse's OTC Desk plan puts our own broker in this place." },
+  },
+  {
+    id: "dealer", col: 2, row: 16, status: "plan",
+    title: { ko: "장외 딜러", en: "OTC dealer" },
+    sub: { ko: "자기 돈으로 거래", en: "trades with its own money" },
+    role: { ko: "자기가 가진 코인과 돈으로 가격을 내고 직접 거래 상대가 되는 곳. 해외에서는 윈터뮤트와 B2C2 같은 마켓메이커가 이 일을 한다. 한국에서는 법안이 통과되면 매매업 인가를 받은 회사가 할 수 있다.", en: "Quotes from the coins and money it owns and becomes the counterparty itself. Abroad, market makers such as Wintermute and B2C2 do this. In Korea, a firm with the draft law's dealing licence could, once the law passes." },
+    runs: { ko: "바깥 — 해외 마켓메이커, 나중에는 한국 딜러", en: "outside: global market makers, later Korean dealers" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -647,6 +678,12 @@ export const EDGES: JvEdge[] = [
   { a: "rabbit", b: "jbacked", kind: "run", via: "orders · broker", what: { ko: "페이지가 주문을 넣고, Rabbit 안의 증권사가 JYSE의 공식 가격으로 JAYX를 사고판다(로컬)", en: "the page places orders, and the broker inside Rabbit buys and sells JAYX at JYSE's official price (local)" } },
   { a: "jbacked", b: "devnet", kind: "plan", via: "mint · burn · multiplier", what: { ko: "jJAYX, 주식 수 피드, 창구 컨트랙트 — 지금은 로컬 포크에만", en: "the jJAYX token, the share feed and the desk contract; today only on a local fork" } },
   { a: "jbacked", b: "defi", kind: "plan", via: "collateral", what: { ko: "대출 서비스가 jJAYX를 담보로 받는다(Weekend Price, 설계)", en: "a lender takes jJAYX as collateral (Weekend Price, design)" } },
+  // 장외거래 (2026-12-22, OTC 탭)
+  { a: "institution", b: "otc", kind: "plan", via: "request", what: { ko: "기관이 상대방을 찾아 달라거나 가격을 받아 달라고 한다(기사)", en: "the institution asks for the other side, or for prices (news)" } },
+  { a: "otc", b: "dealer", kind: "plan", via: "RFQ", what: { ko: "중개가 요청을 딜러들에게 보내고 가격을 받아 온다(넥스트블록, 기사)", en: "the broker sends the request to dealers and brings back their prices (NextBlock, news)" } },
+  { a: "institution", b: "dealer", kind: "plan", via: "direct quote", what: { ko: "법안대로라면 인가받은 한국 딜러가 기관에 바로 가격을 낸다(초안)", en: "under the draft law, a licensed Korean dealer quotes the institution directly (draft)" } },
+  { a: "regulator", b: "otc", kind: "plan", via: "filing · licence", what: { ko: "FIU가 KDAC의 중개 신고를 수리했다(2026-12). 넥스트블록은 중개업 인가를 신청할 계획", en: "the FIU accepted KDAC's brokering filing (2026-12); NextBlock plans to apply for a brokerage licence" } },
+  { a: "regulator", b: "dealer", kind: "plan", via: "dealing licence", what: { ko: "법안의 매매업 인가, 자기자본 20억 원 이상(초안)", en: "the draft law's dealing licence, at least 2 billion won of equity (draft)" } },
   // 사람 증명 (2026-12-15)
   { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
   { a: "dsrv", b: "dep", kind: "plan", via: "validates", what: { ko: "거래를 검증하고 블록을 만든다 — 최대 24곳 중 하나(2026-12-15 발표)", en: "verifies transactions and produces blocks, as one of up to 24 (announced 2026-12-15)" } },

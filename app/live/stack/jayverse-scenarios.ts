@@ -651,6 +651,93 @@ export const COMPARE2 = {
   } as Txt,
 };
 
+// OTC 탭 (jay, 2026-12-22: 기관 전용 장외거래(OTC) 시장 기사를 읽고 흐름 셋을 묻다가 "add this scenarios to Orange group").
+// 셋째 묶음(주황)의 마지막 탭. 기사에 나온 흐름 셋이고, 모두 설계(우리 서비스가 아니라 바깥 회사들의 흐름)다.
+// 계획 문서: alice docs/tasks/plan-rabbit-otc-desk.md 1절. 사실 확인(2026-12-22, 검색 요약으로 읽음):
+// - KDAC: FIU가 교환 · 중개 업무 추가 변경 신고를 수리(2026-12-08 심사위원회, 12-13 발표). 장외거래 데스크와 중개 게시판,
+//   KDAC와 임직원은 거래 상대방이 될 수 없고, 여러 주문을 모아 체결하는 거래소식 운영도 안 된다.
+//   https://biz.sbs.co.kr/amp/article/20000352433 , https://www.wikitree.co.kr/articles/1182903
+// - 넥스트블록: 국내 기관 대상 RFQ 플랫폼. B2C2(2026-09), 윈터뮤트(2026-12 초)와 제휴, 칼라단도 연결했다고 대표가 말함.
+//   출시 · 인가 보도는 못 찾았고, 새 법에서 중개업 인가를 신청할 계획. https://biz.heraldcorp.com/article/10959372
+// - 법안 초안(2026-11-24): 매매업과 중개업 인가가 따로, 각각 자기자본 20억 원 이상(스테이블코인만이면 10억 원). 아직 법이 아니다.
+//   https://zdnet.co.kr/view/?no=20261124131610
+const INSTITUTION: Txt = { ko: "기관", en: "Institution" };
+const OTC_DEALERS: Txt = { ko: "딜러들", en: "Dealers" };
+const KR_DEALER: Txt = { ko: "한국 딜러", en: "Korean dealer" };
+
+export const OTC: JvScenario[] = [
+  {
+    id: "otc-kdac",
+    boxName: { ko: "KDAC", en: "KDAC" },
+    title: { ko: "KDAC: 연결만 하는 수탁사", en: "KDAC: a custodian that only matches" },
+    summary: {
+      ko: "지금 법으로 허락된 방식이에요. 수탁사 KDAC는 자기 수탁 고객끼리의 장외거래를 중개할 수 있어요. 상대방을 찾아 연결하면 조건은 두 고객이 직접 정해요. KDAC와 직원은 절대 거래 상대가 될 수 없고, 거래소처럼 주문을 모아 체결할 수도 없어요.",
+      en: "This is allowed under today's law. The custodian KDAC may broker OTC trades between its own custody clients. It finds the other side, and the two clients set the terms themselves. KDAC and its staff may never be a party to the trade, and it may not pool orders and match them like an exchange.",
+    },
+    basedOn: { text: { ko: "FIU가 2026-12-13에 발표한 KDAC의 교환 · 중개 변경 신고 수리", en: "The FIU's acceptance of KDAC's brokering filing, announced 2026-12-13" }, url: "https://biz.sbs.co.kr/amp/article/20000352433" },
+    steps: [
+      { path: ["regulator", "otc"], title: { ko: "중개를 허락받는다", en: "Allowed to broker" },
+        what: { ko: "금융정보분석원(FIU)이 KDAC의 변경 신고를 수리해요. 조건은 하나예요. 연결만 하고, 직접 거래하지 않는다.", en: "The Financial Intelligence Unit accepts KDAC's filing. The condition: it connects the two sides and never trades itself." } },
+      { path: ["institution", "otc"], actor: { ko: "기관 A", en: "Institution A" }, title: { ko: "팔 사람을 찾아 달라고 한다", en: "Ask for a seller" },
+        what: { ko: "이미 KDAC에 코인을 맡긴 기관 A가 장외거래 데스크에 BTC 100개를 팔 사람을 찾아 달라고 해요.", en: "Institution A, whose coins are already in KDAC's custody, asks the OTC desk to find someone selling 100 BTC." } },
+      { path: ["otc", "institution"], title: { ko: "상대방을 찾는다", en: "Find the other side" },
+        what: { ko: "KDAC가 팔려는 기관 B를 찾아요. B도 KDAC의 수탁 고객이에요. 요청을 중개 게시판에 올려 찾을 수도 있어요.", en: "KDAC finds institution B, another of its custody clients, that wants to sell. It can also post the request on its brokerage board." } },
+      { path: ["institution"], actor: { ko: "기관 A와 B", en: "Institutions A and B" }, title: { ko: "조건을 둘이 정한다", en: "Agree the terms" },
+        what: { ko: "가격과 수량은 A와 B가 직접 정해요. KDAC는 가격을 정하지 않아요.", en: "A and B agree the price and the size between themselves. KDAC doesn't set the price." } },
+      { path: ["otc"], title: { ko: "수탁 안에서 옮긴다", en: "Settle inside custody" },
+        what: { ko: "두 고객의 코인이 이미 KDAC에 있으니, KDAC가 두 계좌 사이에서 옮겨요. 돈 쪽이 어떻게 오가는지는 기사에 없었어요.", en: "Both clients' coins already sit with KDAC, so it moves them between the two accounts. How the cash side moves wasn't in the reports." } },
+      { path: ["otc"], title: { ko: "하면 안 되는 것", en: "What it may not do" },
+        what: { ko: "KDAC가 직접 사거나 파는 것, 그리고 여러 주문을 모아 한꺼번에 체결하는 것은 둘 다 허락되지 않아요.", en: "Buying or selling on its own account, or gathering many orders and matching them like an exchange. Neither is allowed." } },
+    ],
+  },
+  {
+    id: "otc-nextblock",
+    boxName: { ko: "넥스트블록", en: "NextBlock" },
+    title: { ko: "넥스트블록: 해외 딜러에게 가격을 묻는다 (RFQ)", en: "NextBlock: asking global dealers for a price (RFQ)" },
+    summary: {
+      ko: "한국 기관을 위한 플랫폼 넥스트블록이 견적 요청(RFQ) 서비스를 만들고 있어요. 마켓메이커 B2C2(9월), 윈터뮤트(12월)와 손잡았어요. 기관의 요청이 딜러 여럿에게 가고, 딜러마다 가격을 내면 기관이 가장 좋은 것을 골라요. 아직 출시도 인가도 전이에요.",
+      en: "NextBlock, a Korean platform for institutions, is building a request-for-quote service. It has partnered with the market makers B2C2 (September) and Wintermute (December). An institution's request goes to several dealers, each answers with a price, and the institution takes the best. It is not live or licensed yet.",
+    },
+    basedOn: { text: { ko: "윈터뮤트와 넥스트블록의 제휴 보도(2026-12)", en: "Reports of Wintermute's partnership with NextBlock (2026-12)" }, url: "https://biz.heraldcorp.com/article/10959372" },
+    steps: [
+      { path: ["institution", "otc"], actor: INSTITUTION, title: { ko: "가격을 묻는다", en: "Ask for a price" },
+        what: { ko: "기관이 묻어요. BTC 100개를 사려면 얼마예요?", en: "The institution asks: how much to buy 100 BTC?" } },
+      { path: ["otc", "dealer"], title: { ko: "딜러들에게 보낸다", en: "Send it to the dealers" },
+        what: { ko: "넥스트블록의 라우팅 엔진이 같은 요청을 윈터뮤트, B2C2, 칼라단에 보내요.", en: "NextBlock's routing engine sends the same request to Wintermute, B2C2 and Kaladan." } },
+      { path: ["dealer", "otc"], actor: OTC_DEALERS, title: { ko: "딜러마다 가격을 낸다", en: "Each dealer quotes" },
+        what: { ko: "딜러마다 자기 가격으로 답해요. 이미 가진 BTC에서 팔 수 있는 가격이에요.", en: "Each dealer answers with its own price, for BTC it already holds and can sell." } },
+      { path: ["otc", "institution"], title: { ko: "가격을 나란히 보여 준다", en: "Show the prices side by side" },
+        what: { ko: "넥스트블록이 가격들을 나란히 보여 주고, 기관이 가장 좋은 것을 골라요.", en: "NextBlock shows the prices side by side, and the institution picks the best one." } },
+      { path: ["institution", "otc", "dealer"], actor: INSTITUTION, title: { ko: "받아들인다", en: "Accept" },
+        what: { ko: "고른 딜러가 자기 BTC 100개를 팔아요. 넥스트블록은 요청을 전했을 뿐 거래 상대가 아니에요.", en: "The chosen dealer sells 100 of its own BTC. NextBlock only passed the request on; it is not the counterparty." } },
+      { path: ["regulator", "otc"], title: { ko: "인가는 아직", en: "The licence is still to come" },
+        what: { ko: "아직 출시도 인가도 전이에요. 넥스트블록은 새 법이 통과되면 중개업 인가를 신청할 계획이에요.", en: "It is not live or licensed yet. NextBlock plans to apply for a brokerage licence once the new law passes." } },
+    ],
+  },
+  {
+    id: "otc-kr-dealer",
+    boxName: { ko: "한국 딜러", en: "Korean dealer" },
+    title: { ko: "법안대로라면: 자기 돈으로 거래하는 한국 딜러", en: "Under the draft law: a Korean dealer that trades with its own money" },
+    summary: {
+      ko: "2026-11-24 법안 초안은 자기 돈으로 거래하는 매매업과 남의 거래를 연결하는 중개업 인가를 나눠요. 각각 자기자본 20억 원 이상이 필요해요(스테이블코인만이면 10억 원). 그러면 인가받은 한국 딜러가 기관에 직접 가격을 내고 거래 상대가 될 수 있어요. 해외의 윈터뮤트가 하는 일이에요. 아직 법이 아니고, 세부는 바뀔 수 있어요.",
+      en: "The draft law of 2026-11-24 separates a licence to deal (trade with your own money) from a licence to broker. Each needs at least 2 billion won of equity (1 billion for stablecoins only). A licensed Korean dealer could then quote institutions directly and be the counterparty, as Wintermute does abroad. It isn't law yet, and the details may change.",
+    },
+    basedOn: { text: { ko: "디지털자산법 정부안(2026-11-24)", en: "The government's draft digital asset law (2026-11-24)" }, url: "https://zdnet.co.kr/view/?no=20261124131610" },
+    steps: [
+      { path: ["regulator", "dealer"], title: { ko: "매매업 인가를 받는다", en: "Get a dealing licence" },
+        what: { ko: "자기자본 20억 원 이상인 한국 회사가 매매업 인가를 받아요. 중개업은 따로 받는 인가예요.", en: "A Korean firm with at least 2 billion won of equity gets the dealing licence. Brokering is a separate licence." } },
+      { path: ["institution", "dealer"], actor: INSTITUTION, title: { ko: "딜러에게 바로 묻는다", en: "Ask the dealer directly" },
+        what: { ko: "기관이 딜러에게 직접 물어요. BTC 100개를 사려면 얼마예요?", en: "The institution asks the dealer directly: how much to buy 100 BTC?" } },
+      { path: ["dealer", "institution"], actor: KR_DEALER, title: { ko: "자기 BTC로 가격을 낸다", en: "Quote from its own BTC" },
+        what: { ko: "딜러는 이미 가진 BTC를 기준으로 가격을 내요. 들고 있는 동안 값이 움직일 위험만큼 웃돈을 붙여요.", en: "The dealer prices from BTC it already owns, adding a margin for the risk that the price moves while it holds the coins." } },
+      { path: ["institution", "dealer"], actor: INSTITUTION, title: { ko: "받아들인다", en: "Accept" },
+        what: { ko: "기관이 받아들이면 딜러가 자기 BTC를 팔고 돈을 받아요. 딜러가 거래 상대예요.", en: "The institution accepts. The dealer sells its own BTC and is paid; the dealer is the counterparty." } },
+      { path: ["dealer"], actor: KR_DEALER, title: { ko: "위험을 진다", en: "Carry the risk" },
+        what: { ko: "BTC 값이 움직이면 딜러가 벌거나 잃어요. 웃돈을 받는 이유이고, 법이 자기자본을 요구하는 이유예요.", en: "If BTC moves, the dealer gains or loses. That is why it charges a margin, and why the law asks for equity." } },
+    ],
+  },
+];
+
 // On-call 탭 (jay, 2026-12-22: "a 담당자 catch the telegram alert message from a observer process and write a message on slack and
 // the agent can modify and deploy to production with 담당자 approval" → "Add this scenario to this table as red color").
 // 넷째 묶음(빨강)의 하나뿐인 탭. 설계는 alice docs/tasks/plan-rabbit-on-call-agent.md 시나리오 8.

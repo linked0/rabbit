@@ -3,7 +3,7 @@ import path from "node:path";
 import { marked } from "marked";
 import { pick, type Lang } from "./i18n";
 import { NODES, type Status } from "@/app/live/stack/jayverse";
-import { CASES, COMPARE2, DUET, FLOWS, ISSUER, ONCALL, SCENARIOS, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
+import { CASES, COMPARE2, DUET, FLOWS, ISSUER, ONCALL, OTC, SCENARIOS, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "@/app/live/stack/jayverse-demos";
 import { GUIDES } from "@/app/live/stack/jayverse-guides";
 import type { Txt } from "@/app/live/stack/std";
@@ -91,6 +91,7 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
   // 마지막 묶음
   { tab: "issuer", label: "Issuer · STO", kind: "design", scenarios: ISSUER.map(own) },
   demoGroup(JBACKED),
+  { tab: "otc", label: "OTC", kind: "design", scenarios: OTC.map(own) },
   oneTab(ONCALL), // 넷째 묶음 (2026-12-22)
 ];
 export const KIND: Record<ScenarioGroup["kind"], Txt> = {
