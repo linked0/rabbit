@@ -4,7 +4,7 @@ import { marked } from "marked";
 import { pick, type Lang } from "./i18n";
 import { NODES, type Status } from "@/app/live/stack/jayverse";
 import { CASES, COMPARE2, DUET, FLOWS, ISSUER, SCENARIOS, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
-import { DEMOS } from "@/app/live/stack/jayverse-demos";
+import { DEMOS, JBACKED, type JvDemo } from "@/app/live/stack/jayverse-demos";
 import { GUIDES } from "@/app/live/stack/jayverse-guides";
 import type { Txt } from "@/app/live/stack/std";
 
@@ -63,12 +63,13 @@ export function docText(slug: DocSlug, lang: Lang): string {
 }
 
 // ── 시나리오 ────────────────────────────────────────────────────────────────────────
-// 지도 옆 상자의 탭과 같은 순서, 같은 데이터. kind 는 정직함을 위한 칸이다: 데모 다섯만 실제로 돌고, 나머지는 설계를 그린 글이다.
+// 지도 옆 상자의 탭과 같은 순서, 같은 데이터. kind 는 정직함을 위한 칸이다: 로컬 데모(데모 다섯과 JBacked)만 실제로 돌고, 나머지는 설계를 그린 글이다.
 export type DocScenario = { id: string; title: Txt; summary: Txt; steps: { actor?: Txt; title?: Txt; what: Txt }[] };
 export type ScenarioGroup = { tab: string; label: string; kind: "demo" | "design"; intro?: Txt; scenarios: DocScenario[] };
 
 const own = (s: JvScenario): DocScenario => ({ id: s.id, title: s.title, summary: s.summary, steps: s.steps });
 const oneTab = (s: JvScenario): ScenarioGroup => ({ tab: s.id, label: s.tabLabel ?? s.id, kind: "design", scenarios: [own(s)] });
+const demoGroup = (d: JvDemo): ScenarioGroup => ({ tab: d.id, label: d.label, kind: "demo", intro: d.intro, scenarios: d.scenarios.map(own) });
 
 export const SCENARIO_GROUPS: ScenarioGroup[] = [
   { tab: "uma", label: "UMA", kind: "design", scenarios: CASES.map(own) },
@@ -84,9 +85,12 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
     })),
   },
   ...FLOWS.map(oneTab),
-  { tab: "issuer", label: "Issuer · STO", kind: "design", scenarios: ISSUER.map(own) },
-  ...DEMOS.map((d): ScenarioGroup => ({ tab: d.id, label: d.label, kind: "demo", intro: d.intro, scenarios: d.scenarios.map(own) })),
+  // 둘째 묶음 (2026-12-22)
+  ...DEMOS.map(demoGroup),
   ...GUIDES.map((g): ScenarioGroup => ({ tab: g.id, label: g.label, kind: "design", intro: g.intro, scenarios: g.scenarios.map(own) })),
+  // 마지막 묶음
+  { tab: "issuer", label: "Issuer · STO", kind: "design", scenarios: ISSUER.map(own) },
+  demoGroup(JBACKED),
 ];
 export const KIND: Record<ScenarioGroup["kind"], Txt> = {
   demo: { ko: "로컬 데모", en: "Local demo" },

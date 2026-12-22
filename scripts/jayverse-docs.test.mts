@@ -33,7 +33,7 @@ test("nothing about the owner's computer or the cloud account is in the pages, t
 
 test("scenarios: only the demos are called runnable, and each has steps", () => {
   const n = (kind: string) => SCENARIO_GROUPS.filter((g) => g.kind === kind).flatMap((g) => g.scenarios).length;
-  assert.equal(n("demo"), 31);
+  assert.equal(n("demo"), 39); // 데모 다섯의 31개에 JBacked 의 8개 (2026-12-22)
   assert.ok(n("design") > 0);
   for (const g of SCENARIO_GROUPS) for (const s of g.scenarios) assert.ok(s.steps.length > 0, s.id);
 });
