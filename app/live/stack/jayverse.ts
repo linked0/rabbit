@@ -26,7 +26,7 @@ export type JvId =
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
-  | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood"
+  | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood" | "kakao" | "coinbase" | "fxdealer" | "shopabroad"
   | "cex" | "zkcheck" | "auditor";
 
 export type JvNode = {
@@ -582,9 +582,42 @@ export const NODES: JvNode[] = [
     role: { ko: "미국 증권사. 바깥 AI 앱이 에이전트 전용 계좌에서 거래하게 해 준다(2026-05 시작, 12-17에 Muse · ChatGPT · Grok Bot 추가). Jayverse와는 이어져 있지 않고, 비교하려고 그렸다.", en: "A US broker that lets outside AI apps trade in an account made for the agent (since May 2026; Muse, ChatGPT and Grok Bot added on December 17). Jayverse isn't connected to it; it is here for comparison." },
     runs: { ko: "바깥 서비스", en: "an outside service" },
   },
+  // 해외로 가는 원화 (jay, 2026-12-22, alice docs/tasks/plan-rabbit-won-abroad.md). Won Abroad 탭이 지나가는 칸 넷.
+  {
+    id: "kakao", col: 0, row: 17, status: "plan", url: "https://www.theblock.co/news/business/2026-12-21-kakao-pay-coinbase-won-stablecoin-456255",
+    title: { ko: "카카오", en: "Kakao" },
+    sub: { ko: "비교용 · 연결 안 됨", en: "for comparison · not connected" },
+    role: { ko: "카카오, 카카오뱅크, 카카오페이가 넷마블과 함께 원화 스테이블코인을 발행하고 유통하는 생태계를 만들 계획이라고 보도됐다. 카카오페이는 2026-12-21에 코인베이스와 협약을 발표했다. 아직 검토 단계다.", en: "Kakao, KakaoBank and Kakao Pay are reported to plan, with Netmarble, an ecosystem to issue and distribute a won stablecoin. Kakao Pay announced a partnership with Coinbase on December 21, 2026. It is still being explored." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "coinbase", col: 2, row: 17, status: "plan", url: "https://www.base.org/payments",
+    title: { ko: "코인베이스 · Base", en: "Coinbase · Base" },
+    sub: { ko: "비교용 · 연결 안 됨", en: "for comparison · not connected" },
+    role: { ko: "미국 거래소와 그 체인 Base. 달러 코인 USDC가 많이 쓰이는 곳이다. 2026-12-22에 거래소의 거래 쌍을 확인했을 때 원화는 없었다.", en: "A US exchange and its chain, Base, where the dollar coin USDC is widely used. When its trading pairs were checked on December 22, 2026, none was in won." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "fxdealer", col: 1, row: 18, status: "plan",
+    title: { ko: "환전상", en: "Exchange dealer" },
+    sub: { ko: "원화를 받고 달러를 낸다", en: "takes won, gives dollars" },
+    role: { ko: "원화 코인을 받고 달러 코인을 내주는 곳. 정해진 시간 동안 지킬 가격에 서명한다. 외환시장이 닫혀 있으면 달러를 채울 수 없어서 값을 더 받는다.", en: "Takes won coins and hands over dollar coins. It signs a price it will keep for a short time. While the currency market is closed it can't refill its dollars, so it charges more." },
+    runs: { ko: "아직 없음", en: "nowhere yet" },
+    note: { ko: "설계만 있다. 환율과 수수료는 지어낸 숫자다.", en: "Design only. The rate and the margins are made up." },
+  },
+  {
+    id: "shopabroad", col: 2, row: 18, status: "plan",
+    title: { ko: "해외 가게", en: "Shop abroad" },
+    sub: { ko: "달러로 받는다", en: "gets paid in dollars" },
+    role: { ko: "서울의 손님에게 물건을 파는 해외 가게. 원화가 아니라 달러 코인을 받고 싶어 한다.", en: "A shop overseas that sells to a buyer in Seoul. It wants dollar coins, not won." },
+    runs: { ko: "아직 없음", en: "nowhere yet" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
   // 보여 주지 않고 증명하기 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific entities that could be
   // real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 노란 Proof 탭이 지나가는 칸 셋.
-  // 17줄 왼쪽 · 오른쪽 칸은 Won Abroad 탭이 쓰려고 비워 둔다(다른 세션이 만드는 중, 2026-12-22). 그래서 거래소와 증명 확인은 19줄에 있다.
+  // 17줄 왼쪽 · 오른쪽 칸은 Won Abroad 탭의 카카오 · 코인베이스 칸이다. 그래서 거래소와 증명 확인은 19줄에 있다.
   {
     id: "cex", col: 0, row: 19, status: "plan",
     title: { ko: "가상자산거래소", en: "Crypto exchange" },
@@ -689,6 +722,15 @@ export const EDGES: JvEdge[] = [
   { a: "visitors", b: "verex", kind: "plan", via: "approve · sign", what: { ko: "준비된 주문에 서명하거나, 에이전트의 키에 한도와 끝나는 날을 정한다(설계)", en: "signs a prepared order, or gives the agent's key a cap and an end date (design)" } },
   { a: "visitors", b: "robinhood", kind: "plan", via: "account · consent", what: { ko: "에이전트 전용 계좌를 열고 돈을 옮기고 연결을 허락한다(바깥 서비스)", en: "opens the agent's account, moves money in and allows the connection (outside service)" } },
   { a: "aiapp", b: "robinhood", kind: "plan", via: "MCP · access token", what: { ko: "액세스 토큰으로 계좌를 읽고 주문한다(바깥 서비스)", en: "reads accounts and places orders with an access token (outside service)" } },
+  // 해외로 가는 원화 (2026-12-22, Won Abroad 탭) — 모두 설계거나 바깥 서비스라 점선
+  { a: "bank", b: "kakao", kind: "plan", via: "consortium", what: { ko: "은행들이 과반을 갖는 발행 컨소시엄(법안)", en: "an issuing group in which banks hold a majority (draft law)" } },
+  { a: "visitors", b: "kakao", kind: "plan", via: "pay", what: { ko: "앱에서 원화 코인으로 낸다(예상)", en: "pays in the app with a won coin (expected)" } },
+  { a: "kakao", b: "coinbase", kind: "plan", via: "won coin abroad", what: { ko: "원화 코인이 해외에서 쓰이게 하는 방법을 함께 검토한다(보도)", en: "they explore how a won coin could be used abroad (reported)" } },
+  { a: "coinbase", b: "fxdealer", kind: "plan", via: "won ⇄ USDC", what: { ko: "원화 코인을 USDC로 바꿔 줄 상대를 찾는다(예상)", en: "finds someone to swap won coins for USDC (expected)" } },
+  { a: "coinbase", b: "shopabroad", kind: "plan", via: "USDC · dollars", what: { ko: "가게가 USDC나 달러로 받는다(예상)", en: "the shop is paid in USDC or dollars (expected)" } },
+  { a: "visitors", b: "fxdealer", kind: "plan", via: "signed price", what: { ko: "30초 동안 유효한 가격을 받는다(설계)", en: "gets a price that is good for 30 seconds (design)" } },
+  { a: "fxdealer", b: "devnet", kind: "plan", via: "jKRW ⇄ jUSD", what: { ko: "한 트랜잭션에서 jKRW를 받고 jUSD를 낸다(설계)", en: "takes jKRW and pays jUSD in one transaction (design)" } },
+  { a: "shopabroad", b: "devnet", kind: "plan", via: "jUSD", what: { ko: "jUSD를 받고, 환불할 때 돌려준다(설계)", en: "receives jUSD, and sends it back for a refund (design)" } },
   // 보여 주지 않고 증명하기 (2026-12-22, Proof 탭) — 설계이거나 바깥 서비스라 점선
   { a: "regulator", b: "zkcheck", kind: "plan", via: "licensed list", what: { ko: "인가한 거래소들의 서명 키 명단(설계)", en: "the signing keys of the licensed exchanges (design)" } },
   { a: "visitors", b: "cex", kind: "plan", via: "account · signature", what: { ko: "실명 확인을 마친 고객이 지갑 하나에 대한 서명을 받고, 잔고를 맡긴다(바깥 서비스)", en: "a verified customer gets a signature for one wallet, and keeps a balance (outside service)" } },

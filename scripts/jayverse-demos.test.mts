@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
-import { CONNECTOR, ONCALL, OTC, PROOF } from "../app/live/stack/jayverse-scenarios";
+import { CONNECTOR, ONCALL, OTC, PROOF, WON_ABROAD } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -19,7 +19,7 @@ const REAL: Record<string, DemoScenario[]> = {
   jbacked: JBACKED_SCENARIOS,
 };
 const demos = [...DEMOS, JBACKED];
-const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ONCALL];
+const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ONCALL];
 
 test("every scenario a demo runs is on the map, in the same order", () => {
   assert.deepEqual(demos.map((d) => d.id), Object.keys(REAL));
@@ -51,7 +51,7 @@ test("the scenarios come in the tabs' five groups, and Harness · Loop is gone",
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
     "UMA", "Agent Team", "Human Proof", "Duet", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
-    "Issuer · STO", "JBacked", "OTC", "Connector",
+    "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
     "Proof",
     "On-call",
   ]);
