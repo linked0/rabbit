@@ -1670,13 +1670,14 @@ main.stack-main { max-width: none; }
 /* 탭의 네 묶음(넷째는 On-call, 빨강): 칸은 옅은 색으로 채우고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22). 고른 탭은 위의 .on 그대로다. */
 .jv-tab.g1:not(.on) { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
 .jv-tab.g2:not(.on) { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
-.jv-tab.g3:not(.on) { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+/* 주황은 더 또렷하게 (jay, 2026-12-22: "make the orange group more vivid in text and background color"). 글자 대비 4.5 이상. */
+.jv-tab.g3:not(.on) { color: #b93a08; background: #ffe0b8; border-color: #fb923c; }
 .jv-tab.g4:not(.on) { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
 .jv-tab.g5:not(.on) { color: #854d0e; background: #fef9c3; border-color: #facc15; } /* 노랑 (2026-12-22): 주황 g3 과 갈리게 바탕을 노랗게 */
 .jv-tab:not(.on):hover { border-color: var(--accent); }
 :root[data-theme="dark"] .jv-tab.g1:not(.on) { color: #93c5fd; background: rgba(59, 130, 246, .14); border-color: rgba(147, 197, 253, .35); }
 :root[data-theme="dark"] .jv-tab.g2:not(.on) { color: #6ee7b7; background: rgba(16, 185, 129, .14); border-color: rgba(110, 231, 183, .35); }
-:root[data-theme="dark"] .jv-tab.g3:not(.on) { color: #fcd34d; background: rgba(245, 158, 11, .14); border-color: rgba(252, 211, 77, .35); }
+:root[data-theme="dark"] .jv-tab.g3:not(.on) { color: #fdba74; background: rgba(249, 115, 22, .3); border-color: rgba(251, 146, 60, .7); }
 :root[data-theme="dark"] .jv-tab.g4:not(.on) { color: #fca5a5; background: rgba(239, 68, 68, .14); border-color: rgba(252, 165, 165, .35); }
 :root[data-theme="dark"] .jv-tab.g5:not(.on) { color: #fef08a; background: rgba(234, 179, 8, .22); border-color: rgba(250, 204, 21, .5); }
 :root[data-theme="dark"] .jv-tab:not(.on):hover { border-color: var(--accent); }
