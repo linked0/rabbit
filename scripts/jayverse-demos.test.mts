@@ -49,11 +49,11 @@ test("the CRE tab links to a docs page of its own", () => {
 // Group 2: jKRW to CRE, You can remove Harness/Loop". 문서의 시나리오 페이지는 지도의 탭과 같은 순서다(Detail 은 지도에만 있다).
 test("the scenarios come in the tabs' five groups, and Harness · Loop is gone", () => {
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
-    "UMA", "Agent Team", "Human Proof", "Duet", "x402 Combos", "MPP Data", "ACP Checkout",
+    "UMA", "Agent Team", "Human Proof", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
     "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
     "Proof",
-    "On-call",
+    "Duet", "On-call",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
 });

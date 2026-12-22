@@ -74,7 +74,6 @@ const demoGroup = (d: JvDemo): ScenarioGroup => ({ tab: d.id, label: d.label, ki
 export const SCENARIO_GROUPS: ScenarioGroup[] = [
   { tab: "uma", label: "UMA", kind: "design", scenarios: CASES.map(own) },
   ...SCENARIOS.map(oneTab),
-  { tab: "duet", label: "Duet", kind: "design", scenarios: DUET.map(own) },
   {
     tab: "compare2", label: COMPARE2.tabLabel, kind: "design",
     scenarios: COMPARE2.combos.map((c) => ({
@@ -95,7 +94,8 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
   { tab: "connector", label: "Connector", kind: "design", scenarios: CONNECTOR.map(own) },
   { tab: "won-abroad", label: "Won Abroad", kind: "design", scenarios: WON_ABROAD.map(own) },
   { tab: "proof", label: "Proof", kind: "design", scenarios: PROOF.map(own) }, // 노란 묶음 (2026-12-22)
-  oneTab(ONCALL), // 넷째 묶음 (2026-12-22)
+  { tab: "duet", label: "Duet", kind: "design", scenarios: DUET.map(own) },
+  oneTab(ONCALL), // 빨간 묶음: Duet, On-call (2026-12-22)
 ];
 export const KIND: Record<ScenarioGroup["kind"], Txt> = {
   demo: { ko: "로컬 데모", en: "Local demo" },

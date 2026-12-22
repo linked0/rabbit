@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | Won Abroad | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | Won Abroad | Proof | Duet | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse

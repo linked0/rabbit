@@ -193,19 +193,18 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 탭은 네 묶음이고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22: "The following group should have same color in text. group1 :
   // Detail to ACP Checkout, move Issuer/STO to last which will be Group last with the scenario for the JBlacked. Group 2: jKRW to CRE,
   // You can remove Harness/Loop"). g 가 묶음 번호이고 CSS 의 .jv-tab.g1 · g2 · g3 · g4 · g5(노랑, 2026-12-22) 가 색을 정한다. lib/jayverse-docs.ts 의 순서도 같다.
-  // 넷째 묶음(빨강)은 On-call 하나 (jay, 2026-12-22: "Add this scenario to this table as red color").
+  // 빨간 묶음은 Duet 과 On-call (jay, 2026-12-22: "Add this scenario to this table as red color", "Move Duet to Red group").
   const demoTab = (d: JvDemo, g: 2 | 3) => ({ id: d.id, g, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) });
   const TABS: { id: string; g: 1 | 2 | 3 | 4 | 5; label: string; title: string }[] = [
     { id: "detail", g: 1, label: "Detail", title: t("고른 칸의 설명", "The selected box") },
     { id: "uma", g: 1, label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, g: 1 as const, label, title: `${label} · ${tx(s.title)}` }; }),
-    { id: "duet", g: 1, label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     // Payment Stack 탭(에이전트 결제 프로토콜의 층 그림)은 같은 날 레일의 Protocol Stacks 섹션으로 옮겼다 — app/live/protocols/payments
     // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse …").
     // x402 조합 넷 (jay, 2026-12-11: "add this in the new compare 2 tab and make the tab section wider")
     // 이름은 2026-12-14 jay: "Change compare 2 as proper name as you recommend" → "x402 Combos". 경우마다 x402 에 무엇을 더하는지
     // (① + 7702, ② + 7710 …) 견주는 탭이라 조합이라는 이름. id 는 그대로 둔다.
-    // 자리는 Duet 바로 뒤 (jay, 2026-12-14: "move x402 combos after Duet").
+    // 자리는 Duet 바로 뒤였다가 (jay, 2026-12-14), 2026-12-22 Duet 이 빨간 묶음으로 가서 Human Proof 뒤가 됐다.
     { id: "compare2", g: 1, label: COMPARE2.tabLabel, title: t("x402로 내는 다섯 가지 방법", "Five ways to pay with x402") },
     ...FLOWS.map((f, i) => { const label = f.tabLabel ?? `Flow ${i + 1}`; return { id: f.id, g: 1 as const, label, title: `${label} · ${tx(f.title)}` }; }),
     // 둘째 묶음: 로컬 데모 다섯과 CRE (2026-12-19: "last things to last in scenarios" 로 맨 뒤였다가, 2026-12-22 Issuer · STO 가 그 뒤로 갔다).
@@ -224,6 +223,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     // 보여 주지 않고 증명하기 — 노란 묶음, 주황 다음 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific
     // entities that could be real entity in Korea or US"). 묶음 번호 g5 는 색 이름일 뿐이고, 자리는 이 배열의 순서가 정한다.
     { id: "proof", g: 5, label: "Proof", title: t("보여 주지 않고 증명하기: 업비트 · 코인베이스 · 넥스트블록 · jKRW · 크라켄", "Prove it without showing it: Upbit, Coinbase, NextBlock, jKRW, Kraken") },
+    // 빨간 묶음: Duet, On-call (jay, 2026-12-22: "Move Duet to Red group").
+    { id: "duet", g: 4, label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     { id: ONCALL.id, g: 4, label: ONCALL.tabLabel!, title: `${ONCALL.tabLabel} · ${tx(ONCALL.title)}` },
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
