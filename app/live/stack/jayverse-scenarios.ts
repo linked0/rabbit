@@ -977,6 +977,32 @@ export const PROOF: JvScenario[] = [
         what: { ko: "부채 쪽을 감춘 채로 증명해도, 보유량은 회계사가 확인한 그날 하루의 숫자예요. 그날만 코인을 빌려 왔다가 돌려보냈는지는 이 증명이 말해 주지 않아요.", en: "Even with the liabilities proven privately, the holdings are one day's figure that an accountant checked. Whether coins were borrowed for that day and sent back later, the proof can't say." } },
     ],
   },
+  // jay, 2026-12-23: "Vitalik Buterin says EIP-8288 will enable private account abstraction … ; add scenario". 출처는 비탈릭의 글(2026-12-22)과
+  // EIP-8288 초안. EIP 는 증명을 묶는 일만 정하고 계정 이야기는 없다. 계정 쪽은 따로 쓰는 중인 ERC 다. 마지막 단계의 "금액·시각"은 우리 설명이다.
+  {
+    id: "proof-private-accounts",
+    boxName: { ko: "이더리움 (제안)", en: "Ethereum (proposal)" },
+    title: { ko: "비공개 계정 추상화: 계정 여럿을 규칙 하나로, 서로 이어진 티 없이", en: "Private account abstraction: many accounts, one rule, no visible link" },
+    summary: {
+      ko: "계정을 여럿으로 나눠 쓰면 사생활은 지켜지지만, 키를 바꿀 때 계정마다 따로 바꿔야 해요. 한꺼번에 바꾸면 모두 한 사람 것이라는 게 드러나고요. 비탈릭 부테린의 제안은 '누가 이 계정을 쓸 수 있나'라는 규칙을 계정 밖 한곳에 두고, 계정에는 그 위치를 가린 값만 남기는 거예요. 돈을 쓸 때는 규칙을 지켰다는 것만 영지식으로 증명해요. 아직 쓸 수 없어요. 여러 증명을 하나로 묶어 주는 EIP-8288이 초안이고, 계정 쪽 표준(ERC)도 쓰는 중이에요.",
+      en: "Splitting money across accounts protects privacy, but then a key change has to be made on each account, and changing them all together shows that they belong to one person. Vitalik Buterin's proposal keeps the rule for who may spend in one place outside the accounts, and each account holds only a hidden pointer to it. To spend, you prove with zero knowledge that the rule was met. It can't be used yet: EIP-8288, which combines many proofs into one, is a draft, and the standard for the accounts (an ERC) is still being written.",
+    },
+    basedOn: { text: { ko: "비탈릭 부테린: Private account abstraction (2026-12-22)", en: "Vitalik Buterin: Private account abstraction (2026-12-22)" }, url: "https://ethresear.ch/t/private-account-abstraction/26517" },
+    steps: [
+      { path: ["wallet", "devnet"], actor: OWNER, title: { ko: "규칙을 한곳에 둔다", en: "Keep the rule in one place" },
+        what: { ko: "'내 키 셋 중 둘이 서명해야 한다' 같은 규칙 하나를 정해요. 규칙은 계정이 아니라 규칙만 모아 두는 컨트랙트의 한 자리에 있어요.", en: "The owner sets one rule, such as \"two of my three keys must sign\". It has a slot in a contract that holds only rules, not in any account." } },
+      { path: ["wallet", "devnet"], actor: OWNER, title: { ko: "계정마다 가린 위치만 남긴다", en: "Give each account a hidden pointer" },
+        what: { ko: "월급 계정, 저축 계정, 투자 계정이 모두 같은 규칙을 가리켜요. 하지만 계정마다 다른 난수를 섞은 해시로 적혀 있어서, 밖에서는 서로 다른 값으로만 보여요.", en: "The salary, savings and investing accounts all point to the same rule. Each pointer is a hash mixed with a different random number, so from outside they look unrelated." } },
+      { path: ["wallet", "zkcheck"], actor: OWNER, title: { ko: "규칙을 지켰다고 증명한다", en: "Prove the rule was met" },
+        what: { ko: "저축 계정에서 돈을 보낼 때 지갑이 증명을 만들어요. '이 계정이 가리키는 규칙이 있고, 이 거래는 그 규칙을 통과했다.' 어느 규칙인지는 말하지 않아요.", en: "To send from the savings account, the wallet builds a proof: this account points to a rule, and this transaction passes it. The proof doesn't say which rule." } },
+      { path: ["zkcheck", "devnet"], title: { ko: "블록이 증명들을 하나로 묶는다", en: "The block combines the proofs into one" },
+        what: { ko: "이런 증명은 하나에 128kB가 넘어서 거래마다 블록에 넣기엔 너무 커요. EIP-8288이 하는 일이 여기예요. 블록 안의 증명과 서명을 증명 하나로 바꿔서 모두 한 번에 확인해요. EIP 자체에는 계정을 감추는 내용이 없어요.", en: "One such proof takes over 128 kB, too much to put in a block for every transaction. This is EIP-8288's part: it replaces the proofs and signatures in a block with a single proof that covers them all. The EIP itself says nothing about hiding accounts." } },
+      { path: ["wallet", "devnet"], actor: OWNER, title: { ko: "키는 한 번만 바꾼다", en: "Change the key once" },
+        what: { ko: "키를 잃어버릴 것 같으면 규칙 한 곳만 고쳐요. 계정이 셋이든 천 개든 거래 한 번으로 끝나고, 계정들은 건드리지 않으니 키를 바꿨다고 서로 이어진 게 드러나지 않아요.", en: "If a key is at risk, the owner updates the rule and nothing else. Three accounts or a thousand, it's one transaction, and since the accounts themselves aren't touched, the change doesn't link them." } },
+      { path: ["devnet"], title: { ko: "그래도 남는 한계", en: "What it still can't hide" },
+        what: { ko: "감추는 건 규칙과 계정 사이의 연결이에요. 보통 계정끼리 돈을 옮기면 주소와 금액, 시각은 그대로 보여서 거기서 이어질 수 있어요. 또 체인의 저장 구조가 바뀔 때 미리 갱신하지 않은 계정은 비상구를 써야 하는데, 그때는 규칙의 위치가 공개돼요.", en: "It hides the link between the rule and the accounts. Move money between two ordinary accounts and the addresses, amount and time still show, which can link them. And if the chain's storage structure changes before an account is updated, the owner has to use an emergency exit that makes the rule's location public." } },
+    ],
+  },
 ];
 
 // 보안 점검 — 노란 묶음의 Security 탭 (jay, 2026-12-22: "add this security issues to Yellow group" → "as one box like security").

@@ -93,13 +93,13 @@ test("the OTC tab has the three flows from the news, each step on a line of the 
 // or US" — 노란 Proof 탭: 한국(업비트 · 넥스트블록 · jKRW)과 미국(코인베이스 · 크라켄)의 다섯 흐름. 실제로 하는 일(코인베이스, 크라켄)은
 // 출처가 있고, 설계인 것은 요약이 그렇게 말한다. 단계마다 지도에 선이 있다.
 test("the yellow Proof tab names real Korean and US entities, cites the real ones, and every step is on a line", () => {
-  assert.deepEqual(PROOF.map((s) => s.id), ["proof-upbit", "proof-coinbase", "proof-nextblock", "proof-jkrw-reserve", "proof-kraken"]);
+  assert.deepEqual(PROOF.map((s) => s.id), ["proof-upbit", "proof-coinbase", "proof-nextblock", "proof-jkrw-reserve", "proof-kraken", "proof-private-accounts"]);
   const lines = new Set(EDGES.flatMap((e) => [`${e.a}|${e.b}`, `${e.b}|${e.a}`]));
   for (const s of PROOF) for (const st of s.steps) st.path.forEach((id, i) => {
     assert.ok(NODES.some((n) => n.id === id), `${s.id}: no box ${id}`);
     if (i) assert.ok(lines.has(`${st.path[i - 1]}|${id}`), `${s.id}: no line ${st.path[i - 1]}–${id}`);
   });
-  for (const id of ["proof-coinbase", "proof-kraken"]) assert.match(PROOF.find((s) => s.id === id)!.basedOn!.url!, /^https:\/\//, id);
+  for (const id of ["proof-coinbase", "proof-kraken", "proof-private-accounts"]) assert.match(PROOF.find((s) => s.id === id)!.basedOn!.url!, /^https:\/\//, id);
   for (const id of ["proof-upbit", "proof-nextblock"]) assert.match(PROOF.find((s) => s.id === id)!.summary.en, /design/, id);
   const ids = NODES.map((n) => `${n.col},${n.row}`);
   assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");

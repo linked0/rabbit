@@ -751,6 +751,8 @@ export const EDGES: JvEdge[] = [
   { a: "bank", b: "auditor", kind: "plan", via: "monthly check", what: { ko: "은행 원장을 직접 보고 서명된 잔액이 맞는지 확인한다(설계)", en: "checks the bank's own records against the signed balance (design)" } },
   { a: "cex", b: "zkcheck", kind: "plan", via: "liabilities proof", what: { ko: "모든 계정이 0 이상이고 합계가 맞다는 증명(설계)", en: "a proof that every account is at least zero and the total is right (design)" } },
   { a: "cex", b: "auditor", kind: "plan", via: "snapshot · holdings", what: { ko: "고객 잔고의 스냅숏과 체인 위 보유량을 확인한다(크라켄의 방식)", en: "checks a snapshot of client balances and the holdings on chain (Kraken's way)" } },
+  { a: "wallet", b: "zkcheck", kind: "plan", via: "rule met", what: { ko: "계정의 규칙을 지켰다는 것만 보이고, 어느 규칙인지는 감추는 증명(이더리움의 제안)", en: "a proof that an account's rule was met, without showing which rule (a proposal for Ethereum)" } },
+  { a: "zkcheck", b: "devnet", kind: "plan", via: "EIP-8288", what: { ko: "블록 안의 증명들을 하나로 묶는다(초안)", en: "combines a block's proofs into one (draft)" } },
   // 보안 점검 (2026-12-22, Security 탭) — 설계라 점선
   { a: "security", b: "visitors", kind: "plan", via: "clean room · passkey", what: { ko: "모르는 코드는 깨끗한 방에서만, 로그인은 패스키로(설계)", en: "unknown code only in a clean room; sign in with a passkey (design)" } },
   { a: "security", b: "cloud", kind: "plan", via: "unused servers", what: { ko: "안 쓰는 서버와 남은 열쇠를 찾아 없앤다(설계)", en: "finds and removes unused servers and leftover keys (design)" } },
