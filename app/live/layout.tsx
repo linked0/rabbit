@@ -67,6 +67,8 @@ export default async function LiveLayout({ children }: { children: React.ReactNo
     { key: "demo-hooks", href: "/live/hooks", label: "Hook Trap" },
     { key: "demo-combo", href: "/live/combo", label: "Combo Vault" },
     { key: "demo-weekend", href: "/live/weekend", label: "Weekend Price" },
+    // 주식 토큰 발행사 (2026-12-22, alice docs/tasks/plan-rabbit-jbacked.md JB4)
+    { key: "demo-jbacked", href: "/live/jbacked", label: "JBacked" },
   ];
   // Protocol Stacks — Jayverse 지도가 jay 의 시스템이라면, 이 섹션은 그 바깥의 프로토콜과 회사들이 어떻게 이어지는지를 층으로 그린다
   // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse that will have other stack related this but
