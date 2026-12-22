@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
-import { ONCALL } from "../app/live/stack/jayverse-scenarios";
+import { ONCALL, OTC } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -51,8 +51,21 @@ test("the scenarios come in the tabs' four groups, and Harness · Loop is gone",
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
     "UMA", "Agent Team", "Human Proof", "Duet", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
-    "Issuer · STO", "JBacked",
+    "Issuer · STO", "JBacked", "OTC",
     "On-call",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
+});
+
+// jay, 2026-12-22: "add this scenarios to Orange group" — 기사에 나온 장외거래 흐름 셋이 주황 묶음의 OTC 탭에 있고,
+// 단계마다 지도에 선이 있다(지도는 선이 없는 칸 쌍을 "선이 없습니다"로 알린다).
+test("the OTC tab has the three flows from the news, each step on a line of the map", () => {
+  assert.deepEqual(OTC.map((s) => s.id), ["otc-kdac", "otc-nextblock", "otc-kr-dealer"]);
+  const lines = new Set(EDGES.flatMap((e) => [`${e.a}|${e.b}`, `${e.b}|${e.a}`]));
+  for (const s of OTC) for (const st of s.steps) st.path.forEach((id, i) => {
+    assert.ok(NODES.some((n) => n.id === id), `${s.id}: no box ${id}`);
+    if (i) assert.ok(lines.has(`${st.path[i - 1]}|${id}`), `${s.id}: no line ${st.path[i - 1]}–${id}`);
+  });
+  const ids = NODES.map((n) => `${n.col},${n.row}`);
+  assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
 });
