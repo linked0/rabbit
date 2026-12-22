@@ -72,7 +72,9 @@ function Office({ lang, calm, talk, now }: Ctx) {
   const t = tx(lang), line = talk?.lines[now];
   return (<>
     <Screen at={[-1.2, 5.3, -6.25]} w={11.6} h={2.7} title={t(bi("On the table today", "오늘의 주제"))} off={t(QUIET)}
-      rows={talk ? [{ a: talk.title, sub: talk.live ? t(bi(`Topic ${talk.no} in Agent Office`, `에이전트 오피스의 ${talk.no}번 주제`)) : t(bi("Agent Office isn't answering, so these are sample lines.", "에이전트 오피스가 답하지 않아 예시 대화를 보여 줍니다.")) }] : null} />
+      rows={talk ? [{ a: talk.title, sub: t(talk.live ? bi(`Topic ${talk.no} in Agent Office`, `에이전트 오피스의 ${talk.no}번 주제`)
+        : talk.quiet ? bi("Nobody has spoken on the latest topic yet, so these are sample lines.", "최근 주제에서 아직 아무도 말하지 않아 예시 대화를 보여 줍니다.")
+        : bi("Agent Office isn't answering, so these are sample lines.", "에이전트 오피스가 답하지 않아 예시 대화를 보여 줍니다.")) }] : null} />
     {Object.entries(SEATS).filter(([k]) => k !== "jay").map(([k, s]) => <group key={k} position={s.at} rotation={[0, s.turn, 0]}><Bot color={s.color} seated /></group>)}
     {talk?.lines.some((l) => l.key === "jay") && <Jay at={SEATS.jay.at} turn={0} still={calm} seated />}
     {line && <Bubble who={line.who} text={line.text} color={seatOf(line.key).color} at={[seatOf(line.key).at[0], 2.75, seatOf(line.key).at[2]]} />}
