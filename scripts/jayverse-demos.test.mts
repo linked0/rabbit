@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
-import { CONNECTOR, ONCALL, OTC } from "../app/live/stack/jayverse-scenarios";
+import { CONNECTOR, ONCALL, OTC, PROOF } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -47,11 +47,12 @@ test("the CRE tab links to a docs page of its own", () => {
 
 // jay, 2026-12-22: "group1 : Detail to ACP Checkout, move Issuer/STO to last which will be Group last with the scenario for the JBlacked.
 // Group 2: jKRW to CRE, You can remove Harness/Loop". 문서의 시나리오 페이지는 지도의 탭과 같은 순서다(Detail 은 지도에만 있다).
-test("the scenarios come in the tabs' four groups, and Harness · Loop is gone", () => {
+test("the scenarios come in the tabs' five groups, and Harness · Loop is gone", () => {
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
     "UMA", "Agent Team", "Human Proof", "Duet", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
     "Issuer · STO", "JBacked", "OTC", "Connector",
+    "Proof",
     "On-call",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
@@ -66,6 +67,22 @@ test("the OTC tab has the three flows from the news, each step on a line of the 
     assert.ok(NODES.some((n) => n.id === id), `${s.id}: no box ${id}`);
     if (i) assert.ok(lines.has(`${st.path[i - 1]}|${id}`), `${s.id}: no line ${st.path[i - 1]}–${id}`);
   });
+  const ids = NODES.map((n) => `${n.col},${n.row}`);
+  assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
+});
+
+// jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific entities that could be real entity in Korea
+// or US" — 노란 Proof 탭: 한국(업비트 · 넥스트블록 · jKRW)과 미국(코인베이스 · 크라켄)의 다섯 흐름. 실제로 하는 일(코인베이스, 크라켄)은
+// 출처가 있고, 설계인 것은 요약이 그렇게 말한다. 단계마다 지도에 선이 있다.
+test("the yellow Proof tab names real Korean and US entities, cites the real ones, and every step is on a line", () => {
+  assert.deepEqual(PROOF.map((s) => s.id), ["proof-upbit", "proof-coinbase", "proof-nextblock", "proof-jkrw-reserve", "proof-kraken"]);
+  const lines = new Set(EDGES.flatMap((e) => [`${e.a}|${e.b}`, `${e.b}|${e.a}`]));
+  for (const s of PROOF) for (const st of s.steps) st.path.forEach((id, i) => {
+    assert.ok(NODES.some((n) => n.id === id), `${s.id}: no box ${id}`);
+    if (i) assert.ok(lines.has(`${st.path[i - 1]}|${id}`), `${s.id}: no line ${st.path[i - 1]}–${id}`);
+  });
+  for (const id of ["proof-coinbase", "proof-kraken"]) assert.match(PROOF.find((s) => s.id === id)!.basedOn!.url!, /^https:\/\//, id);
+  for (const id of ["proof-upbit", "proof-nextblock"]) assert.match(PROOF.find((s) => s.id === id)!.summary.en, /design/, id);
   const ids = NODES.map((n) => `${n.col},${n.row}`);
   assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
 });

@@ -26,7 +26,8 @@ export type JvId =
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
-  | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood";
+  | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood"
+  | "cex" | "zkcheck" | "auditor";
 
 export type JvNode = {
   id: JvId;
@@ -581,6 +582,31 @@ export const NODES: JvNode[] = [
     role: { ko: "미국 증권사. 바깥 AI 앱이 에이전트 전용 계좌에서 거래하게 해 준다(2026-05 시작, 12-17에 Muse · ChatGPT · Grok Bot 추가). Jayverse와는 이어져 있지 않고, 비교하려고 그렸다.", en: "A US broker that lets outside AI apps trade in an account made for the agent (since May 2026; Muse, ChatGPT and Grok Bot added on December 17). Jayverse isn't connected to it; it is here for comparison." },
     runs: { ko: "바깥 서비스", en: "an outside service" },
   },
+  // 보여 주지 않고 증명하기 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific entities that could be
+  // real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 노란 Proof 탭이 지나가는 칸 셋.
+  {
+    id: "cex", col: 0, row: 17, status: "plan",
+    title: { ko: "가상자산거래소", en: "Crypto exchange" },
+    sub: { ko: "업비트 · 코인베이스 · 크라켄 (예)", en: "Upbit · Coinbase · Kraken (examples)" },
+    role: { ko: "고객의 코인을 맡고, 고객이 누구인지 아는 인가받은 거래소. Proof 탭에서는 고객의 지갑에 \"우리 고객의 것\"이라고 서명해 주고, 고객에게 빚진 것보다 많이 갖고 있다는 걸 보인다. 코인베이스(지갑 인증)와 크라켄(준비금 증명)은 지금 실제로 하는 일을, 업비트는 설계를 보여 준다.", en: "A licensed exchange that holds customers' coins and knows who they are. In the Proof tab it signs that a wallet is a customer's, and shows that it holds more than it owes them. Coinbase (wallet verification) and Kraken (proof of reserves) show what they really do today; Upbit shows a design." },
+    runs: { ko: "바깥 서비스 — Jayverse와 이어져 있지 않다", en: "outside services, not connected to Jayverse" },
+    note: { ko: "이름은 그 역할을 하는 곳의 예다.", en: "The names are examples of who plays the role." },
+  },
+  {
+    id: "zkcheck", col: 2, row: 17, status: "plan",
+    title: { ko: "증명 확인", en: "Proof check" },
+    sub: { ko: "서명 또는 영지식 증명 · 계획", en: "signature or ZK proof · planned" },
+    role: { ko: "증명이 맞을 때만 결제나 주장을 받아들이는 컨트랙트. 서명 방식은 명단에 있는 곳의 서명을 그대로 확인하고, 영지식 방식은 그런 서명이 있다는 것만 확인하고 누가 서명했는지와 금액은 감춘다. 어느 쪽이든 서명된 말이 규칙에 맞는지만 확인하고, 그 말이 사실인지는 확인하지 못한다.", en: "A contract that accepts a payment or a claim only with a valid proof. The signed way checks a listed signer's signature as it is; the zero-knowledge way checks only that such a signature exists, and hides who signed and the amounts. Either way it checks that a signed statement meets a rule, not that the statement is true." },
+    runs: { ko: "설계 — 증명 도구로는 Noir를 생각하고 있다", en: "design; the proof tool would be Noir" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
+  {
+    id: "auditor", col: 0, row: 18, status: "plan",
+    title: { ko: "회계법인", en: "Accounting firm" },
+    sub: { ko: "원본을 보는 바깥 검사", en: "an outside check of the originals" },
+    role: { ko: "증명이 하지 못하는 일, 곧 서명된 숫자가 사실인지를 원본으로 확인하는 곳. 은행 원장이나 거래소의 보유량을 직접 본다. 미국 GENIUS 법은 스테이블코인 발행사의 준비금 보고를 매달 등록된 회계법인이 검사하게 한다.", en: "Does what a proof can't: checks against the originals that a signed number is true, looking at the bank's own records or an exchange's holdings. The US GENIUS Act has a registered accounting firm examine a stablecoin issuer's reserve report every month." },
+    runs: { ko: "바깥 기관", en: "an outside firm" },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -662,6 +688,17 @@ export const EDGES: JvEdge[] = [
   { a: "visitors", b: "verex", kind: "plan", via: "approve · sign", what: { ko: "준비된 주문에 서명하거나, 에이전트의 키에 한도와 끝나는 날을 정한다(설계)", en: "signs a prepared order, or gives the agent's key a cap and an end date (design)" } },
   { a: "visitors", b: "robinhood", kind: "plan", via: "account · consent", what: { ko: "에이전트 전용 계좌를 열고 돈을 옮기고 연결을 허락한다(바깥 서비스)", en: "opens the agent's account, moves money in and allows the connection (outside service)" } },
   { a: "aiapp", b: "robinhood", kind: "plan", via: "MCP · access token", what: { ko: "액세스 토큰으로 계좌를 읽고 주문한다(바깥 서비스)", en: "reads accounts and places orders with an access token (outside service)" } },
+  // 보여 주지 않고 증명하기 (2026-12-22, Proof 탭) — 설계이거나 바깥 서비스라 점선
+  { a: "regulator", b: "zkcheck", kind: "plan", via: "licensed list", what: { ko: "인가한 거래소들의 서명 키 명단(설계)", en: "the signing keys of the licensed exchanges (design)" } },
+  { a: "visitors", b: "cex", kind: "plan", via: "account · signature", what: { ko: "실명 확인을 마친 고객이 지갑 하나에 대한 서명을 받고, 잔고를 맡긴다(바깥 서비스)", en: "a verified customer gets a signature for one wallet, and keeps a balance (outside service)" } },
+  { a: "visitors", b: "zkcheck", kind: "plan", via: "proof", what: { ko: "결제에 증명을 붙이거나, 내 잔고가 합계에 들어갔는지 확인한다(설계)", en: "attaches a proof to a payment, or checks that one's balance is in the total (design)" } },
+  { a: "regulator", b: "cex", kind: "plan", via: "lawful request", what: { ko: "정식 경로로 누구였는지 묻는다(설계)", en: "asks through the official channel who it was (design)" } },
+  { a: "otc", b: "zkcheck", kind: "plan", via: "best-quote proof", what: { ko: "넘긴 가격이 서명된 견적 가운데 가장 좋다는 증명(설계)", en: "a proof that the price passed on is the best of the signed quotes (design)" } },
+  { a: "institution", b: "zkcheck", kind: "plan", via: "verify", what: { ko: "가장 좋은 가격을 받았는지 증명으로 확인한다(설계)", en: "checks with the proof that it got the best price (design)" } },
+  { a: "oracle", b: "zkcheck", kind: "plan", via: "reserves ≥ supply", what: { ko: "정확한 금액 없이 '충분하다'만 보이는 증명(설계)", en: "a proof of \"enough\" without the exact amount (design)" } },
+  { a: "bank", b: "auditor", kind: "plan", via: "monthly check", what: { ko: "은행 원장을 직접 보고 서명된 잔액이 맞는지 확인한다(설계)", en: "checks the bank's own records against the signed balance (design)" } },
+  { a: "cex", b: "zkcheck", kind: "plan", via: "liabilities proof", what: { ko: "모든 계정이 0 이상이고 합계가 맞다는 증명(설계)", en: "a proof that every account is at least zero and the total is right (design)" } },
+  { a: "cex", b: "auditor", kind: "plan", via: "snapshot · holdings", what: { ko: "고객 잔고의 스냅숏과 체인 위 보유량을 확인한다(크라켄의 방식)", en: "checks a snapshot of client balances and the holdings on chain (Kraken's way)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },
