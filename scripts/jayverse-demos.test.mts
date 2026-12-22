@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
-import { SECURITY_DETAIL } from "../app/live/stack/jayverse-security";
-import { CONNECTOR, ONCALL, OTC, PROOF, SECURITY, WON_ABROAD } from "../app/live/stack/jayverse-scenarios";
+import { EXHIBIT_GROUPS, GROUP_OF_TAB, loadExhibits, type JvExhibits } from "../app/live/stack/jayverse-exhibits";
+import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -21,6 +21,23 @@ const REAL: Record<string, DemoScenario[]> = {
 };
 const demos = [...DEMOS, JBACKED];
 const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ONCALL];
+
+// The tables, diagrams and code under the scenarios, one file per tab group (jay, 2026-12-22: "I want to apply the changes on
+// security tab on scenarios table to all the scenarios").
+const byGroup = Object.fromEntries(await Promise.all(EXHIBIT_GROUPS.map(async (g) => [g, await loadExhibits(g)] as const)));
+const EXHIBITS: JvExhibits = Object.assign({}, ...Object.values(byGroup));
+const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]) => id.startsWith("sec-")));
+// Tabs whose exhibits aren't written yet, in jay's order: Hook Trap first, then the other demos, the money and law tabs, the rest.
+// Each step empties some; when the list is empty the work is done and this line goes.
+const PENDING = new Set([
+  "hook-trap", "jkrw", "bridge-swap", "combo-vault", "weekend-price", "jbacked",
+  "issuer", "otc", "connector", "won-abroad", "proof",
+  "uma", "team", "human", "compare2", "flow-mpp", "flow-acp", "cre", "duet", "on-call",
+]);
+const MAP_SCENARIOS = new Map<string, JvScenario>(
+  [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios),
+    ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s]),
+);
 
 test("every scenario a demo runs is on the map, in the same order", () => {
   assert.deepEqual(demos.map((d) => d.id), Object.keys(REAL));
@@ -106,16 +123,65 @@ test("the yellow Security tab: eleven checks, each incident cited, each ending a
   assert.doesNotMatch(JSON.stringify([SECURITY, SECURITY_DETAIL]), /pnpm|JYVE|Verex|jUSD|jKRW/, "nothing about our own setup");
 });
 
-// jay, 2026-12-22: "adding entity's mistakes and link to show popup of code or something and diagram"
-test("every Security scenario has its mistakes, a diagram with a stop, and weak and safer code", () => {
-  assert.deepEqual(Object.keys(SECURITY_DETAIL), SECURITY.map((s) => s.id));
-  for (const [id, d] of Object.entries(SECURITY_DETAIL)) {
-    assert.ok(d.mistakes.length >= 2, id);
-    assert.ok(d.code.bad && d.code.good && d.code.note.ko && d.code.note.en, id);
-    const kinds = d.diagram.msgs.map((x) => x.kind);
+// jay, 2026-12-22: "adding entity's mistakes and link to show popup of code or something and diagram", then "apply the changes on
+// security tab on scenarios table to all the scenarios". The map loads a group's file when one of its tabs opens, so an exhibit in
+// the wrong file would never show.
+test("every scenario on the map has its exhibit, in its tab group's file, and every exhibit has a scenario", () => {
+  assert.deepEqual(Object.keys(GROUP_OF_TAB).sort(), SCENARIO_GROUPS.map((g) => g.tab).sort(), "a tab group for every tab");
+  for (const tab of PENDING) assert.ok(GROUP_OF_TAB[tab], `pending tab ${tab} isn't a tab`);
+  const ids = new Set<string>();
+  for (const g of SCENARIO_GROUPS) {
+    for (const sc of g.scenarios) {
+      ids.add(sc.id);
+      if (PENDING.has(g.tab)) assert.ok(!EXHIBITS[sc.id], `${sc.id} has an exhibit, so ${g.tab} isn't pending any more`);
+      else assert.ok(byGroup[GROUP_OF_TAB[g.tab]][sc.id], `${sc.id} has no exhibit in exhibits/${GROUP_OF_TAB[g.tab]}.ts`);
+    }
+  }
+  for (const id of Object.keys(EXHIBITS)) assert.ok(ids.has(id), `exhibit ${id} has no scenario`);
+});
+
+const lines = (code: string) => code.split("\n").length;
+// Korean in Korean and none in English. A name the same in both (1Password, GitHub, PoolManager) is fine.
+const both = (x: { ko: string; en: string }, where: string) =>
+  assert.ok(x.ko.trim() && x.en.trim() && (/[가-힣]/.test(x.ko) || x.ko === x.en) && !/[가-힣]/.test(x.en), `${where}: ${x.en}`);
+
+test("each exhibit: 2 or 3 rows, a diagram of 3 or 4 lanes with the stops last, and weak and safer code", () => {
+  for (const [id, d] of Object.entries(EXHIBITS)) {
+    assert.ok(["incident", "shown", "risk"].includes(d.kind), id);
+    assert.ok(d.mistakes.length >= 2 && d.mistakes.length <= 3, `${id}: ${d.mistakes.length} rows`);
+    for (const r of d.mistakes) { both(r.who, id); both(r.what, id); }
+    const { lanes, msgs } = d.diagram;
+    assert.ok(lanes.length >= 3 && lanes.length <= 4, `${id}: ${lanes.length} lanes`);
+    assert.ok(msgs.length >= 4 && msgs.length <= 7, `${id}: ${msgs.length} messages`);
+    for (const l of lanes) both(l, id);
+    const kinds = msgs.map((x) => x.kind);
     assert.ok(kinds.includes("bad"), id);
     // 막는 줄은 모두 뒤에 모여 있어야 "점검이 있었다면" 선이 맞다
     assert.ok(kinds.indexOf("stop") > 0 && kinds.slice(kinds.indexOf("stop")).every((k) => k === "stop"), id);
-    for (const x of d.diagram.msgs) assert.ok(x.from < d.diagram.lanes.length && x.to < d.diagram.lanes.length, id);
+    for (const x of msgs) {
+      assert.ok(x.from >= 0 && x.to >= 0 && x.from < lanes.length && x.to < lanes.length, id);
+      both(x.text, id);
+      // under about 40 characters; Security came first and goes to 45
+      assert.ok(x.text.en.length <= (id.startsWith("sec-") ? 45 : 40), `${id}: label too long: ${x.text.en}`);
+    }
+    both(d.code.note, id);
+    // Security came first with a few two-line snippets; every new one is 3 to 15 lines.
+    const min = id.startsWith("sec-") ? 2 : 3;
+    for (const c of [d.code.bad, d.code.good]) assert.ok(lines(c) >= min && lines(c) <= 15 && !/[가-힣]/.test(c), `${id}: code of ${lines(c)} lines`);
+    assert.notEqual(d.code.bad.trim(), d.code.good.trim(), id);
+    for (const l of d.more ?? []) { both(l.text, id); assert.match(l.url, /^https:\/\//, id); }
   }
+});
+
+test("an incident cites its source; a design names roles, not what went wrong", () => {
+  for (const [id, d] of Object.entries(EXHIBITS)) {
+    const sc = MAP_SCENARIOS.get(id);
+    if (d.kind === "incident" && id !== "sec-first-step") assert.ok(sc?.basedOn?.url || d.more?.length, `${id}: an incident with no source`);
+  }
+});
+
+test("the exhibits are fit for a public page", () => {
+  const text = JSON.stringify(EXHIBITS);
+  for (const bad of [/run\.app/, /localhost|127\.0\.0\.1/, /\/Users\//, /\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b/, /ts\.net/i, /0x[0-9a-fA-F]{64}/, /AIza|sk-[A-Za-z0-9]{10}/])
+    assert.doesNotMatch(text, bad);
 });

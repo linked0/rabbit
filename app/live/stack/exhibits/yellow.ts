@@ -1,25 +1,15 @@
-import type { Txt } from "./std";
+import { m, T, type JvExhibits } from "../jayverse-exhibits";
 
-// Security 탭의 자세한 내용 (jay, 2026-12-22: "make the scenario table for security more detail by adding entity's mistakes and link to
-// show popup of code or something and diagram"). 시나리오 id 마다 하나: 누가 무엇을 놓쳤나(표), 그림(순서도), 코드(틀린 것과 고친 것).
-// 실수는 출처에 적힌 것만 쓴다. 코드는 생각을 보이려고 줄인 예이고 그 회사의 실제 코드가 아니다 — 팝업이 그렇게 말한다.
-// **공개 페이지다.** 우리 쪽 상태는 적지 않는다.
-export type JvMistake = { who: Txt; what: Txt };
-// from 과 to 가 같으면 그 칸 안에서 일어난 일. bad = 공격이 통한 곳 · stop = 점검이 있으면 막히는 곳
-export type JvFlowMsg = { from: number; to: number; text: Txt; kind: "plain" | "bad" | "stop" };
-export type JvExhibit = {
-  mistakes: JvMistake[];
-  more?: { text: Txt; url: string }[];
-  diagram: { lanes: Txt[]; msgs: JvFlowMsg[] };
-  code: { note: Txt; bad: string; good: string };
-};
-
-const T = (ko: string, en: string): Txt => ({ ko, en });
-const m = (from: number, to: number, kind: JvFlowMsg["kind"], ko: string, en: string): JvFlowMsg => ({ from, to, kind, text: { ko, en } });
+// The yellow group: Proof and Security.
+// Security (jay, 2026-12-22: "make the scenario table for security more detail by adding entity's mistakes and link to show popup of
+// code or something and diagram"). One per scenario id: who missed what (table), the flow (diagram), weak and safer code.
+// Mistakes are only what the sources say. The code is shortened to show the idea and isn't the company's own; the popup says so.
+// **Public page.** Nothing about our own setup.
 const ATTACKER = T("공격자", "Attacker");
 
-export const SECURITY_DETAIL: Record<string, JvExhibit> = {
+export const EXHIBITS: JvExhibits = {
   "sec-fake-interview": {
+    kind: "incident",
     mistakes: [
       { who: T("1Password 개발자", "1Password developer"), what: T("모르는 사람이 준 과제를 개인 컴퓨터에서 돌렸어요. 그 컴퓨터는 업무용 컴퓨터에 SSH로 들어갈 수 있었어요.", "Ran a stranger's task on a personal computer that could reach a work machine over SSH.") },
       { who: T("1Password", "1Password"), what: T("업무용 리눅스 컴퓨터에 필요한 보안 장치 일부가 빠져 있었어요. 배포 태그를 쓰면 승인 없이도 코드가 실제 서비스로 나갈 수 있었어요.", "The Linux work machine lacked some required security controls. Release tags let code reach the live service without the normal approval.") },
@@ -52,6 +42,7 @@ docker rm -f try`,
     },
   },
   "sec-late-notice": {
+    kind: "incident",
     mistakes: [
       { who: T("텝스관리위원회", "TEPS committee"), what: T("12월 14일 자정쯤 시작된 유출을 17일 오후 3시쯤에야 알았어요. 유출은 16일 오전에 이미 끝나 있었어요.", "Learned at about 3 p.m. on December 17 of a leak that began around midnight on the 14th. It had already ended on the morning of the 16th.") },
       { who: T("아직 모르는 것", "Not known yet"), what: T("어떻게 들어왔는지는 우리가 읽은 기사에 나오지 않았어요. 기사 당시 관계 기관이 조사하고 있었어요.", "The report we read doesn't say how the attacker got in. The authorities were still investigating.") },
@@ -77,6 +68,7 @@ if (count > usual * 20) {
     },
   },
   "sec-eighteen-seconds": {
+    kind: "incident",
     mistakes: [
       { who: T("속은 사람", "The person tricked"), what: T("아는 거래처에서 온 메일의 링크를 누르고 가짜 화면에서 로그인을 승인했어요. 진짜 로그인이 뒤에서 그대로 중계돼서 알아채기 어려웠어요.", "Clicked a link in an email from a known contact and approved the sign-in on a fake page. The real sign-in was being relayed behind it, so it was hard to spot.") },
       { who: T("속한 조직", "Their organisations"), what: T("중계될 수 있는 로그인 확인을 썼어요. 로그인 직후에 새 인증 앱을 등록하는 것도 막지 못했어요.", "Used a sign-in check that can be relayed, and didn't stop a new authenticator being added right after sign-in.") },
@@ -105,6 +97,7 @@ signIn(user);`,
     },
   },
   "sec-forgotten-server": {
+    kind: "incident",
     mistakes: [
       { who: T("한컴위드", "Hancom With"), what: T("더는 쓰지 않는 외부 이메일 백업 서버를 데이터가 든 채로 켜 뒀어요.", "Left an outside email backup server running, with data on it, after it was no longer used.") },
       { who: T("한컴위드", "Hancom With"), what: T("처음에는 831건이라고 확인했고, 더 조사한 뒤 25,903건으로 늘었어요. 안 쓰는 서버는 무엇이 들어 있는지도 알기 어려워요.", "First confirmed 831 records, then 25,903 after a further check. It is hard to know what is on a server nobody uses.") },
@@ -130,6 +123,7 @@ mail-backup-old    # not used any more, delete later`,
     },
   },
   "sec-first-step": {
+    kind: "incident",
     mistakes: [
       { who: T("흔한 실수", "A common mistake"), what: T("감염된 그 컴퓨터에서 비밀번호를 바꿔요. 새 비밀번호도 공격자가 봐요.", "Changing passwords on the infected computer. The attacker sees the new ones too.") },
       { who: T("흔한 실수", "A common mistake"), what: T("비밀번호만 바꾸고 토큰, 열린 로그인, 새로 등록된 인증 앱은 그대로 둬요.", "Changing only the password, and leaving tokens, open sessions and newly added authenticators.") },
@@ -160,6 +154,7 @@ mail-backup-old    # not used any more, delete later`,
     },
   },
   "sec-drift": {
+    kind: "incident",
     mistakes: [
       { who: T("보안 위원 둘", "Two council members"), what: T("무엇에 서명하는지 모른 채 관리자 거래에 서명한 것으로 보여요. 피싱이나 헷갈리는 서명 요청 때문이었을 거예요.", "Appear to have signed admin transactions without knowing what they were, through phishing or misleading requests.") },
       { who: T("드리프트", "Drift"), what: T("다섯 가운데 둘만 서명하면 됐고, 기다리는 시간이 0이었어요. 관리자가 바뀌는 걸 보고 멈출 틈이 없었어요.", "Needed only two of five signatures, with no waiting period. Nobody had time to see the admin change and stop it.") },
@@ -198,6 +193,7 @@ function acceptAdmin() external {
     },
   },
   "sec-resolv": {
+    kind: "incident",
     mistakes: [
       { who: T("리졸브", "Resolv"), what: T("얼마를 찍을지를 체인 밖의 서비스가 정했고, 그 서비스의 열쇠는 하나였어요. 여러 사람이 서명하는 지갑이 아니었어요.", "Let an off-chain service decide how much to mint, with a single key behind it instead of a wallet that needs several signers.") },
       { who: T("리졸브의 컨트랙트", "Resolv's contract"), what: T("받은 돈과 찍는 양이 맞는지 확인하지 않았고, 가장 많이 찍을 수 있는 양도 정해 두지 않았어요.", "Never checked the amount minted against the money received, and had no maximum.") },
@@ -233,6 +229,7 @@ function acceptAdmin() external {
     },
   },
   "sec-balancer": {
+    kind: "incident",
     mistakes: [
       { who: T("밸런서 V2", "Balancer V2"), what: T("교환 경로 하나가 풀에 불리한 쪽으로 반올림했고, 그 코드가 몇 년 동안 그대로 있었어요.", "One swap path rounded against the pool, and the code stayed that way for years.") },
       { who: T("2021년의 경고", "The 2021 warning"), what: T("Trail of Bits가 다른 풀에서 비슷한 반올림 문제를 찾아 무작위 시험을 권했어요. 얼마나 위험한지는 '알 수 없음'으로 적혔어요.", "Trail of Bits found similar rounding in another pool type and advised fuzz testing. Its severity was marked \"undetermined\".") },
@@ -266,6 +263,7 @@ function testFuzz_poolNeverLoses(uint256 out, uint8 times) public {
     },
   },
   "sec-cork": {
+    kind: "incident",
     mistakes: [
       { who: T("코크의 훅", "Cork's hook"), what: T("훅을 부른 쪽이 유니스왑의 PoolManager인지 확인하지 않았어요. 코크도 보고서에서 중요한 권한 확인이 빠져 있었다고 적었어요.", "Didn't check that Uniswap's PoolManager was the caller. Cork's own report says key authorization checks were missing.") },
       { who: T("코크", "Cork"), what: T("1월 30일에 쓴 유니스왑의 보조 코드에는 그 확인이 없었어요. 2월 6일에 유니스왑 쪽 코드에 확인이 더해졌지만, 코크가 쓰던 판에는 없었어요.", "Built on a Uniswap helper contract that lacked the check at launch on January 30. The check was added upstream on February 6, but not in the version Cork used.") },
@@ -303,6 +301,7 @@ function beforeSwap(address sender, PoolKey calldata key, SwapParams calldata p,
     },
   },
   "sec-kiloex": {
+    kind: "incident",
     mistakes: [
       { who: T("킬로엑스의 전달자", "KiloEx's forwarder"), what: T("누구나 부를 수 있었고, '누구를 대신한다'는 말과 서명을 제대로 맞춰 보지 않았어요.", "Anyone could call it, and it didn't properly check the signature against the person it claimed to act for.") },
       { who: T("가격을 정하는 컨트랙트", "The price contracts"), what: T("믿는 전달자를 거쳤는지만 보고, 그 뒤에 있는 사람이 가격 담당인지는 묻지 않았어요.", "Checked only that the trusted forwarder was calling, never whether the person behind it was the price keeper.") },
@@ -340,6 +339,7 @@ function setPrice(uint256 price) external {
     },
   },
   "sec-tornado": {
+    kind: "incident",
     mistakes: [
       { who: T("해시 회로 라이브러리", "The hash circuit library"), what: T("해시 결과를 적는 한 줄이 값을 넣기만 하고, 검증하는 쪽이 확인할 조건을 만들지 않았어요.", "The one line that sets the hash's output assigned a value but created no constraint for the verifier to check.") },
       { who: T("토네이도 캐시", "Tornado Cash"), what: T("그 라이브러리를 그대로 썼어요. 정직한 증명은 늘 맞게 나와서 보통 시험으로는 드러나지 않았어요.", "Used that library as it was. Honest proofs always came out right, so ordinary tests couldn't show the gap.") },
