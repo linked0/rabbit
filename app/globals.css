@@ -1672,11 +1672,13 @@ main.stack-main { max-width: none; }
 .jv-tab.g2:not(.on) { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
 .jv-tab.g3:not(.on) { color: #b45309; background: #fffbeb; border-color: #fde68a; }
 .jv-tab.g4:not(.on) { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+.jv-tab.g5:not(.on) { color: #854d0e; background: #fef9c3; border-color: #facc15; } /* 노랑 (2026-12-22): 주황 g3 과 갈리게 바탕을 노랗게 */
 .jv-tab:not(.on):hover { border-color: var(--accent); }
 :root[data-theme="dark"] .jv-tab.g1:not(.on) { color: #93c5fd; background: rgba(59, 130, 246, .14); border-color: rgba(147, 197, 253, .35); }
 :root[data-theme="dark"] .jv-tab.g2:not(.on) { color: #6ee7b7; background: rgba(16, 185, 129, .14); border-color: rgba(110, 231, 183, .35); }
 :root[data-theme="dark"] .jv-tab.g3:not(.on) { color: #fcd34d; background: rgba(245, 158, 11, .14); border-color: rgba(252, 211, 77, .35); }
 :root[data-theme="dark"] .jv-tab.g4:not(.on) { color: #fca5a5; background: rgba(239, 68, 68, .14); border-color: rgba(252, 165, 165, .35); }
+:root[data-theme="dark"] .jv-tab.g5:not(.on) { color: #fef08a; background: rgba(234, 179, 8, .22); border-color: rgba(250, 204, 21, .5); }
 :root[data-theme="dark"] .jv-tab:not(.on):hover { border-color: var(--accent); }
 .jv-tab[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .jv-tab[aria-disabled="true"]:hover { color: var(--muted); border-color: var(--border); }

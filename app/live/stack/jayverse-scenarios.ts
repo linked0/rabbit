@@ -803,6 +803,119 @@ export const CONNECTOR: JvScenario[] = [
   },
 ];
 
+// 보여 주지 않고 증명하기 — 노란 Proof 탭 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific
+// entities that could be real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 코인베이스와 크라켄은
+// 지금 실제로 하는 일이고(출처 있음), 업비트 · 넥스트블록 · 신한은행 · 삼일PwC는 그 역할을 할 수 있는 곳의 예로 든 설계다.
+const CUSTOMER: Txt = { ko: "고객", en: "Customer" };
+
+export const PROOF: JvScenario[] = [
+  {
+    id: "proof-upbit",
+    boxName: { ko: "업비트 (예)", en: "Upbit (example)" },
+    title: { ko: "P1 · 한국: 인가받은 거래소의 고객이라는 것만 보인다", en: "P1 · Korea: show only that you're a licensed exchange's customer" },
+    summary: {
+      ko: "법안이 거래상대방을 인가업자의 고객으로 묶는다면, 가게나 컨트랙트는 상대가 그런 고객인지 확인해야 해요. 업비트 같은 인가 거래소가 지갑 하나에 서명해 주고, 지갑은 영지식 증명으로 '인가받은 곳 가운데 한 곳의 고객'이라는 것만 보여요. 이름도, 어느 거래소인지도 체인에 남지 않아요. 설계이고, 업비트는 그 역할을 할 수 있는 곳의 예예요. 업비트가 이렇게 하고 있지는 않아요.",
+      en: "If the bill limits counterparties to licensed firms' customers, a shop or a contract must check that the other side is one. A licensed exchange such as Upbit signs for one wallet, and the wallet proves with zero knowledge only that it belongs to a customer of some licensed firm. Neither the name nor the exchange reaches the chain. This is a design: Upbit is an example of who could play the role, and it doesn't do this.",
+    },
+    steps: [
+      { path: ["regulator", "zkcheck"], title: { ko: "인가한 곳의 명단을 올린다", en: "Publish the licensed list" },
+        what: { ko: "감독기관(금융위원회 · 금융정보분석원)이 인가한 거래소들의 서명 키 명단을 증명 확인 컨트랙트에 올려요. 업비트, 빗썸 같은 곳이에요.", en: "The regulator (the Financial Services Commission and the FIU) puts the signing keys of licensed exchanges, such as Upbit and Bithumb, on the proof-check contract's list." } },
+      { path: ["visitors", "cex"], actor: CUSTOMER, title: { ko: "거래소에서 서명을 받는다", en: "Get a signature from the exchange" },
+        what: { ko: "업비트에서 이미 실명 확인을 마친 고객이 지갑 주소 하나를 등록해요. 업비트가 '이 지갑은 우리 고객의 것, 내일까지 유효'라는 한 줄에 서명해 줘요. 이름은 그 안에 없어요.", en: "A customer who has already passed Upbit's identity checks registers one wallet address. Upbit signs one line: \"this wallet is our customer's, valid until tomorrow\". The name isn't in it." } },
+      { path: ["visitors", "zkcheck"], actor: CUSTOMER, title: { ko: "증명과 함께 낸다", en: "Pay with a proof" },
+        what: { ko: "지갑이 그 서명으로 영지식 증명을 만들어 결제에 붙여요. 증명이 말하는 건 셋뿐이에요. 명단에 있는 곳이 서명했다, 이 지갑에 대한 서명이다, 아직 유효하다.", en: "The wallet turns that signature into a zero-knowledge proof and attaches it to the payment. The proof says three things only: a listed firm signed, the signature is for this wallet, and it hasn't expired." } },
+      { path: ["zkcheck"], title: { ko: "체인에 남는 것", en: "What the chain shows" },
+        what: { ko: "결제가 통과했다는 것만 남아요. 고객의 이름도, 업비트라는 것도 보이지 않아요. 남의 증명을 베껴 와도 지갑이 달라서 거절되고, 고객이 거래소를 떠나면 하루 안에 증명을 쓸 수 없게 돼요.", en: "Only that the payment went through. Neither the customer's name nor the fact that it was Upbit is visible. A copied proof fails because it is tied to another wallet, and a customer who leaves the exchange can't use it after a day." } },
+      { path: ["regulator", "cex"], title: { ko: "감독기관이 묻는다", en: "The regulator asks" },
+        what: { ko: "금융정보분석원이 정식 경로로 물으면 업비트는 자기 기록으로 누구였는지 답할 수 있어요. 남들은 알 수 없어요. 남에게는 감추고, 물을 권한이 있는 곳에는 답하는 균형이에요.", en: "If the FIU asks through the official channel, Upbit can say who it was from its own records. Nobody else can. Hidden from the public, open to those with the right to ask." } },
+    ],
+  },
+  {
+    id: "proof-coinbase",
+    boxName: { ko: "코인베이스", en: "Coinbase" },
+    title: { ko: "P1 · 미국: 코인베이스의 지갑 인증, 지금 있는 서명 방식", en: "P1 · US: Coinbase's wallet verification, the signed way that exists today" },
+    summary: {
+      ko: "코인베이스는 이걸 실제로 하고 있어요. 고객이 원하면 베이스(Base) 체인에 '이 지갑은 인증된 코인베이스 계정의 것'이라는 증명을 남겨 줘요(이더리움 증명 서비스, EAS). 서명 방식이라 싸고 단순하지만, 그 지갑이 코인베이스 고객의 것이라는 건 누구나 봐요. 영지식이 더할 수 있는 건 '어느 곳인지'를 감추는 일이에요.",
+      en: "Coinbase does this today. If a customer asks, it writes an attestation on Base that says \"this wallet belongs to a verified Coinbase account\" (through the Ethereum Attestation Service). Being a signature, it is cheap and simple, but anyone can see that the wallet is a Coinbase customer's. What zero knowledge could add is hiding which firm.",
+    },
+    basedOn: { text: { ko: "코인베이스 도움말: 온체인 인증", en: "Coinbase Help: onchain verification" }, url: "https://help.coinbase.com/en/coinbase/getting-started/verify-my-account/onchain-verification" },
+    steps: [
+      { path: ["visitors", "cex"], actor: CUSTOMER, title: { ko: "지갑을 인증해 달라고 한다", en: "Ask to verify a wallet" },
+        what: { ko: "신원 확인을 마친 코인베이스 고객이 자기 지갑 하나를 연결해요. 수수료는 없어요.", en: "A Coinbase customer who has passed identity checks connects one of their own wallets. There's no fee." } },
+      { path: ["cex", "visitors"], title: { ko: "코인베이스가 체인에 남긴다", en: "Coinbase writes it on chain" },
+        what: { ko: "베이스 체인에 이 지갑 앞으로 '인증된 계정' 증명이 생겨요. 다른 주소로 옮길 수 없고, 코인베이스 계정이 살아 있고 인증된 동안 유효해요.", en: "A \"Verified Account\" attestation for this wallet appears on Base. It can't move to another address, and it lasts as long as the Coinbase account stays active and verified." } },
+      { path: ["visitors", "zkcheck"], title: { ko: "앱이 확인한다", en: "An app checks it" },
+        what: { ko: "베이스의 앱은 지갑에 이 증명이 있는지 읽고, 인증된 사람만 들여보낼 수 있어요.", en: "An app on Base reads whether the wallet carries the attestation, and can let only verified people in." } },
+      { path: ["zkcheck"], title: { ko: "누구나 보는 것", en: "What anyone can see" },
+        what: { ko: "체인에 올라가는 건 '이 지갑은 인증된 코인베이스 계정과 이어져 있다' 하나예요. 이름은 없지만 거래소는 드러나요. 한국처럼 인가받은 곳이 몇 곳뿐이라면, 영지식으로 어느 곳인지 감춰도 크게 숨겨지지 않아요.", en: "The only thing on chain is that this wallet is linked to a verified Coinbase account. No name, but the exchange shows. Where only a few firms are licensed, as Korea is likely to have, hiding which one with zero knowledge hides little." } },
+    ],
+  },
+  {
+    id: "proof-nextblock",
+    boxName: { ko: "넥스트블록 (예)", en: "NextBlock (example)" },
+    title: { ko: "P2 · 한국: 가장 좋은 견적을 넘겼다는 증명", en: "P2 · Korea: proving the best quote was passed on" },
+    summary: {
+      ko: "중개사는 고객에게 가장 좋은 가격을 넘겼다는 걸 보여야 할 수 있어요. 그런데 진 딜러들의 가격을 다 공개하는 건 딜러들이 받아들이지 않아요. 딜러마다 견적에 서명하고, 중개사는 '넘긴 가격이 받은 견적 가운데 가장 좋다'는 것만 증명해요. 설계이고, 넥스트블록과 딜러들은 예로 든 이름이에요.",
+      en: "A broker may need to show that its client got the best price, but dealers won't accept having every losing price published. Each dealer signs its quote, and the broker proves only that the price it passed on is the best of the quotes it received. This is a design; NextBlock and the dealers are examples.",
+    },
+    steps: [
+      { path: ["institution", "otc"], actor: INSTITUTION, title: { ko: "BTC 100개를 사겠다고 한다", en: "Ask to buy 100 BTC" },
+        what: { ko: "한국의 한 상장사가 넥스트블록에 BTC 100개를 사겠다고 해요.", en: "A Korean listed company asks NextBlock to buy 100 BTC." } },
+      { path: ["otc", "dealer"], actor: OTC_DEALERS, title: { ko: "서명한 견적을 낸다", en: "Send signed quotes" },
+        what: { ko: "윈터뮤트, B2C2 같은 딜러 다섯이 가격을 내고 저마다 서명해요. 서명이 있어서 중개사가 나중에 숫자를 바꿀 수 없어요.", en: "Five dealers, such as Wintermute and B2C2, send prices, each signed. Because of the signatures, the broker can't change the numbers later." } },
+      { path: ["otc", "zkcheck"], title: { ko: "가장 좋다는 것만 증명한다", en: "Prove it's the best, show nothing else" },
+        what: { ko: "중개사가 영지식 증명을 만들어요. '서명된 견적 다섯 개가 있고, 넘긴 가격이 그중 가장 낮다.' 다른 넷의 가격과 이름은 드러나지 않아요.", en: "The broker builds a zero-knowledge proof: there are five signed quotes, and the price passed on is the lowest of them. The other four prices and names stay hidden." } },
+      { path: ["institution", "zkcheck"], actor: INSTITUTION, title: { ko: "기관이 확인한다", en: "The institution checks" },
+        what: { ko: "기관은 증명을 확인하고 가장 좋은 가격을 받았다는 걸 알아요. 다른 딜러가 얼마를 불렀는지는 몰라요. 증명이 말하지 못하는 것도 있어요. 중개사가 딜러를 충분히 많이 물어봤는지는 모르고, 물어본 곳 가운데 가장 좋았다는 것만 알아요.", en: "The institution verifies the proof and knows it got the best price, without learning what the others quoted. There's one thing the proof can't say: whether the broker asked enough dealers. It shows only that this was the best of those asked." } },
+      { path: ["regulator", "otc"], title: { ko: "감독기관은 전부 볼 수 있다", en: "The regulator can see all of it" },
+        what: { ko: "금융감독원이 물으면 중개사는 서명된 견적 다섯 개를 그대로 내놓아요. 증명은 바깥에 보이는 용도이고, 감독은 원본으로 해요.", en: "If the Financial Supervisory Service asks, the broker hands over all five signed quotes. The proof is for everyone else; supervision uses the originals." } },
+    ],
+  },
+  {
+    id: "proof-jkrw-reserve",
+    boxName: { ko: "jKRW", en: "jKRW" },
+    title: { ko: "P3 · 한국: 은행이 서명한 준비금", en: "P3 · Korea: reserves the bank signs" },
+    summary: {
+      ko: "원화 스테이블코인의 준비금은 은행에 있어요. jKRW 데모에서는 은행이 서명한 잔액을 오라클이 체인에 올리고, 그보다 많이는 발행하지 못하게 해요. 영지식으로 정확한 금액을 감출 수도 있지만, 법이 준비금 공시를 요구하면 감출 이유가 별로 없어요. 이 시나리오의 진짜 교훈은 한계예요. 은행이 거짓 잔액에 서명하면 증명은 완벽하고 내용은 틀려요. 그래서 회계법인이 원본을 봐요. jKRW는 가상의 발행사이고, 신한은행과 삼일PwC는 예로 든 이름이에요.",
+      en: "A won stablecoin's reserves sit in a bank. In the jKRW demo an oracle puts the bank-signed balance on chain, and no more than that can be minted. Zero knowledge could hide the exact amount, but if the law requires reserves to be published there's little reason to. The real lesson is the limit: if the bank signs a false balance, the proof is perfect and wrong. That's why an accounting firm checks the originals. jKRW is our make-believe issuer; Shinhan Bank and Samil PwC are examples.",
+    },
+    steps: [
+      { path: ["visitors", "bank"], actor: CUSTOMER, title: { ko: "원화를 신탁에 넣는다", en: "Pay won into the trust" },
+        what: { ko: "고객이 100만 원을 신탁 계좌(예: 신한은행)에 넣어요.", en: "A customer pays 1,000,000 won into the trust account (at Shinhan Bank, say)." } },
+      { path: ["bank", "oracle"], title: { ko: "은행이 잔액에 서명한다", en: "The bank signs the balance" },
+        what: { ko: "은행이 신탁 잔액과 그 시각에 서명하고, 오라클이 서명을 확인해 체인의 피드에 적어요. 이 부분은 로컬 데모로 돌고 있어요.", en: "The bank signs the trust balance and its time, and the oracle checks the signature and writes it to a feed on chain. This part runs as a local demo." } },
+      { path: ["oracle", "devnet"], title: { ko: "잔액만큼만 발행한다", en: "Mint no more than the balance" },
+        what: { ko: "jKRW 컨트랙트는 발행할 때마다 피드를 봐요. 잔액보다 많이 발행하려 하거나 피드가 한 시간 넘게 묵었으면 거절해요.", en: "The jKRW contract reads the feed on every mint. It refuses to mint more than the balance, or when the feed is more than an hour old." } },
+      { path: ["oracle", "zkcheck"], title: { ko: "'충분하다'만 보인다", en: "Show only \"enough\"" },
+        what: { ko: "영지식 증명으로 '준비금 ≥ 발행량'만 보이고 정확한 금액은 감출 수 있어요. 하지만 법이 금액 공시를 요구하면 이 단계는 비용만 더해요.", en: "A zero-knowledge proof could show only that reserves ≥ supply and hide the amount. If the law requires the amount to be published, this step only adds cost." } },
+      { path: ["bank", "auditor"], title: { ko: "회계법인이 원본을 본다", en: "An accounting firm checks the originals" },
+        what: { ko: "증명은 서명된 숫자가 규칙에 맞는다는 것만 보여요. 은행이 거짓 잔액에 서명했는지는 회계법인(예: 삼일PwC)이 은행 원장을 직접 봐야 알 수 있어요. 미국 GENIUS 법은 이 검사를 매달 하게 해요.", en: "A proof shows only that a signed number meets a rule. Whether the bank signed a false balance, only an accounting firm (Samil PwC, say) can tell, by looking at the bank's own records. The US GENIUS Act makes this a monthly check." } },
+    ],
+  },
+  {
+    id: "proof-kraken",
+    boxName: { ko: "크라켄", en: "Kraken" },
+    title: { ko: "부채 증명 · 미국: 모두의 잔고를 덮되, 아무의 잔고도 보이지 않는다", en: "Proof of liabilities · US: every balance covered, none shown" },
+    summary: {
+      ko: "거래소가 고객에게 빚진 것(고객 잔고의 합)보다 많이 갖고 있다는 걸 보이는 일이에요. 크라켄은 이걸 머클 트리로 실제로 하고 있어요. 고객마다 자기 잔고가 합계에 들어갔는지 확인하고, 외부 회계사가 보유량을 확인해요. 다만 머클 트리만으로는 잔고가 마이너스인 가짜 계정을 넣어 합계를 줄이는 걸 막지 못해요. 바이낸스는 2023년부터 영지식 증명으로 그런 계정이 없다는 것까지 보여요. 영지식이 가장 값을 하는 곳이에요.",
+      en: "This shows that an exchange holds more than it owes its customers, the sum of their balances. Kraken does this today with a Merkle tree: each client checks that their own balance is in the total, and an outside accountant checks the holdings. A Merkle tree alone can't stop fake accounts with negative balances from shrinking the total; since 2023 Binance has used a zero-knowledge proof to show there are none. This is where zero knowledge earns its cost.",
+    },
+    basedOn: { text: { ko: "크라켄의 준비금 증명 (2025-12-31 기준 검토)", en: "Kraken's Proof of Reserves (review as of 2025-12-31)" }, url: "https://www.kraken.com/proof-of-reserves" },
+    steps: [
+      { path: ["visitors", "cex"], actor: CUSTOMER, title: { ko: "잔고를 맡긴다", en: "Keep a balance" },
+        what: { ko: "고객들이 크라켄에 BTC와 달러를 맡겨요. 고객 잔고를 모두 더한 것이 크라켄의 부채예요.", en: "Clients keep BTC and dollars at Kraken. All their balances added up are what Kraken owes." } },
+      { path: ["cex", "auditor"], title: { ko: "회계사가 그날의 잔고를 묶는다", en: "An accountant snapshots the balances" },
+        what: { ko: "외부 회계사가 어느 날의 고객 잔고를 모아 머클 트리로 묶어요. 그리고 크라켄이 서명으로 자기 것임을 보인 체인 위 주소들의 보유량이 합계를 덮는지 확인해요.", en: "An outside accountant takes one day's client balances and combines them into a Merkle tree. It then checks that the holdings at the on-chain addresses Kraken proves it controls, by signing, cover the total." } },
+      { path: ["visitors", "zkcheck"], actor: CUSTOMER, title: { ko: "내 잔고가 들어갔는지 본다", en: "Check that my balance is in" },
+        what: { ko: "고객은 자기 머클 증명으로 자기 잔고가 합계에 들어갔는지 확인해요. 남의 잔고는 보이지 않아요.", en: "Each client uses their own Merkle proof to check that their balance is in the total. Nobody else's balance shows." } },
+      { path: ["cex", "zkcheck"], title: { ko: "마이너스 계정이 없다는 증명", en: "Prove there are no negative accounts" },
+        what: { ko: "트리에 잔고가 마이너스인 가짜 계정을 넣으면 합계가 작아 보여요. '모든 계정이 0 이상이고 합계가 맞다'는 영지식 증명이 그 길을 막아요. 바이낸스가 2023년에 더한 단계이고, 이 이야기에서는 설계 부분이에요.", en: "Fake accounts with negative balances in the tree would make the total look smaller. A zero-knowledge proof that every account is at least zero and the total is right closes that gap. Binance added this step in 2023; in this story it is the design part." } },
+      { path: ["zkcheck"], title: { ko: "그래도 남는 한계", en: "What it still can't show" },
+        what: { ko: "부채 쪽을 감춘 채로 증명해도, 보유량은 회계사가 확인한 그날 하루의 숫자예요. 그날만 코인을 빌려 왔다가 돌려보냈는지는 이 증명이 말해 주지 않아요.", en: "Even with the liabilities proven privately, the holdings are one day's figure that an accountant checked. Whether coins were borrowed for that day and sent back later, the proof can't say." } },
+    ],
+  },
+];
+
 // On-call 탭 (jay, 2026-12-22: "a 담당자 catch the telegram alert message from a observer process and write a message on slack and
 // the agent can modify and deploy to production with 담당자 approval" → "Add this scenario to this table as red color").
 // 넷째 묶음(빨강)의 하나뿐인 탭. 설계는 alice docs/tasks/plan-rabbit-on-call-agent.md 시나리오 8.
