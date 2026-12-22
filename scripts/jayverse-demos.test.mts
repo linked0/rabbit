@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
-import { CONNECTOR, ONCALL, OTC, PROOF, WON_ABROAD } from "../app/live/stack/jayverse-scenarios";
+import { SECURITY_DETAIL } from "../app/live/stack/jayverse-security";
+import { CONNECTOR, ONCALL, OTC, PROOF, SECURITY, WON_ABROAD } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -52,7 +53,7 @@ test("the scenarios come in the tabs' five groups, and Harness · Loop is gone",
     "UMA", "Agent Team", "Human Proof", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
     "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
-    "Proof",
+    "Proof", "Security",
     "Duet", "On-call",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
@@ -85,4 +86,36 @@ test("the yellow Proof tab names real Korean and US entities, cites the real one
   for (const id of ["proof-upbit", "proof-nextblock"]) assert.match(PROOF.find((s) => s.id === id)!.summary.en, /design/, id);
   const ids = NODES.map((n) => `${n.col},${n.row}`);
   assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
+});
+
+// jay, 2026-12-22: "add this security issues to Yellow group" → "as one box like security" — 탭 하나, 칸 하나. 사건마다 출처가 있고(5번은
+// 사건이 아니라 첫 대응), 마지막 단계는 보안 점검 칸에서 나간다. 공개 페이지라 우리 쪽 상태는 적지 않는다.
+test("the yellow Security tab: eleven checks, each incident cited, each ending at the Security box, on lines of the map", () => {
+  assert.equal(SECURITY.length, 11);
+  const lines = new Set(EDGES.flatMap((e) => [`${e.a}|${e.b}`, `${e.b}|${e.a}`]));
+  for (const s of SECURITY) {
+    if (s.id !== "sec-first-step") assert.match(s.basedOn!.url!, /^https:\/\//, s.id);
+    assert.equal(s.steps.at(-1)!.path[0], "security", s.id);
+    for (const st of s.steps) st.path.forEach((id, i) => {
+      assert.ok(NODES.some((n) => n.id === id), `${s.id}: no box ${id}`);
+      if (i) assert.ok(lines.has(`${st.path[i - 1]}|${id}`), `${s.id}: no line ${st.path[i - 1]}–${id}`);
+    });
+  }
+  const ids = NODES.map((n) => `${n.col},${n.row}`);
+  assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
+  assert.doesNotMatch(JSON.stringify([SECURITY, SECURITY_DETAIL]), /pnpm|JYVE|Verex|jUSD|jKRW/, "nothing about our own setup");
+});
+
+// jay, 2026-12-22: "adding entity's mistakes and link to show popup of code or something and diagram"
+test("every Security scenario has its mistakes, a diagram with a stop, and weak and safer code", () => {
+  assert.deepEqual(Object.keys(SECURITY_DETAIL), SECURITY.map((s) => s.id));
+  for (const [id, d] of Object.entries(SECURITY_DETAIL)) {
+    assert.ok(d.mistakes.length >= 2, id);
+    assert.ok(d.code.bad && d.code.good && d.code.note.ko && d.code.note.en, id);
+    const kinds = d.diagram.msgs.map((x) => x.kind);
+    assert.ok(kinds.includes("bad"), id);
+    // 막는 줄은 모두 뒤에 모여 있어야 "점검이 있었다면" 선이 맞다
+    assert.ok(kinds.indexOf("stop") > 0 && kinds.slice(kinds.indexOf("stop")).every((k) => k === "stop"), id);
+    for (const x of d.diagram.msgs) assert.ok(x.from < d.diagram.lanes.length && x.to < d.diagram.lanes.length, id);
+  }
 });

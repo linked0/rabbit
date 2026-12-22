@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | Won Abroad | Proof | Duet | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | Won Abroad | Proof | Security | Duet | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -975,6 +975,161 @@ export const PROOF: JvScenario[] = [
         what: { ko: "트리에 잔고가 마이너스인 가짜 계정을 넣으면 합계가 작아 보여요. '모든 계정이 0 이상이고 합계가 맞다'는 영지식 증명이 그 길을 막아요. 바이낸스가 2023년에 더한 단계이고, 이 이야기에서는 설계 부분이에요.", en: "Fake accounts with negative balances in the tree would make the total look smaller. A zero-knowledge proof that every account is at least zero and the total is right closes that gap. Binance added this step in 2023; in this story it is the design part." } },
       { path: ["zkcheck"], title: { ko: "그래도 남는 한계", en: "What it still can't show" },
         what: { ko: "부채 쪽을 감춘 채로 증명해도, 보유량은 회계사가 확인한 그날 하루의 숫자예요. 그날만 코인을 빌려 왔다가 돌려보냈는지는 이 증명이 말해 주지 않아요.", en: "Even with the liabilities proven privately, the holdings are one day's figure that an accountant checked. Whether coins were borrowed for that day and sent back later, the proof can't say." } },
+    ],
+  },
+];
+
+// 보안 점검 — 노란 묶음의 Security 탭 (jay, 2026-12-22: "add this security issues to Yellow group" → "as one box like security").
+// alice docs/tasks/plan-rabbit-clean-room.md 의 점검 열하나: 올겨울 사건과 디파이 해킹, 영지식 회로 버그 하나.
+// **공개 페이지라서 우리 쪽 상태(무엇이 되고 안 되는지)는 적지 않는다.** 칸은 사건이 일어난 곳이 아니라 지도에서 같은 일을 맡는 자리다.
+export const SECURITY: JvScenario[] = [
+  {
+    id: "sec-fake-interview",
+    title: { ko: "1 · 가짜 면접: 코딩 테스트가 악성코드였다", en: "1 · The fake interview: the coding test was malware" },
+    summary: { ko: "2026년 11월 1Password와 10월 말 바이낸스에서 같은 일이 있었어요. 개발자가 모르는 사람이 준 '코딩 테스트'를 돌렸고, 공격자는 거기서 회사 시스템까지 갔어요.", en: "It happened at 1Password in November 2026 and at Binance in late October. A developer ran a \"coding test\" from a stranger, and the attacker went from there into the company's systems." },
+    basedOn: { text: { ko: "LinuxSecurity: 1Password 침해", en: "LinuxSecurity: the 1Password breach" }, url: "https://linuxsecurity.com/features/1password-fake-job-interview-linux-workstation" },
+    steps: [
+      { path: ["visitors"], title: { ko: "모르는 코드를 돌린다", en: "Run a stranger's code" },
+        what: { ko: "채용 담당자라는 사람이 과제를 보내요. 1Password의 개발자는 개인 컴퓨터에서 돌렸고, 그 안에 악성코드가 있었어요.", en: "Someone posing as a recruiter sends a task. The 1Password developer ran it on a personal computer, and it carried malware." } },
+      { path: ["github", "cloud"], title: { ko: "열쇠를 따라간다", en: "Follow the keys" },
+        what: { ko: "공격자는 업무용 컴퓨터로 건너가 GitHub 토큰을 얻고, 실제 서비스에 코드를 넣었어요. 고객 계정 기록이 복사됐어요. 회사는 저장된 비밀번호가 열린 흔적은 없다고 해요.", en: "The attacker crossed to a work machine, took a GitHub token and got code into a live service. Customer account records were copied. The company says there is no sign that saved passwords were opened." } },
+      { path: ["security", "visitors"], title: { ko: "막는 법: 깨끗한 방", en: "What stops it: a clean room" },
+        what: { ko: "모르는 코드는 열쇠도, 인터넷도 없는 일회용 컨테이너에서만 돌려요. 끝나면 지워요. 열쇠가 있는 컴퓨터에서는 절대 돌리지 않아요.", en: "Unknown code runs only in a throwaway container with no keys and no internet, which is deleted afterwards. It never runs on a machine that holds keys." } },
+    ],
+  },
+  {
+    id: "sec-late-notice",
+    title: { ko: "2 · 87시간 동안 아무도 몰랐다", en: "2 · Nobody noticed for 87 hours" },
+    summary: { ko: "2026년 12월, 영어 시험 텝스의 홈페이지에서 회원 정보가 새어 나갔어요. 운영하는 곳은 공격이 시작되고 약 87시간 뒤에야 알았어요.", en: "In December 2026, member records leaked from the website of TEPS, a Korean English test. Its operator found out about 87 hours after the attack began." },
+    basedOn: { text: { ko: "뉴닉: 텝스 홈페이지 해킹", en: "Newneek: the TEPS website hack (Korean)" }, url: "https://newneek.co/@newneek/article/49752" },
+    steps: [
+      { path: ["cloud"], title: { ko: "정보가 새어 나간다", en: "Records leak out" },
+        what: { ko: "약 이틀에 걸쳐 이름, 생년월일, 휴대전화 번호 등 여섯 항목이 유출됐어요.", en: "Over about two days, six kinds of data leaked, including names, birth dates and mobile numbers." } },
+      { path: ["cloud", "observer"], title: { ko: "알림이 없다", en: "No alert" },
+        what: { ko: "공격이 끝나고도 하루 넘게 지나서야 알았어요. 늦게 알수록 회원에게 알리는 일도 늦어져요.", en: "It came to light more than a day after the leak had ended. The later you know, the later you can warn people." } },
+      { path: ["security", "observer"], title: { ko: "막는 법: 먼저 울리는 알림", en: "What stops it: an alarm that rings first" },
+        what: { ko: "평소와 다른 접속이나 오류가 늘면 사람에게 바로 알려요. 일부러 문제를 만들어, 알림이 몇 분 만에 오는지 재 봐요.", en: "Unusual access or a jump in errors alerts a person at once. Cause a problem on purpose and time how long the alert takes." } },
+    ],
+  },
+  {
+    id: "sec-eighteen-seconds",
+    title: { ko: "3 · 로그인 한 번, 18초 만에 계정을 뺏긴다", en: "3 · One sign-in, and the account is gone in 18 seconds" },
+    summary: { ko: "피싱 도구 하나가 265개 조직의 Microsoft 365 계정 286개에 들어갔어요. 로그인하고 18초 만에 공격자의 인증 앱까지 등록했어요.", en: "One phishing kit got into 286 Microsoft 365 accounts at 265 organisations. Within as little as 18 seconds of the sign-in, it had added the attacker's own authenticator." },
+    basedOn: { text: { ko: "Huntress: Hostile Harbor 피싱 도구", en: "Huntress: the Hostile Harbor phishing kit" }, url: "https://www.huntress.com/blog/hostile-harbor-phishing-kit" },
+    steps: [
+      { path: ["visitors"], title: { ko: "가짜 링크를 누른다", en: "Click a fake link" },
+        what: { ko: "진짜처럼 보이는 메일의 링크를 눌러요. 사람이 이상하다고 느끼기 전에 끝나요.", en: "Someone clicks a link in an email that looks real. It is over before they sense anything wrong." } },
+      { path: ["security", "visitors"], title: { ko: "막는 법: 패스키와 기기 목록", en: "What stops it: passkeys and the device list" },
+        what: { ko: "패스키는 진짜 사이트에서만 작동해서 가짜 화면으로는 중계할 수 없어요. 이미 뺏겼다면 비밀번호만 바꾸지 말고, 열린 로그인을 모두 끊고 모르는 인증 앱을 지워요.", en: "A passkey works only on the real site, so a fake page has nothing to relay. If the account is already taken, don't stop at the password: end every session and remove any authenticator you don't know." } },
+    ],
+  },
+  {
+    id: "sec-forgotten-server",
+    title: { ko: "4 · 아무도 안 쓰는 서버", en: "4 · The server nobody used" },
+    summary: { ko: "한컴위드에서 기록 25,903건이 새어 나갔어요. 나간 곳은 쓰지 않던 백업 서버였어요.", en: "25,903 records leaked from Hancom With, a Korean security company. They came from a backup server that was no longer in use." },
+    basedOn: { text: { ko: "바이라인네트워크: 한컴위드 유출", en: "Byline Network: the Hancom With leak (Korean)" }, url: "https://byline.network/2026/12/29-584/" },
+    steps: [
+      { path: ["cloud"], title: { ko: "잊힌 서버로 들어온다", en: "Enter through the forgotten server" },
+        what: { ko: "쓰지 않는 서버는 보는 사람도, 고치는 사람도 없어요. 그런데 데이터는 그대로 남아 있어요.", en: "Nobody watches or patches a server that nobody uses. The data is still on it." } },
+      { path: ["security", "cloud"], title: { ko: "막는 법: 안 쓰면 끈다", en: "What stops it: turn it off" },
+        what: { ko: "한 달에 한 번 켜져 있는 것을 모두 적고, 하나마다 '누가 쓰나'를 물어요. 답이 없으면 데이터까지 지워요.", en: "Once a month, list everything that is running and ask who uses it. If nobody does, remove it, data included." } },
+    ],
+  },
+  {
+    id: "sec-first-step",
+    title: { ko: "5 · 그래도 일이 났을 때: 첫 한 장", en: "5 · When it happens anyway: the first page" },
+    summary: { ko: "앞의 네 사건 모두에 필요한 것이에요. 놀란 상태에서는 순서를 떠올리기 어려우니, 미리 한 장에 적어 둬요.", en: "All four cases above needed this. It is hard to think of the right order while alarmed, so write it on one page beforehand." },
+    steps: [
+      { path: ["security", "visitors"], title: { ko: "연결을 끊는다", en: "Disconnect" },
+        what: { ko: "의심되는 컴퓨터를 인터넷에서 떼어 내요. 그 컴퓨터로는 아무것도 고치지 않아요.", en: "Take the suspect computer off the internet. Fix nothing from that computer." } },
+      { path: ["security", "cloud"], title: { ko: "다른 기기에서 열쇠를 바꾼다", en: "Change the keys from another device" },
+        what: { ko: "깨끗한 기기에서 토큰과 비밀번호를 바꾸고, 열려 있는 로그인을 모두 끊어요.", en: "From a clean device, replace tokens and passwords and end every open session." } },
+      { path: ["security", "signers"], title: { ko: "자금을 옮긴다", en: "Move the funds" },
+        what: { ko: "그 컴퓨터에 지갑 키가 있었다면, 다른 기기에서 새로 만든 지갑으로 옮겨요.", en: "If a wallet key was on that computer, move the funds to a new wallet made on another device." } },
+    ],
+  },
+  {
+    id: "sec-drift",
+    title: { ko: "6 · 드리프트: 미리 받아 둔 서명", en: "6 · Drift: signatures collected in advance" },
+    summary: { ko: "2026년 4월 솔라나의 드리프트에서 약 2억 8천만 달러가 빠져나갔어요. 컨트랙트 버그는 없었어요. 보안 위원 다섯 가운데 둘이 미리 한 서명이 쓰였어요.", en: "In April 2026 about $280 million was drained from Drift on Solana. No contract bug was involved: signatures that two of its five Security Council members had given in advance were used." },
+    basedOn: { text: { ko: "BlockSec: 드리프트 사고 분석", en: "BlockSec: the Drift incident" }, url: "https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation" },
+    steps: [
+      { path: ["signers"], title: { ko: "서명 둘을 받아 낸다", en: "Get two signatures" },
+        what: { ko: "위원 둘이 관리자 거래에 서명해요. 속아서 한 것으로 보여요. 솔라나의 '오래가는 논스' 때문에 그 서명은 만료되지 않았어요.", en: "Two members sign admin transactions, most likely after being tricked. Solana's durable nonces kept those signatures from expiring." } },
+      { path: ["signers", "devnet"], title: { ko: "일주일 넘게 지나 쓴다", en: "Use them more than a week later" },
+        what: { ko: "공격자가 서명을 체인에 올려 관리자 권한을 얻고 자금을 빼내요.", en: "The attacker sends them to the chain, takes over admin and drains the funds." } },
+      { path: ["security", "signers"], title: { ko: "막는 법: 만료와 기다림", en: "What stops it: an expiry and a wait" },
+        what: { ko: "서명에는 짧은 유효 시간을 두고, 관리자를 바꾸는 일은 하루나 이틀 기다린 뒤에 실행해요. 그 사이에 누군가 알아채고 멈출 수 있어요.", en: "Give signatures a short life, and make an admin change wait a day or two before it takes effect. Someone can notice and stop it in that time." } },
+    ],
+  },
+  {
+    id: "sec-resolv",
+    title: { ko: "7 · 리졸브: 열쇠 하나로 8천만 개를 찍었다", en: "7 · Resolv: one key minted 80 million" },
+    summary: { ko: "2026년 3월, 스테이블코인 USR을 찍는 권한이 클라우드의 열쇠 하나에 있었고 상한도 없었어요. 공격자는 약 2,500만 달러를 가져갔어요.", en: "In March 2026, one key in the cloud controlled minting of the USR stablecoin, with no cap. The attacker took about $25 million." },
+    basedOn: { text: { ko: "The Block: 리졸브 USR", en: "The Block: Resolv's USR" }, url: "https://www.theblock.co/post/394582/resolvs-usr-stablecoin-depegs-after-attacker-mints-80-million-unbacked-tokens-extracts-roughly-25-million" },
+    steps: [
+      { path: ["cloud"], title: { ko: "열쇠를 얻는다", en: "Get the key" },
+        what: { ko: "공격자가 발행을 승인하는 클라우드의 열쇠를 손에 넣어요.", en: "The attacker gets hold of the cloud key that approves minting." } },
+      { path: ["issuer", "devnet"], title: { ko: "담보 없이 찍는다", en: "Mint without backing" },
+        what: { ko: "10만~20만 달러어치 USDC만 넣고 USR 약 8천만 개를 찍어 팔아요. 커브에서 USR 값이 한때 약 3센트까지 떨어졌어요.", en: "With only $100,000 to $200,000 of USDC, they mint about 80 million USR and sell it. On Curve, USR fell to about 3 cents." } },
+      { path: ["security", "issuer"], title: { ko: "막는 법: 상한과 여러 열쇠", en: "What stops it: a cap and more than one key" },
+        what: { ko: "컨트랙트가 준비금보다 많이 찍는 걸 거절하고, 한 번과 하루에 찍을 수 있는 양을 정해 둬요. 발행에는 열쇠가 둘 이상 필요하게 해요.", en: "The contract refuses to mint more than the reserves and limits each mint and each day. Minting needs at least two keys." } },
+    ],
+  },
+  {
+    id: "sec-balancer",
+    title: { ko: "8 · 밸런서: 아주 작은 반올림을 수없이", en: "8 · Balancer: a tiny rounding error, many times over" },
+    summary: { ko: "2025년 11월 밸런서 V2에서 약 1억 달러가 빠져나갔어요. 감사를 받고 몇 년 동안 잘 돌던 코드였어요.", en: "In November 2025 roughly $100 million was drained from Balancer V2. The code had been audited and had run for years." },
+    basedOn: { text: { ko: "Trail of Bits: 밸런서 해킹 분석", en: "Trail of Bits: the Balancer hack" }, url: "https://blog.trailofbits.com/2025/11/07/balancer-hack-analysis-and-guidance-for-the-defi-ecosystem/" },
+    steps: [
+      { path: ["exchange"], title: { ko: "풀을 거의 비운다", en: "Nearly empty the pool" },
+        what: { ko: "남은 양이 아주 적으면 반올림 오차 하나가 크게 느껴져요. 교환 경로 하나가 풀에 불리한 쪽으로 반올림했어요.", en: "When very little is left, one rounding error matters. One swap path rounded against the pool." } },
+      { path: ["exchange", "devnet"], title: { ko: "한 거래 안에서 되풀이한다", en: "Repeat it inside one transaction" },
+        what: { ko: "작은 교환을 한 묶음으로 수없이 되풀이해 오차를 쌓아요.", en: "Many tiny swaps in one batch let the errors add up." } },
+      { path: ["security", "exchange"], title: { ko: "막는 법: 풀에 유리하게, 그리고 무작위 시험", en: "What stops it: round for the pool, then fuzz" },
+        what: { ko: "모든 나눗셈을 풀에 유리한 쪽으로 반올림하고, 풀이 완전히 비지 않게 조금은 묶어 둬요. 거의 빈 풀에서 작은 교환을 수천 번 무작위로 돌려 풀이 손해 보지 않는지 시험해요.", en: "Round every division in the pool's favour, and lock a little liquidity so the pool is never empty. Then run thousands of random tiny swaps on a nearly empty pool and check that it never loses." } },
+    ],
+  },
+  {
+    id: "sec-cork",
+    title: { ko: "9 · 코크: 누가 불렀는지 묻지 않은 훅", en: "9 · Cork: the hook that didn't ask who was calling" },
+    summary: { ko: "2025년 5월 코크에서 약 1,200만 달러가 빠져나갔어요. 유니스왑 v4 훅이 부른 쪽을 확인하지 않은 것이 한 원인이었고, 감사 네 번이 놓쳤어요.", en: "In May 2025 about $12 million was drained from Cork. One cause was a Uniswap v4 hook that didn't check its caller, and four audits missed it." },
+    basedOn: { text: { ko: "코크의 사고 보고서", en: "Cork's own post-mortem" }, url: "https://www.cork.tech/blog/post-mortem" },
+    steps: [
+      { path: ["defi"], title: { ko: "훅을 직접 부른다", en: "Call the hook directly" },
+        what: { ko: "훅은 유니스왑의 PoolManager만 불러야 해요. 공격자의 컨트랙트가 가짜 마켓 정보를 넣어 직접 불렀어요.", en: "Only Uniswap's PoolManager should call a hook. The attacker's own contract called it with made-up market data." } },
+      { path: ["defi", "devnet"], title: { ko: "금고를 비운다", en: "Empty the vault" },
+        what: { ko: "가격 계산의 약점과 합쳐서 금고의 토큰을 꺼내 가요.", en: "Combined with a weakness in the pricing, it takes the vault's tokens." } },
+      { path: ["security", "defi"], title: { ko: "막는 법: 부른 쪽부터 확인", en: "What stops it: check the caller first" },
+        what: { ko: "훅의 모든 함수가 PoolManager가 부른 것인지 먼저 확인하고, 아니면 거절해요. 다른 주소에서 부르면 실패하는 시험도 둬요.", en: "Every hook function first checks that PoolManager is calling and refuses anyone else. A test calls it from another address and must fail." } },
+    ],
+  },
+  {
+    id: "sec-kiloex",
+    title: { ko: "10 · 킬로엑스: 전달한 쪽만 믿었다", en: "10 · KiloEx: it trusted the messenger" },
+    summary: { ko: "2025년 4월 킬로엑스에서 약 750만 달러가 빠져나갔고, 나중에 모두 돌아왔어요. 요청이 믿는 전달자를 거쳤는지만 보고, 누가 서명했는지는 보지 않았어요.", en: "In April 2025 about $7.5 million was taken from KiloEx, and all of it was later returned. The contract checked that a request came through a trusted forwarder, but not who had signed it." },
+    basedOn: { text: { ko: "코인텔레그래프: 킬로엑스", en: "Cointelegraph: KiloEx" }, url: "https://cointelegraph.com/news/kiloex-exploited-attacker-used-price-oracle-7-5-million" },
+    steps: [
+      { path: ["relayer"], title: { ko: "가격 담당인 척한다", en: "Pose as the price keeper" },
+        what: { ko: "남의 이름으로 된 요청을 전달자에게 보내요. 전달자는 그대로 넘겨요.", en: "The attacker sends the forwarder a request in someone else's name, and it passes the request on." } },
+      { path: ["relayer", "devnet"], title: { ko: "가격을 마음대로 정한다", en: "Set any price" },
+        what: { ko: "ETH를 100달러로 정해 사고, 10,000달러로 바꿔 팔아요.", en: "They set ETH to $100, buy, then set it to $10,000 and sell." } },
+      { path: ["security", "relayer"], title: { ko: "막는 법: 서명은 컨트랙트가 확인", en: "What stops it: the contract checks the signer" },
+        what: { ko: "전달자를 거쳤더라도 컨트랙트가 서명한 사람을 직접 확인해요. 가격이 한 번에 크게 바뀌면 멈춰요.", en: "Even through a forwarder, the contract itself checks who signed. A sudden large price change stops trading." } },
+    ],
+  },
+  {
+    id: "sec-tornado",
+    title: { ko: "11 · 토네이도 캐시: 조건 하나가 빠진 회로", en: "11 · Tornado Cash: a circuit missing one constraint" },
+    summary: { ko: "2019년에 발견됐고, 잃은 돈은 없어요. 영지식 회로의 한 줄이 값을 계산만 하고 검증 조건으로 묶지 않아서, 가짜 증명을 만들 수 있었어요.", en: "Found in 2019, with nothing lost. One line of a zero-knowledge circuit computed a value without constraining it, so a fake proof was possible." },
+    basedOn: { text: { ko: "Trail of Bits: Circomspect", en: "Trail of Bits: Circomspect" }, url: "https://blog.trailofbits.com/2022/09/15/it-pays-to-be-circomspect/" },
+    steps: [
+      { path: ["zkcheck"], title: { ko: "가짜 증명이 통과한다", en: "A fake proof passes" },
+        what: { ko: "해시 값을 <==가 아니라 =로 적었어요. 그래서 증명하는 사람이 아무 값이나 넣고 남의 예금을 꺼낼 수 있었어요.", en: "The hash was set with = instead of <==. A prover could put in any value and withdraw someone else's deposit." } },
+      { path: ["zkcheck"], title: { ko: "보통 시험으로는 안 보인다", en: "Ordinary tests don't see it" },
+        what: { ko: "정직한 증명은 늘 맞게 나왔어요. 거짓 증명을 넣어 봐야만 드러나요. 팀이 먼저 이 버그로 예금을 모두 옮기고, 고쳐서 다시 배포했어요.", en: "Honest proofs always came out right. Only a dishonest one shows the gap. The team used the bug first to move every deposit to safety, then redeployed with the fix." } },
+      { path: ["security", "zkcheck"], title: { ko: "막는 법: 거짓 증명으로 시험", en: "What stops it: test with a forged proof" },
+        what: { ko: "바꿀 때마다 빠진 조건을 찾는 도구(circomspect)를 돌리고, 위조한 값을 넣은 증명이 거절되는지 시험해요.", en: "Run a tool that finds missing constraints (circomspect) on every change, and test that a proof with forged values is refused." } },
     ],
   },
 ];

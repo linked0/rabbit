@@ -1606,6 +1606,47 @@ main.stack-main { max-width: none; }
    아래 규칙처럼 한 줄로 쌓는다. */
 .jv-wrap.jv-wide { grid-template-columns: minmax(0, 1fr) clamp(440px, calc(100% - 656px), 660px); }
 @media (max-width: 1180px) { .jv-wrap.jv-wide { grid-template-columns: minmax(0, 1fr); } }
+/* 📌 지도를 감추면 표가 전체 폭을 쓴다 (jay, 2026-12-22) */
+.jv-wrap.jv-wide.jv-nomap { grid-template-columns: minmax(0, 1fr); }
+.jv-nomap .jv-panel { position: static; max-height: none; font-size: 13.5px; }
+.jv-pinbar { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+.jv-pin, .jv-ex-btn { font-size: 12px; font-weight: 600; line-height: 1.4; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); }
+.jv-pin.on, .jv-ex-btn.on { background: var(--muted-surface); border-color: var(--accent); }
+.jv-pin:hover, .jv-ex-btn:hover { opacity: 1; border-color: var(--accent); }
+/* Security 탭: 실수 표, 그림 · 코드 팝업 (2026-12-22) */
+.jv-table.jv-mistakes th:first-child { width: 26%; }
+.jv-nomap .jv-table.jv-mistakes th:first-child { width: 200px; }
+.jv-mistakes td:first-child { font-weight: 600; }
+.jv-ex-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+:root { --jv-bad: #b91c1c; --jv-stop: #047857; }
+:root[data-theme="dark"] { --jv-bad: #fca5a5; --jv-stop: #6ee7b7; }
+.jv-dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1.5px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); font-size: 13px; line-height: 1.55; }
+.jv-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.jv-dialog-in { padding: 14px 16px 18px; }
+.jv-dialog-in p { margin: 6px 0 0; }
+.jv-dialog-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 14.5px; }
+.jv-dialog-x { flex: none; background: none; border: none; padding: 0 6px; font-size: 20px; line-height: 1; color: var(--muted); }
+.jv-seq-scroll { overflow-x: auto; }
+.jv-seq-row { display: grid; }
+.jv-seq-head { margin: 0 6px; padding: 6px 4px; text-align: center; font-weight: 700; font-size: 12.5px; border: 1.4px solid var(--border); border-radius: 8px; background: var(--muted-surface); }
+.jv-seq-body { position: relative; padding: 6px 0 14px; }
+.jv-seq-line { position: absolute; top: 0; bottom: 0; border-left: 1.3px dashed var(--border); }
+.jv-seq-msg { position: relative; margin-top: 12px; padding: 0 4px 5px; text-align: center; font-size: 12px; line-height: 1.4; border-bottom: 2px solid currentColor; color: var(--muted); }
+.jv-seq-msg > span { background: var(--panel); padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.jv-seq-msg.bad { color: var(--jv-bad); }
+.jv-seq-msg.stop { color: var(--jv-stop); }
+.jv-seq-msg.right::after, .jv-seq-msg.left::after { content: ""; position: absolute; bottom: -6px; border: 5px solid transparent; }
+.jv-seq-msg.right::after { right: -1px; border-left: 8px solid currentColor; border-right: 0; }
+.jv-seq-msg.left::after { left: -1px; border-right: 8px solid currentColor; border-left: 0; }
+.jv-seq-msg.self { padding: 5px 6px; border: 1.5px solid currentColor; border-radius: 8px; background: var(--panel); }
+.jv-seq-cut { position: relative; margin-top: 18px; border-top: 1.5px solid var(--jv-stop); text-align: center; }
+.jv-seq-cut span { position: relative; top: -10px; padding: 0 10px; background: var(--panel); color: var(--jv-stop); font-size: 12px; font-weight: 700; }
+.jv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.jv-code-k { margin: 12px 0 4px; font-size: 12px; font-weight: 700; }
+.jv-code-k.bad { color: var(--jv-bad); }
+.jv-code-k.stop { color: var(--jv-stop); }
+.jv-code { margin: 0; padding: 10px 12px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; border: 1px solid var(--border); border-left: 3px solid var(--jv-bad); border-radius: 6px; background: var(--muted-surface); }
+.jv-code.stop { border-left-color: var(--jv-stop); }
 .jv-svg { width: 100%; max-width: 920px; min-width: 640px; height: auto; display: block; }
 .jv-box { cursor: pointer; }
 .jv-box:hover rect, .jv-box:focus-visible rect { stroke: var(--accent); }

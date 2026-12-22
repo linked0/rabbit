@@ -3,7 +3,7 @@ import path from "node:path";
 import { marked } from "marked";
 import { pick, type Lang } from "./i18n";
 import { NODES, type Status } from "@/app/live/stack/jayverse";
-import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, WON_ABROAD, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
+import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "@/app/live/stack/jayverse-demos";
 import { GUIDES } from "@/app/live/stack/jayverse-guides";
 import type { Txt } from "@/app/live/stack/std";
@@ -94,6 +94,7 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
   { tab: "connector", label: "Connector", kind: "design", scenarios: CONNECTOR.map(own) },
   { tab: "won-abroad", label: "Won Abroad", kind: "design", scenarios: WON_ABROAD.map(own) },
   { tab: "proof", label: "Proof", kind: "design", scenarios: PROOF.map(own) }, // 노란 묶음 (2026-12-22)
+  { tab: "security", label: "Security", kind: "design", scenarios: SECURITY.map(own) }, // 노란 묶음 (2026-12-22)
   { tab: "duet", label: "Duet", kind: "design", scenarios: DUET.map(own) },
   oneTab(ONCALL), // 빨간 묶음: Duet, On-call (2026-12-22)
 ];

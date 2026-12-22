@@ -27,7 +27,7 @@ export type JvId =
   | "dep" | "dsrv" | "store"
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
   | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood" | "kakao" | "coinbase" | "fxdealer" | "shopabroad"
-  | "cex" | "zkcheck" | "auditor";
+  | "cex" | "zkcheck" | "auditor" | "security";
 
 export type JvNode = {
   id: JvId;
@@ -641,6 +641,15 @@ export const NODES: JvNode[] = [
     role: { ko: "증명이 하지 못하는 일, 곧 서명된 숫자가 사실인지를 원본으로 확인하는 곳. 은행 원장이나 거래소의 보유량을 직접 본다. 미국 GENIUS 법은 스테이블코인 발행사의 준비금 보고를 매달 등록된 회계법인이 검사하게 한다.", en: "Does what a proof can't: checks against the originals that a signed number is true, looking at the bank's own records or an exchange's holdings. The US GENIUS Act has a registered accounting firm examine a stablecoin issuer's reserve report every month." },
     runs: { ko: "바깥 기관", en: "an outside firm" },
   },
+  // 보안 점검 (jay, 2026-12-22: "as one box like security"). 노란 Security 탭의 점검이 모두 이 칸에서 나간다.
+  {
+    id: "security", col: 1, row: 19, status: "plan",
+    title: { ko: "보안 점검", en: "Security check" },
+    sub: { ko: "사건 하나에 점검 하나", en: "one check per incident" },
+    role: { ko: "다른 곳에서 난 사고를 읽고, 같은 일이 여기서 나지 않게 점검 하나씩으로 바꾼 것. 모르는 코드, 늦은 알림, 뺏긴 계정, 잊힌 서버, 그리고 서명, 발행, 반올림, 훅, 전달자, 영지식 회로를 본다.", en: "Reads incidents that happened elsewhere and turns each into one check, so the same thing doesn't happen here. It covers strangers' code, late alerts, stolen accounts and forgotten servers, then signatures, minting, rounding, hooks, relayers and zero-knowledge circuits." },
+    runs: { ko: "설계 — 한 달에 한 번 하는 점검", en: "design; a check to run once a month" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -742,6 +751,16 @@ export const EDGES: JvEdge[] = [
   { a: "bank", b: "auditor", kind: "plan", via: "monthly check", what: { ko: "은행 원장을 직접 보고 서명된 잔액이 맞는지 확인한다(설계)", en: "checks the bank's own records against the signed balance (design)" } },
   { a: "cex", b: "zkcheck", kind: "plan", via: "liabilities proof", what: { ko: "모든 계정이 0 이상이고 합계가 맞다는 증명(설계)", en: "a proof that every account is at least zero and the total is right (design)" } },
   { a: "cex", b: "auditor", kind: "plan", via: "snapshot · holdings", what: { ko: "고객 잔고의 스냅숏과 체인 위 보유량을 확인한다(크라켄의 방식)", en: "checks a snapshot of client balances and the holdings on chain (Kraken's way)" } },
+  // 보안 점검 (2026-12-22, Security 탭) — 설계라 점선
+  { a: "security", b: "visitors", kind: "plan", via: "clean room · passkey", what: { ko: "모르는 코드는 깨끗한 방에서만, 로그인은 패스키로(설계)", en: "unknown code only in a clean room; sign in with a passkey (design)" } },
+  { a: "security", b: "cloud", kind: "plan", via: "unused servers", what: { ko: "안 쓰는 서버와 남은 열쇠를 찾아 없앤다(설계)", en: "finds and removes unused servers and leftover keys (design)" } },
+  { a: "security", b: "observer", kind: "plan", via: "alert drill", what: { ko: "알림이 얼마나 빨리 오는지 재 본다(설계)", en: "times how fast an alert arrives (design)" } },
+  { a: "security", b: "signers", kind: "plan", via: "expiry · timelock", what: { ko: "서명에 만료를, 관리자 변경에 기다림을 둔다(설계)", en: "an expiry on signatures and a wait on admin changes (design)" } },
+  { a: "security", b: "issuer", kind: "plan", via: "mint cap", what: { ko: "발행 상한과 여러 열쇠(설계)", en: "a mint cap and more than one key (design)" } },
+  { a: "security", b: "exchange", kind: "plan", via: "rounding · fuzz", what: { ko: "반올림 방향과 무작위 시험(설계)", en: "rounding direction and fuzz tests (design)" } },
+  { a: "security", b: "defi", kind: "plan", via: "hook caller", what: { ko: "훅을 부른 쪽을 확인한다(설계)", en: "checks who called a hook (design)" } },
+  { a: "security", b: "relayer", kind: "plan", via: "signer check", what: { ko: "전달한 쪽이 아니라 서명한 사람을 확인한다(설계)", en: "checks the signer, not the messenger (design)" } },
+  { a: "security", b: "zkcheck", kind: "plan", via: "forged proof", what: { ko: "위조한 증명이 거절되는지 시험한다(설계)", en: "tests that a forged proof is refused (design)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },

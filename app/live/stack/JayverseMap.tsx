@@ -5,9 +5,11 @@ import type { Lang } from "@/lib/i18n";
 import { isLocalHost, localUrlOn } from "@/lib/jayverse";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, WON_ABROAD, type JvCall, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvCall, type JvScenario } from "./jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "./jayverse-demos";
 import { GUIDES } from "./jayverse-guides";
+import { SECURITY_DETAIL } from "./jayverse-security";
+import { ExhibitDialog, type ExhibitView } from "./ExhibitDialog";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
 // "should be top before Bird View" → "name it Jayverse Ecosystem"). /live/stack?s=jayverse 로 열린다.
@@ -124,7 +126,7 @@ function lightOf(scn: JvScenario, only: number | null) {
 }
 
 // ?tab= 으로 열 수 있는 탭 (2026-12-14) — Protocol Stacks 의 Payment Stack 이 "→ x402 Combos" 처럼 이 지도의 탭으로 링크한다.
-const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), ...DEMOS.map((d) => d.id), ...GUIDES.map((g) => g.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer", JBACKED.id, "otc", "connector", "won-abroad", "proof", ONCALL.id]);
+const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), ...DEMOS.map((d) => d.id), ...GUIDES.map((g) => g.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer", JBACKED.id, "otc", "connector", "won-abroad", "proof", "security", ONCALL.id]);
 
 export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialTab?: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
@@ -149,6 +151,15 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const [tab, setTab] = useState<string>(initialTab && TAB_IDS.has(initialTab) ? initialTab : "detail");
   const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
   const [casePick, setCasePick] = useState<string | null>(null); // 목록 탭에서 펼친 시나리오. null 이면 첫째, "" 이면 모두 접힘
+  const [exhibit, setExhibit] = useState<{ id: string; view: ExhibitView } | null>(null); // Security 의 그림 · 코드 팝업
+  // 📌 지도 보이기/감추기 (jay, 2026-12-22: "if the table is so narrow we can add pin button to show the relation diagram or not").
+  // 감추면 표가 전체 폭을 쓴다. 고른 것은 이 브라우저에 남는다.
+  const [mapOn, setMapOn] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem("jv-map") === "off") setMapOn(false); } catch { /* 저장소가 막힌 브라우저 */ } }, []);
+  const toggleMap = () => {
+    setMapOn(!mapOn);
+    try { localStorage.setItem("jv-map", mapOn ? "off" : "on"); } catch { /* 저장소가 막힌 브라우저 */ }
+  };
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // ?tab= 으로 들어왔을 때(Payment Stack 의 "→ x402 Combos" 등) 좁은 화면에서는 패널이 지도 아래에 있다 — 그 탭까지 내려 준다.
   useEffect(() => {
@@ -165,7 +176,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 새 기능의 데모 다섯도 목록 탭이다 (jay, 2026-12-19: "Add all the related scenarios using these new features in this table").
   const demo = [...DEMOS, JBACKED].find((d) => d.id === tab);
   const guide = GUIDES.find((g) => g.id === tab); // CRE · Harness Loop: 도는 데모가 아니라 설계 (jay, 2026-12-21)
-  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : tab === "otc" ? OTC : tab === "connector" ? CONNECTOR : tab === "won-abroad" ? WON_ABROAD : tab === "proof" ? PROOF : demo ? demo.scenarios : guide ? guide.scenarios : null;
+  const group = tab === "uma" ? CASES : tab === "duet" ? DUET : tab === "issuer" ? ISSUER : tab === "otc" ? OTC : tab === "connector" ? CONNECTOR : tab === "won-abroad" ? WON_ABROAD : tab === "proof" ? PROOF : tab === "security" ? SECURITY : demo ? demo.scenarios : guide ? guide.scenarios : null;
   const activeCase = group ? (group.length === 1 || casePick === null ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
@@ -223,6 +234,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     // 보여 주지 않고 증명하기 — 노란 묶음, 주황 다음 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific
     // entities that could be real entity in Korea or US"). 묶음 번호 g5 는 색 이름일 뿐이고, 자리는 이 배열의 순서가 정한다.
     { id: "proof", g: 5, label: "Proof", title: t("보여 주지 않고 증명하기: 업비트 · 코인베이스 · 넥스트블록 · jKRW · 크라켄", "Prove it without showing it: Upbit, Coinbase, NextBlock, jKRW, Kraken") },
+    // 보안 점검 — 노란 묶음의 둘째 (jay, 2026-12-22: "add this security issues to Yellow group").
+    { id: "security", g: 5, label: "Security", title: t("실제 사고 열과 점검 열하나: 무슨 일이 있었고 무엇이 막나", "Ten real incidents and eleven checks: what happened, and what stops it") },
     // 빨간 묶음: Duet, On-call (jay, 2026-12-22: "Move Duet to Red group").
     { id: "duet", g: 4, label: "Duet", title: t("Slack 에서 시작해 Claude Duet 을 거치는 흐름", "Flows that start in Slack and go through Claude Duet") },
     { id: ONCALL.id, g: 4, label: ONCALL.tabLabel!, title: `${ONCALL.tabLabel} · ${tx(ONCALL.title)}` },
@@ -241,6 +254,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 탭 이름(Agent Team, MPP Data …) — 패널 제목과 x402 Combos 의 "→ 탭" 링크에 쓴다
   const tabLabel = (id: string) => TABS.find((tb) => tb.id === id)?.label ?? id;
   const openTab = (id: string) => {
+    if (id === "detail") setMapOn(true); // Detail 은 지도의 칸을 골라야 읽을 것이 있다
     setTab(id);
     setStep(null);
     setCasePick(null);
@@ -261,6 +275,24 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     requestAnimationFrame(() => btn.scrollIntoView({ block: "nearest" }));
   };
 
+  // Security 의 표와 버튼: 누가 무엇을 놓쳤나, 그리고 그림과 코드 팝업
+  const securityDetail = (id: string) => {
+    const d = SECURITY_DETAIL[id];
+    return (
+      <>
+        {d.more?.map((l) => <p key={l.url} className="sub" style={{ fontSize: 12 }}><a href={l.url} target="_blank" rel="noopener noreferrer">{tx(l.text)}</a></p>)}
+        <table className="jv-table jv-mistakes">
+          <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{t("무엇을 놓쳤나", "What went wrong")}</th></tr></thead>
+          <tbody>{d.mistakes.map((x, i) => <tr key={i}><td>{tx(x.who)}</td><td>{tx(x.what)}</td></tr>)}</tbody>
+        </table>
+        <div className="jv-ex-btns">
+          <button type="button" className="jv-ex-btn" aria-haspopup="dialog" onClick={() => setExhibit({ id, view: "diagram" })}>{t("그림 보기", "See the diagram")}</button>
+          <button type="button" className="jv-ex-btn" aria-haspopup="dialog" onClick={() => setExhibit({ id, view: "code" })}>{t("코드 보기", "See the code")}</button>
+        </div>
+      </>
+    );
+  };
+
   // 시나리오(또는 사례) 하나: (목록 안이 아니면) 제목, 요약, (사례면) 출처, 단계 목록. 단계는 버튼 — 누르면 설명이 펼쳐지고 지도의 빛이 그 단계로 좁혀진다.
   const scenarioBody = (s: JvScenario, heading?: string) => (
     <>
@@ -271,6 +303,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
           {s.basedOn.url ? <a href={s.basedOn.url} target="_blank" rel="noopener noreferrer">{tx(s.basedOn.text)}</a> : tx(s.basedOn.text)}
         </p>
       )}
+      {SECURITY_DETAIL[s.id] && securityDetail(s.id)}
       <ol className="jv-steps">
         {s.steps.map((st, i) => {
           const open = step === i;
@@ -299,10 +332,10 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   );
 
   return (
-    <div className="jv-wrap jv-wide">
-      <div className="jv-board">
+    <div className={`jv-wrap jv-wide${mapOn ? "" : " jv-nomap"}`}>
+      <div className="jv-board" id="jv-board" hidden={!mapOn}>
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을, OTC 탭은 기사에 나온 기관 장외거래의 흐름 셋(연결만 하는 수탁사 KDAC, 해외 딜러에게 가격을 묻는 넥스트블록, 법안대로라면 생길 한국 딜러)을, Connector 탭은 쓰던 AI로 거래하는 세 방법(로빈후드의 전용 계좌와 Verex의 설계 둘)을, Won Abroad 탭은 원화로 내고 해외 가게는 달러로 받는 흐름 넷(카카오와 코인베이스의 기사 하나와 우리 설계 셋)을 보여 줍니다. 노란 Proof 탭은 개인정보를 보이지 않고 규칙을 지켰다는 것을 증명하는 다섯 흐름을 보여 줍니다. 업비트, 넥스트블록, jKRW의 것은 설계이고, 코인베이스의 지갑 인증과 크라켄의 준비금 증명은 지금 실제로 하는 일입니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens, the OTC tab shows three OTC flows for institutions from the news: KDAC, a custodian that only matches; NextBlock, which asks global dealers for prices; and the Korean dealer the draft law would allow; the Connector tab shows three ways to trade from your own AI, Robinhood's separate account and two Verex designs; and the Won Abroad tab shows four flows in which a buyer pays won and a shop abroad gets dollars, one from the Kakao and Coinbase news and three of our own designs. The yellow Proof tab shows five ways to prove a rule was kept without showing private data: designs with Upbit, NextBlock and jKRW, and what Coinbase (wallet verification) and Kraken (proof of reserves) really do today. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을, OTC 탭은 기사에 나온 기관 장외거래의 흐름 셋(연결만 하는 수탁사 KDAC, 해외 딜러에게 가격을 묻는 넥스트블록, 법안대로라면 생길 한국 딜러)을, Connector 탭은 쓰던 AI로 거래하는 세 방법(로빈후드의 전용 계좌와 Verex의 설계 둘)을, Won Abroad 탭은 원화로 내고 해외 가게는 달러로 받는 흐름 넷(카카오와 코인베이스의 기사 하나와 우리 설계 셋)을 보여 줍니다. 노란 Proof 탭은 개인정보를 보이지 않고 규칙을 지켰다는 것을 증명하는 다섯 흐름을 보여 줍니다. 업비트, 넥스트블록, jKRW의 것은 설계이고, 코인베이스의 지갑 인증과 크라켄의 준비금 증명은 지금 실제로 하는 일입니다. 노란 Security 탭은 실제로 있었던 보안 사고 열 가지와, 같은 일을 막는 점검을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens, the OTC tab shows three OTC flows for institutions from the news: KDAC, a custodian that only matches; NextBlock, which asks global dealers for prices; and the Korean dealer the draft law would allow; the Connector tab shows three ways to trade from your own AI, Robinhood's separate account and two Verex designs; and the Won Abroad tab shows four flows in which a buyer pays won and a shop abroad gets dollars, one from the Kakao and Coinbase news and three of our own designs. The yellow Proof tab shows five ways to prove a rule was kept without showing private data: designs with Upbit, NextBlock and jKRW, and what Coinbase (wallet verification) and Kraken (proof of reserves) really do today. The yellow Security tab shows ten security incidents that really happened, and the checks that stop the same thing. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -415,6 +448,12 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
       </div>
 
       <aside className="jv-panel" aria-live="polite">
+        <div className="jv-pinbar">
+          <button type="button" className={`jv-pin${mapOn ? " on" : ""}`} aria-pressed={mapOn} aria-controls="jv-board" onClick={toggleMap}
+            title={mapOn ? t("지도를 감추고 표를 넓게 봅니다", "Hide the map and widen this table") : t("지도를 다시 보입니다", "Show the map again")}>
+            📌 {mapOn ? t("지도 고정됨", "Map pinned") : t("지도 보이기", "Show the map")}
+          </button>
+        </div>
         <div className="jv-tabs" role="tablist" aria-label={t("패널 보기", "Panel views")}>
           {TABS.map((tb, i) => {
             const cur = tab === tb.id;
@@ -530,6 +569,11 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
                   <div className="stack-bubble-h">Issuer · STO</div>
                   <p>{t("원화 스테이블코인(jKRW) 발행사와 토큰증권이 Jayverse 에서 움직이는 흐름입니다. 돈이 들어오고 나가는 길, 법적 명령으로 주소를 묶는 길, 그 동결을 나중에 검증하는 두 방법, 배당, 그리고 결제를 다섯 흐름으로 나눴습니다. 발행과 서명한 송금은 가상의 은행과 함께 로컬 데모로 돌고 있고, 그 시나리오는 jKRW 탭에 있습니다. 나머지는 설계입니다. 아래쪽의 점선 칸들이 아직 설계인 기관과 기술입니다.", "How a won stablecoin (jKRW) issuer and tokenized securities would work in Jayverse, in five flows: money in and out, freezing an address on a lawful order, two ways to make that freeze checkable later, a dividend, and settlement. Minting and signed transfers already run as a local demo with an imaginary bank, and those scenarios are under the jKRW tab. The rest is a design. The dashed boxes at the bottom are the institutions and technologies that are still designs.")}</p>
                 </>
+              ) : tab === "security" ? (
+                <>
+                  <div className="stack-bubble-h">Security</div>
+                  <p>{t("다른 회사와 프로토콜에서 실제로 있었던 사고와, 같은 일을 막는 점검입니다. 지도에서 켜지는 칸은 사고가 난 곳이 아니라 같은 일을 맡는 자리입니다. 1~5는 올겨울 회사들의 사고, 6~10은 디파이 해킹, 11은 영지식 회로의 버그입니다.", "Real incidents at other companies and protocols, and the check that stops each one. The boxes that light up show who does that job on this map, not where it happened. 1 to 5 come from this winter's company breaches, 6 to 10 are DeFi hacks, and 11 is a bug in a zero-knowledge circuit.")}</p>
+                </>
               ) : (
                 <div className="stack-bubble-h">{tabLabel(tab)}</div>
               )}
@@ -601,6 +645,10 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
         )}
         </div>
       </aside>
+      {exhibit && SECURITY_DETAIL[exhibit.id] && (
+        <ExhibitDialog title={tx(SECURITY.find((s) => s.id === exhibit.id)!.title)} exhibit={SECURITY_DETAIL[exhibit.id]} view={exhibit.view}
+          onView={(view) => setExhibit({ ...exhibit, view })} onClose={() => setExhibit(null)} t={t} tx={tx} />
+      )}
     </div>
   );
 }
