@@ -584,8 +584,9 @@ export const NODES: JvNode[] = [
   },
   // 보여 주지 않고 증명하기 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific entities that could be
   // real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 노란 Proof 탭이 지나가는 칸 셋.
+  // 17줄 왼쪽 · 오른쪽 칸은 Won Abroad 탭이 쓰려고 비워 둔다(다른 세션이 만드는 중, 2026-12-22). 그래서 거래소와 증명 확인은 19줄에 있다.
   {
-    id: "cex", col: 0, row: 17, status: "plan",
+    id: "cex", col: 0, row: 19, status: "plan",
     title: { ko: "가상자산거래소", en: "Crypto exchange" },
     sub: { ko: "업비트 · 코인베이스 · 크라켄 (예)", en: "Upbit · Coinbase · Kraken (examples)" },
     role: { ko: "고객의 코인을 맡고, 고객이 누구인지 아는 인가받은 거래소. Proof 탭에서는 고객의 지갑에 \"우리 고객의 것\"이라고 서명해 주고, 고객에게 빚진 것보다 많이 갖고 있다는 걸 보인다. 코인베이스(지갑 인증)와 크라켄(준비금 증명)은 지금 실제로 하는 일을, 업비트는 설계를 보여 준다.", en: "A licensed exchange that holds customers' coins and knows who they are. In the Proof tab it signs that a wallet is a customer's, and shows that it holds more than it owes them. Coinbase (wallet verification) and Kraken (proof of reserves) show what they really do today; Upbit shows a design." },
@@ -593,7 +594,7 @@ export const NODES: JvNode[] = [
     note: { ko: "이름은 그 역할을 하는 곳의 예다.", en: "The names are examples of who plays the role." },
   },
   {
-    id: "zkcheck", col: 2, row: 17, status: "plan",
+    id: "zkcheck", col: 2, row: 19, status: "plan",
     title: { ko: "증명 확인", en: "Proof check" },
     sub: { ko: "서명 또는 영지식 증명 · 계획", en: "signature or ZK proof · planned" },
     role: { ko: "증명이 맞을 때만 결제나 주장을 받아들이는 컨트랙트. 서명 방식은 명단에 있는 곳의 서명을 그대로 확인하고, 영지식 방식은 그런 서명이 있다는 것만 확인하고 누가 서명했는지와 금액은 감춘다. 어느 쪽이든 서명된 말이 규칙에 맞는지만 확인하고, 그 말이 사실인지는 확인하지 못한다.", en: "A contract that accepts a payment or a claim only with a valid proof. The signed way checks a listed signer's signature as it is; the zero-knowledge way checks only that such a signature exists, and hides who signed and the amounts. Either way it checks that a signed statement meets a rule, not that the statement is true." },
