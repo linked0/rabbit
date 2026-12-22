@@ -8,7 +8,7 @@ import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type
 import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvCall, type JvScenario } from "./jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "./jayverse-demos";
 import { GUIDES } from "./jayverse-guides";
-import { SECURITY_DETAIL } from "./jayverse-security";
+import { EXHIBIT_HEAD, GROUP_OF_TAB, loadExhibits, type ExhibitGroup, type JvExhibits } from "./jayverse-exhibits";
 import { ExhibitDialog, type ExhibitView } from "./ExhibitDialog";
 
 // Jayverse Ecosystem: 시스템 지도 (jay, 2026-11-30: "Add Jayverse under Bird view where my systems are connected" →
@@ -126,6 +126,13 @@ function lightOf(scn: JvScenario, only: number | null) {
 }
 
 // ?tab= 으로 열 수 있는 탭 (2026-12-14) — Protocol Stacks 의 Payment Stack 이 "→ x402 Combos" 처럼 이 지도의 탭으로 링크한다.
+// Every scenario on the map by id, for the popup's title. x402 Combos' five are combos, not scenarios, so they're added by hand.
+const TITLES = new Map<string, Txt>([
+  ...[...CASES, ...SCENARIOS, ...FLOWS, ...[...DEMOS, JBACKED].flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios),
+    ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s.title] as const),
+  ...COMPARE2.combos.map((c) => [c.id, { ko: `${c.mark} ${c.title.ko}`, en: `${c.mark} ${c.title.en}` }] as const),
+]);
+
 const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), ...DEMOS.map((d) => d.id), ...GUIDES.map((g) => g.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer", JBACKED.id, "otc", "connector", "won-abroad", "proof", "security", ONCALL.id]);
 
 export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialTab?: string | null }) {
@@ -151,7 +158,18 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const [tab, setTab] = useState<string>(initialTab && TAB_IDS.has(initialTab) ? initialTab : "detail");
   const [step, setStep] = useState<number | null>(null); // 펼친 단계 — 지도의 빛을 그 단계로 좁힌다
   const [casePick, setCasePick] = useState<string | null>(null); // 목록 탭에서 펼친 시나리오. null 이면 첫째, "" 이면 모두 접힘
-  const [exhibit, setExhibit] = useState<{ id: string; view: ExhibitView } | null>(null); // Security 의 그림 · 코드 팝업
+  const [exhibit, setExhibit] = useState<{ id: string; view: ExhibitView } | null>(null); // 시나리오의 그림 · 코드 팝업
+  // Each tab group's tables, diagrams and code load when one of its tabs first opens.
+  const [exhibits, setExhibits] = useState<JvExhibits>({});
+  const asked = useRef(new Set<ExhibitGroup>());
+  const exhibitGroup = GROUP_OF_TAB[tab];
+  useEffect(() => {
+    if (!exhibitGroup || asked.current.has(exhibitGroup)) return;
+    asked.current.add(exhibitGroup);
+    loadExhibits(exhibitGroup)
+      .then((more) => setExhibits((had) => ({ ...had, ...more })))
+      .catch(() => asked.current.delete(exhibitGroup)); // try again the next time a tab of this group opens
+  }, [exhibitGroup]);
   // 📌 지도 보이기/감추기 (jay, 2026-12-22: "if the table is so narrow we can add pin button to show the relation diagram or not").
   // 감추면 표가 전체 폭을 쓴다. 고른 것은 이 브라우저에 남는다.
   const [mapOn, setMapOn] = useState(true);
@@ -275,14 +293,15 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     requestAnimationFrame(() => btn.scrollIntoView({ block: "nearest" }));
   };
 
-  // Security 의 표와 버튼: 누가 무엇을 놓쳤나, 그리고 그림과 코드 팝업
-  const securityDetail = (id: string) => {
-    const d = SECURITY_DETAIL[id];
+  // 시나리오 아래의 표와 버튼: 누가 무엇을 (놓쳤나 · 잘못하나 · 잘못할 수 있나), 그리고 그림과 코드 팝업. 머리글은 exhibit 의 kind 가 정한다.
+  const exhibitView = (id: string) => {
+    const d = exhibits[id];
+    if (!d) return null;
     return (
       <>
         {d.more?.map((l) => <p key={l.url} className="sub" style={{ fontSize: 12 }}><a href={l.url} target="_blank" rel="noopener noreferrer">{tx(l.text)}</a></p>)}
         <table className="jv-table jv-mistakes">
-          <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{t("무엇을 놓쳤나", "What went wrong")}</th></tr></thead>
+          <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{tx(EXHIBIT_HEAD[d.kind])}</th></tr></thead>
           <tbody>{d.mistakes.map((x, i) => <tr key={i}><td>{tx(x.who)}</td><td>{tx(x.what)}</td></tr>)}</tbody>
         </table>
         <div className="jv-ex-btns">
@@ -303,7 +322,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
           {s.basedOn.url ? <a href={s.basedOn.url} target="_blank" rel="noopener noreferrer">{tx(s.basedOn.text)}</a> : tx(s.basedOn.text)}
         </p>
       )}
-      {SECURITY_DETAIL[s.id] && securityDetail(s.id)}
+      {exhibitView(s.id)}
       <ol className="jv-steps">
         {s.steps.map((st, i) => {
           const open = step === i;
@@ -645,8 +664,8 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
         )}
         </div>
       </aside>
-      {exhibit && SECURITY_DETAIL[exhibit.id] && (
-        <ExhibitDialog title={tx(SECURITY.find((s) => s.id === exhibit.id)!.title)} exhibit={SECURITY_DETAIL[exhibit.id]} view={exhibit.view}
+      {exhibit && exhibits[exhibit.id] && (
+        <ExhibitDialog title={tx(TITLES.get(exhibit.id) ?? { ko: exhibit.id, en: exhibit.id })} exhibit={exhibits[exhibit.id]} view={exhibit.view}
           onView={(view) => setExhibit({ ...exhibit, view })} onClose={() => setExhibit(null)} t={t} tx={tx} />
       )}
     </div>

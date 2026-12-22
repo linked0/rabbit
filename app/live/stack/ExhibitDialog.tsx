@@ -2,11 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import type { Txt } from "./std";
-import type { JvExhibit } from "./jayverse-security";
+import type { JvExhibit } from "./jayverse-exhibits";
 
 export type ExhibitView = "diagram" | "code";
 
-// Security 시나리오의 그림과 코드 팝업 (jay, 2026-12-22). 브라우저의 <dialog> 라서 Esc 와 초점은 브라우저가 맡는다.
+// The diagram and code popup under a scenario (jay, 2026-12-22; on every tab since the same day). A native <dialog>, so the
+// browser handles Esc and focus.
 export function ExhibitDialog({ title, exhibit, view, onView, onClose, t, tx }: {
   title: string; exhibit: JvExhibit; view: ExhibitView; onView: (v: ExhibitView) => void; onClose: () => void;
   t: (ko: string, en: string) => string; tx: (x: Txt) => string;
@@ -64,7 +65,7 @@ export function ExhibitDialog({ title, exhibit, view, onView, onClose, t, tx }: 
             <pre className="jv-code bad" tabIndex={0}>{exhibit.code.bad}</pre>
             <div className="jv-code-k stop">✓ {t("고친 쪽", "The safer way")}</div>
             <pre className="jv-code stop" tabIndex={0}>{exhibit.code.good}</pre>
-            <p className="sub" style={{ fontSize: 12 }}>{t("생각을 보이려고 줄인 예예요. 그 회사의 실제 코드가 아니에요.", "Shortened to show the idea. This isn't the company's real code.")}</p>
+            <p className="sub" style={{ fontSize: 12 }}>{t("생각을 보이려고 줄인 코드예요. 어느 회사의 실제 코드도 아니에요. 우리 데모의 시나리오라면 데모의 코드를 줄인 것이에요.", "Shortened to show the idea. It is never a company's own code. For one of our demos, it is cut down from the demo's code.")}</p>
           </>
         )}
       </div>
