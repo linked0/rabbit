@@ -25,7 +25,7 @@ export type JvId =
   | "slack" | "duet" | "github" | "claudecode"
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
-  | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked";
+  | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer";
 
 export type JvNode = {
   id: JvId;
@@ -517,6 +517,15 @@ export const NODES: JvNode[] = [
     ],
     note: { ko: "로컬에서만 돌고, 회사도 주식도 가격도 지어낸 것이다. 코드는 수탁 기관의 보고를 믿을 뿐 진짜 금고를 볼 수 없다.", en: "It runs only locally, and the company, the shares and the prices are made up. The code trusts the custodian's report; it can't see a real vault." },
   },
+  // 감시 프로그램 (jay, 2026-12-22, alice docs/tasks/plan-rabbit-on-call-agent.md 시나리오 8). On-call 탭이 지나간다. 설계만 있다.
+  {
+    id: "observer", col: 1, row: 15, status: "plan",
+    title: { ko: "감시 프로그램", en: "Observer" },
+    sub: { ko: "오류 알림 · 계획", en: "error alerts · planned" },
+    role: { ko: "서비스의 로그에서 오류를 세는 작은 프로그램. AI가 아니다. 오류가 갑자기 늘면 담당자에게 알림 하나를 보낸다. 고치거나 배포할 권한은 없다.", en: "A small program, not an AI, that counts errors in a service's logs. When they jump, it sends the person in charge one alert. It can't fix or deploy anything." },
+    runs: { ko: "아직 없음", en: "nowhere yet" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -588,6 +597,9 @@ export const EDGES: JvEdge[] = [
   { a: "claudecode", b: "github", kind: "run", via: "branch · pull request", what: { ko: "브랜치를 올리고 풀 리퀘스트를 연다 — 지금 Jayverse 가 만들어지는 길. Duet 흐름에서는 승인된 이슈가 세션을 시작한다(설계)", en: "pushes a branch and opens a pull request, which is how Jayverse is built today; in the Duet flow an approved issue starts the session (design)" } },
   { a: "claudecode", b: "llm", kind: "run", via: "Claude models", what: { ko: "코드를 읽고 고치는 모델(Claude)", en: "the model (Claude) that reads and writes the code" } },
   { a: "github", b: "cloud", kind: "plan", via: "deploy", what: { ko: "머지된 커밋을 Cloud Run 에 배포한다(설계 — 지금은 손으로)", en: "deploys the merged commit to Cloud Run (design; by hand today)" } },
+  // 당직 (2026-12-22, On-call 탭) — 모두 설계라 점선
+  { a: "cloud", b: "observer", kind: "plan", via: "logs", what: { ko: "서비스의 오류 로그를 읽는다(설계)", en: "reads the services' error logs (design)" } },
+  { a: "slack", b: "claudecode", kind: "plan", via: "request · approval", what: { ko: "담당자의 부탁과 배포 승인을 받고, 원인과 수정을 스레드에 답한다(설계)", en: "takes the request and the deploy approval from the person in charge, and answers in the thread with the cause and the fix (design)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },

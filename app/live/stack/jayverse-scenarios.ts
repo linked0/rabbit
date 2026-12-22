@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | Issuer · STO | (데모 다섯: jayverse-demos.ts)` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -649,4 +649,36 @@ export const COMPARE2 = {
     ko: "에이전트가 하나면 ④가 완성형이에요. 바탕은 7702, 무엇을은 AP2, 얼마나는 위임(ERC-7710), 결제는 x402예요. 역할이 둘 이상이면 ⑤처럼 에이전트마다 4337 계정을 줘요. 둘 다 아직 만들지 않은 설계예요.",
     en: "With one agent, ④ is the full design: 7702 as the base, AP2 for what, delegation (ERC-7710) for how much, and x402 for the payment. With two or more roles, ⑤ gives each agent its own 4337 account. Neither is built yet.",
   } as Txt,
+};
+
+// On-call 탭 (jay, 2026-12-22: "a 담당자 catch the telegram alert message from a observer process and write a message on slack and
+// the agent can modify and deploy to production with 담당자 approval" → "Add this scenario to this table as red color").
+// 넷째 묶음(빨강)의 하나뿐인 탭. 설계는 alice docs/tasks/plan-rabbit-on-call-agent.md 시나리오 8.
+const ON_DUTY: Txt = { ko: "담당자", en: "Person in charge" };
+const FIXER: Txt = { ko: "에이전트", en: "Agent" };
+
+export const ONCALL: JvScenario = {
+  id: "on-call",
+  tabLabel: "On-call",
+  title: { ko: "알림이 승인된 배포가 된다", en: "An alert becomes an approved deploy" },
+  summary: {
+    ko: "서비스에 오류가 늘면 감시 프로그램이 담당자에게 텔레그램으로 알려요. 담당자가 Slack에서 에이전트에게 부탁하면, 에이전트가 원인을 찾아 고치고, 담당자가 승인한 버전만 배포해요. 설계이고, 아직 돌지 않아요.",
+    en: "When errors jump, an observer alerts the person in charge on Telegram. They ask the agent on Slack, the agent finds the cause and fixes it, and only the version they approve is deployed. This is a design and doesn't run yet.",
+  },
+  steps: [
+    { path: ["cloud", "observer"], actor: { ko: "감시 프로그램", en: "Observer" }, title: { ko: "텔레그램으로 알린다", en: "Send a Telegram alert" },
+      what: { ko: "로그에서 오류가 갑자기 늘어난 걸 보고 알림 하나를 보내요. 어느 서비스에서, 무슨 오류가, 몇 번, 언제부터 났는지 적혀 있어요.", en: "It sees errors jump in the logs and sends one message: which service, which error, how many, and since when." } },
+    { path: ["slack"], actor: ON_DUTY, title: { ko: "Slack에서 부탁한다", en: "Ask on Slack" },
+      what: { ko: "알림을 읽고 에이전트에게 \"로그인 오류 좀 봐 줘\"라고 써요. 정해진 사람의 말만 일을 시작시켜요.", en: "They read the alert and write to the agent: \"Look into the sign-in errors.\" Only a named person's message starts any work." } },
+    { path: ["slack", "claudecode", "llm"], actor: FIXER, title: { ko: "원인을 찾아 답한다", en: "Find the cause" },
+      what: { ko: "로그와 코드를 읽고 원인, 근거, 고칠 방법 두세 가지를 같은 스레드에 답해요. 이때는 아무것도 바꾸지 않아요.", en: "It reads the logs and the code, then replies in the thread with the cause, the evidence and two or three options. Nothing is changed yet." } },
+    { path: ["slack", "claudecode", "github"], actor: FIXER, title: { ko: "고른 방법으로 고친다", en: "Make the chosen fix" },
+      what: { ko: "담당자가 방법을 고르면, 문제를 재현하는 테스트를 먼저 쓰고 고친 다음 풀 리퀘스트를 열어요. 자동 검사가 돌아요.", en: "Once the person picks an option, it writes a test that shows the fault, fixes it and opens a pull request. The checks run." } },
+    { path: ["github", "claudecode", "slack"], actor: ON_DUTY, title: { ko: "그 버전만 승인한다", en: "Approve that one version" },
+      what: { ko: "바뀐 내용을 읽고 배포 승인 버튼을 눌러요. 승인은 정확히 그 커밋에만 통해요. 코드가 바뀌거나 30분이 지나면 무효예요.", en: "They read the change and press Approve deploy. The approval covers that exact commit, and it ends if the code changes or 30 minutes pass." } },
+    { path: ["github", "cloud", "rabbit"], actor: { ko: "배포 작업", en: "Deploy job" }, title: { ko: "승인된 버전을 배포한다", en: "Deploy the approved version" },
+      what: { ko: "배포 키는 에이전트가 아니라 따로 있는 배포 작업이 갖고 있고, 승인된 커밋만 받아요.", en: "A separate job holds the deploy key, not the agent, and it accepts only the approved commit." } },
+    { path: ["cloud", "observer"], actor: { ko: "감시 프로그램", en: "Observer" }, title: { ko: "10분 동안 지켜본다", en: "Watch for ten minutes" },
+      what: { ko: "오류가 줄면 끝이에요. 오히려 늘면 배포 작업이 이전 버전으로 되돌리고 담당자에게 알려요. 다시 고치려면 새 승인이 필요해요.", en: "If the errors fall, it's done. If they rise, the deploy job puts the previous version back and the person is told. A second fix needs a new approval." } },
+  ],
 };

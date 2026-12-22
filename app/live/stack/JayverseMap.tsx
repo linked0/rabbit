@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { isLocalHost, localUrlOn } from "@/lib/jayverse";
 import type { Txt } from "./std";
 import { CHECKED, EDGES, LANES, NODES, type JvEdge, type JvId, type JvNode, type Status } from "./jayverse";
-import { CASES, COMPARE2, DUET, FLOWS, ISSUER, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
+import { CASES, COMPARE2, DUET, FLOWS, ISSUER, ONCALL, SCENARIOS, type JvCall, type JvScenario } from "./jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "./jayverse-demos";
 import { GUIDES } from "./jayverse-guides";
 
@@ -124,7 +124,7 @@ function lightOf(scn: JvScenario, only: number | null) {
 }
 
 // ?tab= 으로 열 수 있는 탭 (2026-12-14) — Protocol Stacks 의 Payment Stack 이 "→ x402 Combos" 처럼 이 지도의 탭으로 링크한다.
-const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), ...DEMOS.map((d) => d.id), ...GUIDES.map((g) => g.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer", JBACKED.id]);
+const TAB_IDS = new Set<string>(["detail", "uma", ...SCENARIOS.map((s) => s.id), ...DEMOS.map((d) => d.id), ...GUIDES.map((g) => g.id), "duet", "compare2", ...FLOWS.map((f) => f.id), "issuer", JBACKED.id, ONCALL.id]);
 
 export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialTab?: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
@@ -169,7 +169,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const activeCase = group ? (group.length === 1 || casePick === null ? group[0] : group.find((c) => c.id === casePick) ?? null) : null;
   const flowAt = FLOWS.findIndex((f) => f.id === tab);
   const scn: JvScenario | null =
-    tab === "detail" ? null : group ? activeCase : flowAt >= 0 ? FLOWS[flowAt] : SCENARIOS.find((s) => s.id === tab) ?? null;
+    tab === "detail" ? null : group ? activeCase : flowAt >= 0 ? FLOWS[flowAt] : [...SCENARIOS, ONCALL].find((s) => s.id === tab) ?? null;
   const lit = scn ? lightOf(scn, step) : null;
   // 칸 고르기. 탭은 그대로 둔다 — UMA 탭도 이제 칸과 상관없이 열려 있다.
   const pickBox = (id: JvId | null) => setSel(id);
@@ -190,11 +190,12 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // 2026-12-14 jay: "Remove Scenario 1 to 3 and change Case to UMA that should be always enabled, change Make Scenario 4 to Agent Team".
   // 2026-12-11 jay: "change the name S1, S2, S3, S4 to Scenario1, S2, S3, S4", "separate all the Flow case to tabs like Flow1, F2, F3, F4",
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
-  // 탭은 세 묶음이고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22: "The following group should have same color in text. group1 :
+  // 탭은 네 묶음이고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22: "The following group should have same color in text. group1 :
   // Detail to ACP Checkout, move Issuer/STO to last which will be Group last with the scenario for the JBlacked. Group 2: jKRW to CRE,
-  // You can remove Harness/Loop"). g 가 묶음 번호이고 CSS 의 .jv-tab.g1 · g2 · g3 이 색을 정한다. lib/jayverse-docs.ts 의 순서도 같다.
+  // You can remove Harness/Loop"). g 가 묶음 번호이고 CSS 의 .jv-tab.g1 · g2 · g3 · g4 가 색을 정한다. lib/jayverse-docs.ts 의 순서도 같다.
+  // 넷째 묶음(빨강)은 On-call 하나 (jay, 2026-12-22: "Add this scenario to this table as red color").
   const demoTab = (d: JvDemo, g: 2 | 3) => ({ id: d.id, g, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) });
-  const TABS: { id: string; g: 1 | 2 | 3; label: string; title: string }[] = [
+  const TABS: { id: string; g: 1 | 2 | 3 | 4; label: string; title: string }[] = [
     { id: "detail", g: 1, label: "Detail", title: t("고른 칸의 설명", "The selected box") },
     { id: "uma", g: 1, label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, g: 1 as const, label, title: `${label} · ${tx(s.title)}` }; }),
@@ -214,6 +215,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     // 그리고 주식 토큰 발행사 JBacked.
     { id: "issuer", g: 3, label: "Issuer · STO", title: t("원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름", "How a won stablecoin issuer and tokenized securities work") },
     demoTab(JBACKED, 3),
+    { id: ONCALL.id, g: 4, label: ONCALL.tabLabel!, title: `${ONCALL.tabLabel} · ${tx(ONCALL.title)}` },
     // Compare 탭(계정 · 권한 · 결제망 표)은 뺐다 — 2026-12-14 jay: "remove Compare tab".
   ];
   const PHASE = { setup: t("준비", "Setup"), buy: t("구매", "Buy"), trade: t("거래", "Trade"), guard: t("안전", "Guard") } as const;
@@ -290,7 +292,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className="jv-wrap jv-wide">
       <div className="jv-board">
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 마지막 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the last group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens. Tabs in the same group share a text color.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, and the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"

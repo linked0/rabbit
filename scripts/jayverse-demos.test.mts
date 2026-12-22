@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
+import { ONCALL } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -18,7 +19,7 @@ const REAL: Record<string, DemoScenario[]> = {
   jbacked: JBACKED_SCENARIOS,
 };
 const demos = [...DEMOS, JBACKED];
-const all = [...demos, ...GUIDES].flatMap((d) => d.scenarios);
+const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ONCALL];
 
 test("every scenario a demo runs is on the map, in the same order", () => {
   assert.deepEqual(demos.map((d) => d.id), Object.keys(REAL));
@@ -46,11 +47,12 @@ test("the CRE tab links to a docs page of its own", () => {
 
 // jay, 2026-12-22: "group1 : Detail to ACP Checkout, move Issuer/STO to last which will be Group last with the scenario for the JBlacked.
 // Group 2: jKRW to CRE, You can remove Harness/Loop". 문서의 시나리오 페이지는 지도의 탭과 같은 순서다(Detail 은 지도에만 있다).
-test("the scenarios come in the tabs' three groups, and Harness · Loop is gone", () => {
+test("the scenarios come in the tabs' four groups, and Harness · Loop is gone", () => {
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
     "UMA", "Agent Team", "Human Proof", "Duet", "x402 Combos", "MPP Data", "ACP Checkout",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
     "Issuer · STO", "JBacked",
+    "On-call",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
 });
