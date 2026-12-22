@@ -1,6 +1,6 @@
 // JBacked 데모의 시나리오 여덟 (jay, 2026-12-22: "go ahead with this plan after adding the scenario for that").
 // 스펙: alice docs/tasks/plan-rabbit-jbacked.md 4절. 클라이언트에서도 읽는다. 회사도 주식도 가격도 지어낸 것이다.
-import { bi, type DemoScenario } from "./demo-scenarios";
+import { bi, type Bi, type DemoScenario } from "./demo-scenarios";
 
 export const SCENARIOS: DemoScenario[] = [
   {
@@ -44,3 +44,81 @@ export const SCENARIOS: DemoScenario[] = [
     expect: bi("The Security Agent stops the desk, sells the shares at $95, and every holder claims the same $95 a token.", "담보 관리인이 창구를 멈추고 주식을 95달러에 팝니다. 모든 보유자가 토큰 하나에 똑같이 95달러를 받습니다."),
   },
 ];
+
+/// 시나리오 7의 대출 서비스. 체인에는 없고 이 계산뿐이다: 600 jUSD 를 빌려 주고, 담보의 값이 빌린 돈의 125% 아래로 내려가면 청산한다.
+export const LOAN_JUSD = 600;
+export const LIQUIDATE_BELOW_PCT = 125;
+/// 시나리오 6의 배당(한 주에 달러)과 시나리오 8에서 담보 관리인이 주식을 파는 가격(달러).
+export const DIVIDEND = 1;
+export const FIRE_SALE = 95;
+
+export type OrderView = {
+  id: number;
+  kind: "buy" | "sell";
+  status: "open" | "done" | "cancelled";
+  /// 낸 jUSD(산다) 또는 받은 jUSD(되판다), jUSD 의 가장 작은 단위.
+  jusd: string;
+  /// 받은 토큰(산다) 또는 맡긴 토큰(되판다), 소수 열여덟 자리.
+  tokens: string;
+  openedAt: number;
+  cancelableAt: number;
+};
+export type HolderView = { tokens: string; units: string; claimable: string; approved: boolean };
+export type DeskView = {
+  desk: string;
+  /// 토큰의 총량, 수탁 기관이 마지막으로 알린 주식 수(둘 다 소수 열여덟 자리)와 그 시각(초).
+  supply: string;
+  shares: string;
+  reportedAt: number;
+  covered: boolean;
+  /// 지금의 배수와 예약된 배수(소수 열여덟 자리, 1e18 이 1.00)와 그 시각.
+  multiplier: string;
+  nextMultiplier: string;
+  nextActiveAt: number;
+  /// 주문을 기다리며 창구가 들고 있는 jUSD.
+  held: string;
+  defaulted: boolean;
+  proceeds: string;
+  client: HolderView;
+  outsider: HolderView;
+  orders: OrderView[];
+  /// 체인의 마지막 블록 시각(초).
+  chainTime: number;
+};
+export type BrokerView = { open: boolean; session: string; price: number; asOf: string };
+/// problem 은 체인이 꺼졌거나 배포가 안 된 때의 DemoError 코드. yours 가 null 이면 페이지의 창구가 아직 없다.
+export type JBackedState =
+  | { problem: string }
+  | { problem?: undefined; yours: DeskView | null; scenario: DeskView | null; broker: BrokerView };
+
+const fmt = (x: string | bigint, decimals: number, places: number) => {
+  const n = Number(BigInt(x)) / 10 ** decimals;
+  return n.toLocaleString("en-US", { maximumFractionDigits: places, minimumFractionDigits: 0 });
+};
+/// 토큰과 주식(소수 열여덟 자리)을 사람이 읽게. 소수 넷째 자리까지.
+export const tok = (x: string | bigint) => fmt(x, 18, 4);
+/// jUSD(소수 여섯 자리)를 사람이 읽게. 소수 둘째 자리까지.
+export const usd = (x: string | bigint) => fmt(x, 6, 2);
+/// 배수(1e18 이 1.00)를 사람이 읽게.
+export const times = (x: string | bigint) => (Number(BigInt(x)) / 1e18).toFixed(2);
+
+/// 컨트랙트가 거절한 이유를 사람의 말로. 키는 에러 이름이다.
+export const WHY: Record<string, Bi> = {
+  NotCovered: bi("Refused by the token: the custodian hasn't reported enough shares to cover that many tokens.", "토큰이 거절했습니다. 수탁 기관이 알린 주식이 그만큼의 토큰을 받쳐 주지 못합니다."),
+  StaleReport: bi("Refused by the token: the custodian's last report is more than an hour old.", "토큰이 거절했습니다. 수탁 기관의 마지막 보고가 한 시간이 넘었습니다."),
+  WalletNotApproved: bi("Refused: only approved wallets may use the desk. Anyone may still hold and send the token.", "거절: 창구는 승인된 지갑만 쓸 수 있습니다. 토큰을 갖고 보내는 건 누구나 됩니다."),
+  DeskStopped: bi("Refused: the issuer has failed and the desk is stopped. Holders can only claim now.", "거절: 발행사가 망해서 창구가 멈췄습니다. 이제는 돌려받기만 할 수 있습니다."),
+  TooEarly: bi("Not yet: the issuer still has time to answer this order. Try again after the time shown.", "아직입니다. 발행사가 이 주문에 답할 시간이 남았습니다. 적힌 시각 뒤에 다시 해 주세요."),
+  NotOpen: bi("That order is already closed.", "이미 끝난 주문입니다."),
+  NothingToClaim: bi("This wallet holds no jJAYX, so there is nothing to claim.", "이 지갑에는 jJAYX가 없어서 돌려받을 것이 없습니다."),
+  NotDefaulted: bi("Claims open only after the issuer fails.", "돌려받기는 발행사가 망한 뒤에만 열립니다."),
+  NotEnoughUnits: bi("Refused: the client doesn't hold that many jJAYX.", "거절: 고객에게 jJAYX가 그만큼 없습니다."),
+  ERC20InsufficientAllowance: bi("Refused: the desk wasn't allowed to take that many tokens.", "거절: 창구가 그만큼의 토큰을 가져가도록 허락받지 못했습니다."),
+  ZeroUnits: bi("That amount is too small to mint.", "발행하기에는 너무 작은 양입니다."),
+  ZeroAmount: bi("Enter an amount above zero.", "0보다 큰 양을 넣어 주세요."),
+  EnforcedPause: bi("The token is paused.", "토큰이 멈춰 있습니다."),
+  AddressFrozen: bi("That wallet is frozen.", "동결된 지갑입니다."),
+  BrokerClosed: bi("JYSE is closed for the weekend, so the broker can't buy or sell now.", "주말이라 JYSE가 닫혀서 증권사가 지금은 사고팔 수 없습니다."),
+  NoDesk: bi("Open the desk first.", "먼저 창구를 열어 주세요."),
+  BadAmount: bi("Enter a number up to 1,000,000 with at most six decimals.", "1,000,000 이하의 숫자를 소수점 아래 여섯 자리까지 넣어 주세요."),
+};

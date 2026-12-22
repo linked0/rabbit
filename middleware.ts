@@ -74,7 +74,9 @@ const isPublicDemoPath = (p: string) =>
 //
 // /api/verex/ 는 Verex 화면(/live/verex)의 브라우저가 부르는 문이다 (2026-12-20). 역시 라우트가 막는다: 목록에 있는 경로만
 // 넘기고, 운영자 일과 0번 계좌는 거절한다 (lib/verex-gate.ts).
-const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/", "/api/verex/"];
+//
+// /api/jbacked/ 는 JBacked 데모(/live/jbacked, 2026-12-22)다. 다른 다섯 데모와 같이 demoRoute 가 막는다.
+const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/", "/api/jbacked/", "/api/verex/"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
