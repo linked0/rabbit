@@ -26,7 +26,7 @@ export type JvId =
   | "regulator" | "kyc" | "signers" | "issuer" | "backoffice" | "bank" | "ksd" | "freezeproof" | "relay" | "dvp"
   | "dep" | "dsrv" | "store"
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
-  | "institution" | "otc" | "dealer";
+  | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood";
 
 export type JvNode = {
   id: JvId;
@@ -557,6 +557,30 @@ export const NODES: JvNode[] = [
     runs: { ko: "바깥 — 해외 마켓메이커, 나중에는 한국 딜러", en: "outside: global market makers, later Korean dealers" },
     note: { ko: "설계만 있다.", en: "Design only." },
   },
+  // 에이전트를 데려온다 (jay, 2026-12-22: "이거 오렌지 그룹에 추가", alice docs/tasks/plan-rabbit-verex-connector.md). Connector 탭이 지나가는 칸 셋.
+  {
+    id: "aiapp", col: 0, row: 15, status: "plan",
+    title: { ko: "AI 앱", en: "AI app" },
+    sub: { ko: "Claude · ChatGPT 등", en: "Claude, ChatGPT and others" },
+    role: { ko: "사람이 이미 쓰는 AI 앱. 연결된 서비스의 도구를 써서 시장을 읽고 주문을 준비한다. 어떤 도구를 쓸 수 있는지는 연결된 쪽이 정한다.", en: "The AI app a person already uses. It reads markets and prepares orders with the tools of a connected service, and that service decides which tools exist." },
+    runs: { ko: "사용자의 컴퓨터나 휴대폰", en: "the user's computer or phone" },
+    note: { ko: "Verex와는 아직 이어지지 않았다.", en: "Not connected to Verex yet." },
+  },
+  {
+    id: "connector", col: 2, row: 15, status: "plan",
+    title: { ko: "Verex Connector", en: "Verex Connector" },
+    sub: { ko: "MCP 서버 · 계획", en: "MCP server · planned" },
+    role: { ko: "AI 앱과 Verex 사이의 작은 프로그램. 제안 모드에서는 키가 없어서 주문을 준비만 한다. 거래 모드에서는 에이전트의 키로 서명하고, AI는 그 키를 보지 못한다.", en: "A small program between an AI app and Verex. In propose mode it holds no key and only prepares orders. In trade mode it signs with the agent's key, which the AI never sees." },
+    runs: { ko: "사용자의 컴퓨터 (설계)", en: "the user's computer (design)" },
+    note: { ko: "설계만 있다.", en: "Design only." },
+  },
+  {
+    id: "robinhood", col: 1, row: 17, status: "plan", url: "https://robinhood.com/newsroom/robinhood-muse-chatgpt-grokbot/",
+    title: { ko: "로빈후드", en: "Robinhood" },
+    sub: { ko: "비교용 · 연결 안 됨", en: "for comparison · not connected" },
+    role: { ko: "미국 증권사. 바깥 AI 앱이 에이전트 전용 계좌에서 거래하게 해 준다(2026-05 시작, 12-17에 Muse · ChatGPT · Grok Bot 추가). Jayverse와는 이어져 있지 않고, 비교하려고 그렸다.", en: "A US broker that lets outside AI apps trade in an account made for the agent (since May 2026; Muse, ChatGPT and Grok Bot added on December 17). Jayverse isn't connected to it; it is here for comparison." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -631,6 +655,13 @@ export const EDGES: JvEdge[] = [
   // 당직 (2026-12-22, On-call 탭) — 모두 설계라 점선
   { a: "cloud", b: "observer", kind: "plan", via: "logs", what: { ko: "서비스의 오류 로그를 읽는다(설계)", en: "reads the services' error logs (design)" } },
   { a: "slack", b: "claudecode", kind: "plan", via: "request · approval", what: { ko: "담당자의 부탁과 배포 승인을 받고, 원인과 수정을 스레드에 답한다(설계)", en: "takes the request and the deploy approval from the person in charge, and answers in the thread with the cause and the fix (design)" } },
+  // 에이전트를 데려온다 (2026-12-22, Connector 탭) — 모두 설계거나 바깥 서비스라 점선
+  { a: "visitors", b: "aiapp", kind: "plan", via: "chat", what: { ko: "무엇을 찾거나 사고 싶은지 말한다(설계)", en: "says what to look for or buy (design)" } },
+  { a: "aiapp", b: "connector", kind: "plan", via: "MCP tools", what: { ko: "시장 읽기와 주문 준비 도구를 부른다(설계)", en: "calls the tools that read markets and prepare orders (design)" } },
+  { a: "connector", b: "verex", kind: "plan", via: "Verex API", what: { ko: "시장을 읽고 주문을 보낸다(설계)", en: "reads markets and sends orders (design)" } },
+  { a: "visitors", b: "verex", kind: "plan", via: "approve · sign", what: { ko: "준비된 주문에 서명하거나, 에이전트의 키에 한도와 끝나는 날을 정한다(설계)", en: "signs a prepared order, or gives the agent's key a cap and an end date (design)" } },
+  { a: "visitors", b: "robinhood", kind: "plan", via: "account · consent", what: { ko: "에이전트 전용 계좌를 열고 돈을 옮기고 연결을 허락한다(바깥 서비스)", en: "opens the agent's account, moves money in and allows the connection (outside service)" } },
+  { a: "aiapp", b: "robinhood", kind: "plan", via: "MCP · access token", what: { ko: "액세스 토큰으로 계좌를 읽고 주문한다(바깥 서비스)", en: "reads accounts and places orders with an access token (outside service)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },
