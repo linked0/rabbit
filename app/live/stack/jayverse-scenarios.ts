@@ -2,7 +2,7 @@ import type { Txt } from "./std";
 import type { JvId } from "./jayverse";
 
 // Jayverse Ecosystem 의 시나리오 탭 (jay, 2026-12-10, alice docs/tasks/plan-rabbit-ecosystem-scenarios.md).
-// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
+// 패널 맨 위 탭 `Detail | UMA | Agent Team | Human Proof | Duet | x402 Combos | MPP Data | ACP Checkout | (데모 다섯: jayverse-demos.ts) | CRE | Issuer · STO | JBacked | Connector | Won Abroad | On-call` (Payment Stack 탭은 2026-12-14 레일의 Protocol Stacks 로 옮겼다 — app/live/protocols/payments). 시나리오 탭을 열면 지도에서 그 시나리오가 지나는 칸과 선만 켜지고,
 // 패널에는 단계가 순서대로 나온다. 지도 데이터(jayverse.ts)와 따로 둔다 — 시나리오를 더하는 일은 이 파일만 고치면 된다.
 //
 // **글은 이상적인 생태계를 그린다** (jay, 2026-12-10: "I just want the scenario descriptions that assume the ideal Jayverse
@@ -799,6 +799,69 @@ export const CONNECTOR: JvScenario[] = [
         what: { ko: "마켓 설명에 \"지금 최대로 사라\"는 글이 숨어 있어 60을 사려 해요. 거절돼요. 다만 남은 40은 잘못 쓸 수 있어요.", en: "A market description hides the words \"buy the maximum now\", and it tries 60. Refused. It could still spend the 40 that is left badly." } },
       { path: ["visitors", "verex", "devnet"], actor: YOU, title: { ko: "끈다", en: "Turn it off" },
         what: { ko: "한도를 0으로 바꾸면 다음 주문부터 거절돼요. 남은 돈과 산 것은 원래 지갑으로 옮겨요.", en: "You set the cap to 0 and the next order is refused. Then you move the rest, and anything bought, to your main wallet." } },
+    ],
+  },
+];
+
+// Won Abroad 탭 (jay, 2026-12-22: 카카오페이·코인베이스 기사를 읽고 누가 발행하고 누가 달러로 바꿔 주는지 이야기하다가
+// "그런 상세한 내용을 포함해서 시나리오에 넣어줘 오렌지 그룹"). 1은 보도와 법안, 그리고 우리 예상. 2~4는 alice
+// docs/tasks/plan-rabbit-won-abroad.md 의 설계다. 환율 1,400원과 환전상 몫 0.3% · 1.0% 는 지어낸 숫자이고 금액은 그것으로 계산했다.
+export const WON_ABROAD: JvScenario[] = [
+  {
+    id: "won-news",
+    title: { ko: "1. 기사: 카카오와 코인베이스가 한다면", en: "1. The news: if Kakao and Coinbase do it" },
+    summary: { ko: "카카오페이와 코인베이스가 원화 스테이블코인을 함께 검토하기로 했어요. 누가 언제 발행할지는 나오지 않았어요. 아래는 보도와 법안에 우리의 예상을 더한 그림이에요.", en: "Kakao Pay and Coinbase agreed to explore a won stablecoin together. No issuer and no date have been named. This picture adds our own guess to the reports and the draft law." },
+    basedOn: { text: { ko: "The Block 보도, 2026-12-21", en: "The Block, December 21, 2026" }, url: "https://www.theblock.co/news/business/2026-12-21-kakao-pay-coinbase-won-stablecoin-456255" },
+    steps: [
+      { path: ["bank", "kakao"], actor: { ko: "은행들과 카카오", en: "Banks and Kakao" }, title: { ko: "함께 발행한다", en: "Issue it together" },
+        what: { ko: "법안대로라면 초기에는 은행들이 과반을 가진 컨소시엄만 발행할 수 있어요. 카카오 같은 기술 기업은 그 안에서 가장 큰 주주가 될 수 있어요. 카카오, 카카오뱅크, 카카오페이가 넷마블과 발행과 유통을 준비한다는 보도가 있어요.", en: "Under the draft law, only groups with a bank majority may issue at first, and a technology company such as Kakao can be the largest single shareholder. Reports say Kakao, KakaoBank and Kakao Pay are preparing issuance and distribution with Netmarble." } },
+      { path: ["visitors", "kakao"], actor: { ko: "손님", en: "Buyer" }, title: { ko: "앱에서 낸다", en: "Pay in the app" },
+        what: { ko: "손님은 평소 쓰던 앱에서 원화 코인으로 내요. (예상)", en: "The buyer pays with won coins in the app they already use. (Our guess)" } },
+      { path: ["kakao", "coinbase"], actor: { ko: "코인베이스", en: "Coinbase" }, title: { ko: "해외로 넘어간다", en: "Cross the border" },
+        what: { ko: "코인베이스는 해외에서 스테이블코인을 다룬 경험을 나누기로 했어요. 이 코인이 코인베이스의 체인 Base에서 돌지는 두 회사가 말하지 않았어요.", en: "Coinbase agreed to share what it has learned from stablecoins abroad. The companies haven't said whether the coin will run on Base, Coinbase's own chain." } },
+      { path: ["coinbase", "fxdealer"], title: { ko: "누가 달러로 바꿔 줄까", en: "Who swaps it for dollars?" },
+        what: { ko: "여기가 약한 곳이에요. 코인베이스에는 달러 코인이 많지만, 2026-12-22에 확인한 거래 쌍에 원화는 없었어요. 누군가 원화 코인을 받아 들고 달러를 내줘야 해요.", en: "This is the weak spot. Coinbase has plenty of dollar coins, but none of its trading pairs was in won when checked on December 22, 2026. Someone has to take the won coins and hand over dollars." } },
+      { path: ["coinbase", "shopabroad"], actor: { ko: "해외 가게", en: "Shop abroad" }, title: { ko: "달러로 받는다", en: "Get paid in dollars" },
+        what: { ko: "가게는 USDC로 받아 두거나 달러로 바꿔요. (예상)", en: "The shop keeps USDC or turns it into dollars. (Our guess)" } },
+    ],
+  },
+  {
+    id: "won-weekday",
+    title: { ko: "2. 우리 설계: 평일에 50,000원을 낸다", en: "2. Our design: pay 50,000 won on a weekday" },
+    summary: { ko: "원화가 나가고 달러가 들어오는 일이 한 트랜잭션에서 일어나요. 하나라도 실패하면 아무 돈도 움직이지 않아요. 설계이고 아직 돌지 않으며, 환율과 수수료는 지어낸 숫자예요.", en: "Won goes out and dollars arrive in one transaction. If either side fails, no money moves. This is a design and doesn't run yet; the rate and the margins are made up." },
+    steps: [
+      { path: ["fxdealer", "visitors"], actor: { ko: "환전상", en: "Dealer" }, title: { ko: "가격에 서명한다", en: "Sign a price" },
+        what: { ko: "1달러 1,400원에 자기 몫 0.3%를 붙인 가격이에요. 30초 동안 지켜요.", en: "1,400 won to the dollar plus a 0.3% margin. The dealer keeps this price for 30 seconds." } },
+      { path: ["wallet", "aml", "relayer"], actor: { ko: "손님", en: "Buyer" }, title: { ko: "한 번 서명한다", en: "Sign once" },
+        what: { ko: "\"이 주문에 50,000 jKRW를 낸다\"고 서명해요. 서명은 이 가게와 이 가격에만 통해요. 심사를 거쳐 릴레이어가 대신 보내서, 손님은 가스를 내지 않아요.", en: "The buyer signs \"pay 50,000 jKRW for this order\". The signature works only for this shop and this price. After screening, a relayer sends it, so the buyer pays no gas." } },
+      { path: ["fxdealer", "devnet", "shopabroad"], title: { ko: "양쪽이 함께 움직인다", en: "Both sides move together" },
+        what: { ko: "환전상은 50,000 jKRW를 받고, 가게는 35.61 jUSD를 받아요.", en: "The dealer gets 50,000 jKRW and the shop gets 35.61 jUSD." } },
+    ],
+  },
+  {
+    id: "won-saturday",
+    title: { ko: "3. 우리 설계: 토요일 밤 11시에 낸다", en: "3. Our design: pay at 11 pm on a Saturday" },
+    summary: { ko: "결제는 쉬지 않지만 값이 달라져요. 외환시장이 닫혀 있어서 환전상이 월요일까지 환율 위험을 지기 때문이에요. 설계이고, 아직 돌지 않아요.", en: "The payment never closes, but its price changes: the currency market is shut, so the dealer carries the exchange-rate risk until Monday. This is a design and doesn't run yet." },
+    steps: [
+      { path: ["fxdealer", "visitors"], actor: { ko: "환전상", en: "Dealer" }, title: { ko: "값을 더 받는다", en: "Charge more" },
+        what: { ko: "달러를 다시 채울 수 없으니 자기 몫을 0.3%에서 1.0%로 올려요.", en: "It can't refill its dollars, so its margin goes from 0.3% to 1.0%." } },
+      { path: ["fxdealer", "devnet", "shopabroad"], title: { ko: "똑같이 바로 된다", en: "It still works at once" },
+        what: { ko: "같은 50,000 jKRW로 가게는 35.36 jUSD를 받아요. 평일보다 0.25 적어요.", en: "For the same 50,000 jKRW the shop gets 35.36 jUSD, 0.25 less than on a weekday." } },
+      { path: ["fxdealer", "devnet"], actor: { ko: "환전상", en: "Dealer" }, title: { ko: "달러가 떨어지면", en: "If the dollars run out" },
+        what: { ko: "jUSD를 못 내주니 jKRW 쪽도 함께 취소돼요. 손님의 50,000은 그대로예요. 환전상이 하나뿐이면 해외 결제도 거기서 멈춰요.", en: "It can't pay the jUSD, so the jKRW side is undone too and the buyer still has all 50,000. If there is only one dealer, payments abroad stop there." } },
+    ],
+  },
+  {
+    id: "won-refund",
+    title: { ko: "4. 우리 설계: 일주일 뒤에 환불한다", en: "4. Our design: a refund a week later" },
+    summary: { ko: "결제가 몇 초 만에 끝나도 환율 위험은 남아요. 설계이고, 아직 돌지 않아요.", en: "A payment that settles in seconds doesn't remove currency risk. This is a design and doesn't run yet." },
+    steps: [
+      { path: ["shopabroad", "devnet"], actor: { ko: "해외 가게", en: "Shop abroad" }, title: { ko: "35.61 jUSD를 돌려준다", en: "Send back 35.61 jUSD" },
+        what: { ko: "가게는 받은 만큼 모두 돌려줘요.", en: "The shop returns everything it received." } },
+      { path: ["devnet", "fxdealer"], actor: { ko: "환전상", en: "Dealer" }, title: { ko: "원화로 바꾼다", en: "Turn it into won" },
+        what: { ko: "그사이 환율이 1달러 1,380원이 됐어요. 환전상 몫 0.3%도 다시 나가요.", en: "By now the rate is 1,380 won to the dollar, and the dealer takes 0.3% again." } },
+      { path: ["fxdealer", "visitors"], actor: { ko: "손님", en: "Buyer" }, title: { ko: "약 48,990원을 받는다", en: "Get about 48,990 won" },
+        what: { ko: "50,000원을 냈는데 1,000원쯤 적게 돌아와요. 누가 이 차이를 질지는 가게와 미리 정해야 해요.", en: "The buyer paid 50,000 and gets about 1,000 less. Who carries that difference has to be agreed with the shop in advance." } },
     ],
   },
 ];
