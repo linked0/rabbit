@@ -376,7 +376,7 @@ function BrokerDesk({ lang }: Ctx) {
           ? b.fills.slice(0, 2).map((f) => ({ a: t(f.side === "buy" ? bi(`Bought ${tok(f.shares)} JAYX`, `JAYX ${tok(f.shares)}주 삼`) : bi(`Sold ${tok(f.shares)} JAYX`, `JAYX ${tok(f.shares)}주 팖`)), b: `$${f.price.toFixed(2)}` }))
           : [{ a: t(bi("Nothing filled yet", "아직 체결된 주문이 없습니다")) }]),
       ])} />
-    {/* 주문 창구: 고양이 중개인이 화면 둘을 보고, 창구 앞에는 거래 중이나 휴장 팻말이 걸린다 */}
+    {/* 주문 창구: 로봇 중개인이 화면 둘을 보고, 창구 앞에는 거래 중이나 휴장 팻말이 걸린다 */}
     <Monitor at={[-1.1, 1.25, -1.75]} turn={0.2} c="#4da3ff" /><Monitor at={[1.1, 1.25, -1.75]} turn={-0.2} c={open ? "#4ade80" : "#f8d648"} />
     <group position={[0, 0, -3.1]}><Bot color="#5b9fe3" seated /></group>
     <Words text={t(open ? bi("OPEN", "거래 중") : bi("CLOSED · back Monday", "휴장 · 월요일에 열어요"))} at={[0, 0.85, -1.2]} w={open ? 1.6 : 3.4} h={0.5} bg={open ? "#3fae93" : "#e8506e"} />

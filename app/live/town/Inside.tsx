@@ -8,7 +8,7 @@ import { PLANE, Part, Pill, canvasTexture } from "./art";
 import { FURNITURE, walls } from "./furnish";
 import { Kit, Words } from "./kit";
 import { Visitor } from "./alice";
-import { Rabbit, useCuteRabbit } from "./people";
+import { Handle, Rabbit } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
 import { onMat, pose, pushed, roomFree, stride, turnAround, type Walker } from "./walk";
@@ -70,10 +70,12 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
   place: Place; room: Room; ctx: Ctx; walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   near: string; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
-  const { lang } = ctx, [W, D] = room.size, cute = useCuteRabbit();
+  const { lang } = ctx, [W, D] = room.size;
   const floor = useMemo(() => floorOf(room.floor, W, D, room.tint), [room, W, D]);
   useEffect(() => () => { floor.map?.dispose(); floor.dispose(); }, [floor]);
-  const walkTo = (x: number, z: number) => { walker.current.path = [[x, z]]; };
+  const walkTo = (x: number, z: number) => { walker.current.path = [[x, z]]; walker.current.turn = undefined; };
+  /** A click on the rabbit: Alice walks to stand in front of it, and turns to it. */
+  const meetHost = () => { const [hx, hz] = room.host.at, w = walker.current; w.path = [[hx + Math.sin(0.5) * 1.7, hz + Math.cos(0.5) * 1.7]]; w.turn = 0.5 + Math.PI; };
   const { Stuff } = room, spots = [{ key: "host", at: [room.host.at[0] + 0.5, room.host.at[1] + 0.4] as [number, number] }, ...room.spots];
   return (
     <group>
@@ -90,8 +92,8 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
           <ringGeometry args={[0.72, 0.92, 32]} /><meshBasicMaterial color={near === s.key ? "#ffb800" : "#ffffff"} transparent opacity={near === s.key ? 1 : 0.8} />
         </mesh>
       ))}
-      <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Rabbit /></group>
-      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], cute ? 2.15 : 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
+      <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Rabbit /><Handle onPick={meetHost} w={1.4} h={2.7} /></group>
+      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
       <Stuff {...ctx} />
       <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} {...{ walker, view, stage, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
@@ -112,12 +114,13 @@ function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave,
     if (w.fresh) { c.frame = v.yaw; w.fresh = false; }
     let moved = false;
     const go = pushed(w, c.frame);
-    if (go) { w.path = []; moved = stride(w, go, dt, free); }
+    if (go) { w.path = []; w.turn = undefined; moved = stride(w, go, dt, free); }
     else if (w.path.length) {
       const [tx, tz] = w.path[0], d = Math.hypot(tx - w.x, tz - w.z);
       if (d > 0.15) moved = stride(w, [tx - w.x, tz - w.z], Math.min(dt, d / 9), free);
       if (!moved) w.path = []; // 가구에 막히면 거기서 멈춘다
     }
+    if (!go && !w.path.length && w.turn !== undefined) { w.heading = w.turn; w.turn = undefined; } // 토끼 앞에 다 오면 토끼를 본다
     if (moved) { w.step += dt; onMove(); }
     if (body.current) pose(body.current, w, moved, calm, dt);
 

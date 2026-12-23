@@ -1922,6 +1922,8 @@ main.stack-main { max-width: none; }
 .jt-go[data-kind="site"], .jt-go[data-kind="leave"] { border-color: #64748b; background: #1e293b; color: #f1f5f9; }
 .jt-go[data-kind="site"]:hover, .jt-go[data-kind="leave"]:hover { background: #334155; }
 /* 위에서 보기: 하늘색 단추, 위에 올라가 있는 동안은 진한 색 (TownScene) */
+/* 안내판을 글로 읽기: 판의 글씨가 작아지는 좁은 화면에서만 */
+.jt-go[data-kind="text"] { display: none; border-color: #64748b; background: #fff; color: #1e293b; }
 .jt-go[data-kind="high"] { border-color: #7dd3fc; background: #e0f2fe; color: #0c4a6e; padding: 5px 12px; font-size: 13px; }
 .jt-go[data-kind="high"]:hover { background: #bae6fd; }
 .jt-go[data-kind="high"][aria-pressed="true"] { border-color: #0369a1; background: #0369a1; color: #fff; }
@@ -1944,7 +1946,10 @@ main.stack-main { max-width: none; }
 .jt-door .jt-go[data-kind="site"] kbd { background: rgb(43 36 48 / .12); }
 /* 작은 지도: 길, 건물, 나. 북쪽이 위 */
 /* 작은 지도 (jay, 2026-12-23: "make the map more clean and neat"): 옅은 풀빛 바탕에 크림색 길, 건물은 흰 테두리의 둥근 칸, 거리마다 이름 */
-.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 100 / 112; container-type: inline-size; overflow: hidden; border: 2px solid #3b3340; border-radius: 16px; background: #cfe7b6; box-shadow: 0 6px 18px rgb(43 36 48 / .22), inset 0 0 0 3px rgb(255 255 255 / .55); }
+.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 100 / 112; container-type: inline-size; overflow: hidden; border: 2px solid #3b3340; border-radius: 16px; background: #cfe7b6; box-shadow: 0 6px 18px rgb(43 36 48 / .22), inset 0 0 0 3px rgb(255 255 255 / .55); cursor: zoom-in; transition: width .22s ease; }
+/* 지도를 누르면 두 배로, 다시 누르면 처음 크기로. 화면을 넘지 않게 너비와 높이로 한 번 더 줄인다 */
+.jt-map[data-big] { z-index: 3; width: min(2 * clamp(260px, 21vw, 300px), 100% - 32px, (100dvh - var(--nav-h) - 28px) * 100 / 112); cursor: zoom-out; }
+@media (prefers-reduced-motion: reduce) { .jt-map { transition: none; } }
 .jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; box-shadow: 0 0 0 1px rgb(59 51 64 / .13); }
 .jt-map button { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #fff; border-radius: 1.4cqw; color: #2b2430; font-size: 4.2cqw; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgb(43 36 48 / .35); }
 .jt-map b { position: absolute; left: 50%; top: calc(100% + 1px); width: max-content; max-width: 14cqw; transform: translateX(-50%); font-size: 3.1cqw; font-weight: 400; line-height: 1.05; text-align: center; white-space: normal; word-break: keep-all; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
@@ -2020,6 +2025,7 @@ main.stack-main { max-width: none; }
   .jt-map:not([data-big]) button > * { display: none; }
   .jt-map:not([data-big]) .jt-st { display: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
+  .jt-go[data-kind="text"] { display: inline-flex; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
   .jt-go kbd, .jt-say kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }

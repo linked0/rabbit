@@ -30,17 +30,15 @@ const paints = new Map<Slot, THREE.Material>();
 
 const flat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: number) => { const out = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i); out[i * n + 1] = a.getY(i); if (n > 2) out[i * n + 2] = a.getZ(i); } return out; };
 type JpIndex = Record<string, { lo: number[]; hi: number[]; parts: { slot: Slot; rgb: [number, number, number]; shade: number; v: number; n: number; wide: boolean; pos: number; nor: number; idx: number }[] }>;
-/** Whole models with their clips (the rabbit and the agents' cat), as .glb bytes. jp.bin lists them under "@models". */
-const models = new Map<string, ArrayBuffer>();
 /** The bought models, unpacked from J-Town's own format (scripts/town-jp.mjs writes it). */
 async function loadJp(found: Map<string, Shape[]>) {
   const res = await fetch(JP_FILE); if (!res.ok) throw new Error(`${JP_FILE}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf);
   if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Town file`);
-  const jl = head.getUint32(4, true), { "@models": whole = {}, ...index } = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex & { "@models"?: Record<string, { at: number; length: number }> }, body = new Uint8Array(buf, 8 + jl).slice();
+  const jl = head.getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex, body = new Uint8Array(buf, 8 + jl).slice();
+  delete index["@models"]; // 하루 동안의 jp.bin 은 토끼와 고양이를 여기에 실었다. 이제는 쓰지 않는다
   for (let i = 0; i < body.length; i++) body[i] ^= JP_MASK[i % 4];
-  for (const [name, { at, length }] of Object.entries(whole)) models.set(name, body.buffer.slice(at, at + length));
-  for (const [name, { lo, hi, parts }] of Object.entries(index as JpIndex)) {
+  for (const [name, { lo, hi, parts }] of Object.entries(index)) {
     const step = hi.map((h, k) => (h - lo[k]) / 65535 || 1);
     found.set(`jp:${name}`, parts.map(({ slot, rgb, shade, v, n, wide, pos: po, nor: no, idx: io }) => {
       const q = new Uint16Array(body.buffer, po, v * 3), nb = new Int8Array(body.buffer, no, v * 3), pos = new Float32Array(v * 3), nor = new Float32Array(v * 3);
@@ -98,8 +96,6 @@ export const setNightGlass = (night: boolean) => {
   (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
   (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
 };
-/** A bought model with clips, as .glb bytes, or null when jp.bin isn't here (the town then uses its free models). */
-export const boughtModel = async (name: "rabbit" | "cat") => { await load().catch(() => {}); return models.get(name) ?? null; };
 /** True when the bought models came (jp.bin), so the town can be built with them. */
 export const hasJp = () => !!shapes?.has("jp:machiya");
 export const paintOf = (slot: Slot) => paints.get(slot)!;

@@ -1,15 +1,15 @@
 // Packs the bought village models J-Town's East-Asian look is built from into one file: public/live/town/jp.bin.
 //
 // The models are paid assets by Midnight Misfit Studio (itch.io): "Cozy Village — Japanese", "Japanese Village 2" and "Cozy Nature"; the
-// café's tables, chairs, stall and cups from "Cozy Study", "Cozy Village — Village", "Cozy Christmas Cabin" and the winter-edition "Cozy Interior" props;
-// and the rabbit and the cat from "Cozy Farm Animals" and "Cozy Cats" (see MODELS below).
+// and the café's tables, chairs, stall and cups from "Cozy Study", "Cozy Village — Village", "Cozy Christmas Cabin" and the winter-edition "Cozy Interior" props.
+// (For a day it also carried a rabbit and a cat for the guide and the agents; jay liked the free ones better, so they went back: 2026-12-23.)
 // Their licence lets us build them into this site, but not hand out the files: so jp.bin is NOT in git (see .gitignore), it is uploaded
 // with each deploy (see .gcloudignore), and it is written in J-Town's own format below instead of a model format.
 // Without jp.bin the town still runs; the pieces that come from it are simply left out.
 //
-// How to run it: unzip these ten packs into one folder (only one Rabbit.glb: the farm pack's):
+// How to run it: unzip these eight packs into one folder:
 //   CozyVillage-Japanese-GLB, JapaneseVillage2-GLB, CozyNature-Nature-GLB, CozyStudy-Desk-GLB, CozyStudy-Furniture-GLB,
-//   CozyVillage-Village-GLB, CozyChristmasCabin-GLB, cozy-interior-winter-edition-christmas-props-glb, Cozy-Farm-Animals, CozyCats-GLB
+//   CozyVillage-Village-GLB, CozyChristmasCabin-GLB, cozy-interior-winter-edition-christmas-props-glb
 // then
 //   node scripts/town-jp.mjs <that folder> public/live/town/jp.bin
 // It needs nothing but Node: the models are plain glTF binaries, colours without pictures.
@@ -137,56 +137,9 @@ for (const [name, model] of Object.entries(PIECES)) {
   }
 }
 
-/* ── whole models: the ones that move ── */
-
-// The guide rabbit and the agents (jay, 2026-12-23: "Can you change the rabbit asset to more cute. and also the agent"). They play clips, so
-// they keep their glTF form, cut down to the clips the town plays, and ride masked in the same body as the shapes. Their names are under "@models".
-//   rabbit  the farm rabbit from "Cozy Farm Animals"; the town paints its brown fur white
-//   cat     the round snow-white cat from "Cozy Cats"; each agent paints it in its own colour
-const MODELS = { rabbit: ["Rabbit", ["Idle", "NibbleHop", "Walk"]], cat: ["Cat_Round_SnowWhite", ["Idle", "Walk", "Sit", "Meow"]] };
-/** A .glb with only the clips in `keep`, and only the data they and the mesh still use. */
-function slim(file, keep) {
-  const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString()), bin = b.subarray(20 + jl + 8, 20 + jl + 8 + b.readUInt32LE(20 + jl));
-  if (j.extensionsUsed?.length || j.images?.length || j.accessors.some((a) => a.sparse)) throw new Error(`${file}: extensions, pictures or sparse data are not read here`);
-  j.animations = (j.animations ?? []).filter((a) => keep.includes(a.name));
-  if (j.animations.length !== keep.length) throw new Error(`${file}: has ${j.animations.map((a) => a.name)}, wanted ${keep}`);
-  const used = new Set(), views = [], accessors = [], parts = [], viewOf = new Map(), accOf = new Map();
-  for (const m of j.meshes) for (const p of m.primitives) { for (const a of Object.values(p.attributes)) used.add(a); if (p.indices !== undefined) used.add(p.indices); for (const t of p.targets ?? []) for (const a of Object.values(t)) used.add(a); }
-  for (const s of j.skins ?? []) if (s.inverseBindMatrices !== undefined) used.add(s.inverseBindMatrices);
-  for (const a of j.animations) for (const s of a.samplers) { used.add(s.input); used.add(s.output); }
-  let size = 0;
-  for (const i of [...used].sort((x, y) => x - y)) {
-    const a = j.accessors[i];
-    if (!viewOf.has(a.bufferView)) {
-      const v = j.bufferViews[a.bufferView], bytes = bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength), pad = (4 - (size % 4)) % 4;
-      parts.push(Buffer.alloc(pad), bytes); size += pad;
-      viewOf.set(a.bufferView, views.length); views.push({ ...v, buffer: 0, byteOffset: size }); size += bytes.length;
-    }
-    accOf.set(i, accessors.length); accessors.push({ ...a, bufferView: viewOf.get(a.bufferView) });
-  }
-  const re = (o) => { for (const k of Object.keys(o)) o[k] = accOf.get(o[k]); };
-  for (const m of j.meshes) for (const p of m.primitives) { re(p.attributes); if (p.indices !== undefined) p.indices = accOf.get(p.indices); for (const t of p.targets ?? []) re(t); }
-  for (const s of j.skins ?? []) if (s.inverseBindMatrices !== undefined) s.inverseBindMatrices = accOf.get(s.inverseBindMatrices);
-  for (const a of j.animations) for (const s of a.samplers) { s.input = accOf.get(s.input); s.output = accOf.get(s.output); }
-  const data = Buffer.concat([...parts, Buffer.alloc((4 - (size % 4)) % 4)]);
-  Object.assign(j, { accessors, bufferViews: views, buffers: [{ byteLength: data.length }] });
-  const text = Buffer.from(JSON.stringify(j)), tpad = Buffer.alloc((4 - (text.length % 4)) % 4, 0x20), out = Buffer.alloc(12 + 8 + text.length + tpad.length + 8);
-  out.write("glTF", 0); out.writeUInt32LE(2, 4); out.writeUInt32LE(out.length + data.length, 8);
-  out.writeUInt32LE(text.length + tpad.length, 12); out.write("JSON", 16); text.copy(out, 20); tpad.copy(out, 20 + text.length);
-  out.writeUInt32LE(data.length, out.length - 8); out.write("BIN\0", out.length - 4);
-  return Buffer.concat([out, data]);
-}
-index["@models"] = {};
-for (const [name, [model, clips]] of Object.entries(MODELS)) {
-  const files = find(from, model);
-  if (files.length !== 1) throw new Error(`${model}: found ${files.length} files`);
-  const glb = slim(files[0], clips);
-  index["@models"][name] = { at: push(glb), length: glb.length };
-}
-
 const body = Buffer.concat(chunks);
 for (let i = 0; i < body.length; i++) body[i] ^= MASK[i % 4];
 const json = Buffer.from(JSON.stringify(index)), jpad = Buffer.alloc((4 - (json.length % 4)) % 4, 0x20), head = Buffer.alloc(8);
 head.write("JTW1", 0); head.writeUInt32LE(json.length + jpad.length, 4);
 fs.writeFileSync(to, Buffer.concat([head, json, jpad, body]));
-console.log(`${to}: ${Object.keys(index).length - 1} pieces, ${Object.keys(MODELS).length} models, ${(fs.statSync(to).size / 1e6).toFixed(2)} MB`);
+console.log(`${to}: ${Object.keys(index).length} pieces, ${(fs.statSync(to).size / 1e6).toFixed(2)} MB`);

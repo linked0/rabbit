@@ -10,7 +10,8 @@ export const MOVES: Record<string, [number, number]> = {
 };
 /** `face` is the way the camera looks at the end of the path, and `turn` the way the visitor looks there when it isn't the same (at a café table).
  *  `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
-export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+/** `meet` is where the one Alice was sent to stands, set while she walks up to them: when she gets there the camera frames the two of them face to face instead of turning to a door. */
+export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */
