@@ -80,8 +80,8 @@ const SIGN = (what: Txt) => step(["wallet", "aml"], bi("Sign a transfer", "송�
 const JKRW: JvDemo = {
   id: "jkrw", label: "jKRW", href: "/live/jkrw",
   intro: bi(
-    "A won stablecoin with an imaginary bank, reserve oracle, issuer, AML screening and relayer around it. The contract and the signatures work for real on a test chain; the won is only numbers in a database. On this map the devnet box stands for that test chain. Freezing, dividends and settlement are designs, and they are under the Issuer · STO tab.",
-    "원화 스테이블코인과, 그 둘레의 가상 은행, 준비금 오라클, 발행사, AML 심사, 릴레이어입니다. 컨트랙트와 서명은 시험 체인에서 진짜로 움직이고, 원화는 데이터베이스의 숫자일 뿐입니다. 지도에서는 데브넷 칸이 그 시험 체인 자리입니다. 동결, 배당, 결제는 아직 설계라서 Issuer · STO 탭에 있습니다."),
+    "A won stablecoin with an imaginary bank, reserve oracle, issuer, AML screening and relayer around it. The contract and the signatures work for real on a test chain; the won is only numbers in a database. On this map the devnet box stands for that test chain. The contract can freeze an address; how a freeze order is handled, dividends and settlement are still designs, under the Issuer · STO tab.",
+    "원화 스테이블코인과, 그 둘레의 가상 은행, 준비금 오라클, 발행사, AML 심사, 릴레이어입니다. 컨트랙트와 서명은 시험 체인에서 진짜로 움직이고, 원화는 데이터베이스의 숫자일 뿐입니다. 지도에서는 데브넷 칸이 그 시험 체인 자리입니다. 컨트랙트는 주소를 동결할 수 있고, 동결 명령을 다루는 절차와 배당, 결제는 아직 설계라서 Issuer · STO 탭에 있습니다."),
   scenarios: onMap("jkrw", JKRW_SCENARIOS, {
     "1": [
       step(["visitors", "bank"], bi("Deposit won", "원화를 넣는다"), bi("₩50,000 moves into the bank's trust account.", "은행의 신탁 계좌로 ₩50,000이 들어갑니다."), USER),
@@ -280,7 +280,7 @@ export const JBACKED: JvDemo = {
       step(["visitors", "rabbit", "jbacked"], bi("Order", "주문한다"), bi("The client sends 1,000 jUSD to the JBacked desk, which holds it while the broker works.", "고객이 JBacked 창구에 1,000 jUSD를 보냅니다. 증권사가 일하는 동안 창구가 맡아 둡니다."), CLIENT),
       step(["jbacked", "rabbit"], bi("Buy on JYSE", "JYSE에서 산다"), bi("The broker buys 10 shares of JAYX on JYSE at $100.", "증권사가 JYSE에서 JAYX 10주를 100달러에 삽니다."), BROKER),
       step(["jbacked", "devnet"], bi("Report the shares", "주식 수를 알린다"), bi("JCustody keeps the 10 shares and reports the number to the feed on the chain.", "JCustody가 10주를 보관하고, 그 수를 체인의 피드에 알립니다."), CUSTODIAN),
-      step(["jbacked", "devnet"], bi("Issue the tokens", "토큰을 발행한다"), bi("The desk mints 10 jJAYX to the client, and the 1,000 jUSD pays the broker.", "창구가 고객에게 10 jJAYX를 발행하고, 1,000 jUSD는 증권사에 갑니다."), ISSUER),
+      step(["jbacked", "devnet"], bi("Issue the tokens", "토큰을 발행한다"), bi("The desk mints 10 jJAYX to the client and passes the 1,000 jUSD on to JBacked.", "창구가 고객에게 10 jJAYX를 발행하고, 1,000 jUSD를 JBacked에 넘깁니다."), ISSUER),
     ],
     "2": [
       step(["jbacked", "devnet"], bi("10 shares on record", "기록된 10주"), bi("The feed says the custodian holds 10 shares, and 10 jJAYX exist.", "피드에는 수탁 기관이 10주를 가졌다고 나오고, jJAYX도 10개 있습니다."), CUSTODIAN),
@@ -314,8 +314,8 @@ export const JBACKED: JvDemo = {
       step(["jbacked", "devnet"], bi("Scheduled for the same moment", "같은 순간으로 예약"), bi("With the change scheduled for the moment of the split, the client holds 20 jJAYX at $50, still $1,000. Nothing happens.", "분할하는 순간에 바뀌도록 예약해 두면 고객은 50달러짜리 jJAYX 20개, 여전히 1,000달러를 가집니다. 아무 일도 없습니다."), ISSUER),
     ],
     "8": [
-      step(["jbacked", "devnet"], bi("Stop the desk", "창구를 멈춘다"), bi("The Security Agent declares a default, and the desk stops taking orders.", "담보 관리인이 부도를 알리고, 창구는 주문을 받지 않습니다."), AGENT),
-      step(["jbacked", "rabbit"], bi("Sell the shares", "주식을 판다"), bi("It sells the shares on JYSE at $95 each.", "주식을 JYSE에서 한 주에 95달러에 팝니다."), AGENT),
+      step(["jbacked", "rabbit"], bi("Sell the shares", "주식을 판다"), bi("The Security Agent sells JCustody's 10 shares on JYSE at $95 each.", "담보 관리인이 JCustody가 보관한 10주를 JYSE에서 한 주에 95달러에 팝니다."), AGENT),
+      step(["jbacked", "devnet"], bi("Stop the desk", "창구를 멈춘다"), bi("It declares the default and brings the 950 jUSD to the desk, which stops taking orders.", "부도를 알리면서 950 jUSD를 창구에 넣고, 창구는 주문을 받지 않습니다."), AGENT),
       step(["jbacked", "devnet"], bi("Every holder claims", "보유자마다 받아 간다"), bi("Each holder hands in their tokens and gets the same $95 for each one.", "보유자마다 토큰을 내고 토큰 하나에 똑같이 95달러를 받습니다."), bi("Holders", "보유자")),
     ],
   }),

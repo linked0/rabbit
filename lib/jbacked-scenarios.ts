@@ -41,7 +41,7 @@ export const SCENARIOS: DemoScenario[] = [
   {
     id: "8",
     title: bi("The issuer fails", "발행사가 망한다"),
-    expect: bi("The Security Agent stops the desk, sells the shares at $95, and every holder claims the same $95 a token.", "담보 관리인이 창구를 멈추고 주식을 95달러에 팝니다. 모든 보유자가 토큰 하나에 똑같이 95달러를 받습니다."),
+    expect: bi("The Security Agent sells the shares at $95 and stops the desk, and every holder claims the same $95 a token.", "담보 관리인이 주식을 95달러에 팔고 창구를 멈춥니다. 모든 보유자가 토큰 하나에 똑같이 95달러를 받습니다."),
   },
 ];
 
