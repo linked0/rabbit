@@ -20,7 +20,9 @@ import type { Walker } from "./walk";
 // an order from Alice from all kind of Starbucks menu like beverage and cake. Than Agent brings the ordered menu and Alice can enjoy it,all of which
 // is jut for fun"). 이름과 메뉴는 우리 것이다: 다른 회사의 가게 이름, 로고, 상표가 붙은 메뉴 이름은 쓰지 않고, 어느 카페에나 있는 음료와 케이크만 둔다.
 // 주문을 받는 이는 에이전트 로봇이다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 로봇은 잠깐 만든 뒤 쟁반을
-// 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 앨리스가 다 먹으면 접시를 치운다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
+// 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
+// 앨리스는 의자에 앉아서 기다리고, 받은 것을 조금씩 즐기며 사용자가 다른 곳을 누르거나 방향키를 누를 때까지 앉아 있는다 (jay, 2026-12-23: "If click
+// the beverage, alice sit down on the chair and enjoy it before a user click something"). 일어서면 로봇이 상을 치운다.
 
 /* ── the menu ── */
 
@@ -53,7 +55,7 @@ export type Order = { item: string; table: number; stage: "making" | "bringing" 
 /** Where Alice is: away, in the café, or at the counter where she can order. */
 export type CafeAt = "" | "cafe" | "counter";
 
-const MAKE = 2.6, EAT = 11, PACE = 3.2, TOP = 1.2; // 만드는 데 · 먹는 데 걸리는 초, 로봇의 걸음, 탁자 윗면의 높이
+const MAKE = 2.6, EAT = 11, SIP = 48, LAST = 0.15, PACE = 3.2, TOP = 1.2; // 만드는 데 걸리는 초, 서서 먹을 때와 앉아서 즐길 때 걸리는 초, 끝까지 남는 몫, 로봇의 걸음, 탁자 윗면의 높이
 
 /* ── what is on the plate ── */
 
@@ -142,7 +144,7 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
   const home = CAFE.home;
   const bot = useRef<Barista>({ x: home[0], z: home[1], heading: CAFE.look, path: [], moving: false });
   const body = useRef<THREE.Group>(null), tray = useRef<THREE.Group>(null), plate = useRef<THREE.Group>(null), yum = useRef<THREE.Group>(null);
-  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0 });
+  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false });
   const left = useRef(1);
   const [say, setSay] = useState(""); // 로봇 머리 위의 짧은 말
   const [mood, setMood] = useState(""); // 먹는 앨리스 머리 위
@@ -160,7 +162,7 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
     const stage = order?.stage ?? "";
     if (stage !== s.stage) {
       s.stage = stage; s.t = 0;
-      if (stage === "making") { c.path = Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 ? back(c) : []; left.current = 1; setSay("🎶"); setMood(""); } // 제자리로 가서 만든다
+      if (stage === "making") { c.path = Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 ? back(c) : []; left.current = 1; s.ate = 0; s.sat = false; setSay("🎶"); setMood(""); } // 제자리로 가서 만든다
       if (stage === "bringing") { c.path = [[serve[0], MID], serve]; setSay(""); }
       if (stage === "served") { c.heading = Math.atan2(tx - c.x, tz - c.z); setSay("♡"); }
       if (stage === "done" || !stage) { if (Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 && !c.path.length) c.path = back(c); setSay(""); setMood(""); }
@@ -171,10 +173,14 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
     if (stage === "making" && s.t > (still ? 0.8 : MAKE)) onStage("bringing");
     if (stage === "served") {
       if (s.t > 1.2 && !c.path.length && Math.hypot(c.x - home[0], c.z - home[1]) > 0.1) { c.path = back(c); setSay(""); }
-      left.current = Math.max(0, 1 - s.t / EAT);
-      const near = seat && Math.hypot(w.x - seat.at[0], w.z - seat.at[1]) < 2.2;
-      setMood(near ? (left.current > 0.66 ? "😋" : left.current > 0.33 ? "♡ ♡" : "✨") : "");
-      if (s.t > EAT) onStage("done");
+      // 그 탁자의 의자에 앉아 있는 동안은 끝나지 않는다. 조금씩 줄다가 한 모금쯤 남는다. 일어서면 치운다
+      const sitting = !!(w.seat && seat && Math.hypot(w.seat.x - seat.chair.x, w.seat.z - seat.chair.z) < 0.05);
+      if (sitting) {
+        s.sat = true; s.ate += dt;
+        left.current = Math.max(LAST, 1 - s.ate / SIP);
+        setMood(["😋", "♡ ♡", "✨"][Math.floor(s.ate / 3.2) % 3]);
+      } else if (s.sat || s.t > EAT) onStage("done");
+      else { left.current = Math.max(0, 1 - s.t / EAT); setMood(""); } // 앉지 않고 다른 데로 갔으면, 전처럼 잠시 뒤에 치운다
     }
 
     // 로봇의 걸음
@@ -191,7 +197,7 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
     if (body.current) { body.current.position.set(c.x, 0, c.z); body.current.rotation.y += Math.atan2(Math.sin(c.heading - body.current.rotation.y), Math.cos(c.heading - body.current.rotation.y)) * Math.min(1, dt * 10); }
     if (tray.current) tray.current.visible = stage === "bringing";
     if (plate.current) plate.current.visible = stage === "served";
-    if (yum.current && seat) yum.current.position.y = 3.45 + Math.sin(s.t * 3) * 0.08;
+    if (yum.current && seat) yum.current.position.y = 2.95 + Math.sin(s.t * 3) * 0.08; // 앉은 앨리스의 머리 위
   });
 
   const name = pick(lang, CAFE_NAME.ko, CAFE_NAME.en);
@@ -217,8 +223,8 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
       </group>
 
       {t && seat && <>
-        <group ref={plate} visible={false} position={[tx + 0.22, TOP, tz]}><TreatModel t={t} left={left} /></group>
-        <group ref={yum} position={[seat.at[0], 3.45, seat.at[1]]}>{mood && <Pill text={mood} at={[0, 0, 0]} h={0.62} bg="#fff29a" />}</group>
+        <group ref={plate} visible={false} position={[tx, TOP, tz - 0.28]} rotation={[0, Math.PI / 2, 0]}><TreatModel t={t} left={left} /></group>
+        <group ref={yum} position={[seat.chair.x, 3.45, seat.chair.z]}>{mood && <Pill text={mood} at={[0, 0, 0]} h={0.55} bg="#fff29a" near={4} />}</group>
       </>}
     </group>
   );
@@ -226,7 +232,7 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
 
 /* ── the talk box at the bottom ── */
 
-const WHO = bi("🐱 Cheshire, the barista", "🐱 바리스타 체셔");
+const WHO = bi("🤖 The robot barista", "🤖 로봇 바리스타");
 
 /** What the barista says: the menu at the counter, then how the order is coming along. */
 export function CafeSay({ at, order, lang, calm, onOrder }: { at: CafeAt; order: Order | null; lang: Lang; calm: boolean; onOrder: (key: string) => void }) {
@@ -237,8 +243,8 @@ export function CafeSay({ at, order, lang, calm, onOrder }: { at: CafeAt; order:
   if (order && order.stage !== "done") {
     const name = tx(treatOf(order.item).name);
     const text = order.stage === "making" ? pick(lang, `${name} 하나, 바로 만들어 드릴게요! 자리에 가 계시면 갖다 드려요.`, `One ${name}, coming right up! Have a seat, and I'll bring it over.`)
-      : order.stage === "bringing" ? pick(lang, `${name} 가지고 가요. 조심조심… 🐾`, `Here comes your ${name}. Careful, careful… 🐾`)
-      : pick(lang, `${name} 나왔습니다. 맛있게 드세요!`, `Here's your ${name}. Enjoy!`);
+      : order.stage === "bringing" ? pick(lang, `${name} 가지고 가요. 조심조심…`, `Here comes your ${name}. Careful, careful…`)
+      : pick(lang, `${name} 나왔습니다. 천천히 즐기세요! 다 드시면 가고 싶은 곳을 누르거나 방향키를 누르세요.`, `Here's your ${name}. Take your time! When you're done, click where you want to go, or use the arrow keys.`);
     return <Say who={who} mood={order.stage === "served" ? "😋" : undefined} color={color} text={text} calm={calm} live lang={lang} />;
   }
   if (at === "cafe") return <Say who={who} color={color} calm={calm} lang={lang} live

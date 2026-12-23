@@ -4,6 +4,8 @@ import type { Rect } from "./places";
 // 거리(TownScene)와 건물 안(Inside)이 같이 쓰는 걸음. 방향키 · WASD 는 한글 자판에서도 되게 e.code 로 읽는다.
 
 export const SPEED = 9;
+/** How high the café chairs' seats are (m). Sitting Alice comes down to it. */
+export const SEAT = 0.8;
 export const MOVES: Record<string, [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
@@ -11,7 +13,11 @@ export const MOVES: Record<string, [number, number]> = {
 /** `face` is the way the camera looks at the end of the path, and `turn` the way the visitor looks there when it isn't the same (at a café table).
  *  `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
 /** `meet` is where the one Alice was sent to stands, set while she walks up to them: when she gets there the camera frames the two of them face to face instead of turning to a door. */
-export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+/** `chair` is where she sits down when she reaches the end of her path, and `seat` where she sits now: she is drawn there, while x and z stay
+ *  beside it on open ground, so walking off from the chair never starts inside the table. A walk, a key or a click on her gets her up. */
+export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; chair?: Seat; seat?: Seat; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+/** A chair: where she sits and the way she looks from it. */
+export type Seat = { x: number; z: number; heading: number };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */
@@ -34,15 +40,21 @@ export function stride(w: Walker, [dx, dz]: [number, number], dt: number, free: 
 }
 
 /** The visitor on the ground: a spring in the step, and turning the way they walk. */
+/** Sitting down and getting up, she slides the short way between the chair and the open ground beside it. The body reads `userData.seated`. */
 export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: number) {
-  g.position.set(w.x, moved && !calm ? Math.abs(Math.sin(w.step * 11)) * 0.1 : 0, w.z);
-  g.rotation.y += wrap(w.heading - g.rotation.y) * Math.min(1, dt * 12);
+  const u = g.userData, s = w.seat, x = s ? s.x : w.x, z = s ? s.z : w.z, y = moved && !calm && !s ? Math.abs(Math.sin(w.step * 11)) * 0.1 : 0;
+  if (!!s !== !!u.seated) { u.seated = !!s; u.glide = 0.4; }
+  u.glide = Math.max(0, (u.glide ?? 0) - dt);
+  if (u.glide > 0 && !calm) { const k = Math.min(1, dt * 12); g.position.set(g.position.x + (x - g.position.x) * k, y, g.position.z + (z - g.position.z) * k); }
+  else g.position.set(x, y, z);
+  g.rotation.y += wrap((s ? s.heading : w.heading) - g.rotation.y) * Math.min(1, dt * 12);
 }
 
 /** Turn the visitor to look at the camera, or away again if they already do. The camera stands on the `yaw` side of them. */
 export function turnAround(w: Walker, yaw: number) {
   if (w.busy || w.keys.size) return;
-  w.path = []; w.face = w.turn = w.into = undefined;
+  if (w.seat) { w.seat = undefined; return; } // 앉아 있으면 일어나기만 한다
+  w.path = []; w.face = w.turn = w.into = w.chair = undefined;
   w.heading = Math.abs(wrap(w.heading - yaw)) < Math.PI / 2 ? yaw + Math.PI : yaw;
 }
 

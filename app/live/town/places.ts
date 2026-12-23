@@ -34,8 +34,8 @@ export const RABBIT: [number, number] = [4.7, 30.3];
 // One agent can receive an order from Alice ... Than Agent brings the ordered menu and Alice can enjoy it,all of which is jut for fun", 같은 날
 // "I want the cafe to be left front site from the gate", "on the left side from where I'm looking. Not in front of the gate"). 왼쪽은 광장에서
 // 입구를 바라보는 방문자의 왼쪽, Jay 가 선 쪽이다. 광장에서 돌길이 서쪽으로 뻗어 카운터(가판대, 앞이 동쪽)에 닿고, 탁자 넷이 돌길 양옆 잔디에
-// 놓인다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 탁자 동쪽에 서서 먹고(앉는 몸짓이 없다), 카메라는 남쪽에서 옆모습과
-// 탁자 위를 함께 본다. 그림과 주문은 cafe.tsx.
+// 놓인다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 북쪽 의자에 앉아 남쪽을 보고 먹고, 카메라는 남동쪽에서 가까이
+// 앞 의자를 비켜 그 얼굴과 탁자를 본다. 그림과 주문은 cafe.tsx.
 type XZ = [x: number, z: number];
 export const CAFE = {
   rect: [-28.5, 29, -10.5, 43] as Rect, // 걸을 수 있는 땅. 광장(x -12 까지)과 겹쳐서 이어진다
@@ -47,9 +47,12 @@ export const CAFE = {
   tables: [[-14.6, 31.4], [-21, 31.4], [-14.6, 40.6], [-21, 40.6]] as XZ[],
 };
 export const ORDER_NEAR = 3.2;
-/** Where Alice stands at a table (east of it), the way the camera looks there (north, so it sees her from the side and the table top beside her),
- *  and the way she turns: west, at the table. */
-export const seatAt = (i: number): { at: XZ; face: number; turn: number } => { const [x, z] = CAFE.tables[i]; return { at: [x + 1.6, z], face: 0, turn: -Math.PI / 2 }; };
+/** Alice's place at a table: the north chair, looking south across the table (`chair`), the open ground just east of it where she walks to
+ *  and stands up again (`at`), and the way the camera looks there (`face`: from the south-east, past the empty chair, so it sees her face and the table). */
+export const seatAt = (i: number): { at: XZ; face: number; chair: { x: number; z: number; heading: number } } => {
+  const [x, z] = CAFE.tables[i];
+  return { at: [x + 1.4, z - 1.05], face: 0.65, chair: { x, z: z - 1.1, heading: 0 } };
+};
 // 탁자와 의자 둘(남 · 북), 파라솔 기둥, 그리고 가판대는 밟지 않는다
 const CAFE_BLOCKS: Rect[] = [
   ...CAFE.tables.flatMap(([x, z]): Rect[] => [[x - 0.75, z - 1.55, x + 0.75, z + 1.55], [x - 1.9, z - 0.3, x - 1.3, z + 0.3]]),
