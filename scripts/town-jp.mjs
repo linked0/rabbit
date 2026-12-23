@@ -1,13 +1,16 @@
 // Packs the bought village models J-Town's East-Asian look is built from into one file: public/live/town/jp.bin.
 //
-// The models are paid assets by Midnight Misfit Studio (itch.io): "Cozy Village — Japanese", "Japanese Village 2" and "Cozy Nature", and the
-// rabbit and the cat from "Cozy Farm Animals" and "Cozy Cats" (see MODELS below).
+// The models are paid assets by Midnight Misfit Studio (itch.io): "Cozy Village — Japanese", "Japanese Village 2" and "Cozy Nature"; the
+// café's tables, chairs, stall and cups from "Cozy Study", "Cozy Village — Village", "Cozy Christmas Cabin" and the winter-edition "Cozy Interior" props;
+// and the rabbit and the cat from "Cozy Farm Animals" and "Cozy Cats" (see MODELS below).
 // Their licence lets us build them into this site, but not hand out the files: so jp.bin is NOT in git (see .gitignore), it is uploaded
 // with each deploy (see .gcloudignore), and it is written in J-Town's own format below instead of a model format.
 // Without jp.bin the town still runs; the pieces that come from it are simply left out.
 //
-// How to run it: unzip CozyVillage-Japanese-GLB, JapaneseVillage2-GLB, CozyNature-Nature-GLB, Cozy-Farm-Animals and CozyCats-GLB into one
-// folder (only one Rabbit.glb: the farm pack's), then
+// How to run it: unzip these ten packs into one folder (only one Rabbit.glb: the farm pack's):
+//   CozyVillage-Japanese-GLB, JapaneseVillage2-GLB, CozyNature-Nature-GLB, CozyStudy-Desk-GLB, CozyStudy-Furniture-GLB,
+//   CozyVillage-Village-GLB, CozyChristmasCabin-GLB, cozy-interior-winter-edition-christmas-props-glb, Cozy-Farm-Animals, CozyCats-GLB
+// then
 //   node scripts/town-jp.mjs <that folder> public/live/town/jp.bin
 // It needs nothing but Node: the models are plain glTF binaries, colours without pictures.
 //
@@ -43,7 +46,8 @@ const PIECES = {
   bamboosmall: "Jpn_Plant_BambooSmall", maplered: "Jpn_Plant_MapleRed", weeping: "Jv2_16_WeepingCherry", oak: "Nat_01_OakRound", oakwide: "Nat_02_OakWide",
   maple: "Nat_04_Maple", pine: "Nat_06_Pine", spruce: "Nat_07_Spruce", blossom: "Nat_10_CherryBlossom", bush: "Nat_13_BushRound", bushlarge: "Nat_14_BushLarge",
   bushbloom: "Nat_16_BushBlossom", fern: "Nat_17_FernLarge", tallgrass: "Nat_37_TallGrass", rocklarge: "Nat_22_RockLarge", rocktall: "Nat_24_RockTall",
-  // the open-air café on the square's lawn (jay, 2026-12-23): "Cozy Study", "Cozy Village — Village" and "Cozy Christmas Cabin"
+  // the open-air café on the square's lawn (jay, 2026-12-23): "Cozy Study", "Cozy Village — Village", "Cozy Christmas Cabin" and the
+  // winter-edition "Cozy Interior" props (the cream cup)
   cafetable: "Furn_18_SideTableRound", cafechair: "Furn_04_ChairWood", stall: "Vil_10_MarketStallB", mug: "Cabin_16_CocoaMug", teacup: "Desk_05_TeaCup",
   creamcup: "Nook_26_MintCreamCup", cookies: "Cabin_15_CookiePlate",
 };
