@@ -266,20 +266,20 @@ const WEEKEND: JvDemo = {
 const CLIENT = bi("Client", "고객");
 const ISSUER = bi("Issuer", "발행사");
 const BROKER = bi("Broker", "증권사");
-const CUSTODIAN = bi("Custodian", "수탁 기관");
+const CUSTODIAN = bi("Custodian (JCustody)", "수탁 기관 (JCustody)"); // 이름은 jay, 2026-12-23
 const AGENT = bi("Security Agent", "담보 관리인");
 const LENDER = bi("Lender", "대출 서비스");
 
 export const JBACKED: JvDemo = {
   id: "jbacked", label: "JBacked", href: "/live/jbacked",
   intro: bi(
-    "A make-believe company that turns shares into tokens. JBacked takes jUSD, has a broker buy JAYX on JYSE, and issues one jJAYX for each share the custodian holds. The exchange is only where a token trades; the issuer decides whether it is worth anything. The company, the shares and the prices are made up, and it runs only on a local chain.",
-    "주식을 토큰으로 바꿔 주는 가상의 회사입니다. JBacked는 jUSD를 받아 증권사를 시켜 JYSE에서 JAYX를 사고, 수탁 기관이 보관한 주식 한 주마다 jJAYX 하나를 발행합니다. 거래소는 토큰을 사고파는 곳일 뿐이고, 토큰에 값어치가 있는지는 발행사가 정합니다. 회사도 주식도 가격도 지어낸 것이고, 로컬 체인에서만 돕니다."),
+    "A make-believe company that turns shares into tokens. JBacked takes jUSD, has a broker buy JAYX on JYSE, and issues one jJAYX for each share that JCustody, the custodian, holds. A crypto exchange is only where the token trades; JBacked, the issuer, decides whether it is worth anything. JBacked, JCustody, JYSE, the JAYX shares and the prices are all made up, and it runs only on a local chain.",
+    "주식을 토큰으로 바꿔 주는 가상의 회사입니다. JBacked는 jUSD를 받아 증권사를 시켜 JYSE에서 JAYX를 사고, 수탁 기관인 JCustody가 보관한 주식 한 주마다 jJAYX 하나를 발행합니다. 가상자산 거래소는 토큰을 사고파는 곳일 뿐이고, 토큰에 값어치가 있는지는 발행사인 JBacked가 정합니다. JBacked도, JCustody도, JYSE도, JAYX 주식도, 가격도 모두 지어낸 것이고, 로컬 체인에서만 돕니다."),
   scenarios: onMap("jbacked", JBACKED_SCENARIOS, {
     "1": [
       step(["visitors", "rabbit", "jbacked"], bi("Order", "주문한다"), bi("The client sends 1,000 jUSD to the JBacked desk, which holds it while the broker works.", "고객이 JBacked 창구에 1,000 jUSD를 보냅니다. 증권사가 일하는 동안 창구가 맡아 둡니다."), CLIENT),
       step(["jbacked", "rabbit"], bi("Buy on JYSE", "JYSE에서 산다"), bi("The broker buys 10 shares of JAYX on JYSE at $100.", "증권사가 JYSE에서 JAYX 10주를 100달러에 삽니다."), BROKER),
-      step(["jbacked", "devnet"], bi("Report the shares", "주식 수를 알린다"), bi("The custodian reports 10 shares to the feed on the chain.", "수탁 기관이 체인의 피드에 10주를 알립니다."), CUSTODIAN),
+      step(["jbacked", "devnet"], bi("Report the shares", "주식 수를 알린다"), bi("JCustody keeps the 10 shares and reports the number to the feed on the chain.", "JCustody가 10주를 보관하고, 그 수를 체인의 피드에 알립니다."), CUSTODIAN),
       step(["jbacked", "devnet"], bi("Issue the tokens", "토큰을 발행한다"), bi("The desk mints 10 jJAYX to the client, and the 1,000 jUSD pays the broker.", "창구가 고객에게 10 jJAYX를 발행하고, 1,000 jUSD는 증권사에 갑니다."), ISSUER),
     ],
     "2": [

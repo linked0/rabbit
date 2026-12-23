@@ -6,7 +6,7 @@ export const SCENARIOS: DemoScenario[] = [
   {
     id: "1",
     title: bi("Buy", "산다"),
-    expect: bi("1,000 jUSD in, the broker buys 10 shares of JAYX at $100, the custodian reports 10, and the client gets 10 jJAYX.", "1,000 jUSD가 들어가고, 증권사가 JAYX 10주를 100달러에 사고, 수탁 기관이 10주를 알리고, 고객이 10 jJAYX를 받습니다."),
+    expect: bi("1,000 jUSD in, the broker buys 10 shares of JAYX at $100, JCustody (the custodian) reports 10, and the client gets 10 jJAYX.", "1,000 jUSD가 들어가고, 증권사가 JAYX 10주를 100달러에 사고, 수탁 기관인 JCustody가 10주를 알리고, 고객이 10 jJAYX를 받습니다."),
   },
   {
     id: "2",
