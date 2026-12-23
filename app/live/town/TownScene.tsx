@@ -10,6 +10,7 @@ import type { Bi } from "@/lib/demo-scenarios";
 import { Building, TURN } from "./Buildings";
 import { Land, Signs } from "./land";
 import { setNightGlass, useKit } from "./pieces";
+import { VILLAGE } from "./village";
 import { JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
 import { Visitor } from "./alice";
 import { DancingRabbit, Jay, Stroller } from "./people";
@@ -319,7 +320,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const backToGame = (e: ReactMouseEvent) => { if (e.detail > 0) stage.current?.focus({ preventScroll: true }); };
 
   const streetName = STREETS.find((s) => s.key === street)!.name;
-  const sky = inside ? (night ? "#171a2e" : "#efe6da") : night ? "#141b3c" : "#d3edfc";
+  const village = kit === "here" && VILLAGE.on && !inside; // 산골 마을은 하늘이 옅고 멀리가 뿌옇다 (village.ts)
+  const sky = inside ? (night ? "#171a2e" : "#efe6da") : night ? "#141b3c" : village ? "#dce9ec" : "#d3edfc";
   const trading = inside?.key === "verex"; // 거래 기록과 재생 막대는 가격판이 있는 베렉스 홀에서만
   const tx = (b: Bi) => pick(lang, b.ko, b.en);
   const speaker = talk?.lines[now];
@@ -333,7 +335,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
       <Canvas shadows flat dpr={[1, 2]} camera={{ fov: 52, near: 0.5, far: 520, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}
         fallback={<p className="jt-nogl">{pick(lang, "이 브라우저에서는 3D를 그릴 수 없습니다. 아래 건물 목록으로 들어가 주세요.", "This browser can't draw 3D. Use the list of buildings below.")}</p>}>
         <color attach="background" args={[sky]} />
-        <fog attach="fog" args={[sky, 150, 520]} />
+        <fog attach="fog" args={[sky, village ? 95 : 150, village ? 470 : 520]} />
         {/* 밤이라도 방 안에는 등불이 켜져 있다 */}
         <ambientLight color={!night ? "#ffffff" : inside ? "#ffdcae" : "#8d9ff0"} intensity={!night ? 1.7 : inside ? 1.25 : 1} />
         <hemisphereLight args={night ? ["#7f90e6", "#3a3f66", 0.3] : ["#dff1ff", "#cdbb95", 0.9]} />

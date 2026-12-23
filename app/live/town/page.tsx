@@ -64,6 +64,7 @@ export default function TownPage() {
               );
             })}
           </div>
+          <p className="sub">{pick(lang, "마을의 집 · 나무 · 등 모델은 Midnight Misfit Studio 의 것이고, 그 밖의 모델은 Quaternius 와 Kay Lousberg 가 자유 이용(CC0)으로 내놓은 것입니다.", "The village's houses, trees and lanterns are models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg.")}</p>
         </section>
       </main>
     </>

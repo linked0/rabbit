@@ -8,7 +8,8 @@ import { DOOR, doorLeaf, shopOf } from "./houses";
 import { Kit } from "./kit";
 import { spread } from "./pieces";
 import { frame, frontOf, type Place } from "./places";
-import { BOX, Clock, DOME, FONT, PLANE, Part, UNSEEN, canvasTexture, type V3 } from "./art";
+import { BOX, Clock, DOME, FONT, PLANE, Part, TUBE, UNSEEN, canvasTexture, lit, shade, solid, type V3 } from "./art";
+import { VILLAGE, WALL, drumOf, shellOf, type Shell } from "./village";
 
 // 건물은 모두 문이 +z 를 보게 짓고, 거리를 보도록 돌려 놓는다. 무엇으로 짓는지는 houses.ts 에 있고, 여기서는 그것을 세우고 문과 간판을 단다.
 
@@ -38,8 +39,9 @@ function Gate({ p, way }: { p: Place; way: Way }) {
   return (
     <group position={[0, 0, z]}>
       {bars ? (<>
-        <group ref={left} position={[-w / 2, 0, 0]}><Kit id="bars left" puts={() => [{ p: "Prop_MetalFence_Ornament", at: [w / 4, 0, 0], s: [w / 4, 1.28, 1.2], tint: { metal: "#d9b25a" } }]} /></group>
-        <group ref={right} position={[w / 2, 0, 0]}><Kit id="bars right" puts={() => [{ p: "Prop_MetalFence_Ornament", at: [-w / 4, 0, 0], s: [w / 4, 1.28, 1.2], tint: { metal: "#d9b25a" } }]} /></group>
+        {/* 마을에서는 대나무 문짝 두 짝 (village.ts) */}
+        <group ref={left} position={[-w / 2, 0, 0]}><Kit id={VILLAGE.on ? "bamboo left" : "bars left"} puts={() => [VILLAGE.on ? { p: "jp:bamboogate", at: [w / 4, 0, 0], s: [w / 2 / 1.38, 1.7, 1.6] } : { p: "Prop_MetalFence_Ornament", at: [w / 4, 0, 0], s: [w / 4, 1.28, 1.2], tint: { metal: "#d9b25a" } }]} /></group>
+        <group ref={right} position={[w / 2, 0, 0]}><Kit id={VILLAGE.on ? "bamboo right" : "bars right"} puts={() => [VILLAGE.on ? { p: "jp:bamboogate", at: [-w / 4, 0, 0], s: [w / 2 / 1.38, 1.7, 1.6] } : { p: "Prop_MetalFence_Ornament", at: [-w / 4, 0, 0], s: [w / 4, 1.28, 1.2], tint: { metal: "#d9b25a" } }]} /></group>
       </>) : (<>
         <mesh geometry={BOX} material={NOOK} position={[0, 1.72, -1.72]} scale={[3.2, 3.4, 3]} />
         <group ref={left} position={[-w / 2, 0, -0.06]}><Kit id={`door ${p.trim}`} puts={() => [doorLeaf(p.trim)]} /></group>
@@ -51,11 +53,70 @@ function Gate({ p, way }: { p: Place; way: Way }) {
   );
 }
 
+/** The village's door: a paper-and-lattice leaf that slides aside on a lit doorway (village.ts). It is ajar under the pointer, and a click means "go in". */
+function Slide({ p, way }: { p: Place; way: Way }) {
+  const leaf = useRef<THREE.Group>(null), [over, setOver] = useState(false), { w, h, z } = frontOf(p);
+  useFrame((_, dt) => { const to = way.open ? -w * 0.96 : over ? -w * 0.22 : 0, l = leaf.current!; l.position.x += (to - l.position.x) * (way.calm ? 1 : Math.min(1, dt * 9)); });
+  const point = (on: boolean) => { setOver(on); way.onOver(on); }, dark = "#4a3222";
+  return (
+    <group position={[0, 0, z]}>
+      <Part c={dark} at={[0, h + 0.13, 0.02]} s={[w + 0.62, 0.26, 0.34]} />
+      {[-1, 1].map((k) => <Part key={k} c={dark} at={[k * (w / 2 + 0.15), h / 2, 0.02]} s={[0.3, h, 0.34]} />)}
+      <mesh geometry={PLANE} material={lit("#ffd796")} position={[0, h / 2, 0.01]} scale={[w, h, 1]} />
+      <group ref={leaf} position={[0, 0, 0.24]}>
+        <Part c="#8a5d38" at={[0, h / 2, 0]} s={[w, h, 0.08]} />
+        <Part mat={solid("#f3e8cf")} at={[0, h * 0.6, 0.045]} s={[w * 0.8, h * 0.62, 0.02]} />
+        {[-0.2, 0.2].map((k) => <Part key={k} c="#5c3c22" at={[k * w, h * 0.6, 0.06]} s={[0.05, h * 0.62, 0.03]} />)}
+        {[0.42, 0.6, 0.78].map((k) => <Part key={k} c="#5c3c22" at={[0, h * k, 0.06]} s={[w * 0.8, 0.05, 0.03]} />)}
+      </group>
+      <mesh geometry={PLANE} material={UNSEEN} position={[0, h / 2, 0.4]} scale={[w + 0.3, h + 0.2, 1]}
+        onClick={(e) => { if (e.delta > 8 || !shown(e.eventObject)) return; e.stopPropagation(); way.onGo(); }}
+        onPointerOver={(e) => { if (!shown(e.eventObject)) return; e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
+    </group>
+  );
+}
+
 /* ── what the kit doesn't have ── */
 
+const CONE = new THREE.ConeGeometry(1, 1, 24);
+/** A round tower of cream plaster, tier on tier, each under a wide round roof: the village's landmark (village.ts). The Observatory's top tier wears the dome. */
+function Drum({ p, sh }: { p: Place; sh: Extract<Shell, { drum: true }> }) {
+  const { D } = frame(p), f = D / 2, tiers = drumOf(D, sh.tiers), dome = p.key === "universe", rim = shade(sh.roof, 0.72);
+  return (<>
+    {tiers.map(({ r, y, h }, i) => {
+      const top = i === tiers.length - 1, n = Math.max(6, Math.round((Math.PI * 2 * r) / 2.4)), rise = top ? 2.1 : 1.15, eave = r + (i ? 0.8 : 1.15);
+      return (
+        <group key={i}>
+          <Part g={TUBE} c={WALL} at={[0, y + h / 2, 0]} s={[r, h, r]} />
+          <Part g={TUBE} c="#bcae95" at={[0, y + 0.32, 0]} s={[r + 0.08, 0.64, r + 0.08]} />
+          <Part g={TUBE} c="#6b4a30" at={[0, y + h - 0.32, 0]} s={[r + 0.07, 0.46, r + 0.07]} />
+          {Array.from({ length: n }, (_, k) => (k + 0.5) / n * Math.PI * 2).filter((a) => i > 0 || Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.62).map((a) => (
+            <group key={a} rotation={[0, a, 0]}>
+              <Part c="#5c3c22" at={[0, y + h * 0.56, r - 0.02]} s={[1.02, 1.22, 0.14]} />
+              <Part mat={solid("#f6ebcf")} at={[0, y + h * 0.56, r + 0.04]} s={[0.8, 1, 0.06]} />
+            </group>))}
+          {!(top && dome) && <>
+            <mesh geometry={CONE} material={solid(sh.roof)} position={[0, y + h + rise / 2 - 0.02, 0]} scale={[eave, rise, eave]} castShadow receiveShadow />
+            <Part g={TUBE} c={rim} at={[0, y + h + 0.02, 0]} s={[eave + 0.04, 0.2, eave + 0.04]} />
+          </>}
+          {top && !dome && <><Part g={TUBE} c="#6b4a30" at={[0, y + h + rise + 0.25, 0]} s={[0.12, 0.7, 0.12]} /><Part g={TUBE} c="#d9b25a" at={[0, y + h + rise + 0.6, 0]} s={[0.3, 0.2, 0.3]} /></>}
+        </group>
+      );
+    })}
+    <Part c="#4a3222" at={[0, 1.7, f - 0.3]} s={[2.5, 3.6, 0.5]} />
+  </>);
+}
+
+/** Where a drum tower's clock hangs: on the front of its second tier. */
+const drumClock = (p: Place, sh: Shell): V3[] | undefined => {
+  if (!("drum" in sh) || sh.tiers < 2) return undefined;
+  const t = drumOf(frame(p).D, sh.tiers)[1];
+  return [[0, t.y + t.h * 0.5, t.r + 0.12 - frame(p).D / 2]];
+};
+
 /** The Observatory's round roof, covered with the kit's roof tiles, and its telescope, a barrel pulled long. */
-function Dome({ p }: { p: Place }) {
-  const { W } = frame(p), y = DOOR.floor + 3.06, r = W * 0.34, mat = useMemo(() => spread("tiles", 12, 3.4, 1, p.roof), [p]);
+function Dome({ p, drum }: { p: Place; drum?: boolean }) {
+  const { W, D } = frame(p), t = drum ? drumOf(D, 1)[0] : null, y = t ? t.h : DOOR.floor + 3.06, r = t ? t.r * 0.86 : W * 0.34, mat = useMemo(() => spread("tiles", 12, 3.4, 1, p.roof), [p]);
   return (<>
     <mesh geometry={DOME} material={mat} position={[0, y, -0.3]} scale={[r, r * 0.92, r]} castShadow />
     <Kit id="telescope" puts={() => [{ p: "barrel_large", at: [-0.2, y + r * 0.72, 0.7], r: [0.55, 0, -0.95], s: [0.36, 1.7, 0.36], tint: { flat: "#ffe9b0" } }]} />
@@ -84,7 +145,7 @@ export function Sign({ text, near = false, at, wide, tall = 1.05 }: { text: stri
 export function Building({ p, lang, night, near, read, open, calm, onPick, onGate, onOver }: {
   p: Place; lang: Lang; night: boolean; near: boolean; read: boolean; open: boolean; calm: boolean; onPick: (p: Place) => void; onGate: (p: Place) => void; onOver: (gate: string) => void;
 }) {
-  const { up, out, wide } = frontOf(p), f = frame(p).D / 2;
+  const { up, out, wide } = frontOf(p), f = frame(p).D / 2, sh = shellOf(p.key), drum = sh && "drum" in sh ? sh : null;
   const go = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8 || !shown(e.eventObject)) return; e.stopPropagation(); onPick(p); };
   const way = useMemo<Way>(() => ({ open, calm, onGo: () => onGate(p), onOver: (on) => { document.body.style.cursor = on ? "pointer" : ""; onOver(on ? p.key : ""); } }), [open, calm, p, onGate, onOver]);
   return (
@@ -93,9 +154,10 @@ export function Building({ p, lang, night, near, read, open, calm, onPick, onGat
         onPointerOver={(e) => { if (!shown(e.eventObject)) return; e.stopPropagation(); document.body.style.cursor = "pointer"; }}
         onPointerOut={() => { document.body.style.cursor = ""; }}>
         <Kit id={p.key} puts={() => shopOf(p)} />
-        <Gate p={p} way={way} />
-        {p.key === "universe" && <Dome p={p} />}
-        {CLOCKS[p.key]?.map(([x, y, z]) => <Clock key={y} c={p.trim} night={night} at={[x, y, f + z]} />)}
+        {sh ? <Slide p={p} way={way} /> : <Gate p={p} way={way} />}
+        {drum && <Drum p={p} sh={drum} />}
+        {p.key === "universe" && <Dome p={p} drum={!!drum} />}
+        {(sh ? drumClock(p, sh) : CLOCKS[p.key])?.map(([x, y, z]) => <Clock key={y} c={p.trim} night={night} at={[x, y, f + z]} />)}
         {!read && <Sign text={`${p.icon} ${pick(lang, p.sign.ko, p.sign.en)}`} near={near} at={[0, up, out]} wide={wide} />}
       </group>
     </group>

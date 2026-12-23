@@ -5,27 +5,51 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { V3 } from "./art";
+import { VILLAGE } from "./village";
 
 // J-Town 을 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
 // completely"). 벽 · 문 · 지붕 · 나무 · 등불 · 가구는 모두 자유 이용(CC0) 모델이고, Quaternius 의 Medieval Village MegaKit 과 Stylized Nature, Kay
 // Lousberg 의 KayKit 에서 왔다. 출처와 만드는 법은 scripts/town-kit.mjs 에 있다. 파일은 하나(kit.glb)이고, 집은 여기서 부품을 합쳐 짓는다.
+// 마을을 동아시아 산골 마을처럼 바꾸면서(jay, 2026-12-23: "Can you apply this Naruto style to our town?") 산 모델을 더했다: Midnight Misfit Studio 의
+// 일본 마을과 숲 모델. 사서 쓰는 것이라 git 에 넣지 않고(jp.bin, 만드는 법은 scripts/town-jp.mjs), 그 이름은 "jp:" 로 시작한다. 파일이 없으면 그 부품만 빠진다.
 
-const FILE = "/live/town/kit.glb";
+const FILE = "/live/town/kit.glb", JP_FILE = "/live/town/jp.bin", JP_MASK = [0x4a, 0x54, 0x77, 0x6e];
 /** The kinds of paint in the file. Each piece uses a few of them. */
-export type Slot = "wood" | "paint" | "plaster" | "tiles" | "brick" | "stones" | "rock" | "metal" | "glass" | "vine" | "leaf" | "needles" | "blossom" | "hedge" | "bark" | "plant" | "petals" | "grass" | "flat" | "glow" | "pane" | "cloud";
-type Shape = { slot: Slot; pos: Float32Array; nor: Float32Array; uv: Float32Array | null; col: Float32Array | null; idx: ArrayLike<number>; low: number; high: number };
+export type Slot = "wood" | "paint" | "plaster" | "tiles" | "brick" | "stones" | "rock" | "metal" | "glass" | "vine" | "leaf" | "needles" | "blossom" | "hedge" | "bark" | "plant" | "petals" | "grass" | "flat" | "glow" | "pane" | "cloud"
+  | "roof" | "wall" | "thatch" | "jleaf" | "shoji" | "jp"; // 산 모델의 기와 · 회벽 · 초가 · 잎 · 창호지 · 나머지
+/** `base` is a bought shape's own colour. A tint for its slot replaces it, made `shade` times as bright (a dark ridge stays darker than the tiles). */
+type Shape = { slot: Slot; pos: Float32Array; nor: Float32Array; uv: Float32Array | null; col: Float32Array | null; idx: ArrayLike<number>; low: number; high: number; base?: [number, number, number]; shade?: number };
 export type Tint = Partial<Record<Slot, string>>;
 /** One piece, set down: `r` turns it about the vertical (or about all three axes), `s` scales it, `as` swaps one paint for another, `lift` makes it lighter, `over` paints the whole of it one colour. */
 export type Put = { p: string; at?: V3; r?: number | V3; s?: number | V3; tint?: Tint; as?: Partial<Record<Slot, Slot>>; lift?: number; over?: string };
 
-const LEAFY = new Set<Slot>(["leaf", "needles", "blossom", "hedge", "grass"]); // 아래는 짙고 위는 밝게 물들인다
+const LEAFY = new Set<Slot>(["leaf", "needles", "blossom", "hedge", "grass", "jleaf"]); // 아래는 짙고 위는 밝게 물들인다
 const THIN = new Set<Slot>([...LEAFY, "vine", "plant", "petals"]); // 종이처럼 얇아 양면을 그린다
 let shapes: Map<string, Shape[]> | null = null, loading: Promise<void> | null = null;
 const paints = new Map<Slot, THREE.Material>();
 
 const flat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: number) => { const out = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i); out[i * n + 1] = a.getY(i); if (n > 2) out[i * n + 2] = a.getZ(i); } return out; };
+type JpIndex = Record<string, { lo: number[]; hi: number[]; parts: { slot: Slot; rgb: [number, number, number]; shade: number; v: number; n: number; wide: boolean; pos: number; nor: number; idx: number }[] }>;
+/** The bought models, unpacked from J-Town's own format (scripts/town-jp.mjs writes it). */
+async function loadJp(found: Map<string, Shape[]>) {
+  const res = await fetch(JP_FILE); if (!res.ok) throw new Error(`${JP_FILE}: ${res.status}`);
+  const buf = await res.arrayBuffer(), head = new DataView(buf);
+  if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Town file`);
+  const jl = head.getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex, body = new Uint8Array(buf, 8 + jl).slice();
+  for (let i = 0; i < body.length; i++) body[i] ^= JP_MASK[i % 4];
+  for (const [name, { lo, hi, parts }] of Object.entries(index)) {
+    const step = hi.map((h, k) => (h - lo[k]) / 65535 || 1);
+    found.set(`jp:${name}`, parts.map(({ slot, rgb, shade, v, n, wide, pos: po, nor: no, idx: io }) => {
+      const q = new Uint16Array(body.buffer, po, v * 3), nb = new Int8Array(body.buffer, no, v * 3), pos = new Float32Array(v * 3), nor = new Float32Array(v * 3);
+      let low = Infinity, high = -Infinity;
+      for (let i = 0; i < v * 3; i++) { pos[i] = lo[i % 3] + q[i] * step[i % 3]; nor[i] = nb[i] / 127; if (i % 3 === 1) { low = Math.min(low, pos[i]); high = Math.max(high, pos[i]); } }
+      return { slot, pos, nor, uv: null, col: null, idx: wide ? new Uint32Array(body.buffer, io, n) : new Uint16Array(body.buffer, io, n), low, high, base: rgb, shade };
+    }));
+  }
+}
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Town: the bought models are not here, so they are left out.", e); return false; });
   const { scene } = await loader.loadAsync(FILE), found = new Map<string, Shape[]>(), c = new THREE.Color();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -48,6 +72,10 @@ const load = () => (loading ??= (async () => {
   });
   paints.set("pane", new THREE.MeshLambertMaterial({ color: "#d9f7ec", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
   paints.set("cloud", new THREE.MeshLambertMaterial({ color: "#ffffff" }));
+  const flatPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  for (const s of ["roof", "wall", "thatch", "jleaf", "jp"] as Slot[]) paints.set(s, flatPaint);
+  paints.set("shoji", new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  if (await bought) { for (const [k, v] of jp) found.set(k, v); VILLAGE.on = true; }
   shapes = found;
 })().catch((e) => { loading = null; throw e; }));
 if (typeof window !== "undefined") load().catch(() => {});
@@ -59,7 +87,12 @@ export function useKit(): "wait" | "here" | "lost" {
   return at;
 }
 /** Windows shine at night, and clouds are white by day. */
-export const setNightGlass = (night: boolean) => { (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd"); };
+export const setNightGlass = (night: boolean) => {
+  (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
+  (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
+};
+/** True when the bought models came (jp.bin), so the town can be built with them. */
+export const hasJp = () => !!shapes?.has("jp:machiya");
 export const paintOf = (slot: Slot) => paints.get(slot)!;
 /** A paint with a picture, laid on a big surface: one picture every `size` metres. */
 export function spread(slot: Slot, w: number, d: number, size: number, color: string, x0 = 0, z0 = 0) {
@@ -74,7 +107,7 @@ export type Built = { slot: Slot; geo: THREE.BufferGeometry }[];
 export function build(puts: Put[]): Built {
   const jobs = new Map<Slot, { s: Shape; put: Put }[]>();
   for (const put of puts) {
-    const list = shapes?.get(put.p); if (!list) throw new Error(`J-Town has no piece called ${put.p}`);
+    const list = shapes?.get(put.p); if (!list) { if (put.p.startsWith("jp:")) continue; throw new Error(`J-Town has no piece called ${put.p}`); } // 산 모델이 없으면 빼고 짓는다
     for (const s of list) { const slot = put.as?.[s.slot] ?? s.slot, l = jobs.get(slot); if (l) l.push({ s, put }); else jobs.set(slot, [{ s, put }]); }
   }
   return [...jobs].map(([slot, list]) => {
@@ -83,7 +116,9 @@ export function build(puts: Put[]): Built {
     for (const { s, put } of list) {
       const { at = [0, 0, 0], r = 0, s: size = 1, lift = 1 } = put, count = s.pos.length / 3;
       Q.setFromEuler(typeof r === "number" ? E.set(0, r, 0) : E.set(...r)); M.compose(P.set(...at), Q, typeof size === "number" ? S.set(size, size, size) : S.set(...size)); NM.getNormalMatrix(M);
-      tone.set(put.over ?? put.tint?.[s.slot] ?? "#ffffff"); const leafy = LEAFY.has(s.slot); top.copy(tone); if (leafy) top.lerp(SUN, 0.22);
+      const paint = put.over ?? put.tint?.[s.slot];
+      if (s.base && !put.over) { if (paint) tone.set(paint).multiplyScalar(s.shade ?? 1); else tone.setRGB(...s.base); } else tone.set(paint ?? "#ffffff");
+      const leafy = LEAFY.has(s.slot); top.copy(tone); if (leafy) top.lerp(SUN, 0.22);
       const low = tone.toArray(), up = top.toArray();
       for (let k = 0; k < count; k++) {
         const a = k * 3, b = (i + k) * 3;

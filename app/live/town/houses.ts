@@ -1,4 +1,5 @@
 import { frame, type Place } from "./places";
+import { MODELS, VILLAGE, WALL as CREAM, shellOf } from "./village";
 import type { V3 } from "./art";
 import type { Put, Slot, Tint } from "./pieces";
 
@@ -93,6 +94,13 @@ export function gatehouse(look: Look): Put[] {
 const flags = (o: Put[], p: string, xs: number[], y: number, z: number, s = 1) => { for (const x of xs) o.push({ p, at: [x, y - 3.73 * s, z - 0.36 * s], s }); };
 
 export function shopOf(p: Place): Put[] {
+  const sh = shellOf(p.key);
+  if (p.shape === "gate" && VILLAGE.on) return [{ p: "jp:torii2", s: [2.15, 2.1, 2.1], tint: { wall: CREAM } }]; // 정산 문: 붉은 기둥의 큰 문, 쇠창살 문짝은 Buildings.tsx
+  if (sh) { // 산 모델로 지은 마을 집 (village.ts). 둥근 탑은 Buildings.tsx 가 그리고, 서양 깃발과 덩굴은 걸지 않는다
+    const { W, D } = frame(p), f = D / 2, o: Put[] = [];
+    if (!("drum" in sh)) { const m = MODELS[sh.m], [sx, sy, sz] = sh.s; o.push({ p: `jp:${sh.m}`, at: [-(m.mid ?? 0) * sx, 0, f - m.front * sz], s: [sx, sy, sz], tint: { roof: sh.roof, wall: CREAM } }); }
+    return [...o, ...(DRESS[p.key]?.({ W, D, f, F: DOOR.floor }) ?? []).filter(({ p: q }) => !q.startsWith("banner") && !q.startsWith("Prop_Vine"))];
+  }
   const { W, D } = frame(p), look: Look = { wall: p.color, roof: p.roof, trim: p.trim, accent: p.awning }, t = tintOf(look), f = D / 2, F = DOOR.floor, o: Put[] = [];
   const frameOn = (z: number) => o.push({ p: "DoorFrame_Round_Brick", at: [0, 0, z - 0.05], s: [1.5, 1.3, 1], tint: { rock: "#fff4e4" } });
   switch (p.shape) {
