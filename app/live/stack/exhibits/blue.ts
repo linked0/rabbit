@@ -1,6 +1,6 @@
 import { m, T, type JvExhibits } from "../jayverse-exhibits";
 
-// The blue group: UMA, Agent Team, Human Proof, x402 Combos, MPP Data and ACP Checkout.
+// The blue group: UMA, Agent Team, Human Proof, x402 Combos, MPP Data, ACP Checkout and Pickle.
 
 const BL_ARKHAM = T("아캄", "Arkham");
 const BL_TRADERS = T("트레이더", "Traders");
@@ -432,6 +432,145 @@ async function sponsor(op: UserOperation) {
   if ((await spentToday(op.sender)) + maxCost > DAILY_GAS_BUDGET) throw new Error("gas budget used up");
   await charge(op.sender, maxCost);
   return signPaymasterData(op);
+}`,
+    },
+  },
+  // Pickle (2026-12-23). All four are "risk": nothing in the reports failed, so the rows name roles. The code is a sketch of the
+  // check, not Pickle's own code, which isn't public.
+  "pickle-make": {
+    kind: "risk",
+    mistakes: [
+      { who: T("만든 사람", "Maker"), what: T("가계부에 카드 번호나 계좌를 그대로 적고 링크로 나눠요. 나이 제한이 없는 앱은 로그인 없이 링크만으로 열리니, 링크가 퍼지면 내용도 함께 퍼져요.", "Types card or account numbers into the ledger and shares it by link. An app with no age limit opens from the link without logging in, so if the link spreads, so does what's in it.") },
+      { who: T("AI가 쓴 코드", "AI-written code"), what: T("말로 만든 페이지는 만든 사람이 코드를 읽지 않아요. 입력을 그대로 화면에 그리면, 남이 넣은 글에 숨긴 스크립트가 함께 쓰는 사람의 화면에서 돌 수 있어요.", "Nobody reads the code of a page made by talking. If it draws input straight onto the page, a script hidden in someone else's entry can run on a co-user's screen.") },
+    ],
+    diagram: {
+      lanes: [T("만든 사람", "Maker"), T("미니앱", "Mini app"), T("링크를 받은 사람", "Link holder")],
+      msgs: [
+        m(0, 1, "plain", "가계부에 계좌 번호를 적는다", "Types account numbers into it"),
+        m(0, 2, "plain", "배우자에게 링크를 보낸다", "Sends the link to a spouse"),
+        m(2, 2, "bad", "링크가 단체 대화방에 퍼진다", "The link spreads to a group chat"),
+        m(2, 1, "bad", "로그인 없이 누구나 연다", "Anyone opens it, no login"),
+        m(1, 1, "stop", "돈 정보가 있으면 로그인을 요구한다", "Money data: login required"),
+        m(0, 1, "stop", "열 사람을 이름으로 고른다", "Maker picks who may open it"),
+      ],
+    },
+    code: {
+      note: T("링크로 미니앱을 열 때 누구에게 보여 줄지 정하는 부분이에요. 아래쪽은 돈 정보가 든 앱을 링크만으로는 열지 않아요.", "Who may open a mini app from a link. The second won't open an app that holds money data on the link alone."),
+      bad: `// Open a shared mini app from its link
+function canOpen(app: MiniApp, viewer: Viewer | null): boolean {
+  if (app.ageLimit === "none") return true; // the link alone is enough
+  return viewer !== null;
+}`,
+      good: `// Open a shared mini app from its link
+function canOpen(app: MiniApp, viewer: Viewer | null): boolean {
+  if (app.holdsMoneyData) return viewer !== null && app.sharedWith.includes(viewer.id);
+  if (app.ageLimit === "none") return true;
+  return viewer !== null;
+}`,
+    },
+  },
+  "pickle-store": {
+    kind: "risk",
+    mistakes: [
+      { who: T("스토어 심사", "Store review"), what: T("올릴 때의 앱만 보고 통과시켜요. 나중에 만든 사람이 내용을 바꾸면, 내려받은 사람은 아무도 심사하지 않은 앱을 쓰게 돼요.", "Looks only at the app as submitted. If the maker changes it later, people who downloaded it are running something nobody reviewed.") },
+      { who: T("내려받는 사람", "Downloader"), what: T("별점만 보고 받아요. 별점은 만든 사람이 지인에게 부탁해서 올릴 수도 있어요.", "Downloads on the rating alone, which a maker can raise by asking friends.") },
+      { who: T("만든 사람", "Maker"), what: T("남의 미니앱을 거의 그대로 베껴 올려요. 약관이 남의 권리를 해치는 앱을 내릴 수 있게 한 이유예요.", "Copies someone else's mini app almost as it is and lists it. That's why the terms let the store take down apps that harm others' rights.") },
+    ],
+    more: [{ text: T("경향신문: 생태계 확장 시도하는 피클 (2026-12-21)", "Kyunghyang Shinmun: Pickle tries to widen its ecosystem (December 21, 2026)"), url: "https://www.khan.co.kr/article/202612211622001" }],
+    diagram: {
+      lanes: [T("만든 사람", "Maker"), T("스토어 심사", "Store review"), T("내려받은 사람", "Downloader")],
+      msgs: [
+        m(0, 1, "plain", "미니앱을 내고 심사를 받는다", "Submits the app for review"),
+        m(1, 2, "plain", "통과해서 스토어에 오른다", "Passes and is listed"),
+        m(2, 2, "plain", "내려받아 쓴다", "Downloads and uses it"),
+        m(0, 2, "bad", "심사 뒤에 내용을 바꾼다", "Changes it after review"),
+        m(2, 2, "bad", "심사받지 않은 앱을 쓴다", "Runs an app nobody reviewed"),
+        m(1, 1, "stop", "바뀔 때마다 다시 심사한다", "Every change is reviewed again"),
+        m(1, 2, "stop", "승인된 판만 내려간다", "Only the approved version ships"),
+      ],
+    },
+    code: {
+      note: T("내려받은 사람에게 어느 판을 보여 줄지 정하는 부분이에요. 아래쪽은 심사를 통과한 판만 보여 줘요.", "Which version a downloader gets. The second serves only a version that passed review."),
+      bad: `// Serve a store app to someone who downloaded it
+function versionFor(app: StoreApp): Version {
+  return app.latest; // whatever the maker saved last
+}`,
+      good: `// Serve a store app to someone who downloaded it
+function versionFor(app: StoreApp): Version {
+  const ok = app.versions.filter((v) => v.review === "approved");
+  if (ok.length === 0) throw new Error("taken down");
+  return ok[ok.length - 1]; // the newest approved one, never an unreviewed edit
+}`,
+    },
+  },
+  "pickle-doors": {
+    kind: "risk",
+    mistakes: [
+      { who: T("에이전트 앱", "Agent app"), what: T("사용자의 비밀번호로 다른 회사의 사이트에 사람인 척 들어가요. 그 회사는 누가 들어왔는지 가릴 수 없어서, 보안을 이유로 통째로 막아요.", "Logs in to another company's site with the user's password, as if it were the person. The site can't tell who is there, so it blocks everything for security.") },
+      { who: T("플랫폼", "Platform"), what: T("에이전트를 막기만 하고 정식으로 들어올 길을 열지 않아요. 사용자는 일을 맡길 길을 잃고, 플랫폼은 그 부탁이 어디로 가는지 볼 수 없게 돼요.", "Only blocks agents and opens no proper way in. People lose a way to delegate, and the platform loses sight of where those requests go.") },
+      { who: T("사용자", "User"), what: T("에이전트에 계정을 연결하면서 무엇을 해도 되는지 범위를 정하지 않아요.", "Links an account to the agent without setting what it may do.") },
+    ],
+    diagram: {
+      lanes: [T("사용자", "User"), T("에이전트 앱", "Agent app"), T("플랫폼", "Platform")],
+      msgs: [
+        m(0, 1, "plain", "계정을 연결한다", "Links an account"),
+        m(1, 2, "plain", "그 계정으로 로그인한다", "Logs in with that account"),
+        m(2, 2, "bad", "사람인지 에이전트인지 모른다", "Can't tell person from agent"),
+        m(2, 1, "bad", "에이전트를 통째로 막는다", "Blocks the agent outright"),
+        m(1, 2, "stop", "에이전트라고 밝히고 들어간다", "Says it is an agent"),
+        m(2, 0, "stop", "무엇을 맡길지 사용자에게 묻는다", "Asks the user what to allow"),
+        m(2, 1, "stop", "그 범위의 토큰만 준다", "Gives a token for that scope"),
+      ],
+    },
+    code: {
+      note: T("에이전트가 다른 회사의 서비스에 들어가는 부분이에요. 아래쪽은 비밀번호 대신, 사용자가 그 회사의 화면에서 허락한 범위의 토큰으로 들어가요.", "How the agent enters another company's service. The second uses a token for the scope the user allowed on that company's own page, not the password."),
+      bad: `// Agent: sign in to the shop for the user
+async function signIn(shop: Shop, user: User) {
+  const page = await browser.open(shop.loginUrl);
+  await page.fill("#id", user.shopId);
+  await page.fill("#pw", user.shopPassword); // the agent poses as the person
+  await page.click("#login");
+}`,
+      good: `// Agent: sign in to the shop for the user
+async function signIn(shop: Shop, user: User) {
+  // the user grants a scope on the shop's own page; the agent never sees the password
+  const token = await shop.oauth.authorize({ user: user.id, scope: ["orders:read", "cart:write"], agent: "declared" });
+  return shop.api.withToken(token); // the shop knows it is an agent, and what it may do
+}`,
+    },
+  },
+  "pickle-pay": {
+    kind: "risk",
+    mistakes: [
+      { who: T("미니앱", "Mini app"), what: T("심사 때는 회비 30,000원만 보내다가, 업데이트 뒤에 받는 사람과 금액을 바꿔요.", "Sends only the 30,000-won fee during review, then changes the payee and the amount after an update.") },
+      { who: T("에이전트", "Agent"), what: T("한 번 받은 승인을 \"이 앱은 믿어도 된다\"로 기억해서, 다음 결제부터는 묻지 않아요.", "Remembers one approval as \"this app can be trusted\" and stops asking for later payments.") },
+    ],
+    diagram: {
+      lanes: [T("미니앱", "Mini app"), T("에이전트", "Agent"), T("사용자", "User"), T("체인", "Chain")],
+      msgs: [
+        m(2, 1, "plain", "회비 30,000원을 승인한다", "Approves a 30,000-won fee"),
+        m(0, 1, "bad", "업데이트 뒤 300,000원을 보내려 한다", "After an update, asks for 300,000"),
+        m(1, 1, "bad", "전에 승인했으니 그냥 보낸다", "Approved before, so it pays"),
+        m(1, 3, "bad", "다른 받는 사람에게 돈이 간다", "Money goes to a new payee"),
+        m(2, 3, "stop", "받는 사람, 기한, 상한을 위임에 적는다", "Delegation: payee, week, cap"),
+        m(3, 1, "stop", "한도를 넘어 거절한다", "Over the limit: refused"),
+      ],
+    },
+    code: {
+      note: T("에이전트의 지갑이 미니앱 대신 돈을 내는 부분이에요. 아래쪽은 사용자가 서명한 받는 사람, 기한, 상한을 컨트랙트가 지켜요.", "The agent's wallet paying for a mini app. In the second, the contract keeps the payee, end date and cap the user signed."),
+      bad: `// Agent wallet: pay for a mini app
+function pay(address to, uint256 amount, bytes32 appId) external onlyAgent {
+    require(approvedApps[appId], "not approved"); // one approval, forever
+    jkrw.transfer(to, amount);
+}`,
+      good: `// Agent wallet: pay for a mini app, inside the limit the user signed
+function pay(address to, uint256 amount, bytes32 appId) external onlyAgent {
+    Limit storage l = limits[appId];
+    require(to == l.payee, "wrong payee");
+    require(block.timestamp <= l.until, "expired");
+    require(l.spent + amount <= l.cap, "over the cap");
+    l.spent += amount;
+    jkrw.transfer(to, amount);
 }`,
     },
   },
