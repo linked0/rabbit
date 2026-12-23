@@ -25,6 +25,14 @@ export function sit(turn: Turn, now: number, hang = HANG) {
   turn("head", Math.sin(now * 0.9) * 0.04, Math.sin(now * 0.55) * 0.28);
 }
 
+/** Alice at a café table: sitting, and every few seconds lifting her right hand to her mouth for a sip or a bite, looking down at it. */
+export function enjoy(turn: Turn, now: number, hang = HANG) {
+  sit(turn, now, hang);
+  const p = now % 5.5, a = p < 0.5 ? p / 0.5 : p < 1.7 ? 1 : p < 2.2 ? 1 - (p - 1.7) / 0.5 : 0, e = a * a * (3 - 2 * a);
+  turn("rightUpperArm", 0.45 + 0.55 * e, 0, -(hang - 0.3 * e)); turn("rightLowerArm", 0, 1.15 + 1.05 * e);
+  turn("head", 0.12 * e + Math.sin(now * 0.9) * 0.04, Math.sin(now * 0.55) * 0.22 * (1 - e));
+}
+
 /** Standing with the right hand up, waving. */
 export function wave(turn: Turn, now: number, hang = HANG) {
   walk(turn, 0, 0, now, hang);

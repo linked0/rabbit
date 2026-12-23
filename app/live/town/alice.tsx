@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
 import { Vivi } from "./vivi";
+import { SEAT } from "./walk";
 
 // 방문자 앨리스. 보통은 vivi.tsx 의 모델이 나오고, 그 파일을 받지 못하면 아래에서 코드로 빚은 앨리스가 대신 나온다.
 // 코드로 빚은 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
@@ -176,14 +177,17 @@ function Alice({ calm }: { calm: boolean }) {
   const g = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null), skirt = useRef<THREE.Group>(null), face = useRef<THREE.Mesh>(null), joints = useRef<Record<string, THREE.Group | null>>({}), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
-    if (!p || calm) return;
-    const walking = Math.hypot(p.position.x - l.x, p.position.z - l.z) > 0.004;
+    if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
+    const seated = !!p.userData.seated, walking = !seated && Math.hypot(p.position.x - l.x, p.position.z - l.z) > 0.004;
     l.x = p.position.x; l.z = p.position.z; l.go += ((walking ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
     const go = l.go, s = Math.sin(l.t), c = Math.cos(l.t), rest = Math.sin(now * 1.7);
     [1, -1].forEach((k) => {
       j[`hip${k}`]!.rotation.x = -k * s * 0.72 * go; j[`knee${k}`]!.rotation.x = Math.max(0, k * c) * 1.05 * go + 0.04; // 앞으로 나올 때 무릎이 굽는다
       j[`arm${k}`]!.rotation.x = k * s * 0.6 * go + 0.02 * rest; j[`elbow${k}`]!.rotation.x = -0.22 - 0.5 * go;
+      if (seated) { j[`hip${k}`]!.rotation.x = -1.5; j[`knee${k}`]!.rotation.x = 1.5; j[`arm${k}`]!.rotation.x = -0.45; j[`elbow${k}`]!.rotation.x = -0.9; } // 카페 의자에 앉아 손을 탁자 쪽으로
     });
+    if (seated && !calm) { const q = now % 5.5, e = q < 0.5 ? q / 0.5 : q < 1.7 ? 1 : q < 2.2 ? 1 - (q - 1.7) / 0.5 : 0; j["arm-1"]!.rotation.x = -0.45 - 0.7 * e; j["elbow-1"]!.rotation.x = -0.9 - 1.1 * e; } // 가끔 오른손을 입으로
+    g.current!.position.y += ((seated ? -Math.max(0, 0.79 * 1.04 - SEAT - 0.04) : 0) - g.current!.position.y) * (calm ? 1 : Math.min(1, dt * 10));
     g.current!.rotation.set(0.09 * go, 0, s * 0.025 * go);
     hair.current!.rotation.set(-0.2 * go + Math.abs(c) * 0.07 * go + rest * 0.015, 0, -s * 0.06 * go + Math.sin(now * 1.1) * 0.012);
     skirt.current!.rotation.set(-0.05 * go, 0, -s * 0.05 * go);

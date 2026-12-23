@@ -76,8 +76,8 @@ export function Clock({ c, night, at, d = 2 }: { c: string; night: boolean; at: 
 const pen = () => document.createElement("canvas").getContext("2d")!;
 const spot = new THREE.Vector3();
 
-/** A sign that always faces the camera. It steps out of the way when the camera is almost touching it. */
-export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430" }: { text: string; at: V3; h: number; bg?: string; fg?: string }) {
+/** A sign that always faces the camera. It steps out of the way when the camera is nearer than `near` metres (9 unless set), so it never fills the screen. */
+export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430", near = 9 }: { text: string; at: V3; h: number; bg?: string; fg?: string; near?: number }) {
   const { t, ratio } = useMemo(() => {
     const size = 44, font = `800 ${size}px ${FONT}`, g0 = pen();
     g0.font = font;
@@ -86,7 +86,7 @@ export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430" }: { text: st
   }, [text, bg, fg]);
   useEffect(() => () => t.dispose(), [t]);
   const ref = useRef<THREE.Sprite>(null);
-  useFrame(({ camera }) => { if (ref.current) ref.current.visible = ref.current.getWorldPosition(spot).distanceTo(camera.position) > 9; });
+  useFrame(({ camera }) => { if (ref.current) ref.current.visible = ref.current.getWorldPosition(spot).distanceTo(camera.position) > near; });
   return <sprite ref={ref} position={at} scale={[h * ratio, h, 1]}><spriteMaterial map={t} transparent depthWrite={false} toneMapped={false} fog={false} /></sprite>;
 }
 
