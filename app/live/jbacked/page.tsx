@@ -16,13 +16,13 @@ export default function JBackedPage() {
     <DemoPage
       title={bi("JBacked", "JBacked")}
       sub={bi(
-        "Make-believe: an issuer that turns shares into tokens, one jJAYX for each share of JAYX its custodian holds. JBacked, JCustody, JYSE, the JAYX shares and the prices are all made up.",
-        "가상의 회사입니다. 주식을 토큰으로 바꿔 주는 발행사로, 보관한 JAYX 한 주마다 jJAYX 하나를 발행합니다. JBacked도, JCustody도, JYSE도, JAYX 주식도, 가격도 모두 지어낸 것입니다.",
+        "Make-believe: an issuer that turns shares into tokens, one jJAYX for each share of JAYX its custodian holds. JBacked, JBroker, JCustody, JYSE, the JAYX shares and the prices are all made up.",
+        "가상의 회사입니다. 주식을 토큰으로 바꿔 주는 발행사로, 보관한 JAYX 한 주마다 jJAYX 하나를 발행합니다. JBacked도, JBroker도, JCustody도, JYSE도, JAYX 주식도, 가격도 모두 지어낸 것입니다.",
       )}
       how={[
         bi(
-          "An approved client pays jUSD at the desk. A broker buys JAYX on JYSE, JCustody (the custodian) reports how many shares it holds, and the desk issues one jJAYX for each share. Selling back works the other way round. The broker trades only while JYSE is open, so an order placed on the weekend waits.",
-          "승인된 고객이 창구에 jUSD를 냅니다. 증권사가 JYSE에서 JAYX를 사고, 수탁 기관인 JCustody가 가진 주식 수를 알리면, 창구가 한 주마다 jJAYX 하나를 발행합니다. 되팔 때는 거꾸로 갑니다. 증권사는 JYSE가 열려 있을 때만 거래해서, 주말에 낸 주문은 기다립니다.",
+          "An approved client pays jUSD at the desk. JBroker, the broker, buys JAYX on JYSE and hands the shares to JCustody, the custodian, which reports how many it holds. The desk then issues one jJAYX for each share. Selling back works the other way round. JBroker trades only while JYSE is open, so an order placed on the weekend waits. Each of the three has its own page in the top menu.",
+          "승인된 고객이 창구에 jUSD를 냅니다. 증권사인 JBroker가 JYSE에서 JAYX를 사서 수탁 기관인 JCustody에 넘기고, JCustody가 가진 주식 수를 알립니다. 그러면 창구가 한 주마다 jJAYX 하나를 발행합니다. 되팔 때는 거꾸로 갑니다. JBroker는 JYSE가 열려 있을 때만 거래해서, 주말에 낸 주문은 기다립니다. 세 회사 모두 상단 메뉴에 제 페이지가 있습니다.",
         ),
         bi(
           "The token keeps the promise in its own code: it refuses to mint more than the custodian's latest report, and a report older than an hour doesn't count. Real issuers leave that promise to the company, the custodian and the law. Code still can't see a real vault: if the report is false, the token is wrong too.",
@@ -45,12 +45,12 @@ export default function JBackedPage() {
         ],
         [
           bi("Broker and exchange", "증권사와 거래소"),
-          bi("A function in this site buys and sells at JYSE's official price, only while JYSE is open.", "이 사이트 안의 함수가 JYSE의 공식 가격으로, JYSE가 열려 있을 때만 사고팝니다."),
+          bi("JBroker, a server of its own inside this site, buys and sells at JYSE's official price, only while JYSE is open. The trade is a calculation.", "이 사이트 안에 따로 둔 서버인 JBroker가 JYSE의 공식 가격으로, JYSE가 열려 있을 때만 사고팝니다. 거래는 계산일 뿐입니다."),
           bi("A regulated broker buys real shares on a stock exchange.", "규제를 받는 증권사가 증권 거래소에서 진짜 주식을 삽니다."),
         ],
         [
           bi("Custodian", "수탁 기관"),
-          bi("JCustody, a test account that reports a number to the feed. There is no vault behind it.", "JCustody라는 시험용 계정이 피드에 숫자를 알립니다. 그 뒤에 금고는 없습니다."),
+          bi("JCustody, a server of its own inside this site, counts the shares from JBroker's fills and is the only one that reports to the feed. There is no vault behind it.", "이 사이트 안에 따로 둔 서버인 JCustody가 JBroker의 체결로 주식을 세고, 피드에 알리는 유일한 곳입니다. 그 뒤에 금고는 없습니다."),
           bi("A regulated custodian holds the shares in an account kept apart for that one product, and is audited.", "규제를 받는 수탁 기관이 그 상품만을 위한 별도 계좌에 주식을 보관하고, 감사를 받습니다."),
         ],
         [

@@ -1,10 +1,11 @@
 // JBacked 의 여덟 시나리오 (2026-12-22). 저마다 새 창구에서 시작하고, 체인에서 읽은 값으로만 확인한다. 글은 jbacked-scenarios.ts.
 // 숫자는 계획(alice docs/tasks/plan-rabbit-jbacked.md 4절)의 것이지만 여기서 다시 계산한다. JAYX 는 예시 가격 100달러, 증권사는 정한 평일에 일한다.
-import { brokerQuote, EXAMPLE_PRICE, proceedsFor, sharesFor } from "./jbacked-broker";
+import { brokerQuote, EXAMPLE_PRICE, proceedsFor, sharesFor, type Market } from "./jbroker";
 import {
-  buy, chainTime, claim, claimableOf, CLIENT, fail, jusdOf, look, open, OUTSIDER, report, reportAt, schedule,
-  SCENARIO_ISSUER, sell, send, tokensOf, tryIssueExtra, tryOrder, dividend, workOpen, type Desk, type Market,
+  buy, chainTime, claim, claimableOf, CLIENT, fail, jusdOf, look, open, OUTSIDER, schedule,
+  SCENARIO_ISSUER, sell, send, tokensOf, tryIssueExtra, tryOrder, dividend, workOpen, type Desk,
 } from "./jbacked-chain";
+import { misreport, reportTrue, split } from "./jcustody";
 import { DIVIDEND, FIRE_SALE, LIQUIDATE_BELOW_PCT, LOAN_JUSD, times, tok, usd } from "./jbacked-scenarios";
 import { DemoError } from "./demo-local";
 import { bi, resultOf, type Check, type ScenarioResult } from "./demo-scenarios";
@@ -48,8 +49,8 @@ const runs: Record<string, (d: Desk) => Promise<Check[]>> = {
   async 2(d) {
     await buyTen(d);
     const extra = await tryIssueExtra(d, TOKENS(5));
-    // 오래된 보고: 15주가 있다고 알리되, 한 시간하고 1초 전 시각으로.
-    await reportAt(d, TOKENS(15), (await chainTime()) - 3601n);
+    // 오래된 보고: JCustody 가 15주가 있다고 거짓으로 알리되, 한 시간하고 1초 전 시각으로.
+    await misreport(d.feed, TOKENS(15), (await chainTime()) - 3601n);
     const stale = await tryIssueExtra(d, TOKENS(5));
     const v = await look(d);
     const [after, shares] = extra.args as bigint[];
@@ -125,7 +126,7 @@ const runs: Record<string, (d: Desk) => Promise<Check[]>> = {
     // 늦은 경우: 분할은 지금 일어나고(수탁 기관의 주식이 곧바로 두 배), 발행사는 배수를 한 시간 뒤로 잡는다.
     await buyTen(late);
     const worthBefore = collateral(await tokensOf(late, CLIENT), EXAMPLE_PRICE);
-    await report(late, TOKENS(20));
+    await split(late.feed, 2n);
     await schedule(late, 2n * 10n ** 18n, (await chainTime()) + 3600n);
     const lateView = await look(late);
     const worthLate = collateral(BigInt(lateView.client.tokens), half);
@@ -136,10 +137,15 @@ const runs: Record<string, (d: Desk) => Promise<Check[]>> = {
     const T = (await chainTime()) + 3n;
     await schedule(d, 2n * 10n ** 18n, T);
     const ahead = await look(d);
+    // 분할은 한 번만 한다. 블록의 시각이 아직 T 전이면, 같은 20주를 다시 알려 T 뒤의 보고가 되게 한다.
     let at = 0n;
+    let done = false;
     for (let i = 0; i < 10 && at < T; i++) {
       await new Promise((r) => setTimeout(r, 1000));
-      if (BigInt(Date.now()) / 1000n >= T) at = (await report(d, TOKENS(20)).then(() => chainTime()));
+      if (BigInt(Date.now()) / 1000n < T) continue;
+      await (done ? reportTrue(d.feed) : split(d.feed, 2n));
+      done = true;
+      at = await chainTime();
     }
     const v = await look(d);
     const worthOnTime = collateral(BigInt(v.client.tokens), half);

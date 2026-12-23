@@ -51,6 +51,16 @@ export default function Console() {
                 ? t("손으로 해 보는 창구입니다. 증권사는 지금의 JYSE 공식 가격으로 거래합니다. 시나리오는 이 창구를 건드리지 않습니다.", "This one is for you to try by hand. The broker trades at JYSE's official price right now. The scenarios don't touch it.")
                 : t("시나리오는 돌 때마다 새 창구에서 시작하고, JAYX를 예시 가격 100달러로 봅니다. 여기서는 보기만 합니다.", "Each scenario starts with a new desk and takes JAYX at the example price of $100. This view is read-only.")}
             </p>
+            {yours && ready.custodyLost && (
+              <div className="panel" role="alert">
+                <p style={{ margin: 0, fontSize: 14 }}>
+                  {t("JCustody의 서버가 다시 켜지면서 장부를 잃었습니다. 체인에는 마지막 보고가 남아 있지만, 가진 주식을 모르니 이 창구로는 더 사고팔 수 없습니다.", "JCustody's server restarted and lost its records. The chain still has its last report, but with the holdings unknown this desk can't buy or sell any more.")}
+                </p>
+                <p style={{ margin: "10px 0 0" }}>
+                  <button type="button" className="ghost" disabled={busy} onClick={() => act({ do: "restart" })}>{t("다시 시작 (새 창구)", "Start again (a new desk)")}</button>
+                </p>
+              </div>
+            )}
             {desk ? (
               <>
                 <DeskPanel v={desk} broker={yours ? ready.broker : null} />

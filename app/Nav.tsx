@@ -91,6 +91,13 @@ const MENU: NavItem[] = [
   // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Agent Office 처럼 ALLOW_LIVE 를 같이 쓴다.
   // 이름 뒤의 "(가짜)" 는 뺐다 (jay, 같은 날: "가짜 제거"). 지어낸 곳이라는 말은 페이지가 한다.
   { href: "/jyse", ko: "증권거래소", en: "JYSE", code: "LIVE", pub: true },
+  // JYSE 옆의 회사들 (jay, 2026-12-23: "we can create the missing entities in the top menu--also the server--and diagram"). 순서는 주식이
+  // 거래소에서 토큰으로 가는 길이다: 증권사가 사고, 수탁 기관이 보관하고, 발행사가 토큰을 만든다. 스펙: alice docs/tasks/plan-rabbit-stock-token-entities.md.
+  // code 는 JYSE 처럼 ALLOW_LIVE. 새 code 를 만들면 .env 와 배포 환경에 넣기 전까지 탭이 조용히 사라진다.
+  // JBacked 는 /live 아래라 Verex·체인처럼 제 탭이 켜지고, 왼쪽 패널의 JBacked 는 ?from=live 로 열린다 (app/live/LiveShell.tsx).
+  { href: "/jbroker", ko: "증권사", en: "JBroker", code: "LIVE", pub: true },
+  { href: "/jcustody", ko: "수탁기관", en: "JCustody", code: "LIVE", pub: true },
+  { href: "/live/jbacked", ko: "제이백트", en: "JBacked", code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
   // 2026-09-10 에 "자주 쓰는 데모는 한 번에"라며 셋을 올렸는데, 데모로 들어가는 문이
   // 데모 메뉴와 각자의 메뉴로 둘씩 생겨 상단바가 길어졌다. 이제 전부 /live 카드로 들어간다.

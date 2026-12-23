@@ -6,7 +6,7 @@ export const SCENARIOS: DemoScenario[] = [
   {
     id: "1",
     title: bi("Buy", "산다"),
-    expect: bi("1,000 jUSD in, the broker buys 10 shares of JAYX at $100, JCustody (the custodian) reports 10, and the client gets 10 jJAYX.", "1,000 jUSD가 들어가고, 증권사가 JAYX 10주를 100달러에 사고, 수탁 기관인 JCustody가 10주를 알리고, 고객이 10 jJAYX를 받습니다."),
+    expect: bi("1,000 jUSD in, JBroker (the broker) buys 10 shares of JAYX at $100, JCustody (the custodian) reports 10, and the client gets 10 jJAYX.", "1,000 jUSD가 들어가고, 증권사인 JBroker가 JAYX 10주를 100달러에 사고, 수탁 기관인 JCustody가 10주를 알리고, 고객이 10 jJAYX를 받습니다."),
   },
   {
     id: "2",
@@ -89,7 +89,7 @@ export type BrokerView = { open: boolean; session: string; price: number; asOf: 
 /// problem 은 체인이 꺼졌거나 배포가 안 된 때의 DemoError 코드. yours 가 null 이면 페이지의 창구가 아직 없다.
 export type JBackedState =
   | { problem: string }
-  | { problem?: undefined; yours: DeskView | null; scenario: DeskView | null; broker: BrokerView };
+  | { problem?: undefined; yours: DeskView | null; scenario: DeskView | null; broker: BrokerView; custodyLost: boolean };
 
 const fmt = (x: string | bigint, decimals: number, places: number) => {
   const n = Number(BigInt(x)) / 10 ** decimals;
@@ -120,5 +120,9 @@ export const WHY: Record<string, Bi> = {
   AddressFrozen: bi("That wallet is frozen.", "동결된 지갑입니다."),
   BrokerClosed: bi("JYSE is closed for the weekend, so the broker can't buy or sell now.", "주말이라 JYSE가 닫혀서 증권사가 지금은 사고팔 수 없습니다."),
   NoDesk: bi("Open the desk first.", "먼저 창구를 열어 주세요."),
+  CustodyLost: bi("JCustody's server restarted and lost its records, but the chain still shows its last report. Press Start again for a new desk.", "JCustody의 서버가 다시 켜지면서 장부를 잃었는데, 체인에는 마지막 보고가 남아 있습니다. 다시 시작을 눌러 새 창구를 열어 주세요."),
+  SameFill: bi("Refused by JCustody: it has already counted the shares of that JBroker fill.", "JCustody가 거절했습니다. 그 JBroker 체결의 주식은 이미 셌습니다."),
+  UnknownFill: bi("Refused by JCustody: JBroker has no record of that fill.", "JCustody가 거절했습니다. JBroker에 그런 체결이 없습니다."),
+  NotHeld: bi("Refused by JCustody: it doesn't hold that many shares.", "JCustody가 거절했습니다. 그만큼의 주식을 갖고 있지 않습니다."),
   BadAmount: bi("Enter a number up to 1,000,000 with at most six decimals.", "1,000,000 이하의 숫자를 소수점 아래 여섯 자리까지 넣어 주세요."),
 };
