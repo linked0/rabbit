@@ -346,9 +346,9 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   // (jay, 2026-12-23: "카페 에이전트를 만날때 정면에서 마주하도록 해")
   const onCafe = useCallback(() => meet(CAFE.home[0], CAFE.home[1], CAFE.look), [meet]);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
-  /** A name on the board up close: walk to that store, or to the café's counter. */
-  const fromBoard = useCallback((key: string) => { toBoard(false); const p = placeOf(key); if (p) onBuilding(p); else if (key === "cafe") onCafe(); }, [toBoard, onBuilding, onCafe]);
-  const fromCard = useCallback((p: Place) => fromBoard(p.key), [fromBoard]);
+  const closeBoard = useCallback(() => toBoard(false), [toBoard]);
+  /** A store's name in the board's text version (narrow screens): walk to its door. */
+  const fromCard = useCallback((p: Place) => { toBoard(false); onBuilding(p); }, [toBoard, onBuilding]);
   const closeText = useCallback(() => { setText(false); stage.current?.focus({ preventScroll: true }); }, []); // 닫으면 다시 걸을 수 있게
   /** An order at the café: Alice goes to the empty table nearest her, and the robot starts making it. */
   const onOrder = useCallback((item: string) => {
@@ -451,7 +451,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           <Jay at={[JAY[0], 0, JAY[1]]} turn={0.45} line={line} still={calm} chatter={`👋 ${pick(lang, "어서 오세요!", "Welcome to J-Town!")}`} onPick={meetJay} />
           <DancingRabbit at={[RABBIT[0], 0, RABBIT[1]]} turn={-0.4} still={calm} onPick={meetRabbit} />
           <Cafe lang={lang} walker={walker} order={order} still={calm} onStage={onStage} onWhere={onCafeAt} onBarista={onCafe} />
-          <Billboard lang={lang} close={board} onOpen={openBoard} onPick={fromBoard} />
+          <Billboard lang={lang} close={board} onOpen={openBoard} onClose={closeBoard} />
           <Stroller from={[1.2, 22]} to={[1.2, -50]} color="#4da3ff" pace={2.6} still={calm} alice={walker} onPick={meet} />
           <Stroller from={[-1.2, -46]} to={[-1.2, 20]} color="#f8b62d" pace={2.2} still={calm} alice={walker} onPick={meet} />
           <Stroller from={[8, 9.8]} to={[45, 9.8]} color="#ef4444" pace={3} still={calm} alice={walker} onPick={meet} />
@@ -470,7 +470,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
       </DoorSigns>}
 
       <div className="jt-top">
-        <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : board ? `📋 ${pick(lang, "제이타운 안내판: 가게 이름을 누르면 그 문 앞으로 걸어가요", "J-Town guide: click a store's name to walk to its door")}` : cafeAt ? `☕ ${tx(CAFE_NAME)}` : `📍 ${tx(streetName)}`}</span>
+        <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : board ? `📋 ${pick(lang, "제이타운 안내판: ✕나 판 밖을 누르면 닫혀요", "J-Town guide: click ✕ or outside the board to close it")}` : cafeAt ? `☕ ${tx(CAFE_NAME)}` : `📍 ${tx(streetName)}`}</span>
         {!inside && board && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={() => toBoard(false)}>🚶 {pick(lang, "앨리스에게 돌아가기", "Back to Alice")} <kbd>Esc</kbd></button>
           <button type="button" className="jt-go" data-kind="text" onClick={() => setText(true)}>📄 {pick(lang, "글로 읽기", "Read as text")}</button>
