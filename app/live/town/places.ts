@@ -25,6 +25,8 @@ export const STREETS: { key: StreetKey; name: Bi; rect: Rect; axisZ?: number }[]
 export const ARCH: [number, number] = [0, 28.5];
 // 방문자가 서는 첫 자리와, 광장에서 방문자를 맞는 둘 (Jay 는 왼쪽, 춤추는 토끼는 오른쪽)
 export const START: [number, number] = [0, 35];
+/** The big guide board on the grass east of the square (board.tsx): its middle, the way its face looks, its size and how high its lower edge is (m). */
+export const BOARD = { at: [18.6, 32.2] as [number, number], turn: -0.45, w: 14.5, h: 9.6, low: 4.8 };
 export const JAY: [number, number] = [-4.4, 30.6];
 export const RABBIT: [number, number] = [4.7, 30.3];
 

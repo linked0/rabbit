@@ -1859,6 +1859,27 @@ main.stack-main { max-width: none; }
 .jt-hint { background: rgb(255 255 255 / .92); color: #1e293b; }
 /* 거래 기록 (예전 토끼굴의 오른쪽 판) */
 .jt-side { position: absolute; top: 14px; right: 16px; display: grid; justify-items: end; gap: 8px; }
+/* 안내판을 글로 펼친 것: 가게마다 하는 일과 이어지는 길 (board.tsx) */
+.jt-guide { position: absolute; z-index: 5; left: 50%; top: 52px; transform: translateX(-50%); width: min(1080px, calc(100% - 32px)); max-height: calc(100% - 72px); display: flex; flex-direction: column; border: 3px solid #c98d52; border-radius: 16px; background: #fffaf0; color: #2b2430; box-shadow: 0 14px 40px rgb(0 0 0 / .35); }
+.jt-guide-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 16px; border-radius: 12px 12px 0 0; background: #3b3340; color: #f1f5f9; }
+.jt-guide-h b { font-size: 22px; color: #ffd84d; }
+.jt-guide-h span { font-size: 15px; }
+.jt-guide-x { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #64748b; border-radius: 999px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14px; cursor: pointer; }
+.jt-guide-x:hover { background: #334155; }
+.jt-guide kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
+.jt-guide-body { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 22px; padding: 14px 18px; }
+.jt-guide h3 { display: inline-block; margin: 0 0 8px; padding: 3px 12px; border-radius: 999px; color: #fff; font-size: 15px; }
+.jt-guide ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.jt-guide li { display: grid; gap: 1px; }
+.jt-guide li button { justify-self: start; padding: 0; border: 0; background: none; color: #2b2430; font: inherit; font-size: 16px; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: rgb(219 39 119 / .45); text-underline-offset: 3px; cursor: pointer; }
+.jt-guide li button:hover, .jt-guide li button:focus-visible { color: #db2777; }
+.jt-guide li > b { font-size: 16px; }
+.jt-guide li span { font-size: 14px; line-height: 1.4; color: #5b5361; word-break: keep-all; }
+.jt-guide-links { grid-column: 1 / -1; padding: 12px 14px; border-radius: 12px; background: #f3e6cf; }
+.jt-guide-links h3 { padding: 0; color: #2b2430; font-size: 17px; }
+.jt-guide-links ul { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 22px; }
+.jt-guide-links li > b { font-size: 15px; color: #b4235a; }
+.jt-guide-foot { margin: 0; padding: 8px 18px 12px; font-size: 13px; color: #8a7f90; }
 .jt-tick-btn { padding: 7px 12px; border: 1px solid #334155; border-radius: 8px; font-size: 13px; font-weight: 700; background: rgb(18 24 38 / .92); color: #e7ecf5; cursor: pointer; }
 .jt-tick { width: 236px; padding: 13px 15px 12px; border-radius: 12px; background: rgb(18 24 38 / .9); color: #e7ecf5; box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
 .jt-tick-n { font-size: 12px; color: #9fb0cf; }
@@ -1946,6 +1967,9 @@ main.stack-main { max-width: none; }
 .jt-map [data-key="gate"]::after { left: auto; right: 12%; }
 /* 노천카페: 잔디 위의 크림색 자리에 찻잔 하나 */
 .jt-map [data-key="cafe"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-style: dashed; border-radius: 3cqw; background: #f8e3c4; font-size: 3cqw; }
+/* 광장 동쪽 잔디의 안내판: 누르면 글로 펼친다 (board.tsx) */
+.jt-map [data-key="board"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-radius: 1.4cqw; background: #fff1c9; font-size: 3cqw; }
+.jt-stage .jt-map button[data-key="board"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
 .jt-stage .jt-map button[data-key="cafe"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
 .jt-map button:hover, .jt-map button:focus-visible { z-index: 1; outline: 2px solid #fff; }
 .jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
@@ -1997,7 +2021,8 @@ main.stack-main { max-width: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
-  .jt-go kbd, .jt-say kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-go kbd, .jt-say kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-guide { top: 10px; max-height: calc(100% - 20px); }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
 }
