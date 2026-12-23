@@ -33,11 +33,11 @@ export const EXHIBIT_HEAD: Record<JvExhibitKind, Txt> = {
 export const T = (ko: string, en: string): Txt => ({ ko, en });
 export const m = (from: number, to: number, kind: JvFlowMsg["kind"], ko: string, en: string): JvFlowMsg => ({ from, to, kind, text: { ko, en } });
 
-/// The tab groups, named by their colour on the tab row. Each has one data file.
+/// The tab groups, named by their colour on the tab row. Each has one data file, and the tabs in a group are numbered from 1.
 export type ExhibitGroup = "blue" | "green" | "orange" | "yellow" | "red";
 export const GROUP_OF_TAB: Record<string, ExhibitGroup> = {
   uma: "blue", team: "blue", human: "blue", compare2: "blue", "flow-mpp": "blue", "flow-acp": "blue",
-  jkrw: "green", "bridge-swap": "green", "hook-trap": "green", "combo-vault": "green", "weekend-price": "green", cre: "green",
+  jkrw: "green", "bridge-swap": "green", "hook-trap": "green", "combo-vault": "green", "weekend-price": "green", cre: "green", "tokyo-tap": "green",
   issuer: "orange", jbacked: "orange", otc: "orange", connector: "orange", "won-abroad": "orange",
   proof: "yellow", security: "yellow",
   duet: "red", "on-call": "red",

@@ -3,7 +3,7 @@ import path from "node:path";
 import { marked } from "marked";
 import { pick, type Lang } from "./i18n";
 import { NODES, type Status } from "@/app/live/stack/jayverse";
-import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
+import { CASES, COMPARE2, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "@/app/live/stack/jayverse-scenarios";
 import { DEMOS, JBACKED, type JvDemo } from "@/app/live/stack/jayverse-demos";
 import { GUIDES } from "@/app/live/stack/jayverse-guides";
 import type { Txt } from "@/app/live/stack/std";
@@ -87,6 +87,7 @@ export const SCENARIO_GROUPS: ScenarioGroup[] = [
   // 둘째 묶음 (2026-12-22)
   ...DEMOS.map(demoGroup),
   ...GUIDES.map((g): ScenarioGroup => ({ tab: g.id, label: g.label, kind: "design", intro: g.intro, scenarios: g.scenarios.map(own) })),
+  { tab: "tokyo-tap", label: "Tokyo Tap", kind: "design", scenarios: TOKYO_TAP.map(own) }, // 초록 묶음의 마지막 (2026-12-23)
   // 마지막 묶음
   { tab: "issuer", label: "Issuer · STO", kind: "design", scenarios: ISSUER.map(own) },
   demoGroup(JBACKED),

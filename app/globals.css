@@ -1707,6 +1707,8 @@ main.stack-main { max-width: none; }
 .jv-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .jv-tab { flex: none; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); }
 .jv-tab:hover { opacity: 1; color: var(--text); border-color: var(--accent); }
+/* 묶음 안의 번호 (2026-12-23): 1부터, 이름 앞에 작게 */
+.jv-tab-n { display: inline-block; min-width: 1ch; margin-right: 5px; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .7; }
 .jv-tab.on { background: var(--accent); border-color: var(--accent); color: var(--primary-foreground); }
 /* 탭의 묶음(g4 빨강은 Duet, On-call): 칸은 옅은 색으로 채우고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22). 고른 탭은 아래에서 테두리만 굵어진다. */
 .jv-tab.g1 { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }

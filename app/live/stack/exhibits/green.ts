@@ -1,6 +1,6 @@
 import { m, T, type JvExhibits } from "../jayverse-exhibits";
 
-// The green group: the local demos (jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price) and CRE.
+// The green group: the local demos (jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price), CRE and Tokyo Tap.
 // A demo scenario that makes a failure happen uses that failure ("shown"); one where nothing fails says what could ("risk").
 // The code is cut down from the demo's own check: the contracts in jayverse-token and the modules in lib/.
 
@@ -1278,6 +1278,48 @@ const fetchWinner = (http: HTTPSendRequester, config: Config): number => {
 const winner = new HTTPClient()
   .sendRequest(runtime, fetchWinner, consensusIdenticalAggregation<number>())(config)
   .result();`,
+    },
+  },
+  // Tokyo Tap (2026-12-23): an imaginary day, so "risk", and the rows name roles. The weak spot is the issuer's answer when a card is
+  // put on a new phone; the green, yellow and red paths are the industry's names for approve, check again and decline.
+  "tokyo-day": {
+    kind: "risk",
+    mistakes: [
+      { who: T("카드사", "Card issuer"), what: T("휴대폰에 카드를 넣어 달라는 요청을 카드가 살아 있는지만 보고 승인해요. 남의 카드 번호를 훔친 사람이 자기 휴대폰에 넣으면, 그 뒤의 결제는 모두 Face ID를 거친 정상 결제처럼 보여요.", "Approves a request to put a card on a phone after checking only that the card is open. Someone with a stolen card number adds it to their own phone, and every payment after that looks like a normal one confirmed with Face ID.") },
+      { who: T("승객", "Rider"), what: T("iPhone으로 들어가서 플라스틱 카드로 나와요. 같은 카드라도 번호가 달라서 개찰구는 두 번의 터치를 한 번의 여행으로 잇지 못해요. 도쿄메트로는 이렇게 쓸 수 없다고 적어 두었어요.", "Taps in with the iPhone and out with the plastic card. It is the same card, but the numbers differ, so the gate can't join the two taps into one trip. Tokyo Metro says this can't be done.") },
+      { who: T("휴대폰 주인", "Phone owner"), what: T("휴대폰을 잃어버리고도 분실로 표시하지 않아요. Face ID가 막아 주지만, 어깨너머로 암호를 본 사람은 그 암호로 낼 수 있어요.", "Loses the phone and doesn't mark it as lost. Face ID still guards it, but someone who saw the passcode over a shoulder can pay with it.") },
+    ],
+    more: [
+      { text: T("도쿄메트로: Tap to Ride", "Tokyo Metro: Tap to Ride"), url: "https://www.tokyometro.jp/en/ticket/tap-to-ride/index.html" },
+      { text: T("Apple: Apple Pay 보안과 개인정보 개요", "Apple: Apple Pay security and privacy overview"), url: "https://support.apple.com/HT203027" },
+    ],
+    diagram: {
+      lanes: [T("남의 휴대폰", "Someone else's phone"), T("토큰 서비스", "Token service"), T("카드사", "Card issuer"), T("카드 주인", "Cardholder")],
+      msgs: [
+        m(0, 1, "plain", "훔친 카드 번호를 지갑에 넣는다", "Adds a stolen card number"),
+        m(1, 2, "plain", "이 휴대폰에 넣어도 되는지 묻는다", "Asks if it may go on this phone"),
+        m(2, 1, "bad", "카드가 살아 있으니 승인한다", "The card is open, so it approves"),
+        m(1, 0, "bad", "남의 휴대폰에 기기 번호가 생긴다", "The phone gets a device number"),
+        m(0, 0, "bad", "Face ID를 거친 결제처럼 보인다", "Payments look like Face ID ones"),
+        m(2, 3, "stop", "주인 휴대폰으로 확인 코드를 보낸다", "Sends a code to the owner's phone"),
+        m(2, 1, "stop", "코드가 돌아오지 않아 거절한다", "No code back, so it declines"),
+      ],
+    },
+    code: {
+      note: T("카드사가 휴대폰에 카드를 넣어도 되는지 답하는 부분이에요. 아래쪽은 위험 신호를 보고 승인, 다시 확인, 거절로 나눠요. 업계에서는 이를 초록, 노랑, 빨강 경로라고 불러요.", "The issuer's answer when a card is to be put on a phone. The second splits it by the risk signals into approve, check again and decline, which the industry calls the green, yellow and red paths."),
+      bad: `// Card issuer: may this card go on a new phone?
+function onTokenRequest(req: TokenRequest): "approve" | "decline" {
+  if (!isOpen(req.card)) return "decline";
+  return "approve"; // anyone with the number and expiry date gets a token
+}`,
+      good: `// Card issuer: may this card go on a new phone?
+function onTokenRequest(req: TokenRequest): "approve" | "step-up" | "decline" {
+  if (!isOpen(req.card)) return "decline";
+  if (req.risk === "high" || req.failedChecks > 2) return "decline"; // red path
+  if (req.risk === "low" && req.deviceSeenBefore) return "approve"; // green path
+  sendCode(req.card.phoneOnFile); // yellow path
+  return "step-up"; // the token stays off until the owner types the code
+}`,
     },
   },
 };
