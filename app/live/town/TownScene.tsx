@@ -11,7 +11,8 @@ import { Building, TURN } from "./Buildings";
 import { Land, Signs } from "./land";
 import { setNightGlass, useKit } from "./pieces";
 import { VILLAGE } from "./village";
-import { JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { CAFE, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { CAFE_NAME, Cafe, CafeSay, type CafeAt, type Order } from "./cafe";
 import { Visitor } from "./alice";
 import { DancingRabbit, Jay, Stroller } from "./people";
 import type { Play } from "./trade";
@@ -76,7 +77,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
     if (w.fresh && w.keys.size) { c.frame = c.way !== undefined && (w.keys.has("ArrowUp") || w.keys.has("KeyW")) ? c.way : v.to; c.turning = 0; w.fresh = false; }
     const go = w.busy ? null : pushed(w, c.frame);
     if (go) {
-      w.path = []; w.face = w.into = undefined;
+      w.path = []; w.face = w.turn = w.into = undefined;
       moved = stride(w, go, dt, walkable);
       // 옆길로 접어들면 카메라가 등 뒤로 돌아온다. 잠깐 옆걸음은 그대로 두고, 되돌아 걸을 때는 조금 더 기다린다
       const behind = w.heading + Math.PI, along = quarter(behind), off = Math.abs(wrap(behind - along)), turn = Math.abs(wrap(along - v.to));
@@ -93,7 +94,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
         else { w.x += ((tx - w.x) / d) * left; w.z += ((tz - w.z) / d) * left; left = 0; }
       }
       moved = true;
-      if (!w.path.length && w.face !== undefined) { v.to = w.face; v.front = true; w.heading = w.face + Math.PI; w.face = undefined; }
+      if (!w.path.length && w.face !== undefined) { v.to = w.face; v.front = true; w.heading = w.turn ?? w.face + Math.PI; w.face = w.turn = undefined; }
       if (!w.path.length && w.into) { const k = w.into; w.into = undefined; onDoor(k); }
     }
     if (moved) { [w.x, w.z] = around(w.x, w.z); w.step += dt; onMove(); }
@@ -211,6 +212,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const [line, setLine] = useState(0);
   const [play, setPlay] = useState<Play>({ tick: 0, there: false, playing: !calm, speed: 1 });
   const [card, setCard] = useState(() => matchMedia("(min-width: 1000px)").matches);
+  const [order, setOrder] = useState<Order | null>(null); // 카페에서 시킨 것
+  const [cafeAt, setCafeAt] = useState<CafeAt>("");
   const { talk, now, next: nextTurn } = useTalk(lang);
 
   const room = inside ? ROOMS[inside.key] : null;
@@ -254,16 +257,26 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     window.history.replaceState(null, "", `/live/town?${into ? "in" : "at"}=${p.key}`);
   }, [calls]);
 
-  const walkTo = useCallback((x: number, z: number, face?: number, into?: string) => {
+  const walkTo = useCallback((x: number, z: number, face?: number, into?: string, turn?: number) => {
     if (pass.current) return;
     const w = walker.current, to = toStreet(x, z);
-    w.path = route([w.x, w.z], to); w.face = face; w.into = into;
+    w.path = route([w.x, w.z], to); w.face = face; w.into = into; w.turn = turn;
   }, []);
   const enter = useCallback((p: Place) => walkTo(...doorOf(p), TURN[p.face], p.key), [walkTo]);
   const onOver = useCallback((gate: string) => { if (stage.current) stage.current.dataset.gate = gate; }, []);
   const onGround = useCallback((x: number, z: number) => walkTo(x, z), [walkTo]);
   const onBuilding = useCallback((p: Place) => walkTo(...doorOf(p), TURN[p.face]), [walkTo]);
   const onSquare = useCallback(() => walkTo(...START), [walkTo]);
+  const onCafe = useCallback(() => walkTo(...CAFE.order, Math.PI / 2), [walkTo]); // 카운터 앞까지 가서 고양이를 본다
+  /** An order at the café: Alice goes to the empty table nearest her, and the cat starts making it. */
+  const onOrder = useCallback((item: string) => {
+    const w = walker.current, d = (i: number) => Math.hypot(CAFE.tables[i][0] - w.x, CAFE.tables[i][1] - w.z);
+    const table = CAFE.tables.map((_, i) => i).sort((a, b) => d(a) - d(b))[0], seat = seatAt(table);
+    setOrder({ item, table, stage: "making" });
+    walkTo(...seat.at, seat.face, undefined, seat.turn);
+  }, [walkTo]);
+  const onStage = useCallback((stage: Order["stage"]) => setOrder((o) => (o && o.stage !== stage ? { ...o, stage } : o)), []);
+  const onCafeAt = useCallback((at: CafeAt) => { setCafeAt(at); if (!at) setOrder((o) => (o?.stage === "done" ? null : o)); }, []); // 다 먹고 카페를 나서면 상을 치운다
   const onMove = useCallback(() => setMoved(true), []);
   const onSpot = useCallback((k: string) => { setSpot(k); setLine(0); }, []);
   const onThere = useCallback(() => setPlay((p) => ({ ...p, there: true })), []);
@@ -350,6 +363,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} night={night} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={enter} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={0.45} line={line} still={calm} chatter={`👋 ${pick(lang, "어서 오세요!", "Welcome to J-Town!")}`} />
           <DancingRabbit at={[RABBIT[0], 0, RABBIT[1]]} turn={-0.4} still={calm} />
+          <Cafe lang={lang} walker={walker} order={order} still={calm} onStage={onStage} onWhere={onCafeAt} />
           <Stroller from={[1.2, 22]} to={[1.2, -50]} color="#4da3ff" pace={2.6} still={calm} />
           <Stroller from={[-1.2, -46]} to={[-1.2, 20]} color="#f8b62d" pace={2.2} still={calm} />
           <Stroller from={[8, 9.8]} to={[45, 9.8]} color="#ef4444" pace={3} still={calm} />
@@ -368,7 +382,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
       </DoorSigns>}
 
       <div className="jt-top">
-        <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : `📍 ${tx(streetName)}`}</span>
+        <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : cafeAt ? `☕ ${tx(CAFE_NAME)}` : `📍 ${tx(streetName)}`}</span>
         {inside && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={() => leave(inside)}>🚪 {pick(lang, "나가기", "Leave")} <kbd>Esc</kbd></button>
           {site(inside, true)}
@@ -378,7 +392,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러보고, 휠을 굴리면 가까이 봐요", "Walk with the arrow keys or WASD, click a door to go in, drag to look around, scroll to zoom")}</span>}
       </div>
 
-      {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} />}
+      {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} onCafe={onCafe} cafe={!!cafeAt} />}
 
       {trading && <div className="jt-side">
         <button type="button" className="jt-tick-btn" aria-expanded={card} onClick={() => setCard((c) => !c)}>ⓘ {pick(lang, "거래 기록", "Trades")}</button>
@@ -394,6 +408,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           <Say who={tx(exhibit.who)} text={tx(exhibit.text)} calm={calm} live lang={lang}>
             {exhibit.href && <div className="jt-choice"><Link href={siteOf(exhibit.href)} className="jt-go" data-kind="in" onClick={() => remember(inside!, true)}>{tx(exhibit.go!)} <kbd>Enter ↵</kbd></Link></div>}
           </Say>
+        ) : !inside && cafeAt ? (
+          <CafeSay at={cafeAt} order={order} lang={lang} calm={calm} onOrder={onOrder} />
         ) : who === "jay" && !inside ? (
           <Say who="🧑 Jay" mood={JAY_LINES[line % JAY_LINES.length].mood} color="#f8a81c" text={tx(JAY_LINES[line % JAY_LINES.length].text)} calm={calm} onNext={nextLine} lang={lang} />
         ) : spot === "agent" ? (

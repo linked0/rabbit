@@ -8,8 +8,9 @@ export const MOVES: Record<string, [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
 };
-/** `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
-export type Walker = { x: number; z: number; path: [number, number][]; face?: number; into?: string; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+/** `face` is the way the camera looks at the end of the path, and `turn` the way the visitor looks there when it isn't the same (at a café table).
+ *  `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
+export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */
@@ -40,7 +41,7 @@ export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: 
 /** Turn the visitor to look at the camera, or away again if they already do. The camera stands on the `yaw` side of them. */
 export function turnAround(w: Walker, yaw: number) {
   if (w.busy || w.keys.size) return;
-  w.path = []; w.face = w.into = undefined;
+  w.path = []; w.face = w.turn = w.into = undefined;
   w.heading = Math.abs(wrap(w.heading - yaw)) < Math.PI / 2 ? yaw + Math.PI : yaw;
 }
 

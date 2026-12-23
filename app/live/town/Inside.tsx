@@ -4,12 +4,11 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick } from "@/lib/i18n";
-import { PLANE, Part, Pill, UNSEEN } from "./art";
-import { FURNITURE, boards, walls } from "./furnish";
+import { PLANE, Part, Pill, canvasTexture } from "./art";
+import { FURNITURE, walls } from "./furnish";
 import { Kit, Words } from "./kit";
-import { spread } from "./pieces";
 import { Visitor } from "./alice";
-import { Rabbit } from "./people";
+import { Rabbit, useCuteRabbit } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
 import { onMat, pose, pushed, roomFree, stride, turnAround, type Walker } from "./walk";
@@ -20,23 +19,67 @@ import { aim } from "./zoom";
 
 const LOOK = 0.55; // 끌어서 둘러볼 수 있는 각도(라디안) — 더 돌면 옆벽이 방을 가린다
 
-const pale = (c: string) => `#${new THREE.Color(c).lerp(new THREE.Color("#ffffff"), 0.35).getHexString()}`;
+// 바닥 (jay, 2026-12-23: "You can also change the floor in each store". 예전 바닥이 거칠어 보였다). 거친 돌바닥과 짙은 널판 대신, 길바닥처럼 캔버스에
+// 반듯하게 그린다. 타일 방은 0.9m 네모 타일을 옅은 줄눈으로, 나무 방은 엇갈려 깐 밝은 참나무 널로. 방의 빛깔(tint)은 아주 옅게만 물들인다.
+const FLOOR = { tile: 3.6, wood: 4 }; // 그림 한 장이 덮는 m
+const floors = new Map<string, THREE.CanvasTexture>();
+const floorPicture = (kind: "tile" | "wood") => {
+  let t = floors.get(kind); if (t) return t;
+  let q = kind === "tile" ? 17 : 29; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, S = 1024;
+  t = canvasTexture(S / 2, S / 2, (g) => {
+    g.setTransform(1, 0, 0, 1, 0, 0); // canvasTexture 는 두 배로 그린다. 여기서는 한 픽셀씩 그린다
+    if (kind === "tile") {
+      const n = 4, c = S / n, gap = 6;
+      g.fillStyle = "#d8d0c3"; g.fillRect(0, 0, S, S); // 줄눈
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = i * c + gap / 2, y = j * c + gap / 2, w = c - gap;
+        g.fillStyle = (i + j) % 2 ? "#f3eee5" : "#fbf8f2"; g.beginPath(); g.roundRect(x, y, w, w, 8); g.fill();
+        g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x + 8, y + 5, w - 16, 3); // 윗날의 빛
+        g.fillStyle = "rgba(120,100,80,.08)"; g.fillRect(x + 8, y + w - 7, w - 16, 3);
+      }
+    } else {
+      const rows = 12, rh = S / rows, seam = 3, tones = ["#ecd3a8", "#e6c99b", "#f0dab3", "#e3c597"];
+      g.fillStyle = "#b99a70"; g.fillRect(0, 0, S, S); // 널 사이의 틈
+      for (let r = 0; r < rows; r++) {
+        let x = rnd() * S * 0.4; const end = x + S, y = r * rh;
+        while (x < end) {
+          const w = Math.min(Math.round((1.1 + rnd() * 1.3) * S / 4), end - x), tone = tones[Math.floor(rnd() * tones.length)];
+          for (const dx of [-S, 0, S]) {
+            const x0 = x + dx + seam / 2, w0 = w - seam;
+            if (x0 > S || x0 + w0 < 0) continue;
+            g.fillStyle = tone; g.fillRect(x0, y + seam / 2, w0, rh - seam);
+            g.strokeStyle = "rgba(150,110,60,.13)"; g.lineWidth = 2; // 결
+            for (let k = 0; k < 3; k++) { const yy = y + rh * (0.25 + k * 0.25) + (rnd() - 0.5) * 6; g.beginPath(); g.moveTo(x0 + 6, yy); g.bezierCurveTo(x0 + w0 * 0.33, yy + 4, x0 + w0 * 0.66, yy - 4, x0 + w0 - 6, yy); g.stroke(); }
+          }
+          x += w;
+        }
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; floors.set(kind, t);
+  return t;
+};
+/** The room's floor: its picture, laid from the room's corner, a little of the room's colour in it. */
+const floorOf = (kind: "tile" | "wood", W: number, D: number, tint: string) => {
+  const map = floorPicture(kind).clone(), k = FLOOR[kind];
+  map.repeat.set(W / k, D / k); map.offset.set(-W / 2 / k, -D / 2 / k); map.needsUpdate = true;
+  return new THREE.MeshLambertMaterial({ map, color: new THREE.Color("#ffffff").lerp(new THREE.Color(tint), kind === "tile" ? 0.32 : 0.12) });
+};
 
 export default function Inside({ place, room, ctx, walker, view, stage, near, onSpot, onLeave, onReady, onMove }: {
   place: Place; room: Room; ctx: Ctx; walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   near: string; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
-  const { lang } = ctx, [W, D] = room.size;
-  const stone = useMemo(() => (room.floor === "tile" ? spread("stones", W, D, 7, pale(room.tint), -W / 2, -D / 2) : null), [room, W, D]);
-  useEffect(() => () => { stone?.map?.dispose(); stone?.dispose(); }, [stone]);
+  const { lang } = ctx, [W, D] = room.size, cute = useCuteRabbit();
+  const floor = useMemo(() => floorOf(room.floor, W, D, room.tint), [room, W, D]);
+  useEffect(() => () => { floor.map?.dispose(); floor.dispose(); }, [floor]);
   const walkTo = (x: number, z: number) => { walker.current.path = [[x, z]]; };
   const { Stuff } = room, spots = [{ key: "host", at: [room.host.at[0] + 0.5, room.host.at[1] + 0.4] as [number, number] }, ...room.spots];
   return (
     <group>
       <Part c="#7d5638" at={[0, -0.32, 0]} s={[W + 0.6, 0.6, D + 0.6]} cast={false} />
-      <mesh geometry={PLANE} material={stone ?? UNSEEN} rotation={[-Math.PI / 2, 0, 0]} scale={[W, D, 1]} receiveShadow
+      <mesh geometry={PLANE} material={floor} rotation={[-Math.PI / 2, 0, 0]} scale={[W, D, 1]} receiveShadow
         onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta <= 8) walkTo(e.point.x, e.point.z); }} />
-      {!stone && <Kit id={`floor ${place.key}`} puts={() => boards(room.size, pale(room.tint))} cast={false} />}
       <Kit id={`walls ${place.key}`} puts={() => walls(place, room.size, room.glass)} cast={false} />
       <Kit id={`inside ${place.key}`} puts={FURNITURE[place.key]} />
       <Part c="#ef5148" at={[0, 0.04, D / 2 - 0.75]} s={[3, 0.08, 1.3]} cast={false} />
@@ -48,7 +91,7 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
         </mesh>
       ))}
       <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Rabbit /></group>
-      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
+      <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], cute ? 2.15 : 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
       <Stuff {...ctx} />
       <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} {...{ walker, view, stage, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>

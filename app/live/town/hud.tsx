@@ -5,7 +5,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
-import { ARCH, PLACES, STREETS, frame, type Place } from "./places";
+import { ARCH, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -17,6 +17,7 @@ export const JAY_LINES: { mood: string; text: Bi }[] = [
   { mood: "🚪", text: bi("Stop at a door and pick one: go inside and look around, or open the real site.", "문 앞에 멈추면 고를 수 있어요. 안에 들어가 둘러보거나, 실제 사이트를 열거나.") },
   { mood: "📈", text: bi("In the Verex hall, my payment agent walks from board to board and trades on evidence.", "베렉스 홀에서는 제 결제 에이전트가 가격판을 돌며 근거가 있을 때만 사요.") },
   { mood: "🏢", text: bi("In the Agent Office, you can listen in while the agents talk a topic through.", "에이전트 오피스에서는 에이전트들이 한 주제를 두고 나누는 이야기를 들을 수 있어요.") },
+  { mood: "☕", text: bi("Thirsty? On the grass to the left of the square there's an open-air café. The cat barista will make you anything on the menu.", "목마르면 광장 왼쪽 잔디밭의 노천카페에 가 보세요. 고양이 바리스타가 메뉴에 있는 건 뭐든 만들어 줘요.") },
   { mood: "✨", text: bi("That's all from me. Enjoy your walk!", "제 이야기는 여기까지예요. 즐겁게 둘러보세요!") },
 ];
 
@@ -65,19 +66,27 @@ export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) =>
 
 // 이름을 쓰는 자리: 보통은 건물 아래(갈라진 거리에서는 길 위), 아래에 다른 건물이 있으면 위
 const NAMED: Record<string, "over"> = { verex: "over", map: "over", arcade: "over", universe: "over" };
+// 거리 이름을 쓰는 자리 (jay, 2026-12-23: "add street name in the map"). 갈라진 거리는 길 바로 아래, 서비스 건물이 없는 쪽에 쓴다(길 위쪽은 가게 이름
+// 자리다). 베렉스 거리는 길 한가운데에 세로로, 광장은 광장 아래쪽에.
+const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
+  plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [26, 12.5], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
+};
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */
-export function MiniMap({ me, near, lang, onPick, onSquare }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void }) {
-  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate");
+export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void; onCafe: () => void; cafe: boolean }) {
+  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café");
   return (
     <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
       {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
+      {STREETS.map(({ key, name }) => { const [x, z, mid] = STREET_NAME[key]; return <span key={key} className="jt-st" data-mid={mid} data-up={key === "verex" || undefined} style={on(x, z)} aria-hidden>{pick(lang, name.ko, name.en)}</span>; })}
       {PLACES.map((p) => {
         const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
         return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={() => onPick(p)}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
       })}
       {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘") */}
       <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={onSquare}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
+      {/* 광장 서쪽 잔디의 노천카페 (cafe.tsx) */}
+      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={onCafe}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );

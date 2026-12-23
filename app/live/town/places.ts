@@ -28,6 +28,31 @@ export const START: [number, number] = [0, 35];
 export const JAY: [number, number] = [-4.4, 30.6];
 export const RABBIT: [number, number] = [4.7, 30.3];
 
+// 입구 앞 광장의 왼쪽(서쪽) 잔디에 있는 노천카페 (jay, 2026-12-23: "Can you create a cafe in front of the Gate on the grass that is open-air cafe.
+// One agent can receive an order from Alice ... Than Agent brings the ordered menu and Alice can enjoy it,all of which is jut for fun", 같은 날
+// "I want the cafe to be left front site from the gate", "on the left side from where I'm looking. Not in front of the gate"). 왼쪽은 광장에서
+// 입구를 바라보는 방문자의 왼쪽, Jay 가 선 쪽이다. 광장에서 돌길이 서쪽으로 뻗어 카운터(가판대, 앞이 동쪽)에 닿고, 탁자 넷이 돌길 양옆 잔디에
+// 놓인다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 탁자 동쪽에 서서 먹고(앉는 몸짓이 없다), 카메라는 남쪽에서 옆모습과
+// 탁자 위를 함께 본다. 그림과 주문은 cafe.tsx.
+type XZ = [x: number, z: number];
+export const CAFE = {
+  rect: [-28.5, 29, -10.5, 43] as Rect, // 걸을 수 있는 땅. 광장(x -12 까지)과 겹쳐서 이어진다
+  counter: [-25.2, 36] as XZ, // 가판대의 가운데. 앞(카운터)이 동쪽, 광장을 본다
+  home: [-23.45, 35.3] as XZ, // 바리스타 고양이가 서는 자리, 카운터 바로 앞
+  look: Math.PI / 2, // 고양이가 제자리에서 보는 쪽(동쪽, 광장)
+  order: [-21.4, 36.9] as XZ, // 주문하는 자리, 돌길 위 고양이의 비스듬히 앞. 여기서 ORDER_NEAR 안이면 메뉴가 뜬다
+  path: [-23.9, 34.6, -13, 37.4] as Rect, // 광장에서 카운터까지의 돌길
+  tables: [[-14.6, 31.4], [-21, 31.4], [-14.6, 40.6], [-21, 40.6]] as XZ[],
+};
+export const ORDER_NEAR = 3.2;
+/** Where Alice stands at a table (east of it), the way the camera looks there (north, so it sees her from the side and the table top beside her),
+ *  and the way she turns: west, at the table. */
+export const seatAt = (i: number): { at: XZ; face: number; turn: number } => { const [x, z] = CAFE.tables[i]; return { at: [x + 1.6, z], face: 0, turn: -Math.PI / 2 }; };
+// 탁자와 의자 둘(남 · 북), 파라솔 기둥, 그리고 가판대는 밟지 않는다
+const CAFE_BLOCKS: Rect[] = [
+  ...CAFE.tables.flatMap(([x, z]): Rect[] => [[x - 0.75, z - 1.55, x + 0.75, z + 1.55], [x - 1.9, z - 0.3, x - 1.3, z + 0.3]]),
+  [CAFE.counter[0] - 2, CAFE.counter[1] - 2.6, CAFE.counter[0] + 1.5, CAFE.counter[1] + 2.6],
+];
 export type Face = "n" | "s" | "e" | "w"; // 문이 난 쪽 — 거리를 본다
 export type Shape = "hall" | "box" | "tower" | "bank" | "dome" | "station" | "office" | "gate";
 export type Place = {
@@ -194,8 +219,10 @@ export function streetAt(x: number, z: number): StreetKey {
   return side?.key ?? (z > 30 || Math.abs(x) > 4 ? "plaza" : "verex");
 }
 
+export const inCafe = (x: number, z: number, m = 0) => inRect(CAFE.rect, x, z, m);
 export function walkable(x: number, z: number): boolean {
   if (STREETS.some((s) => inRect(s.rect, x, z, EDGE))) return true;
+  if (inCafe(x, z, EDGE)) return !CAFE_BLOCKS.some((b) => inRect(b, x, z, -0.5));
   // 길과 길이 만나는 틈 — 갈림길과 광장 어귀
   return Math.abs(x) <= 4 + EDGE && (sides.some((s) => Math.abs(z - s.axisZ!) <= 4 - EDGE) || (z >= 27 && z <= 31 && Math.abs(x) <= 4 - EDGE));
 }
@@ -213,10 +240,10 @@ export function around(x: number, z: number): [number, number] {
 export function toStreet(x: number, z: number): [number, number] {
   if (walkable(x, z)) return [x, z];
   let best: [number, number] = START, d = Infinity;
-  for (const { rect: [x0, z0, x1, z1] } of STREETS) {
+  for (const [x0, z0, x1, z1] of [...STREETS.map((s) => s.rect), CAFE.rect]) {
     const cx = Math.min(Math.max(x, x0 + EDGE), x1 - EDGE), cz = Math.min(Math.max(z, z0 + EDGE), z1 - EDGE);
     const k = (cx - x) ** 2 + (cz - z) ** 2;
-    if (k < d) { d = k; best = [cx, cz]; }
+    if (k < d && walkable(cx, cz)) { d = k; best = [cx, cz]; } // 카페에서는 탁자 위가 아닌 자리만
   }
   return best;
 }

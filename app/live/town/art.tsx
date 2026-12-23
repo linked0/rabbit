@@ -41,7 +41,11 @@ export function Part({ g = BOX, c, mat, at, s, r, cast = true }: { g?: THREE.Buf
 
 /* ── drawings on canvas ── */
 
-export const FONT = `system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+// 글꼴은 Jua(SIL OFL 1.1, public/live/town/jua-OFL.txt)다 (jay, 2026-12-23: "the Font is so dull . can you change it to stylish"). 둥글고 굵어서
+// 간판과 말풍선이 장난감 마을처럼 보인다. globals.css 가 파일 하나로 싣고, pieces.ts 가 다 올 때까지 마을 짓기를 기다린다
+/** J-Town's own font family (globals.css). */
+export const TOWN_FONT = `"JTown"`;
+export const FONT = `${TOWN_FONT}, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 const INK = "#3b3340";
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement("canvas");
