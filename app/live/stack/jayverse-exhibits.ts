@@ -40,7 +40,7 @@ export const GROUP_OF_TAB: Record<string, ExhibitGroup> = {
   jkrw: "green", "bridge-swap": "green", "hook-trap": "green", "combo-vault": "green", "weekend-price": "green", cre: "green", "tokyo-tap": "green",
   issuer: "orange", jbacked: "orange", otc: "orange", connector: "orange", "won-abroad": "orange",
   proof: "yellow", security: "yellow",
-  duet: "red", "on-call": "red",
+  duet: "red", "on-call": "red", "model-mix": "red", "project-flow": "red",
 };
 
 const LOADERS: Record<ExhibitGroup, () => Promise<JvExhibits>> = {

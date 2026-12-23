@@ -5,7 +5,7 @@ import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
 import { EXHIBIT_GROUPS, GROUP_OF_TAB, loadExhibits, type JvExhibits } from "../app/live/stack/jayverse-exhibits";
-import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PICKLE, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
+import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, MODEL_MIX, ONCALL, OTC, PICKLE, PROJECT_FLOW, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -20,7 +20,7 @@ const REAL: Record<string, DemoScenario[]> = {
   jbacked: JBACKED_SCENARIOS,
 };
 const demos = [...DEMOS, JBACKED];
-const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ...TOKYO_TAP, ...PICKLE, ONCALL];
+const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ...TOKYO_TAP, ...PICKLE, ONCALL, ...MODEL_MIX, ...PROJECT_FLOW];
 
 // The tables, diagrams and code under the scenarios, one file per tab group (jay, 2026-12-22: "I want to apply the changes on
 // security tab on scenarios table to all the scenarios").
@@ -29,7 +29,7 @@ const EXHIBITS: JvExhibits = Object.assign({}, ...Object.values(byGroup));
 const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]) => id.startsWith("sec-")));
 const MAP_SCENARIOS = new Map<string, JvScenario>(
   [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios), ...TOKYO_TAP, ...PICKLE,
-    ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s]),
+    ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL, ...MODEL_MIX, ...PROJECT_FLOW].map((s) => [s.id, s]),
 );
 
 test("every scenario a demo runs is on the map, in the same order", () => {
@@ -64,7 +64,7 @@ test("the scenarios come in the tabs' five groups, and Harness · Loop is gone",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE", "Tokyo Tap",
     "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
     "Proof", "Security",
-    "Duet", "On-call",
+    "Duet", "On-call", "Model Mix", "Project Flow",
   ]);
   assert.ok(!GUIDES.some((g) => g.id === "harness-loop"));
 });
@@ -203,4 +203,23 @@ test("the blue Pickle tab explains the store, cites the reports, and says which 
   assert.match(PICKLE.find((s) => s.id === "pickle-pay")!.summary.en, /design/);
   const lit = new Set(PICKLE.flatMap((s) => s.steps.flatMap((st) => st.path)));
   for (const id of ["pickle", "miniapp", "platforms"]) assert.ok(lit.has(id as never), `${id} never lights up`);
+});
+
+// jay, 2026-12-23: 하네스 설정 캡처 — "이거 Red group에 넣어주고, 하나더 레드 그룹에 넣어줄게 있는 프로젝트 진행이야. 그건 … my-workflow 이 문서를
+// 참고하고 네가 중요하다고 생각하는것도 넣어줘". 빨간 묶음의 끝에 Model Mix 와 Project Flow. 게시물에 기댄 흐름은 출처가 무엇인지 말하고, 우리 설계는
+// 설계라고 말하고, 운영자의 비공개 노트에서 온 탭에는 파일 이름이나 경로가 없다.
+test("the red group ends with Model Mix and Project Flow, honest about sources and private details", () => {
+  assert.equal(GROUP_OF_TAB["model-mix"], "red");
+  assert.equal(GROUP_OF_TAB["project-flow"], "red");
+  assert.deepEqual(MODEL_MIX.map((s) => s.id), ["mix-five", "mix-down", "mix-ours"]);
+  assert.deepEqual(PROJECT_FLOW.map((s) => s.id), ["proj-resume", "proj-delegate", "proj-restore", "proj-measure"]);
+  const five = MODEL_MIX[0];
+  assert.match(five.basedOn!.text.en, /post/);
+  for (const role of ["Lead", "Orchestrator", "Builder", "Reviewer", "Operator role"]) assert.ok(five.steps.some((st) => st.actor?.en.startsWith(role)), role);
+  for (const s of [MODEL_MIX[1], MODEL_MIX[2]]) assert.match(s.summary.en, /design/, s.id);
+  const lit = new Set([...MODEL_MIX, ...PROJECT_FLOW].flatMap((s) => s.steps.flatMap((st) => st.path)));
+  for (const id of ["harness", "models", "plandoc", "checks"]) assert.ok(lit.has(id as never), `${id} never lights up`);
+  const text = JSON.stringify([PROJECT_FLOW, NODES.filter((n) => n.id === "plandoc" || n.id === "checks")]);
+  assert.doesNotMatch(text, /now\.md|current-plan|morning-report|\.sh\b|tmux|Secret Manager|\/Users\//);
+  for (const s of PROJECT_FLOW) if (s.basedOn) assert.match(s.basedOn.url!, /^https:\/\//, s.id);
 });

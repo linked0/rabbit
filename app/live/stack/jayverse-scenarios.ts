@@ -1330,3 +1330,175 @@ export const ONCALL: JvScenario = {
       what: { ko: "오류가 줄면 끝이에요. 오히려 늘면 배포 작업이 이전 버전으로 되돌리고 담당자에게 알려요. 다시 고치려면 새 승인이 필요해요.", en: "If the errors fall, it's done. If they rise, the deploy job puts the previous version back and the person is told. A second fix needs a new approval." } },
   ],
 };
+
+// Model Mix 탭 (jay, 2026-12-23: 한 개발자가 Opencode에서 역할마다 모델을 고른 하네스 설정 캡처를 보내며 "이거 Red group에 넣어주고").
+// 빨간 묶음, On-call 다음. 첫 흐름은 그 게시물의 역할과 모델(이름만 공개됐고 역할이 하는 일은 이름을 보고 풀어 쓴 것), 둘째와 셋째는 우리 설계다.
+// 값은 OpenRouter 모델 목록(2026-12-23 확인): 출력 100만 토큰에 gpt-6.3-astra 40달러, gemini-4-neon 15달러, deepseek-v4.1-flash 0.59달러.
+const MIX_LEAD: Txt = { ko: "리드 · Gemini 4 Neon (중간)", en: "Lead · Gemini 4 Neon (medium)" };
+const MIX_ORCH: Txt = { ko: "오케스트레이터 · Gemini 4 Neon (높음)", en: "Orchestrator · Gemini 4 Neon (high)" };
+const MIX_BUILDER: Txt = { ko: "빌더 · DeepSeek V4.1 Flash (높음)", en: "Builder · DeepSeek V4.1 Flash (high)" };
+const MIX_REVIEWER: Txt = { ko: "리뷰어 · GPT-6.3 Astra (최고)", en: "Reviewer · GPT-6.3 Astra (xhigh)" };
+const MIX_OPERATOR: Txt = { ko: "운영 역할 · GPT-6.3 Astra (중간)", en: "Operator role · GPT-6.3 Astra (medium)" };
+const HARNESS: Txt = { ko: "하네스", en: "Harness" };
+const CODER: Txt = { ko: "코딩 에이전트", en: "Coding agent" };
+
+export const MODEL_MIX: JvScenario[] = [
+  {
+    id: "mix-five",
+    title: { ko: "1. 역할 다섯을 거치는 일 하나", en: "1. One task through five roles" },
+    summary: {
+      ko: "한 개발자가 공개한 설정이에요. 하네스 하나에서 역할마다 다른 회사의 모델을 써요. 계획과 나누기는 Gemini 4 Neon, 코드 쓰기는 DeepSeek V4.1 Flash, 리뷰와 마무리는 GPT-6.3 Astra예요. 공개된 건 역할 이름과 모델뿐이라, 역할마다 하는 일은 이름을 보고 우리가 풀어 썼어요.",
+      en: "A setup one developer posted: one harness, and a different company's model for each role. Gemini 4 Neon plans and splits the work, DeepSeek V4.1 Flash writes the code, and GPT-6.3 Astra reviews and finishes. Only the role names and models were posted, so what each role does is our reading of the names.",
+    },
+    basedOn: { text: { ko: "한 개발자의 공개 게시물(2026년 12월, 화면 캡처로 받아 링크는 없음)", en: "A developer's public post (December 2026), received as a screenshot, so no link" } },
+    steps: [
+      { path: ["operator", "harness"], actor: OWNER, title: { ko: "일을 하나 맡긴다", en: "Hand over one task" },
+        what: { ko: "\"로그인 API에 요청 횟수 제한을 넣어 줘\"처럼 한 줄로 맡겨요. 하네스는 먼저 리드에게 넘겨요.", en: "One line, such as \"add a rate limit to the login API\". The harness hands it to the lead first." } },
+      { path: ["harness", "models"], actor: MIX_LEAD, title: { ko: "계획을 세운다", en: "Plan the work" },
+        what: { ko: "저장소를 훑고 짧은 계획을 써요. 고칠 파일, 더할 테스트, 무엇이 되면 끝인지요. 노력 수준은 중간이에요.", en: "It skims the repository and writes a short plan: files to change, tests to add, and what done means. Effort: medium." } },
+      { path: ["harness", "models"], actor: MIX_ORCH, title: { ko: "나누고 순서를 정한다", en: "Split and order" },
+        what: { ko: "계획을 작은 일로 쪼개고, 순서와 동시에 돌릴 수 있는 것을 정해요. 여기서 잘못 나누면 뒤의 단계가 모두 손해라서 노력 수준이 높아요.", en: "It cuts the plan into small tasks, orders them and marks what can run at once. A bad split costs every later step, so effort is high." } },
+      { path: ["harness", "models"], actor: MIX_BUILDER, title: { ko: "코드를 쓴다", en: "Write the code" },
+        what: { ko: "작은 일마다 코드와 테스트를 써요. 토큰을 가장 많이 쓰는 자리라 가장 싼 모델을 둬요. OpenRouter 정가로 출력 100만 토큰에 GPT-6.3 Astra는 40달러, DeepSeek V4.1 Flash는 1달러가 안 돼요(2026-12-23).", en: "It writes the code and tests for each small task. This role spends the most tokens, so it gets the cheapest model: per million output tokens on OpenRouter, GPT-6.3 Astra lists at $40 and DeepSeek V4.1 Flash under $1 (2026-12-23)." } },
+      { path: ["harness", "models"], actor: MIX_REVIEWER, title: { ko: "다른 회사 모델이 리뷰한다", en: "Another company's model reviews" },
+        what: { ko: "가장 높은 노력 수준으로 바뀐 부분을 읽어요. 다른 회사 모델은 빌더와 버릇이 달라서, 빌더가 자기 코드에서 못 보는 걸 잡기 쉬워요. 가장 비싼 자리라 저장소 전체가 아니라 바뀐 부분만 읽혀요.", en: "It reads the diff at the highest effort. A model from another company has different habits, so it is more likely to catch what the builder can't see in its own code. It is the priciest seat, so it reads the diff, not the whole repository." } },
+      { path: ["harness", "github"], actor: MIX_OPERATOR, title: { ko: "검사를 돌리고 풀 리퀘스트를 연다", en: "Run the checks, open the pull request" },
+        what: { ko: "테스트와 린트를 돌리고, 풀 리퀘스트 설명을 쓰고, 브랜치를 올려요. 정해진 절차라 노력 수준은 중간이에요.", en: "It runs the tests and lint, writes the pull request description and pushes the branch. These are set steps, so effort is medium." } },
+      { path: ["github", "harness", "operator"], actor: OWNER, title: { ko: "머지하거나 돌려보낸다", en: "Merge or send it back" },
+        what: { ko: "풀 리퀘스트와 리뷰어의 메모를 읽고 머지하거나, 고칠 점을 한 줄로 적어 돌려보내요.", en: "It reads the pull request and the reviewer's notes, then merges, or sends it back with one line on what to change." } },
+    ],
+  },
+  {
+    id: "mix-down",
+    title: { ko: "2. 일하는 중에 한 회사가 멈춘다", en: "2. A provider stops in the middle of a task" },
+    summary: {
+      ko: "모델을 섞으면 회사 셋에 기대요. 하나가 멈추거나 한도에 걸리면 그 역할만 미리 정해 둔 다른 모델로 바꾸고, 어느 커밋을 어느 모델이 썼는지 남겨요. 우리 설계예요.",
+      en: "Mixing models means leaning on three companies. When one stops or hits a limit, only that role moves to a model named in advance, and each commit records which model wrote it. This is our design.",
+    },
+    steps: [
+      { path: ["harness", "models"], actor: { ko: "빌더", en: "Builder" }, title: { ko: "한도에 걸린다", en: "Hit a limit" },
+        what: { ko: "빌더의 회사가 '요청이 너무 많다'(429)고 답하거나 멈춰요. 하네스는 조금씩 더 기다리며 몇 번 다시 해요.", en: "The builder's provider answers \"too many requests\" (429), or is down. The harness retries a few times, waiting a little longer each time." } },
+      { path: ["harness", "llm"], actor: HARNESS, title: { ko: "정해 둔 대체 모델로 바꾼다", en: "Switch to the named fallback" },
+        what: { ko: "설정에 미리 적어 둔 대체 모델(예: Claude Sonnet 5.6)로 그 역할만 바꿔요. 다른 역할은 그대로예요. 대체 모델이 적혀 있지 않으면 멈추고 소유자에게 물어요.", en: "Only that role moves to the fallback written in the config in advance, for example Claude Sonnet 5.6; the other roles stay. With no fallback written down, it stops and asks the owner." } },
+      { path: ["harness", "models"], actor: HARNESS, title: { ko: "리뷰어는 다른 회사로 둔다", en: "Keep the reviewer at another company" },
+        what: { ko: "대체 모델이 리뷰어와 같은 회사라면 리뷰어도 바꿔요. 어떤 모델도 자기 회사 모델이 쓴 코드를 리뷰하지 않게요.", en: "If the fallback comes from the reviewer's company, the reviewer changes too, so no model reviews code written by its own company's model." } },
+      { path: ["harness", "github"], actor: MIX_OPERATOR, title: { ko: "커밋에 모델을 적는다", en: "Name the model in each commit" },
+        what: { ko: "커밋마다 어느 역할의 어느 모델이 썼는지 한 줄을 붙여요. 나중에 버그가 나면 누구의 코드인지 바로 보여요.", en: "Each commit gets one line saying which role and which model wrote it, so a later bug shows at once whose code it was." } },
+      { path: ["github", "harness", "operator"], actor: OWNER, title: { ko: "바뀐 것을 본다", en: "See what changed" },
+        what: { ko: "풀 리퀘스트 맨 위에 '빌더: DeepSeek → Claude Sonnet (14:20부터, 429)'처럼 적혀 있어요. 값과 품질이 달라졌을 수 있다는 걸 소유자가 알아요.", en: "The top of the pull request says, for example, \"Builder: DeepSeek → Claude Sonnet (from 14:20, 429)\", so the owner knows cost and quality may have changed." } },
+    ],
+  },
+  {
+    id: "mix-ours",
+    title: { ko: "3. 우리 설계: Claude Code가 만들고 다른 회사가 리뷰한다", en: "3. Our design: Claude Code builds, another company reviews" },
+    summary: {
+      ko: "Jayverse의 코드는 지금 Claude Code가 써요. 모델을 다 바꾸는 대신, 머지 전에 다른 회사 모델의 리뷰어 하나만 더하는 설계예요. 리뷰어는 바뀐 부분과 테스트 결과만 받고, 키나 비밀은 받지 않아요. 아직 돌지 않아요.",
+      en: "Jayverse's code is written by Claude Code today. Instead of changing every model, this design adds one reviewer from another company before the merge. The reviewer gets only the diff and the test results, never keys or secrets. It doesn't run yet.",
+    },
+    steps: [
+      { path: ["operator", "claudecode"], actor: OWNER, title: { ko: "평소처럼 맡긴다", en: "Hand it over as usual" },
+        what: { ko: "일 하나를 브랜치에서 맡겨요. 계획과 코드는 지금처럼 Claude Code가 해요.", en: "A task goes to Claude Code on its own branch; planning and code stay as they are now." } },
+      { path: ["claudecode", "github"], actor: CODER, title: { ko: "풀 리퀘스트를 연다", en: "Open the pull request" },
+        what: { ko: "타입 검사와 테스트를 돌리고 풀 리퀘스트를 열어요.", en: "It runs the typecheck and the tests, and opens the pull request." } },
+      { path: ["github", "harness", "models"], actor: { ko: "리뷰어 · 다른 회사 모델", en: "Reviewer · another company's model" }, title: { ko: "바뀐 부분만 읽는다", en: "Read only the diff" },
+        what: { ko: "하네스의 리뷰어 역할이 바뀐 부분과 테스트 결과만 받아 읽어요. 저장소 전체, 환경 파일, 키는 넘기지 않아요.", en: "The harness's reviewer role gets only the diff and the test results. The whole repository, env files and keys are never sent." } },
+      { path: ["harness", "github"], actor: { ko: "리뷰어", en: "Reviewer" }, title: { ko: "메모를 단다", en: "Leave notes" },
+        what: { ko: "찾은 문제를 줄마다 메모로 달고, 막아야 할 것과 제안을 나눠 적어요.", en: "It leaves notes on the lines and keeps blockers apart from suggestions." } },
+      { path: ["github", "claudecode"], actor: CODER, title: { ko: "막을 것만 고친다", en: "Fix the blockers" },
+        what: { ko: "막아야 할 메모만 고치고, 제안은 소유자가 고르게 남겨요.", en: "It fixes only the blockers and leaves the suggestions for the owner to pick." } },
+      { path: ["claudecode", "operator"], actor: OWNER, title: { ko: "읽고 머지한다", en: "Read and merge" },
+        what: { ko: "두 회사의 모델을 거친 풀 리퀘스트를 읽고 머지해요. 리뷰어 값은 바뀐 부분이 클수록 커지니, 작은 풀 리퀘스트가 여기서도 싸요.", en: "It reads a pull request that two companies' models have looked at, and merges. The reviewer's cost grows with the diff, so small pull requests are cheaper here too." } },
+    ],
+  },
+];
+
+// Project Flow 탭 (jay, 2026-12-23: "하나더 레드 그룹에 넣어줄게 있는 프로젝트 진행이야. 그건 pocs-my-workflow.html 이 문서를 참고하고 네가
+// 중요하다고 생각하는것도 넣어줘"). 빨간 묶음의 마지막. 운영자의 비공개 워크플로 노트에서 설계 수준의 원칙만 옮겼다(재시작 절차, 자주 커밋,
+// 범위를 나눈 위임, 자동 검사와 손 검사, 세 층의 문서, 검증 비용). 파일 이름, 스크립트, 환경 변수, 키는 공개 페이지라 넣지 않는다.
+// 4번의 시간 기록과 주간 숫자, 2번의 관문 리뷰, 3번의 되돌리기 커밋은 Claude가 더한 것.
+export const PROJECT_FLOW: JvScenario[] = [
+  {
+    id: "proj-resume",
+    title: { ko: "1. 어느 컴퓨터에서든 멈춘 곳에서 다시 시작한다", en: "1. Pick up where you left off, on any computer" },
+    summary: {
+      ko: "새 세션은 대화 기록 없이 시작해요. 그래서 일의 상태를 세 층의 문서에 둬요. 맨 위의 짧은 지금 상태, 요약과 링크로 된 계획 본문, 지우지 않는 원본 로그(하루 기록과 커밋)예요. 다시 시작할 때는 위에서부터 필요한 만큼만 읽어요. Jayverse가 지금 이렇게 일해요.",
+      en: "A new session starts with no chat history, so the state of the work lives in three layers of documents: a short current state on top, the plan body of summaries and links, and a raw log that is never deleted (each day's history and the commits). Resuming reads from the top, only as deep as it needs. This is how Jayverse is built today.",
+    },
+    basedOn: { text: { ko: "원본은 두고 요약은 읽을 때 한다: Arjun Kumar, \"The bitter lesson for agent memory\", Hatchery, 2026-12-02", en: "Keep the original and summarise when reading: Arjun Kumar, \"The bitter lesson for agent memory\", Hatchery, 2026-12-02" }, url: "https://hatchery.build/blog/the-bitter-lesson-for-agent-memory" },
+    steps: [
+      { path: ["operator", "claudecode"], actor: OWNER, title: { ko: "계획 문서 하나만 건넨다", en: "Point it at one plan doc" },
+        what: { ko: "다른 컴퓨터에서 새 세션을 열고 계획 문서 하나만 알려 줘요. 지난 대화는 없어요.", en: "On another computer, open a new session and give it just the plan doc. There's no earlier chat." } },
+      { path: ["claudecode", "plandoc"], actor: CODER, title: { ko: "맨 위 요약부터 읽는다", en: "Read the summary on top" },
+        what: { ko: "상태, 브랜치, 다음 할 일만 먼저 읽어요. 처음부터 끝까지 읽지 않아요.", en: "Status, branch and next step first, not the whole document." } },
+      { path: ["plandoc", "github"], actor: CODER, title: { ko: "필요할 때만 로그로 내려간다", en: "Go down to the log only when needed" },
+        what: { ko: "왜 그렇게 정했는지 알아야 하면 요약의 링크를 따라 그날의 기록과 커밋을 읽어요. 원본은 덧붙이기만 하고 지우지 않아서 언제든 그대로 있어요.", en: "When it needs to know why, it follows the summary's link to that day's entry and the commits. Originals are only appended to, never deleted, so they are always there." } },
+      { path: ["claudecode", "checks"], actor: CODER, title: { ko: "테스트로 지금 상태를 본다", en: "Let the tests report the state" },
+        what: { ko: "무엇이든 바꾸기 전에 테스트를 돌려 지금 되는 것과 안 되는 것을 확인해요. 기억이 아니라 문서와 테스트가 기준이에요.", en: "Before changing anything, it runs the tests to see what works now. The docs and the tests are the reference, not anyone's memory." } },
+      { path: ["claudecode", "github"], actor: CODER, title: { ko: "같은 브랜치에서 잇는다", en: "Continue on the same branch" },
+        what: { ko: "그 요청의 브랜치를 계속 써요. main에는 리뷰 없이 아무것도 들어가지 않아요.", en: "It keeps using that request's branch; nothing reaches main without review." } },
+      { path: ["claudecode", "plandoc"], actor: CODER, title: { ko: "요약을 그때그때 고친다", en: "Update the summary as it goes" },
+        what: { ko: "일이 움직이면 바로 요약을 고쳐요. 커밋하지 않은 요약은 다른 컴퓨터로 가지 않으니, 끝낼 때 커밋이 남았는지 말해요.", en: "As the work moves, the summary is updated at once. An uncommitted summary never reaches the other computer, so at the end it says whether anything is left uncommitted." } },
+    ],
+  },
+  {
+    id: "proj-delegate",
+    title: { ko: "2. 에이전트에게 일을 맡긴다", en: "2. Hand a task to an agent" },
+    summary: {
+      ko: "에이전트가 만질 범위를 일 크기만큼만 열고, 작게 자주 커밋하게 하고, 자동 검사와 손 검사를 거쳐 머지해요. 리뷰는 코드를 한 줄씩 읽는 게 아니라 관문을 확인하는 일이에요. 핵심 기능을 한 번에 보는 스크립트와 손 검사 목록은 아직 만드는 중이에요.",
+      en: "Open only as much as the task needs, have the agent commit small and often, and merge after the automatic and manual checks. Review means checking the gates, not reading every line. The one script for every core function and the manual checklists are still being written.",
+    },
+    steps: [
+      { path: ["operator", "claudecode"], actor: OWNER, title: { ko: "만질 범위를 정한다", en: "Set what it may touch" },
+        what: { ko: "폴더, 키, 기능을 이번 일에 필요한 만큼만 줘요. 한 번에 전부가 아니라 일 단위로요.", en: "Folders, keys and features, only what this task needs: access per task, not all at once." } },
+      { path: ["claudecode", "github"], actor: CODER, title: { ko: "작게 자주 커밋한다", en: "Commit small and often" },
+        what: { ko: "되는 단계마다 커밋해요. 커밋 하나가 곧 되돌아갈 자리예요. 바뀐 부분이 화면 한 장을 넘으면 이미 너무 커요.", en: "It commits at every working step, and each commit is a place to go back to. A diff longer than one screen is already too big." } },
+      { path: ["claudecode", "checks"], actor: CODER, title: { ko: "자동 검사를 돌린다", en: "Run the automatic checks" },
+        what: { ko: "타입 검사, 테스트, 핵심 기능이 살아 있는지 보는 스크립트를 한 번에 돌려요.", en: "The typecheck, the tests and a script that checks the core functions are alive, all in one go." } },
+      { path: ["operator", "checks"], actor: OWNER, title: { ko: "손 검사 목록을 따른다", en: "Walk the manual checklist" },
+        what: { ko: "스크립트로 못 보는 것(화면, 지갑 연결, 결제)은 순서가 정해진 목록으로 확인해요. '검사 안 함' 칸을 남기지 않아요.", en: "What a script can't see (screens, wallet connection, payments) goes through an ordered list, so no box is left as \"not checked\"." } },
+      { path: ["checks", "github"], actor: OWNER, title: { ko: "관문을 보고 머지한다", en: "Check the gates, then merge" },
+        what: { ko: "검사 통과, 목록 완료, 바뀐 크기를 보고 머지해요. 배포는 따로 '예'를 받아요.", en: "Checks passed, list done, size of the change: then merge. A deploy needs its own yes." } },
+    ],
+  },
+  {
+    id: "proj-restore",
+    title: { ko: "3. 깨지면 되돌리고 커밋에게 묻는다", en: "3. When it breaks, go back and ask the commits" },
+    summary: {
+      ko: "커밋이 촘촘하면 '언제부터 깨졌나'가 바뀐 부분 하나에 대한 질문이 돼요. 깨진 커밋을 찾아 되돌리기 커밋으로 물리고, 고치기 전에 실패하는 테스트부터 쓰고, 원인을 그날 기록에 남겨요.",
+      en: "With dense commits, \"when did it break?\" becomes a question about one diff. Find the commit, undo it with a revert commit, write a test that fails before the fix, and put the cause in that day's log.",
+    },
+    steps: [
+      { path: ["checks"], actor: { ko: "검사", en: "Checks" }, title: { ko: "검사가 실패한다", en: "A check fails" },
+        what: { ko: "어제까지 통과하던 테스트 하나가 실패해요.", en: "A test that passed until yesterday fails." } },
+      { path: ["claudecode", "github"], actor: CODER, title: { ko: "어느 커밋부터인지 찾는다", en: "Find the commit that started it" },
+        what: { ko: "커밋 범위를 반씩 나눠 가며 되던 곳과 안 되던 곳의 경계를 찾아요. 찾은 커밋의 바뀐 부분만 읽으면 돼요.", en: "It halves the range of commits until it finds the line between working and broken, then reads only that commit's diff." } },
+      { path: ["github"], actor: CODER, title: { ko: "되돌리기 커밋을 만든다", en: "Make a revert commit" },
+        what: { ko: "깨진 커밋을 지우지 않고, 그것을 물리는 새 커밋을 더해요. 기록은 그대로 남고 누구의 작업도 사라지지 않아요.", en: "It doesn't erase the broken commit; it adds a new commit that undoes it. The history stays, and nobody's work is lost." } },
+      { path: ["claudecode", "checks"], actor: CODER, title: { ko: "실패하는 테스트부터 쓴다", en: "Write the failing test first" },
+        what: { ko: "깨진 버전에서 실패하는 테스트를 먼저 쓰고 나서 고쳐요. 그 테스트는 남아서 같은 일을 다시 막아요.", en: "It writes a test that fails on the broken version, then fixes the code. The test stays and stops the same thing next time." } },
+      { path: ["claudecode", "plandoc"], actor: CODER, title: { ko: "원인을 적는다", en: "Write down the cause" },
+        what: { ko: "그날 기록에 원인, 판단, 바꾼 것, 결과를 짧게 네 부분으로 남겨요.", en: "In that day's log: cause, reasoning, change and result, in four short parts." } },
+    ],
+  },
+  {
+    id: "proj-measure",
+    title: { ko: "4. 맡기는 게 남는지 잰다", en: "4. Check that handing work over pays" },
+    summary: {
+      ko: "에이전트가 한 일을 확인하는 데 직접 하는 것보다 오래 걸릴 때가 있어요. 그래서 맡길 일을 고르고, 확인한 시간을 적고, 일주일에 한 번 숫자 몇 개로 맥박을 재요. 시간 기록과 주간 숫자는 이제 해 보려는 설계예요.",
+      en: "Checking an agent's work sometimes takes longer than doing it yourself. So pick what to hand over, write down how long checking took, and take the pulse once a week with a few numbers. The time log and the weekly numbers are a design we're about to try.",
+    },
+    basedOn: { text: { ko: "매주 숫자 7~8개로 맥박을 잰다: Ashesh Jain(Coram AI), \"What Happens When Everyone in Your Company Can Ship Code?\", X, 2026-11-29", en: "Take the pulse each week with seven or eight numbers: Ashesh Jain (Coram AI), \"What Happens When Everyone in Your Company Can Ship Code?\", X, 2026-11-29" }, url: "https://x.com/asheshjain399" },
+    steps: [
+      { path: ["operator"], actor: OWNER, title: { ko: "직접이 빠른 일은 맡기지 않는다", en: "Keep what you do faster yourself" },
+        what: { ko: "확인에 드는 시간이 직접 쓰는 시간보다 길 것 같으면 직접 해요.", en: "If checking would take longer than writing it, do it yourself." } },
+      { path: ["operator", "claudecode"], actor: OWNER, title: { ko: "작게 잘라 맡긴다", en: "Hand it over in small pieces" },
+        what: { ko: "한 번에 확인할 수 있는 크기로 잘라요. 크기를 줄이는 게 리뷰 시간을 줄이는 가장 쉬운 길이에요.", en: "Cut the work to a size you can check in one sitting; smaller pieces are the easiest way to cut review time." } },
+      { path: ["operator", "plandoc"], actor: OWNER, title: { ko: "확인한 시간을 적는다", en: "Write down the checking time" },
+        what: { ko: "일마다 확인에 몇 분 썼는지 옆에 적어요. 일주일이면 어떤 종류의 일이 남는지 보여요.", en: "Next to each task, how many minutes the check took. A week of notes shows which kinds of task pay off." } },
+      { path: ["operator", "checks"], actor: OWNER, title: { ko: "세 번 한 확인은 스크립트로", en: "Script any check done three times" },
+        what: { ko: "같은 손 검사를 세 번 했으면 스크립트로 바꿔요.", en: "A manual check done three times becomes a script." } },
+      { path: ["operator", "plandoc"], actor: OWNER, title: { ko: "일주일에 한 번 숫자를 본다", en: "Look at a few numbers each week" },
+        what: { ko: "내보낸 변경, 되돌린 커밋, 리뷰한 시간, 남은 버그 같은 숫자 몇 개를 '좋은 주'와 견주고, 모자란 게 있으면 그 주에 원인을 찾아요.", en: "A few numbers, such as changes shipped, commits reverted, hours spent reviewing and open bugs, against a \"good week\"; when one falls short, find out why that same week." } },
+    ],
+  },
+];
