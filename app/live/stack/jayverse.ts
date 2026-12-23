@@ -27,7 +27,8 @@ export type JvId =
   | "dep" | "dsrv" | "store"
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
   | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood" | "kakao" | "coinbase" | "fxdealer" | "shopabroad"
-  | "cex" | "zkcheck" | "auditor" | "security";
+  | "cex" | "zkcheck" | "auditor" | "security"
+  | "campaign" | "applepay" | "mastercard" | "railway" | "merchant" | "cardissuer" | "acquirer";
 
 export type JvNode = {
   id: JvId;
@@ -650,6 +651,65 @@ export const NODES: JvNode[] = [
     runs: { ko: "설계 — 한 달에 한 번 하는 점검", en: "design; a check to run once a month" },
     note: { ko: "설계만 있다.", en: "Design only." },
   },
+  // 도쿄의 터치 결제 (jay, 2026-12-23: Mastercard 일본의 Apple Pay 캠페인 글을 붙이고 "add an imaginary scenario for this with all the
+  // participant showing in the Green group"). 초록 Tokyo Tap 탭이 지나가는 칸 일곱 — 모두 바깥 서비스이고 Jayverse와 이어져 있지 않다.
+  // 사실의 출처: Mastercard 일본 보도자료(2026-11), 도쿄메트로 Tap to Ride 페이지, Apple의 Apple Pay 보안 개요(2026-12-23 확인).
+  {
+    id: "campaign", col: 0, row: 20, status: "plan", url: "https://www.mastercard.com/jp/ja/news-and-trends/press-japan/2026/november/mastercard-apple-pay-contactless-campaign.html",
+    title: { ko: "캠페인 · JUN OSON", en: "Campaign · JUN OSON" },
+    sub: { ko: "비교용 · 연결 안 됨", en: "for comparison · not connected" },
+    role: { ko: "Mastercard가 일본에서 2026-11-26부터 2027-01-03까지 여는 캠페인. 일러스트레이터 JUN OSON이 그린 도쿄의 하루를 내세운다. Apple Pay에 넣은 Mastercard로 500엔 이상을 네 번 내고 Mastercard의 공식 X 계정으로 응모하면 그의 배경화면을 받고, 추첨으로 300명이 Apple Gift Card 3만 엔어치를 받는다.", en: "Mastercard's campaign in Japan from November 26, 2026 to January 3, 2027, built on everyday Tokyo as drawn by the illustrator JUN OSON. Pay four times, 500 yen or more each, with a Mastercard on Apple Pay, enter through Mastercard's official X account, and get his wallpaper; 300 people are drawn for a 30,000-yen Apple Gift Card." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "applepay", col: 1, row: 20, status: "plan", url: "https://support.apple.com/HT203027",
+    title: { ko: "iPhone · Apple Pay", en: "iPhone · Apple Pay" },
+    sub: { ko: "기기 번호를 보안 칩에 둔다", en: "keeps a device number in a security chip" },
+    role: { ko: "카드를 넣으면 진짜 카드 번호 대신 이 기기에서만 쓰는 번호(Device Account Number)를 받아 보안 칩(Secure Element)에 둔다. 이 번호는 Apple의 서버에도 iCloud 백업에도 남지 않는다. 낼 때는 Face ID나 암호로 본인을 확인하고, 결제마다 한 번만 쓰는 코드를 붙인다.", en: "When a card is added, it gets a number for this device only (the Device Account Number) instead of the real card number, and keeps it in a security chip, the Secure Element. The number isn't on Apple's servers or in iCloud backups. To pay, the person confirms with Face ID or the passcode, and each payment carries a code that works once." },
+    runs: { ko: "바깥 서비스 — 사람의 휴대폰", en: "an outside service, on the person's phone" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "mastercard", col: 2, row: 20, status: "plan",
+    title: { ko: "Mastercard", en: "Mastercard" },
+    sub: { ko: "카드 네트워크 · 토큰 서비스", en: "card network · token service" },
+    role: { ko: "가게 쪽 결제사와 카드사 사이에서 결제를 나르는 카드 네트워크. 기기 번호를 만들어 주는 토큰 서비스도 맡아서, 결제가 들어오면 기기 번호를 진짜 카드 번호로 바꿔 카드사에 넘긴다.", en: "The card network that carries payments between the shop's acquirer and the card issuer. It also runs the token service that makes device numbers, and when a payment comes in it swaps the device number back to the real card number for the issuer." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "railway", col: 0, row: 21, status: "plan", url: "https://www.tokyometro.jp/en/ticket/tap-to-ride/index.html",
+    title: { ko: "철도 개찰구", en: "Railway gate" },
+    sub: { ko: "도쿄메트로 등 11개 회사 · Tap to Ride", en: "Tokyo Metro and ten others · Tap to Ride" },
+    role: { ko: "도쿄메트로의 Tap to Ride는 터치 결제 표시가 있는 카드나, 카드를 넣은 휴대폰으로 개찰구를 지나게 한다. Mastercard는 카드로도 휴대폰으로도 된다. 간토의 11개 철도 회사가 함께 써서 갈아탈 때 표를 다시 사지 않는다. JR 동일본은 들어 있지 않다. 들어갈 때와 나올 때는 같은 카드나 같은 기기를 써야 하고, 같은 카드 번호를 넣은 휴대폰도 다른 것으로 친다.", en: "Tokyo Metro's Tap to Ride lets people through the gate with a card that has the contactless mark, or with a phone that holds a card; Mastercard works on both. Eleven railways around Tokyo share it, so a transfer needs no new ticket. JR East isn't one of them. Entry and exit must use the same card or device, and a phone holding the same card number counts as a different one." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "merchant", col: 1, row: 21, status: "plan",
+    title: { ko: "가게", en: "Shop" },
+    sub: { ko: "도쿄의 편의점 · 서울의 카페", en: "a Tokyo convenience store · a café in Seoul" },
+    role: { ko: "카드 단말기를 둔 가게. Tokyo Tap 탭에서는 도쿄의 편의점과, 여행지 서울의 카페다. 단말기는 기기 번호와 한 번 쓰는 코드만 받고, 진짜 카드 번호는 보지 못한다.", en: "A shop with a card reader: in the Tokyo Tap tab, a convenience store in Tokyo and a café on a trip to Seoul. The reader gets only the device number and the one-time code, never the real card number." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "지어낸 가게다.", en: "A made-up shop." },
+  },
+  {
+    id: "cardissuer", col: 2, row: 21, status: "plan",
+    title: { ko: "카드사", en: "Card issuer" },
+    sub: { ko: "일본의 카드 회사나 은행", en: "a card company or bank in Japan" },
+    role: { ko: "카드를 내준 곳. 휴대폰에 카드를 넣어도 되는지 정하고, 결제를 승인하고, 한 달 치를 청구한다. 해외에서 쓴 돈은 엔으로 바꿔 청구한다.", en: "The company that gave out the card. It decides whether the card may go on a phone, approves each payment and bills the month. Money spent abroad is billed in yen." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "acquirer", col: 1, row: 22, status: "plan",
+    title: { ko: "가맹점 결제사", en: "Acquirer" },
+    sub: { ko: "가게와 철도의 카드 결제를 받는다", en: "takes card payments for shops and railways" },
+    role: { ko: "가게나 철도 회사와 계약하고, 단말기의 결제를 받아 카드 네트워크로 보내는 곳. 며칠 뒤 수수료를 뺀 돈을 가게에 넣어 준다. 서울의 카페에는 그 나라의 결제사가 따로 있다.", en: "Signs up shops and railways, takes the payments from their readers and sends them to the card network. A few days later it pays the shop, less fees. A café in Seoul has its own acquirer there." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -763,6 +823,17 @@ export const EDGES: JvEdge[] = [
   { a: "security", b: "defi", kind: "plan", via: "hook caller", what: { ko: "훅을 부른 쪽을 확인한다(설계)", en: "checks who called a hook (design)" } },
   { a: "security", b: "relayer", kind: "plan", via: "signer check", what: { ko: "전달한 쪽이 아니라 서명한 사람을 확인한다(설계)", en: "checks the signer, not the messenger (design)" } },
   { a: "security", b: "zkcheck", kind: "plan", via: "forged proof", what: { ko: "위조한 증명이 거절되는지 시험한다(설계)", en: "tests that a forged proof is refused (design)" } },
+  // 도쿄의 터치 결제 (2026-12-23, Tokyo Tap 탭) — 모두 바깥 서비스라 점선
+  { a: "campaign", b: "mastercard", kind: "plan", via: "campaign", what: { ko: "Mastercard가 일본에서 여는 Apple Pay 터치 결제 캠페인(바깥 서비스)", en: "Mastercard's campaign in Japan for paying by tap with Apple Pay (outside service)" } },
+  { a: "campaign", b: "visitors", kind: "plan", via: "poster · X entry", what: { ko: "JUN OSON의 그림을 보고, 결제 네 번 뒤 X로 응모한다(바깥 서비스)", en: "sees JUN OSON's art, and enters on X after four payments (outside service)" } },
+  { a: "visitors", b: "applepay", kind: "plan", via: "add card · Face ID", what: { ko: "카드를 지갑 앱에 넣고, 낼 때 Face ID로 확인한다(바깥 서비스)", en: "adds the card in the Wallet app, and confirms each payment with Face ID (outside service)" } },
+  { a: "applepay", b: "mastercard", kind: "plan", via: "device token", what: { ko: "진짜 카드 번호 대신 이 기기에서만 쓰는 번호를 받는다(바깥 서비스)", en: "gets a number for this device only, instead of the real card number (outside service)" } },
+  { a: "mastercard", b: "cardissuer", kind: "plan", via: "token OK · approval", what: { ko: "휴대폰에 넣어도 되는지, 결제를 승인하는지 묻는다(바깥 서비스)", en: "asks whether the card may go on the phone, and whether to approve a payment (outside service)" } },
+  { a: "applepay", b: "railway", kind: "plan", via: "tap in · tap out", what: { ko: "개찰구에 댄다 — 들어갈 때와 나올 때 같은 기기로(바깥 서비스)", en: "taps at the gate, with the same device in and out (outside service)" } },
+  { a: "applepay", b: "merchant", kind: "plan", via: "tap", what: { ko: "단말기에 대서 낸다(바깥 서비스)", en: "pays by holding the phone to the reader (outside service)" } },
+  { a: "merchant", b: "acquirer", kind: "plan", via: "payment", what: { ko: "기기 번호와 한 번 쓰는 코드를 보낸다(바깥 서비스)", en: "sends the device number and the one-time code (outside service)" } },
+  { a: "railway", b: "acquirer", kind: "plan", via: "fare", what: { ko: "탄 뒤에 계산한 운임을 청구한다(바깥 서비스)", en: "charges the fare worked out after the ride (outside service)" } },
+  { a: "acquirer", b: "mastercard", kind: "plan", via: "authorize · clear", what: { ko: "승인을 묻고, 하루치를 정산한다(바깥 서비스)", en: "asks for approval, then settles the day's payments (outside service)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },

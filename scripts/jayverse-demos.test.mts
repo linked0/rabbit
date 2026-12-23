@@ -5,7 +5,7 @@ import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
 import { EXHIBIT_GROUPS, GROUP_OF_TAB, loadExhibits, type JvExhibits } from "../app/live/stack/jayverse-exhibits";
-import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
+import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -20,7 +20,7 @@ const REAL: Record<string, DemoScenario[]> = {
   jbacked: JBACKED_SCENARIOS,
 };
 const demos = [...DEMOS, JBACKED];
-const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ONCALL];
+const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ...TOKYO_TAP, ONCALL];
 
 // The tables, diagrams and code under the scenarios, one file per tab group (jay, 2026-12-22: "I want to apply the changes on
 // security tab on scenarios table to all the scenarios").
@@ -28,7 +28,7 @@ const byGroup = Object.fromEntries(await Promise.all(EXHIBIT_GROUPS.map(async (g
 const EXHIBITS: JvExhibits = Object.assign({}, ...Object.values(byGroup));
 const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]) => id.startsWith("sec-")));
 const MAP_SCENARIOS = new Map<string, JvScenario>(
-  [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios),
+  [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios), ...TOKYO_TAP,
     ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s]),
 );
 
@@ -61,7 +61,7 @@ test("the CRE tab links to a docs page of its own", () => {
 test("the scenarios come in the tabs' five groups, and Harness · Loop is gone", () => {
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
     "UMA", "Agent Team", "Human Proof", "x402 Combos", "MPP Data", "ACP Checkout",
-    "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE",
+    "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE", "Tokyo Tap",
     "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
     "Proof", "Security",
     "Duet", "On-call",
@@ -175,4 +175,18 @@ test("the exhibits are fit for a public page", () => {
   const text = JSON.stringify(EXHIBITS);
   for (const bad of [/run\.app/, /localhost|127\.0\.0\.1/, /\/Users\//, /\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b/, /ts\.net/i, /0x[0-9a-fA-F]{64}/, /AIza|sk-[A-Za-z0-9]{10}/])
     assert.doesNotMatch(text, bad);
+});
+
+// jay, 2026-12-23: "add an imaginary scenario for this with all the participant showing in the Green group in the scenario table" —
+// Mastercard 일본의 Apple Pay 캠페인 글. 초록 묶음의 마지막 탭이고, 결제 길의 회사 일곱이 모두 칸으로 켜진다. 지어낸 하루라고 요약이 말하고, 출처가 있다.
+test("the green Tokyo Tap tab lights every participant, says it is imaginary, and cites the campaign", () => {
+  assert.equal(GROUP_OF_TAB["tokyo-tap"], "green");
+  const lit = new Set(TOKYO_TAP.flatMap((s) => s.steps.flatMap((st) => st.path)));
+  for (const id of ["visitors", "campaign", "applepay", "mastercard", "railway", "merchant", "cardissuer", "acquirer"]) assert.ok(lit.has(id as never), `${id} never lights up`);
+  for (const s of TOKYO_TAP) {
+    assert.match(s.summary.en, /imaginary/, s.id);
+    assert.match(s.basedOn!.url!, /^https:\/\//, s.id);
+  }
+  const ids = NODES.map((n) => `${n.col},${n.row}`);
+  assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
 });

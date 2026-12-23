@@ -873,6 +873,44 @@ export const WON_ABROAD: JvScenario[] = [
   },
 ];
 
+// Tokyo Tap 탭 — 초록 묶음의 마지막 (jay, 2026-12-23: Mastercard 일본의 Apple Pay 캠페인 글을 붙이고 "add an imaginary scenario for this
+// with all the participant showing in the Green group in the scenario table"). 미오와 그 하루는 지어낸 것이다. 캠페인(Mastercard 일본
+// 보도자료, 2026-11 · 일본 매체 보도), 도쿄메트로 Tap to Ride의 규칙, Apple Pay의 기기 번호는 2026-12-23에 확인한 사실이다.
+// 회사들 사이에서 돈이 오가는 길은 보통의 카드 결제 흐름으로 그렸고, 이 회사들이 캠페인에 맞춰 밝힌 것은 아니다.
+const MIO: Txt = { ko: "미오", en: "Mio" };
+
+export const TOKYO_TAP: JvScenario[] = [
+  {
+    id: "tokyo-day",
+    title: { ko: "미오의 도쿄 하루, Apple Pay에 넣은 Mastercard로 (상상)", en: "Mio's day in Tokyo, on a Mastercard in Apple Pay (imaginary)" },
+    summary: {
+      ko: "Mastercard가 일본에서 Apple Pay 터치 결제 캠페인을 열었어요. 그 소식에 기대어 지어낸 하루예요. 미오와 그 하루는 지어낸 것이고, 캠페인과 도쿄메트로의 규칙은 출처가 있는 사실이에요. 회사들 사이에서 돈이 오가는 길은 보통의 카드 결제 흐름으로 그렸어요. 이 회사들이 캠페인에 맞춰 밝힌 것은 아니에요. Jayverse와는 이어져 있지 않아요.",
+      en: "Mastercard opened a campaign in Japan for paying by tap with Apple Pay. This is an imaginary day built on that news. Mio and the day are made up; the campaign and Tokyo Metro's rules are facts with sources. How the money moves between the companies follows the usual card flow, not anything these companies published for the campaign. None of it is connected to Jayverse.",
+    },
+    basedOn: { text: { ko: "Mastercard 일본 보도자료, 2026-11", en: "Mastercard Japan press release, November 2026" }, url: "https://www.mastercard.com/jp/ja/news-and-trends/press-japan/2026/november/mastercard-apple-pay-contactless-campaign.html" },
+    steps: [
+      { path: ["campaign", "visitors"], actor: { ko: "Mastercard", en: "Mastercard" }, title: { ko: "역에서 캠페인을 본다", en: "See the campaign at the station" },
+        what: { ko: "JUN OSON이 그린 도쿄의 하루가 걸려 있어요. Apple Pay에 넣은 Mastercard로 500엔 이상을 네 번 내고 응모하면 그의 배경화면을 준대요. 기간은 2026-11-26부터 2027-01-03까지예요.", en: "Everyday Tokyo, drawn by JUN OSON. Pay four times, 500 yen or more each, with a Mastercard on Apple Pay, enter, and get his wallpaper. It runs from November 26, 2026 to January 3, 2027." } },
+      { path: ["visitors", "applepay", "mastercard", "cardissuer"], actor: MIO, title: { ko: "카드를 휴대폰에 넣는다", en: "Put the card on the phone" },
+        what: { ko: "지갑 앱에 카드를 넣으면 Mastercard의 토큰 서비스가 카드사에 물어요. 카드사가 허락하면 휴대폰은 진짜 카드 번호가 아니라 이 기기에서만 쓰는 번호를 받아 보안 칩에 둬요.", en: "Mio adds the card in the Wallet app, and Mastercard's token service asks the issuer. Once the issuer agrees, the phone gets a number for this device only, not the real card number, and keeps it in its security chip." } },
+      { path: ["applepay", "railway"], actor: MIO, title: { ko: "아침, 개찰구에 댄다", en: "Morning: tap at the gate" },
+        what: { ko: "도쿄메트로 개찰구에 iPhone을 대고 들어가 도에이 지하철로 갈아타요. 11개 회사가 Tap to Ride를 함께 써서 표를 다시 사지 않아요. 나올 때도 같은 iPhone이어야 해요. 플라스틱 카드는 번호가 달라서 개찰구가 같은 승객으로 보지 않아요.", en: "Mio taps the iPhone at a Tokyo Metro gate and changes to a Toei line. Eleven railways share Tap to Ride, so no new ticket is needed. Mio must leave with the same iPhone: the plastic card has a different number, so the gate wouldn't see the same rider." } },
+      { path: ["railway", "acquirer", "mastercard", "cardissuer"], title: { ko: "운임은 타고 난 뒤에 청구된다", en: "The fare is charged after the ride" },
+        what: { ko: "개찰구는 카드사의 답을 기다리지 않고 문을 열어요. 철도 회사가 들어간 역과 나온 역으로 운임을 계산해서, 결제사와 Mastercard를 거쳐 카드사에 청구해요.", en: "The gate opens without waiting for the issuer. The railway works out the fare from where Mio got on and off, and charges it through its acquirer and Mastercard to the issuer." } },
+      { path: ["applepay", "merchant"], actor: MIO, title: { ko: "점심, 편의점에서 낸다", en: "Lunch: pay at a convenience store" },
+        what: { ko: "옆 버튼을 두 번 누르고 Face ID로 확인한 다음 단말기에 대요. 서명도 카드 비밀번호도 없어요.", en: "Mio double-clicks the side button, looks at the phone for Face ID and holds it to the reader. No signature, no card PIN." } },
+      { path: ["merchant", "acquirer", "mastercard", "cardissuer"], title: { ko: "1초 안팎에 승인된다", en: "Approved in about a second" },
+        what: { ko: "단말기는 기기 번호와 한 번만 쓰는 코드를 결제사로 보내요. Mastercard가 기기 번호를 진짜 카드 번호로 바꿔 넘기고, 카드사가 승인해요. 가게는 진짜 카드 번호를 끝내 보지 못해요.", en: "The reader sends the device number and a one-time code to the acquirer. Mastercard swaps the device number for the real card number and passes it on, and the issuer approves. The shop never sees the real card number." } },
+      { path: ["applepay", "merchant", "acquirer", "mastercard", "cardissuer"], actor: MIO, title: { ko: "주말, 서울의 카페에서도 같은 iPhone", en: "Weekend: the same iPhone at a café in Seoul" },
+        what: { ko: "서울 여행 중 카페에서도 똑같이 대요. 카페의 한국 결제사가 Mastercard로 보내고, 일본의 카드사는 원화 금액을 엔으로 바꿔 청구해요. 환전 수수료가 붙을 수 있어요.", en: "On a trip to Seoul, Mio taps the same way at a café. The café's Korean acquirer sends it over Mastercard, and the issuer in Japan bills the won amount in yen, possibly with a currency fee." } },
+      { path: ["visitors", "applepay", "mastercard"], actor: MIO, title: { ko: "휴대폰을 잃어버린다", en: "The phone goes missing" },
+        what: { ko: "다른 기기의 '나의 찾기'에서 분실로 표시하면 그 휴대폰의 카드만 멈춰요. 막히는 건 기기 번호뿐이라, 돌아가는 표는 플라스틱 카드로 사요.", en: "From another device, Mio marks the phone as lost in Find My, and only the phone's card stops. Just the device number is blocked, so Mio pays for the trip home with the plastic card." } },
+      { path: ["visitors", "campaign"], actor: MIO, title: { ko: "응모한다", en: "Enter the campaign" },
+        what: { ko: "500엔 넘는 결제가 네 번 모였어요. Mastercard의 X 계정으로 응모하면 JUN OSON의 배경화면을 받고, 300명을 뽑는 Apple Gift Card 3만 엔어치 추첨에도 들어가요.", en: "Mio now has four payments of over 500 yen, enters through Mastercard's X account and gets JUN OSON's wallpaper, along with a place in the draw for 300 Apple Gift Cards worth 30,000 yen each." } },
+    ],
+  },
+];
+
 // 보여 주지 않고 증명하기 — 노란 Proof 탭 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific
 // entities that could be real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 코인베이스와 크라켄은
 // 지금 실제로 하는 일이고(출처 있음), 업비트 · 넥스트블록 · 신한은행 · 삼일PwC는 그 역할을 할 수 있는 곳의 예로 든 설계다.
