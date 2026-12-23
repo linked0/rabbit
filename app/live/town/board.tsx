@@ -11,7 +11,9 @@ import { BOARD, PLACES, STREETS, placeOf, type Place } from "./places";
 // 입구 앞 광장 동쪽 잔디(입구를 보는 방문자의 오른쪽)의 큰 안내판 (jay, 2026-12-23: "Add a billboard on the grass in front of the gate, off to the right
 // from the user's view. It should explain what each store does and how the stores are connected. Make it as big as it needs to be to fit them all").
 // 가게 열아홉 곳과 카페를 거리별로 한 줄씩, 오른쪽에는 가게들이 서로 이어지는 길 여섯 갈래를 적는다. 노점 위로 높이 세운 광고판이라 광장 어디서나
-// 보인다. 누르면 같은 내용이 글로 열려(GuideCard) 폰에서도 읽히고, 가게 이름을 누르면 그 문 앞으로 걸어간다.
+// 보인다. 누르면 카메라가 판 정면으로 다가가 판이 화면의 8할쯤을 채우고(TownScene 의 boardEye), 그때 가게 이름을 누르면 그 문 앞으로 걸어간다
+// (jay, 2026-12-23: "the dashboard are closed up, taking up 80% of the screen not showing the popup"). 판의 글씨가 작은 좁은 화면에서는
+// 같은 내용을 글로 펼칠 수 있다(GuideCard, "글로 읽기").
 // 이름과 아이콘은 places.ts 에서 가져온다. 하는 일은 가게 설명(blurb)을 한 줄로 줄인 것이고, 이어지는 길은 시청 지도(app/live/stack/jayverse.ts 의 EDGES)와
 // 가게 설명에 있는 것만 적는다.
 
@@ -38,7 +40,7 @@ const DOES: Record<string, Bi> = {
   chains: bi("The networks Jayverse runs on.", "제이버스가 도는 네트워크들입니다."),
   defi: bi("Deposit ETH and it grows with staking.", "ETH를 맡기면 스테이킹으로 불어납니다."),
   trader: bi("Buys on Verex for you, up to a cap.", "정한 한도까지 베렉스에서 대신 삽니다."),
-  cafe: bi("Just for fun. Order, and the cat brings it.", "재미로 들르는 곳입니다. 주문하면 고양이가 가져다줍니다."),
+  cafe: bi("Just for fun. Order, and the robot brings it.", "재미로 들르는 곳입니다. 주문하면 로봇이 가져다줍니다."),
 };
 
 /** The board's two columns of stores, street by street. "plaza" holds the café. */
@@ -77,8 +79,10 @@ function lines(g: CanvasRenderingContext2D, text: string, max: number) {
   if (line) out.push(line);
   return out;
 }
-/** Lays the board out at scale `k`, and draws it when `draw` is set. Returns whether everything fit. */
-function layout(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, k: number, draw: boolean) {
+/** Where a store's line sits on the board's face, in canvas pixels: a click there walks to that store. */
+type Hit = { key: string; x: number; y: number; w: number; h: number };
+/** Lays the board out at scale `k`, and draws it when `draw` is set, noting where each store's line is in `hits`. Returns whether everything fit. */
+function layout(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, k: number, draw: boolean, hits?: Hit[]) {
   const t = (b: Bi) => pick(lang, b.ko, b.en), font = (size: number, weight = 700) => { g.font = `${weight} ${size * k}px ${FONT}`; };
   const text = (s: string, x: number, y: number, c: string) => { if (draw) { g.fillStyle = c; g.fillText(s, x, y); } };
   const top = 118, colW = 440, gap = 22, lx = 28 + 2 * (colW + gap) + 8, lw = W - lx - 30, foot = H - 30;
@@ -95,7 +99,9 @@ function layout(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, k
         font(27, 800); text(`${iconOf(key)} ${t(nameOf(key))}`, x + 2, y + 15 * k, INK);
         font(19, 600); const said = lines(g, t(DOES[key]), colW - 42 * k);
         said.forEach((line, i) => text(line, x + 40 * k, y + (42 + i * 23) * k, SOFT));
-        y += (34 + said.length * 23 + 9) * k;
+        const tall = (34 + said.length * 23 + 9) * k;
+        hits?.push({ key, x, y: y - 4 * k, w: colW, h: tall });
+        y += tall;
       }
       y += 8 * k;
     }
@@ -117,7 +123,7 @@ function layout(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, k
   font(19, 600); text(`👆 ${t(TAP)}`, lx, foot, "#8a7f90");
   return fits;
 }
-function face(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number) {
+function face(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, hits: Hit[]) {
   const t = (b: Bi) => pick(lang, b.ko, b.en);
   g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
   g.textBaseline = "middle";
@@ -127,25 +133,34 @@ function face(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number) {
   const tw = g.measureText(`🐇 ${t(TITLE)}`).width; g.font = `700 29px ${FONT}`; g.fillStyle = "#f1f5f9"; g.fillText(t(SUB), 30 + tw + 26, 50);
   // 다 들어갈 때까지 글자를 조금씩 줄인다
   let k = 1; while (k > 0.72 && !layout(g, lang, W, H, k, false)) k -= 0.03;
-  layout(g, lang, W, H, k, true);
+  layout(g, lang, W, H, k, true, hits);
 }
 
-/** The board on its posts, high over the stalls on the grass. A click opens the same words as text. */
-export function Billboard({ lang, onOpen }: { lang: Lang; onOpen: () => void }) {
-  const { w, h, low } = BOARD, mid = low + h / 2, top = low + h;
-  const map = useMemo(() => canvasTexture(w * 100, h * 100, (g) => face(g, lang, w * 100, h * 100)), [lang, w, h]);
+/** The board on its posts, high over the stalls on the grass. A click brings the camera up close (`close`); then a click on a store's line picks it. */
+export function Billboard({ lang, close, onOpen, onPick }: { lang: Lang; close: boolean; onOpen: () => void; onPick: (key: string) => void }) {
+  const { w, h, low } = BOARD, mid = low + h / 2, top = low + h, W = w * 100, H = h * 100;
+  const { map, hits } = useMemo(() => { const hits: Hit[] = []; return { map: canvasTexture(W, H, (g) => face(g, lang, W, H, hits)), hits }; }, [lang, W, H]);
   useEffect(() => () => map.dispose(), [map]);
-  const click = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onOpen(); };
+  /** The store whose line is under the pointer, when the board is up close. */
+  const under = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
+    if (!close || !e.uv) return null;
+    const x = e.uv.x * W, y = (1 - e.uv.y) * H;
+    return hits.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.key ?? null;
+  };
+  const click = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); if (!close) onOpen(); };
+  const pickLine = (e: ThreeEvent<MouseEvent>) => { const key = e.delta > 8 ? null : under(e); if (key) { e.stopPropagation(); document.body.style.cursor = ""; onPick(key); } };
   return (
     <group position={[BOARD.at[0], 0, BOARD.at[1]]} rotation={[0, BOARD.turn, 0]} onClick={click}
-      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
+      onPointerOver={(e) => { e.stopPropagation(); if (!close) document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
       {/* 양 끝 기둥 둘과 가로대: 판 아래 노점과 벤치를 비켜 선다 */}
       {[-1, 1].map((k) => <Part key={k} c="#6b4a30" at={[k * (w / 2 - 0.5), (top + 0.4) / 2, -0.42]} s={[0.5, top + 0.4, 0.5]} />)}
       <Part c="#6b4a30" at={[0, low - 0.2, -0.42]} s={[w - 0.8, 0.34, 0.4]} />
       {/* 판: 짙은 테두리, 밝은 테두리, 그림 */}
       <Part c="#8a5a36" at={[0, mid, -0.16]} s={[w + 0.7, h + 0.7, 0.26]} />
       <Part c="#c98d52" at={[0, mid, -0.06]} s={[w + 0.32, h + 0.32, 0.14]} />
-      <mesh geometry={PLANE} position={[0, mid, 0.02]} scale={[w, h, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+      <mesh geometry={PLANE} position={[0, mid, 0.02]} scale={[w, h, 1]} onClick={pickLine} onPointerMove={(e) => { if (close) document.body.style.cursor = under(e) ? "pointer" : ""; }}>
+        <meshBasicMaterial map={map} toneMapped={false} />
+      </mesh>
       {/* 기와 지붕 */}
       <Part c="#3f9d97" at={[0, top + 0.72, -0.2]} s={[w + 1.8, 0.36, 1.5]} r={[0.12, 0, 0]} />
       <Part c="#2f7f7a" at={[0, top + 0.98, -0.26]} s={[w + 1.3, 0.24, 0.9]} />

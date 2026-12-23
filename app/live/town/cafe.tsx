@@ -12,15 +12,15 @@ import { Kit } from "./kit";
 import { paved } from "./land";
 import type { Put } from "./pieces";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
-import { Bot } from "./people";
+import { Bot, Handle } from "./people";
 import { VILLAGE } from "./village";
 import type { Walker } from "./walk";
 
 // 광장 서쪽(입구를 보는 방문자의 왼쪽) 잔디의 노천카페 (jay, 2026-12-23: "Can you create a cafe in front of the Gate on the grass that is open-air cafe. One agent can receive
 // an order from Alice from all kind of Starbucks menu like beverage and cake. Than Agent brings the ordered menu and Alice can enjoy it,all of which
 // is jut for fun"). 이름과 메뉴는 우리 것이다: 다른 회사의 가게 이름, 로고, 상표가 붙은 메뉴 이름은 쓰지 않고, 어느 카페에나 있는 음료와 케이크만 둔다.
-// 주문을 받는 이는 에이전트 고양이(체셔)다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 고양이는 잠깐 만든 뒤 쟁반을
-// 머리에 이고 탁자까지 가져온다. 앨리스가 다 먹으면 접시를 치운다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
+// 주문을 받는 이는 에이전트 로봇이다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 로봇은 잠깐 만든 뒤 쟁반을
+// 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 앨리스가 다 먹으면 접시를 치운다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
 
 /* ── the menu ── */
 
@@ -48,12 +48,12 @@ const MENU = [...DRINKS, ...CAKES];
 const treatOf = (key: string) => MENU.find((t) => t.key === key) ?? MENU[0];
 export const CAFE_NAME = bi("Rabbit Hole Café", "토끼굴 카페");
 
-/** One order, from the menu to an empty plate: the cat makes it, brings it to the table, Alice eats it, and then it's done. */
+/** One order, from the menu to an empty plate: the robot makes it, brings it to the table, Alice eats it, and then it's done. */
 export type Order = { item: string; table: number; stage: "making" | "bringing" | "served" | "done" };
 /** Where Alice is: away, in the café, or at the counter where she can order. */
 export type CafeAt = "" | "cafe" | "counter";
 
-const MAKE = 2.6, EAT = 11, CAT_SPEED = 3.2, TOP = 1.2; // 만드는 데 · 먹는 데 걸리는 초, 고양이의 걸음, 탁자 윗면의 높이
+const MAKE = 2.6, EAT = 11, PACE = 3.2, TOP = 1.2; // 만드는 데 · 먹는 데 걸리는 초, 로봇의 걸음, 탁자 윗면의 높이
 
 /* ── what is on the plate ── */
 
@@ -120,7 +120,7 @@ function TreatModel({ t, left }: { t: Treat; left?: MutableRefObject<number> }) 
 
 /* ── the café on the lawn ── */
 
-/** Tables with a chair north and south and a parasol beside them on the grass, and the stall the cat works at, its counter facing the square. */
+/** Tables with a chair north and south and a parasol beside them on the grass, and the stall the robot works at, its counter facing the square. */
 const furniture = (jp: boolean): Put[] => [
   ...CAFE.tables.flatMap(([x, z]): Put[] => [
     jp ? { p: "jp:cafetable", at: [x, 0, z], s: 2.4 } : { p: "table_small", at: [x, 0, z], s: [1.3, 1.25, 1.3] },
@@ -129,30 +129,30 @@ const furniture = (jp: boolean): Put[] => [
   ]),
   { p: "jp:stall", at: [CAFE.counter[0], 0, CAFE.counter[1]], r: Math.PI / 2, s: 1.7 },
 ];
-const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 고양이는 돌길을 따라 오간다
+const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로봇은 돌길을 따라 오간다
 
-/** The barista cat, with a tray on its head while it carries an order. */
-type Cat = { x: number; z: number; heading: number; path: [number, number][]; moving: boolean };
+/** The barista robot, with a tray on its head while it carries an order. */
+type Barista = { x: number; z: number; heading: number; path: [number, number][]; moving: boolean };
 
-export function Cafe({ lang, walker, order, still, onStage, onWhere }: {
+export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }: {
   lang: Lang; walker: MutableRefObject<Walker>; order: Order | null; still: boolean;
-  onStage: (stage: Order["stage"]) => void; onWhere: (at: CafeAt) => void;
+  onStage: (stage: Order["stage"]) => void; onWhere: (at: CafeAt) => void; onBarista: () => void;
 }) {
   const jp = VILLAGE.on;
   const home = CAFE.home;
-  const cat = useRef<Cat>({ x: home[0], z: home[1], heading: CAFE.look, path: [], moving: false });
+  const bot = useRef<Barista>({ x: home[0], z: home[1], heading: CAFE.look, path: [], moving: false });
   const body = useRef<THREE.Group>(null), tray = useRef<THREE.Group>(null), plate = useRef<THREE.Group>(null), yum = useRef<THREE.Group>(null);
   const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0 });
   const left = useRef(1);
-  const [say, setSay] = useState(""); // 고양이 머리 위의 짧은 말
+  const [say, setSay] = useState(""); // 로봇 머리 위의 짧은 말
   const [mood, setMood] = useState(""); // 먹는 앨리스 머리 위
   const t = order ? treatOf(order.item) : null, seat = order ? seatAt(order.table) : null;
   const [tx, tz] = order ? CAFE.tables[order.table] : [0, 0];
   const serve: [number, number] = [tx + 1.15, tz + (tz < MID ? 1.15 : -1.15)]; // 앨리스 곁, 돌길 쪽에서 내려놓는다
-  const back = (c: Cat): [number, number][] => [[c.x, MID], home];
+  const back = (c: Barista): [number, number][] => [[c.x, MID], home];
 
   useFrame((_, raw) => {
-    const dt = Math.min(raw, 0.1), c = cat.current, w = walker.current, s = seen.current;
+    const dt = Math.min(raw, 0.1), c = bot.current, w = walker.current, s = seen.current;
     // 앨리스가 어디에 있는지: 카운터 앞이면 메뉴가 뜬다
     const at: CafeAt = Math.hypot(w.x - CAFE.order[0], w.z - CAFE.order[1]) < ORDER_NEAR ? "counter" : inCafe(w.x, w.z, -1.5) ? "cafe" : "";
     if (at !== s.at) { s.at = at; onWhere(at); }
@@ -177,10 +177,10 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere }: {
       if (s.t > EAT) onStage("done");
     }
 
-    // 고양이의 걸음
+    // 로봇의 걸음
     c.moving = false;
     if (c.path.length) {
-      const [px, pz] = c.path[0], d = Math.hypot(px - c.x, pz - c.z), step = CAT_SPEED * dt;
+      const [px, pz] = c.path[0], d = Math.hypot(px - c.x, pz - c.z), step = PACE * dt;
       if (d > 0.01) c.heading = Math.atan2(px - c.x, pz - c.z);
       if (d <= step) {
         c.x = px; c.z = pz; c.path.shift();
@@ -207,12 +207,13 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere }: {
       <group position={[cx, 0, cz]} rotation={[0, Math.PI / 2, 0]}><Sign text={`☕ ${name}`} at={[0, jp ? 4.75 : 1.6, 0.2]} wide={4.6} tall={0.95} /></group>
 
       <group ref={body} position={[home[0], 0, home[1]]} rotation={[0, CAFE.look, 0]}>
-        <Bot color="#c58bf0" moving={() => cat.current.moving} />
-        <group ref={tray} visible={false} position={[0, 1.42, 0]}>
+        <Bot color="#c58bf0" moving={() => bot.current.moving} />
+        <Handle onPick={onBarista} w={1.3} h={2.5} />
+        <group ref={tray} visible={false} position={[0, 2.42, 0]}>
           <mesh geometry={TUBE} material={solid("#c98a55")} scale={[0.34, 0.035, 0.34]} castShadow />
           {t && <group position={[0, 0.02, 0]} scale={0.7}><TreatModel t={t} /></group>}
         </group>
-        {say && <Pill text={say} at={[0, 1.95, 0]} h={0.6} bg="#fde7f3" />}
+        {say && <Pill text={say} at={[0, 3.05, 0]} h={0.6} bg="#fde7f3" />}
       </group>
 
       {t && seat && <>

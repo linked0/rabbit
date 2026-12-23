@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useEffect, useState, type CSSProperties, type Dispatch, type MouseEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
@@ -17,7 +17,7 @@ export const JAY_LINES: { mood: string; text: Bi }[] = [
   { mood: "🚪", text: bi("Stop at a door and pick one: go inside and look around, or open the real site.", "문 앞에 멈추면 고를 수 있어요. 안에 들어가 둘러보거나, 실제 사이트를 열거나.") },
   { mood: "📈", text: bi("In the Verex hall, my payment agent walks from board to board and trades on evidence.", "베렉스 홀에서는 제 결제 에이전트가 가격판을 돌며 근거가 있을 때만 사요.") },
   { mood: "🏢", text: bi("In the Agent Office, you can listen in while the agents talk a topic through.", "에이전트 오피스에서는 에이전트들이 한 주제를 두고 나누는 이야기를 들을 수 있어요.") },
-  { mood: "☕", text: bi("Thirsty? On the grass to the left of the square there's an open-air café. The cat barista will make you anything on the menu.", "목마르면 광장 왼쪽 잔디밭의 노천카페에 가 보세요. 고양이 바리스타가 메뉴에 있는 건 뭐든 만들어 줘요.") },
+  { mood: "☕", text: bi("Thirsty? On the grass to the left of the square there's an open-air café. The robot barista will make you anything on the menu.", "목마르면 광장 왼쪽 잔디밭의 노천카페에 가 보세요. 로봇 바리스타가 메뉴에 있는 건 뭐든 만들어 줘요.") },
   { mood: "✨", text: bi("That's all from me. Enjoy your walk!", "제 이야기는 여기까지예요. 즐겁게 둘러보세요!") },
 ];
 
@@ -73,23 +73,25 @@ const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
   plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [30.5, 8, true], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
 };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
- *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */
+ *  bigger"). North is up. A click on a building walks you to its door. A click anywhere else makes it twice as big, and another makes it small
+ *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). Picking a
+ *  building from the big map makes it small, so you see Alice walk. On a phone it is a small picture, and a tap opens it. */
 export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, onBoard, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void; onCafe: () => void; onBoard: () => void; cafe: boolean }) {
-  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café"), boardName = pick(lang, "제이타운 안내판 읽기", "Read the J-Town guide");
+  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); setBig(false); go(); }, gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café"), boardName = pick(lang, "제이타운 안내판 읽기", "Read the J-Town guide");
   return (
     <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
       {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
       {STREETS.map(({ key, name }) => { const [x, z, mid] = STREET_NAME[key]; return <span key={key} className="jt-st" data-mid={mid} data-up={key === "verex" || undefined} style={on(x, z)} aria-hidden>{pick(lang, name.ko, name.en)}</span>; })}
       {PLACES.map((p) => {
         const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
-        return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={() => onPick(p)}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
+        return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={choose(() => onPick(p))}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
       })}
       {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘") */}
-      <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={onSquare}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
+      <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={choose(onSquare)}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
       {/* 광장 서쪽 잔디의 노천카페 (cafe.tsx) */}
-      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={onCafe}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
-      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx): 누르면 글로 펼친다 */}
-      <button type="button" title={boardName} aria-label={boardName} data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} onClick={onBoard}><span aria-hidden>📋</span><b aria-hidden>{pick(lang, "안내판", "Guide")}</b></button>
+      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={choose(onCafe)}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
+      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx): 누르면 카메라가 판 앞으로 다가간다 */}
+      <button type="button" title={boardName} aria-label={boardName} data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} onClick={choose(onBoard)}><span aria-hidden>📋</span><b aria-hidden>{pick(lang, "안내판", "Guide")}</b></button>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );
