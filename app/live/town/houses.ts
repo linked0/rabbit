@@ -212,5 +212,9 @@ const DRESS: Record<string, (a: At) => Put[]> = {
   wallet: ({ W, f }) => [{ p: "trunk_medium_A", at: [-W / 2 + 1.1, 0, f + 0.75], s: 1.1 }, { p: "chest", at: [W / 2 - 1.2, 0, f + 0.75], s: 0.8, tint: { flat: "#ffd9b8" } }, { p: "keyring_hanging", at: [-1.35, 3.1, f + 0.35], s: 0.9 }],
   chains: ({ W, f }) => [{ p: "bench", at: [-W / 2 + 2.6, 0, f - 1.4], s: 1.3 }, { p: "bench", at: [W / 2 - 2.6, 0, f - 1.4], s: 1.3 }, { p: "trunk_medium_A", at: [-W / 2 + 5, 0, f - 1.3], s: 0.9 }, { p: "box_stacked", at: [W / 2 - 5, 0, f - 1.8], s: 0.5 }],
   defi: ({ W, f }) => [{ p: "potted", at: [-2, 0, f + 0.6], s: 4 }, { p: "potted", at: [2, 0, f + 0.6], s: 4 }, { p: "crate_carrots", at: [-W / 2 + 1.4, 0, f + 0.9], s: 0.75 }, { p: "flower1", at: [W / 2 - 1.2, 0, f + 0.7], s: 0.8 }, { p: "flowers", at: [W / 2 - 2.2, 0, f + 0.7], s: 0.8 }],
+  // 거래소 거리 남쪽의 세 회사: 증권사는 주문을 받는 탁자, 수탁기관은 문 양옆의 쇠울타리, 발행사는 동전 더미
+  jbroker: ({ W, f }) => [{ p: "table_medium_long", at: [-W / 2 + 1.5, 0, f + 0.75], s: [0.75, 0.9, 0.55] }, { p: "coin_stack_small", at: [-W / 2 + 1.2, 1.15, f + 0.75], s: 0.75 }, { p: "book_single", at: [-W / 2 + 1.9, 1.2, f + 0.75], s: 1 }, { p: "bench", at: [W / 2 - 1.5, 0, f + 0.75], s: 1 }],
+  jcustody: ({ f }) => [-1.95, 1.95].map((x): Put => ({ p: "Prop_MetalFence_Ornament", at: [x, 0, f + 0.55], s: [0.42, 0.55, 1], tint: { metal: "#8b9cc9" } })),
+  jbacked: ({ W, f }) => [{ p: "coin_stack_medium", at: [-W / 2 + 1.2, 0, f + 0.85], s: 0.85 }, { p: "coin_stack_small", at: [-W / 2 + 2.2, 0, f + 1], s: 0.8 }, { p: "potted", at: [W / 2 - 1.3, 0, f + 0.6], s: 3.8 }],
   trader: ({ W, f }) => { const o: Put[] = []; flags(o, "banner_green", [-W / 2 + 0.5], 6.4, f + 0.55, 0.75); flags(o, "banner_red", [W / 2 - 0.5], 6.4, f + 0.55, 0.75); o.push({ p: "coin_stack_medium", at: [-W / 2 + 1.2, 0, f + 0.8], s: 0.9 }, { p: "barrel_large", at: [W / 2 - 1.1, 0, f + 0.75], s: 0.55 }); return o; },
 };

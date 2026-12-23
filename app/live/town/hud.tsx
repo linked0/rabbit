@@ -69,7 +69,7 @@ const NAMED: Record<string, "over"> = { verex: "over", map: "over", arcade: "ove
 // 거리 이름을 쓰는 자리 (jay, 2026-12-23: "add street name in the map"). 갈라진 거리는 길 바로 아래, 서비스 건물이 없는 쪽에 쓴다(길 위쪽은 가게 이름
 // 자리다). 베렉스 거리는 길 한가운데에 세로로, 광장은 광장 아래쪽에.
 const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
-  plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [26, 12.5], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
+  plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [30.5, 8, true], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
 };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */

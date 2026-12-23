@@ -1900,6 +1900,12 @@ main.stack-main { max-width: none; }
 .jt-go:hover { background: #be185d; }
 .jt-go[data-kind="site"], .jt-go[data-kind="leave"] { border-color: #64748b; background: #1e293b; color: #f1f5f9; }
 .jt-go[data-kind="site"]:hover, .jt-go[data-kind="leave"]:hover { background: #334155; }
+/* 위에서 보기: 하늘색 단추, 위에 올라가 있는 동안은 진한 색 (TownScene) */
+.jt-go[data-kind="high"] { border-color: #7dd3fc; background: #e0f2fe; color: #0c4a6e; padding: 5px 12px; font-size: 13px; }
+.jt-go[data-kind="high"]:hover { background: #bae6fd; }
+.jt-go[data-kind="high"][aria-pressed="true"] { border-color: #0369a1; background: #0369a1; color: #fff; }
+.jt-go[data-kind="high"] kbd { background: rgb(12 74 110 / .12); }
+.jt-go[data-kind="high"][aria-pressed="true"] kbd { background: rgb(255 255 255 / .2); }
 .jt-go kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
 .jt-doors { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
 /* 문 앞에서: 이름과 설명은 문 위 지붕 아래, 두 단추는 문 양옆. 자리(--x …)와 글자 크기(--k)는 TownScene 이 건물 그림에 맞춰 적는다 */
@@ -1926,6 +1932,9 @@ main.stack-main { max-width: none; }
 .jt-st[data-up] { writing-mode: vertical-rl; }
 .jt-map [data-key="exchange"] b, .jt-map [data-key="agent"] b { transform: translateX(-58%); } /* 옆 가게 이름과 떨어지게 */
 .jt-map [data-key="office"] b { transform: translateX(-44%); }
+/* 거래소 거리 남쪽 회사 셋은 붙어 있어 가운데 이름을 한 줄 아래로, 동쪽 끝 이름은 지도 안쪽으로 */
+.jt-map [data-key="jcustody"] b { top: calc(100% + 3.6cqw); }
+.jt-map [data-key="jbroker"] b { transform: translateX(-62%); }
 .jt-map [data-name="over"] b { top: auto; bottom: calc(100% + 1px); max-width: none; }
 .jt-map [data-name="over"][data-face="w"] b { left: 0; transform: none; }
 .jt-map [data-name="over"][data-face="e"] b { left: auto; right: 0; transform: none; }
