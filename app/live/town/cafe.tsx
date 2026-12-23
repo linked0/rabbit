@@ -153,15 +153,17 @@ function TreatModel({ t, left, part = "all" }: { t: Treat; left?: MutableRefObje
 
 /* ── the café on the lawn ── */
 
-/** Tables with a chair north and south and a parasol beside them on the grass, and the stall the robot works at, its counter facing the square. */
+/** Tables with a chair north and south on the grass, and the stall the robot works at, its counter facing the square. */
 const furniture = (jp: boolean): Put[] => [
   ...CAFE.tables.flatMap(([x, z]): Put[] => [
     jp ? { p: "jp:cafetable", at: [x, 0, z], s: 2.4 } : { p: "table_small", at: [x, 0, z], s: [1.3, 1.25, 1.3] },
     ...[-1, 1].map((k): Put => (jp ? { p: "jp:cafechair", at: [x, 0, z + k * 1.05], r: k > 0 ? Math.PI : 0, s: 1.9 } : { p: "chair_A_wood", at: [x, 0, z + k * 1.05], r: k > 0 ? Math.PI : 0, s: 1.5 })),
-    { p: "jp:parasol", at: [x - 1.6, 0, z], s: 1.8 }, // 탁자 곁에 세워 그늘은 탁자에, 앨리스 머리 위는 하늘
   ]),
   { p: "jp:stall", at: [CAFE.counter[0], 0, CAFE.counter[1]], r: Math.PI / 2, s: 1.7 },
 ];
+/** A parasol beside each table, west of it: shade on the table, open sky over Alice. Drawn on its own and marked solid like a house, so it is
+ *  hidden while it stands between the camera and Alice (TownScene): the two-shot with the robot at the counter looks past the front ones. */
+const PARASOL = { solid: true, w: 2.4, d: 2.4 };
 const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로봇은 돌길을 따라 오간다
 
 /** The barista robot, with a tray on its head while it carries an order. */
@@ -256,6 +258,7 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
   return (
     <group>
       <Kit id={jp ? "cafe jp" : "cafe"} puts={() => furniture(jp)} />
+      {CAFE.tables.map(([x, z], i) => <group key={i} position={[x - 1.6, 0, z]} userData={PARASOL}><Kit id="cafe parasol" puts={() => [{ p: "jp:parasol", s: 1.8 }]} /></group>)}
       {!jp && <Part c="#c98a55" at={[cx, 0.7, cz]} s={[1.6, 1.4, 4.6]} />}
       {/* 광장에서 카운터까지의 돌길 */}
       <mesh geometry={PLANE} material={stones} position={[(px0 + px1) / 2, 0.03, (pz0 + pz1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[px1 - px0, pz1 - pz0, 1]} receiveShadow />

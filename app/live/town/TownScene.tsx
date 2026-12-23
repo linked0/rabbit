@@ -330,8 +330,6 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const onOver = useCallback((gate: string) => { if (stage.current) stage.current.dataset.gate = gate; }, []);
   const onGround = useCallback((x: number, z: number) => { if (view.current.board) toBoard(false); else walkTo(x, z); }, [walkTo, toBoard]); // 안내판 곁의 땅을 누르면 앨리스에게 돌아올 뿐
   const onBuilding = useCallback((p: Place) => { if (shut()) return; toHigh(false); walkTo(...doorOf(p), TURN[p.face]); }, [walkTo, toHigh, shut]);
-  const onSquare = useCallback(() => { toHigh(false); toBoard(false); walkTo(...START); }, [walkTo, toHigh, toBoard]);
-  const onCafe = useCallback(() => { if (shut()) return; toHigh(false); walkTo(...CAFE.order, Math.PI / 2); }, [walkTo, toHigh, shut]); // 카운터 앞까지 가서 로봇을 본다
   // Jay, 토끼, 에이전트를 누르면 (jay, 2026-12-23: "when click the NPC like Jay, or Rabbit, or Agent, Alice goes in front of them", 다시
   // "Alice goes to the front of the character face to face while being ready to start conversation"): 그가 보는 쪽으로 한 걸음 남짓 앞까지
   // 걸어가 얼굴을 마주 보고 선다. 카메라는 둘을 거의 옆에서, 둘 사이를 가운데 두고 본다. 덜 도는 쪽 옆으로 간다. 대화는 나중에 이 자리에서 시작한다
@@ -344,6 +342,9 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     walkTo(ax, az, line + side, undefined, line + Math.PI, [x, z]);
   }, [walkTo, toHigh, toBoard]);
   const meetJay = useCallback(() => meet(JAY[0], JAY[1], 0.45), [meet]), meetRabbit = useCallback(() => meet(RABBIT[0], RABBIT[1], -0.4, 2), [meet]);
+  // 카페 로봇도 Jay 나 토끼처럼 만난다: 제자리(카운터 바로 앞)에서 광장을 보는 로봇 앞 1.7 m(CAFE.order)에 서서 얼굴을 마주 본다. 그 자리에서 메뉴가 뜬다
+  // (jay, 2026-12-23: "카페 에이전트를 만날때 정면에서 마주하도록 해")
+  const onCafe = useCallback(() => meet(CAFE.home[0], CAFE.home[1], CAFE.look), [meet]);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
   /** A name on the board up close: walk to that store, or to the café's counter. */
   const fromBoard = useCallback((key: string) => { toBoard(false); const p = placeOf(key); if (p) onBuilding(p); else if (key === "cafe") onCafe(); }, [toBoard, onBuilding, onCafe]);
@@ -486,7 +487,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러보고, 휠을 굴리면 가까이 봐요. V는 위에서 보기", "Walk with the arrow keys or WASD, click a door to go in, drag to look around, scroll to zoom, V to see it from above")}</span>}
       </div>
 
-      {!inside && !board && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} onCafe={onCafe} onBoard={openBoard} cafe={!!cafeAt} />}
+      {!inside && !board && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onCafe={onCafe} onWalk={onGround} cafe={!!cafeAt} />}
       {!inside && board && text && <GuideCard lang={lang} onPick={fromCard} onClose={closeText} />}
 
       {trading && <div className="jt-side">
