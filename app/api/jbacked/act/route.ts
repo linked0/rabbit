@@ -1,11 +1,11 @@
 import { parseUnits, zeroAddress } from "viem";
-import { BrokerClosed } from "@/lib/jbacked-broker";
-import { buy, cancel, claim, deskOf, dividend, fail, issueExtra, live, open, PAGE_ISSUER, sell, send, split, workOpen, type Desk } from "@/lib/jbacked-chain";
+import { BrokerClosed, live } from "@/lib/jbroker";
+import { buy, cancel, claim, deskOf, dividend, fail, issueExtra, open, PAGE_ISSUER, sell, send, split, workOpen, type Desk } from "@/lib/jbacked-chain";
 import { DIVIDEND } from "@/lib/jbacked-scenarios";
 import { bodyOf, DemoError, demoRoute, oneAtATime } from "@/lib/demo-local";
 
 // 페이지의 창구에 손으로 하는 일들. {do, …} 를 받는다. 규칙은 여기서 보지 않고 컨트랙트가 거절하게 둔다.
-// 증권사는 지금의 JYSE 공식 가격으로, JYSE 가 열려 있을 때만 일한다. 닫혀 있으면 주문은 창구에서 기다린다.
+// 증권사(JBroker)는 지금의 JYSE 공식 가격으로, JYSE 가 열려 있을 때만 일한다. 닫혀 있으면 주문은 창구에서 기다린다.
 export const dynamic = "force-dynamic";
 
 /// jUSD(소수 여섯 자리) 또는 토큰(소수 열여덟 자리)의 양.

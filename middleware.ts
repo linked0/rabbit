@@ -22,6 +22,8 @@ const PUBLIC_PATHS = new Set([
   "/api/store", // /store 가 읽는 가격·재고·내 아이템 — 읽기 전용(키·서명 없음)
   "/jyse", // 지어낸 증권거래소 — 가격이 모두 만든 것이라 누구나 본다 (Nav pub, 2026-12-19)
   "/api/jyse/quote", // 같은 가격을 코드가 읽는 주소 — 읽기 전용, 계산뿐
+  "/jbroker", // 지어낸 증권사 (Nav pub, 2026-12-23). 배포된 사이트에서는 설명만, 화면의 API 는 아래 DEMO_APIS 가 막는다
+  "/jcustody", // 지어낸 수탁 기관 (Nav pub, 2026-12-23). 위와 같다
   "/api/x402/quote", // 에이전트가 사는 서비스 — x402 로 0.01 jUSD 를 내야 열린다. 돈이 문이다 (2026-12-01)
   // /devnet 은 /chains 로 리다이렉트되지만(next.config.js) 목록에 남겨 둔다 — 빼면
   // 공유된 옛 링크가 리다이렉트 대신 /login 으로 튄다.
@@ -76,7 +78,8 @@ const isPublicDemoPath = (p: string) =>
 // 넘기고, 운영자 일과 0번 계좌는 거절한다 (lib/verex-gate.ts).
 //
 // /api/jbacked/ 는 JBacked 데모(/live/jbacked, 2026-12-22)다. 다른 다섯 데모와 같이 demoRoute 가 막는다.
-const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/", "/api/jbacked/", "/api/verex/"];
+// /api/jbroker/ 와 /api/jcustody/ 는 JBacked 에서 나온 두 회사다 (2026-12-23). 역시 demoRoute 가 막는다.
+const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "/api/weekend/", "/api/jbacked/", "/api/jbroker/", "/api/jcustody/", "/api/verex/"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
