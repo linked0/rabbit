@@ -21,8 +21,10 @@ export type Seat = { x: number; z: number; heading: number };
 /** How she takes what she holds at a café table: through a straw, or to her lips (a cup's rim, a bite). Empty while her hands are free. */
 export type Hold = "" | "straw" | "lip";
 /** What Alice holds at a café table. The café sets `how` and `since` (the clock when she took it) and draws the thing at `grip`, a point in
- *  her left hand that whichever Alice is drawn puts there. That Alice lifts it to her mouth now and then. */
-export const held: { how: Hold; since: number; grip: Object3D | null } = { how: "", since: 0, grip: null };
+ *  her left hand that whichever Alice is drawn puts there. That Alice lifts it to her mouth now and then. For a drink the café also sets `cup`
+ *  (its menu key, for the arm angles fitted to that cup in body.ts) and `r` (the cup's radius where her hand wraps it, m), so the grip sits that
+ *  far from her palm and her fingers close round that width. Both are empty for food. */
+export const held: { how: Hold; since: number; grip: Object3D | null; cup: string; r: number } = { how: "", since: 0, grip: null, cup: "", r: 0 };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */

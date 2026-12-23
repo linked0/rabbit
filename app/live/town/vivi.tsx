@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { enjoy, lap, walk } from "./body";
+import { enjoy, gripAt, lap, walk } from "./body";
 import { SEAT, held } from "./walk";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
@@ -16,7 +16,8 @@ import { SEAT, held } from "./walk";
 
 const FILE = "/live/town/alice.vrm", TALL = 2.75; // 키 (m). 문 높이에 맞춘다
 let loading: Promise<VRM> | null = null, drop = 0.55; // 앉을 때 몸을 내리는 만큼 (m): 엉덩이 관절 높이에서 의자의 앉는 판까지
-/** The point in her left hand where what she holds at a café table sits: in the palm, by the fingers, pointing up along the thumb. */
+/** The point in her left hand where what she holds at a café table sits: in the palm, by the fingers, pointing up along the thumb. For a
+ *  drink it moves out by the cup's radius, so the cup's wall sits on her palm (body.ts gripAt). */
 const grip = new THREE.Object3D();
 grip.position.set(-0.046, -0.05, 0.002); grip.rotation.set(-Math.PI / 2, 0, 0);
 const load = () => (loading ??= (async () => {
@@ -50,7 +51,7 @@ function skirt(vrm: VRM, go: number, t: number, seated = false) {
 function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false) {
   const turn = (b: string, x: number, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
   if (!seated) walk(turn, go, t, now);
-  else if (held.how) enjoy(turn, now, calm ? -1 : now - held.since, held.how);
+  else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r); }
   else lap(turn, now);
   skirt(vrm, go, t, seated);
 }
