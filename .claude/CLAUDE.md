@@ -66,3 +66,22 @@ single-source data — see "Docs generation" below.
   still goes branch → PR → merge. The repo allows **rebase merge only**.
 - After pushing to `main`, fast-forward the session's assigned branch to `main` too, so it
   doesn't drift.
+
+## Context window: tell jay when to raise auto-compact
+
+- The default stays `auto` (on 1M models it compacts at about 367k tokens). **Before
+  starting a task, judge from the request and the code it will touch whether one session
+  will outgrow that. If so, say so in one line before starting: suggest
+  `/autocompact 600k` or `/autocompact 1M`, and `/autocompact auto` once the task is
+  done.** (jay, 2026-12-23) Claude can't run slash commands, so jay makes the change.
+- Suggest raising when the task is one long piece of work in a single session (a
+  multi-hour refactor, migration or cross-cutting feature) **and** the files it must
+  read add up to roughly 150k+ tokens. Estimate tokens as bytes / 4 (`wc -c`). This is a
+  rough heuristic, not a number from the docs.
+- Calibration (2026-12-23): `app/` + `lib/` + `scripts/` come to about 1.6M tokens, and
+  `lib/poc-cards.ts` alone is about 630k. Never read that file whole: grep it or read it
+  in parts. If a task truly needs most of it, suggest `/autocompact 1M`.
+- Don't suggest raising for short or mixed tasks (Q&A, market reads, small fixes, docs
+  edits). For those, `auto` plus `/clear` or a new session between tasks works better.
+- Claude can't see exact context usage; jay can check it with `/context`. Docs:
+  https://code.claude.com/docs/en/model-config.md#compaction-near-400k-on-a-1m-model
