@@ -911,6 +911,98 @@ export const TOKYO_TAP: JvScenario[] = [
   },
 ];
 
+// Pickle 탭 — 파란 묶음의 마지막 (jay, 2026-12-23: 피클의 미니앱 생태계 글을 붙이고 "이거는 blue group에 추가하는데, 스토어에 올리는게
+// 무슨 말인지 모르겠으니까. 그런것까지 고려해서 시나리오 짜줘"). 1~3은 보도에 나온 사실이고, 4는 우리 설계다. 출처(2026-12-23 확인):
+// 이데일리 2026-12-03(미니앱 출시), 뉴시스 2026-12-21(12-19 약관의 스토어 규칙, 피클이 직접 심사, 60만 개), 경향신문 2026-12-21,
+// 아주경제(AJU Press) 2026-12-07(네이버 · 쿠팡 · 코레일 · 통신 3사), 헤럴드경제 2026-10-22(결제 전 승인).
+// 기사들은 미니앱이 피클의 결제나 예약을 부를 수 있는지, 만든 사람이 돈을 받는지는 말하지 않는다.
+const MAKER: Txt = { ko: "만든 사람", en: "Maker" };
+const PICKLE_CO: Txt = { ko: "피클", en: "Pickle" };
+const OTHER_USER: Txt = { ko: "다른 사용자", en: "Another user" };
+const PK_USER: Txt = { ko: "사용자", en: "User" };
+
+export const PICKLE: JvScenario[] = [
+  {
+    id: "pickle-make",
+    title: { ko: "1. 말로 미니앱을 만들고 나눈다", en: "1. Make a mini app by talking, and share it" },
+    summary: {
+      ko: "피클에게 \"이번 달 가계부 만들어 줘\"라고 말하면 작은 웹페이지가 생겨요. 2026-12-02에 나온 기능이고, 2주쯤 만에 60만 개가 만들어졌어요. 지금은 링크로 아는 사람에게만 나눠요.",
+      en: "Tell Pickle \"make me a ledger for this month\" and a small web page appears. The feature came out on December 2, 2026, and about 600,000 were made in two weeks. For now they are shared by link with people you know.",
+    },
+    basedOn: { text: { ko: "이데일리 보도, 2026-12-03", en: "Edaily, December 3, 2026" }, url: "https://edaily.co.kr/News/Read?mediaCodeNo=257&newsId=02004086645674912" },
+    steps: [
+      { path: ["visitors", "pickle"], actor: MAKER, title: { ko: "말로 부탁한다", en: "Ask by talking" },
+        what: { ko: "\"이번 달 쓴 돈을 그래프로 보여 주는 가계부 만들어 줘.\" 코딩은 필요 없어요.", en: "\"Make me a ledger that graphs what I spent this month.\" No code needed." } },
+      { path: ["pickle", "miniapp"], actor: PICKLE_CO, title: { ko: "웹페이지가 생긴다", en: "A web page appears" },
+        what: { ko: "피클이 대화로 작은 웹페이지를 만들어요. 고칠 곳도 말로 고쳐요.", en: "Pickle builds a small web page from the chat, and changes are made by talking too." } },
+      { path: ["visitors", "miniapp"], actor: MAKER, title: { ko: "앱 안에서 바로 쓴다", en: "Use it right inside the app" },
+        what: { ko: "따로 설치하지 않고 피클 앱 안에서 열려요. 자주 쓰는 다섯 개까지 아래 메뉴에 둘 수 있어요.", en: "It opens inside the Pickle app with nothing to install, and up to five favourites sit in the bottom menu." } },
+      { path: ["visitors", "miniapp"], actor: MAKER, title: { ko: "링크로 나눈다", en: "Share it by link" },
+        what: { ko: "배우자에게 링크를 보내 함께 써요. 바뀐 약관대로라면 나이 제한이 없는 앱은 피클에 로그인하지 않아도 웹 브라우저에서 열려요.", en: "Send a link to a spouse and use it together. Under the revised terms, an app with no age limit also opens in a web browser without logging in to Pickle." } },
+    ],
+  },
+  {
+    id: "pickle-store",
+    title: { ko: "2. \"스토어에 올린다\"는 것: 약관에 적힌 길", en: "2. What \"putting it in the store\" means, as the terms describe it" },
+    summary: {
+      ko: "지금은 아는 사람에게 링크로만 나눠요. 피클은 12월 19일 약관에 미니앱 스토어 규칙을 넣었어요. 그대로라면 \"올린다\"는 건 피클의 심사를 거쳐, 만든 사람을 모르는 사람도 찾아 쓰게 내놓는다는 뜻이에요. 앱 가게에 앱을 올리는 것과 같은 일을 피클 안에서 하는 거예요. 스토어는 아직 열리지 않았고, 언제 열지도 밝히지 않았어요.",
+      en: "Today a mini app is shared only by link with people you know. On December 19 Pickle added mini-app store rules to its terms. By those rules, \"putting it in the store\" means offering it, after Pickle's review, to people who don't know the maker: what an app store does for phone apps, done inside Pickle. The store isn't open yet, and no date has been given.",
+    },
+    basedOn: { text: { ko: "뉴시스 보도, 2026-12-21", en: "Newsis, December 21, 2026" }, url: "https://www.newsis.com/view/NISX20261221_0003917298" },
+    steps: [
+      { path: ["visitors", "miniapp"], actor: MAKER, title: { ko: "올려 달라고 낸다", en: "Submit it" },
+        what: { ko: "다 만든 미니앱에 설명을 붙여 스토어에 등록해 달라고 신청해요.", en: "The maker adds a description to the finished mini app and asks for it to be listed." } },
+      { path: ["miniapp", "pickle"], actor: PICKLE_CO, title: { ko: "피클이 심사한다", en: "Pickle reviews it" },
+        what: { ko: "법이나 운영 정책을 어기거나 남의 권리와 안전을 해칠 수 있는 앱은 올리지 않거나 내려요. 앱 가게처럼 심사를 피클이 직접 해요.", en: "Pickle refuses or removes apps that break the law or its policies, or could harm others' rights or safety. Like an app store, it does the review itself." } },
+      { path: ["visitors", "miniapp"], actor: OTHER_USER, title: { ko: "찾아서 써 본다", en: "Find it and try it" },
+        what: { ko: "다른 사용자가 스토어에서 검색해 써 보고, 마음에 들면 내려받아요. 만든 사람을 몰라도 돼요.", en: "Another user searches the store, tries the app and downloads it. They don't need to know the maker." } },
+      { path: ["visitors", "miniapp"], actor: OTHER_USER, title: { ko: "별점과 댓글을 단다", en: "Rate and comment" },
+        what: { ko: "별점과 댓글이 다음 사람의 선택을 돕고, 만든 사람은 그걸 보고 고쳐요.", en: "Ratings and comments help the next person choose, and the maker improves the app from them." } },
+      { path: ["pickle", "miniapp"], actor: PICKLE_CO, title: { ko: "문제가 생기면 멈춘다", en: "Stop it if something goes wrong" },
+        what: { ko: "문제가 드러나면 피클은 이미 내려받은 앱도 못 쓰게 할 수 있어요. 만든 사람이 돈을 어떻게 받는지는 아직 밝히지 않았어요.", en: "If a problem turns up, Pickle can stop even copies already downloaded. It hasn't said how makers would be paid." } },
+    ],
+  },
+  {
+    id: "pickle-doors",
+    title: { ko: "3. 큰 플랫폼은 문을 닫고, 생태계는 안에서 자란다", en: "3. Big platforms close the door, and the ecosystem grows inside" },
+    summary: {
+      ko: "피클은 사용자의 계정으로 다른 회사의 서비스에 들어가 일을 대신했어요. 11~12월에 큰 회사들이 그 문을 닫기 시작했지만, 미니앱은 피클 안에서 만들어지고 쓰여서 바깥 회사가 막을 문이 없어요.",
+      en: "Pickle did its work by entering other companies' services on the user's accounts. In November and December big companies began closing that door, but mini apps are made and used inside Pickle, so there is no door for an outside company to close.",
+    },
+    basedOn: { text: { ko: "아주경제(AJU Press) 보도, 2026-12-07", en: "AJU Press, December 7, 2026" }, url: "https://www.ajupress.com/view/20261207140624630" },
+    steps: [
+      { path: ["visitors", "pickle"], actor: PK_USER, title: { ko: "첫 부탁을 피클에게 한다", en: "Ask Pickle first" },
+        what: { ko: "기차표, 장보기, 요금제 바꾸기 같은 부탁을 검색창이나 쇼핑 앱이 아니라 피클에게 먼저 해요. 결제와 예약은 마지막에 사용자가 승인해요.", en: "Train tickets, groceries, a new phone plan: the person asks Pickle first, not a search box or a shopping app. Payments and bookings wait for the person's final approval." } },
+      { path: ["pickle", "platforms"], actor: PICKLE_CO, title: { ko: "연결한 계정으로 들어간다", en: "Go in on the linked account" },
+        what: { ko: "피클이 자기 클라우드 브라우저에서, 사용자가 연결한 네이버나 쿠팡 계정으로 들어가 대신 일해요.", en: "Pickle goes in through its own cloud browser, on the Naver or Coupang account the person linked." } },
+      { path: ["pickle", "platforms"], actor: { ko: "큰 플랫폼들", en: "Big platforms" }, title: { ko: "문이 닫힌다", en: "The doors close" },
+        what: { ko: "코레일은 11월에, 네이버는 12월 2일 밤부터, 쿠팡은 12월 4일부터 막거나 서면 승인을 요구해요. 이유는 보안, 개인정보, 다른 이용자와의 형평이에요. 광고를 건너뛰는 에이전트가 이들의 사업과 부딪힌다는 분석도 있어요.", en: "Korail in November, Naver from the night of December 2 and Coupang from December 4 block it or ask for written approval, citing security, personal data and fairness to other users. Some analysts add that an agent that skips ads clashes with their business." } },
+      { path: ["pickle", "miniapp"], title: { ko: "안에서는 계속 만들어진다", en: "Inside, the making goes on" },
+        what: { ko: "미니앱은 피클 안에서 만들어지고 쓰여서, 바깥 회사가 막을 길이 없어요. 2주쯤 만에 60만 개가 생겼어요. 첫 부탁을 받는 앱이 그 부탁을 들어줄 앱까지 품기 시작한 거예요.", en: "Mini apps are made and used inside Pickle, so no outside company can block them. About 600,000 appeared in two weeks: the app that takes the first request has started to hold the apps that answer it." } },
+    ],
+  },
+  {
+    id: "pickle-pay",
+    title: { ko: "4. 우리 설계: 돈을 쓰는 미니앱이라면", en: "4. Our design: a mini app that spends money" },
+    summary: {
+      ko: "기사에는 미니앱이 피클의 결제나 예약을 부를 수 있다는 말이 없어요. 만약 모르는 사람이 만든 미니앱이 돈을 쓰게 된다면 심사만으로는 모자라요. Jayverse라면 사용자의 승인을 체인 위의 한도로 남기겠어요. 설계이고, 피클의 방식이 아니에요.",
+      en: "Nothing in the reports says a mini app can call Pickle's payments or bookings. If a stranger's mini app could spend money, review alone wouldn't be enough. Jayverse would turn the person's approval into a limit on chain. This is a design, not how Pickle works.",
+    },
+    steps: [
+      { path: ["visitors", "miniapp"], actor: PK_USER, title: { ko: "모르는 사람의 앱을 받는다", en: "Get a stranger's app" },
+        what: { ko: "스토어에서 \"모임 회비 나누기\" 미니앱을 내려받아요. 별점이 높고 심사도 통과했어요.", en: "The person downloads a \"split the club fee\" mini app from the store. It has good ratings and passed review." } },
+      { path: ["miniapp", "pickle"], title: { ko: "앱이 돈을 쓰려 한다", en: "The app wants to pay" },
+        what: { ko: "회비 30,000원을 보내려 해요. 앱은 스스로 낼 수 없고, 요청이 에이전트에게 가요.", en: "It wants to send a 30,000-won fee. The app can't pay by itself, so the request goes to the agent." } },
+      { path: ["pickle", "visitors"], actor: PK_USER, title: { ko: "한 번 승인한다", en: "Approve once" },
+        what: { ko: "누가 만든 앱인지, 얼마를, 누구에게 보내는지 보고 승인해요.", en: "The person sees who made the app, how much it sends and to whom, and approves." } },
+      { path: ["visitors", "rabbit", "devnet"], title: { ko: "승인이 체인 위의 한도가 된다", en: "The approval becomes a limit on chain" },
+        what: { ko: "Jayverse라면 승인은 \"이 받는 사람에게, 이번 주에, 30,000원어치 jKRW까지\"라는 위임으로 남아요. 심사 뒤에 앱의 코드가 바뀌어도 이 한도는 넘을 수 없어요.", en: "In Jayverse the approval is kept as a delegation: \"to this payee, this week, up to 30,000 won in jKRW\". Even if the app's code changes after review, it can't go past that limit." } },
+      { path: ["visitors", "rabbit", "devnet"], title: { ko: "더 쓰려 하면 체인이 막는다", en: "The chain stops a bigger spend" },
+        what: { ko: "업데이트된 앱이 300,000원을, 또는 다른 사람에게 보내려 하면 체인이 거절해요. 사용자는 위임 하나만 거두면 그 앱을 바로 멈출 수 있어요.", en: "When an updated app tries to send 300,000 won, or to someone else, the chain refuses. The person can stop the app at once by taking back that one delegation." } },
+    ],
+  },
+];
+
 // 보여 주지 않고 증명하기 — 노란 Proof 탭 (jay, 2026-12-22: "Add a scenarios to new Yellow group after Orange group with specific
 // entities that could be real entity in Korea or US", alice docs/tasks/plan-rabbit-prove-without-showing.md). 코인베이스와 크라켄은
 // 지금 실제로 하는 일이고(출처 있음), 업비트 · 넥스트블록 · 신한은행 · 삼일PwC는 그 역할을 할 수 있는 곳의 예로 든 설계다.

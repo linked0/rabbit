@@ -28,7 +28,8 @@ export type JvId =
   | "oracle" | "aml" | "relayer" | "auditlog" | "cre" | "jbacked" | "observer"
   | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood" | "kakao" | "coinbase" | "fxdealer" | "shopabroad"
   | "cex" | "zkcheck" | "auditor" | "security"
-  | "campaign" | "applepay" | "mastercard" | "railway" | "merchant" | "cardissuer" | "acquirer";
+  | "campaign" | "applepay" | "mastercard" | "railway" | "merchant" | "cardissuer" | "acquirer"
+  | "pickle" | "miniapp" | "platforms";
 
 export type JvNode = {
   id: JvId;
@@ -710,6 +711,33 @@ export const NODES: JvNode[] = [
     runs: { ko: "바깥 서비스", en: "an outside service" },
     note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
   },
+  // 피클의 미니앱 생태계 (jay, 2026-12-23: 피클 글을 붙이고 "이거는 blue group에 추가하는데, 스토어에 올리는게 무슨 말인지 모르겠으니까.
+  // 그런것까지 고려해서 시나리오 짜줘"). 파란 Pickle 탭이 지나가는 칸 셋 — 바깥 서비스이고 Jayverse와 이어져 있지 않다.
+  // 사실의 출처(2026-12-23 확인): 이데일리 2026-12-03, 뉴시스 · 경향신문 2026-12-21, 아주경제(AJU Press) 2026-12-07, 헤럴드경제 2026-10-22.
+  {
+    id: "pickle", col: 0, row: 23, status: "plan", url: "https://biz.heraldcorp.com/article/10911808",
+    title: { ko: "피클", en: "Pickle" },
+    sub: { ko: "AI 에이전트 앱 · 연결 안 됨", en: "AI agent app · not connected" },
+    role: { ko: "실리콘밸리에서 한국인 창업자들이 만든 AI 에이전트 앱. 2026년 10월 한국에서 시작했다. 사용자가 연결한 계정으로 자기 클라우드 브라우저에서 기차표 예매, 장보기, 고객센터 전화 같은 일을 대신하고, 결제와 예약은 사용자의 마지막 승인을 받는다. 한국에서는 하루 한도 안에서 무료다. 12월 14~20일의 주간 사용자는 268만 명이었다(와이즈앱·리테일).", en: "An AI agent app made by Korean founders in Silicon Valley, started in Korea in October 2026. In its own cloud browser, on accounts the user links, it books trains, orders groceries and calls customer-service lines; payments and bookings wait for the user's final approval. In Korea it is free up to a daily limit. It had 2.68 million weekly users for December 14 to 20 (WiseApp Retail)." },
+    runs: { ko: "바깥 서비스", en: "an outside service" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
+  {
+    id: "miniapp", col: 1, row: 23, status: "plan", url: "https://www.newsis.com/view/NISX20261221_0003917298",
+    title: { ko: "피클 미니앱 · 스토어", en: "Pickle mini apps · store" },
+    sub: { ko: "말로 만드는 작은 웹페이지 · 스토어는 준비 중", en: "small web pages made by talking · store not open yet" },
+    role: { ko: "피클과 대화해서 만드는 작은 웹페이지. 코딩 없이 가계부, 단어장, 여행 일정 같은 것을 만들고, 피클 앱 안에서 바로 쓰고, 링크로 가족과 나눈다. 2026-12-02에 나왔고 첫날 10만 개, 2주쯤에 60만 개가 만들어졌다(뉴시스). 12-19에 바뀐 약관에는 스토어 규칙이 들어갔다. 피클이 직접 심사해서 올리고, 다른 사용자가 찾아 써 보고 내려받고 별점과 댓글을 단다. 스토어가 언제 열릴지, 만든 사람이 돈을 어떻게 받는지는 아직 밝히지 않았다.", en: "Small web pages made by talking to Pickle. With no code, people make a household ledger, a word list or a trip plan, use it inside the Pickle app, and share it with family by link. It launched on December 2, 2026: 100,000 were made on the first day and about 600,000 in two weeks (Newsis). The terms revised on December 19 add store rules: Pickle reviews each app itself before listing it, and other users search, try, download, rate and comment. Pickle hasn't said when the store opens or how makers would be paid." },
+    runs: { ko: "바깥 서비스 — 피클 앱 안", en: "an outside service, inside the Pickle app" },
+    note: { ko: "스토어는 약관에만 있고 아직 열리지 않았다.", en: "The store is in the terms only and isn't open yet." },
+  },
+  {
+    id: "platforms", col: 2, row: 23, status: "plan", url: "https://www.ajupress.com/view/20261207140624630",
+    title: { ko: "큰 플랫폼들", en: "Big platforms" },
+    sub: { ko: "네이버 · 쿠팡 · 코레일", en: "Naver · Coupang · Korail" },
+    role: { ko: "피클이 사용자 대신 들어가던 곳들. 네이버는 12-02 밤부터 피클의 로그인 연동을 막았고(보안, 서비스 안정, 이용자 보호), 쿠팡은 12-04부터 바깥 AI 에이전트에 서면 승인을 요구한다(개인정보 보호). 코레일은 11월에 다른 승객과의 형평을 들어 막았다. 통신 3사는 본인 확인을 이유로 AI의 상담 전화를 받지 않는다.", en: "Places Pickle used to enter for its users. Naver blocked Pickle's login link from the night of December 2 (security, service stability and user protection), Coupang has required written approval for outside AI agents since December 4 (protecting personal data), and Korail blocked it in November, citing fairness to other passengers. The three mobile carriers decline AI calls to customer service, citing identity checks." },
+    runs: { ko: "바깥 서비스", en: "outside services" },
+    note: { ko: "Jayverse와는 이어져 있지 않다.", en: "Not connected to Jayverse." },
+  },
   // 스토어 (2026-12-16, plan-rabbit-jayverse-store-delegation-agent ST7). 서비스 레인의 빈 맨 아래 칸에 둔다 — 다른 칸은 옮기지 않았다.
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
@@ -834,6 +862,11 @@ export const EDGES: JvEdge[] = [
   { a: "merchant", b: "acquirer", kind: "plan", via: "payment", what: { ko: "기기 번호와 한 번 쓰는 코드를 보낸다(바깥 서비스)", en: "sends the device number and the one-time code (outside service)" } },
   { a: "railway", b: "acquirer", kind: "plan", via: "fare", what: { ko: "탄 뒤에 계산한 운임을 청구한다(바깥 서비스)", en: "charges the fare worked out after the ride (outside service)" } },
   { a: "acquirer", b: "mastercard", kind: "plan", via: "authorize · clear", what: { ko: "승인을 묻고, 하루치를 정산한다(바깥 서비스)", en: "asks for approval, then settles the day's payments (outside service)" } },
+  // 피클의 미니앱 생태계 (2026-12-23, Pickle 탭) — 바깥 서비스라 점선
+  { a: "visitors", b: "pickle", kind: "plan", via: "chat · voice · approve", what: { ko: "말로 부탁하고, 결제와 예약은 마지막에 승인한다(바깥 서비스)", en: "asks by chat or voice, and gives the final approval for payments and bookings (outside service)" } },
+  { a: "pickle", b: "miniapp", kind: "plan", via: "build · review", what: { ko: "대화로 미니앱을 만들고, 스토어에 올릴 앱을 심사한다(바깥 서비스)", en: "builds mini apps from a chat, and reviews the ones sent to the store (outside service)" } },
+  { a: "visitors", b: "miniapp", kind: "plan", via: "use · share · rate", what: { ko: "미니앱을 쓰고, 링크로 나누고, 스토어에서 찾아 별점을 단다(바깥 서비스)", en: "uses mini apps, shares them by link, and finds and rates them in the store (outside service)" } },
+  { a: "pickle", b: "platforms", kind: "plan", via: "linked account", what: { ko: "사용자가 연결한 계정으로 들어간다 — 12월부터 막히는 곳이 늘었다(바깥 서비스)", en: "goes in on the account the user linked; more places block it since December (outside service)" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },

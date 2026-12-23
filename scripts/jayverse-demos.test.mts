@@ -5,7 +5,7 @@ import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
 import { GUIDES } from "../app/live/stack/jayverse-guides";
 import { EXHIBIT_GROUPS, GROUP_OF_TAB, loadExhibits, type JvExhibits } from "../app/live/stack/jayverse-exhibits";
-import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
+import { CASES, CONNECTOR, DUET, FLOWS, ISSUER, ONCALL, OTC, PICKLE, PROOF, SCENARIOS, SECURITY, TOKYO_TAP, WON_ABROAD, type JvScenario } from "../app/live/stack/jayverse-scenarios";
 import { DOCS, SCENARIO_GROUPS, docHref } from "../lib/jayverse-docs";
 import { BRIDGE_SCENARIOS } from "../lib/bridge-scenarios";
 import { SCENARIOS as COMBO_SCENARIOS } from "../lib/combo-scenarios";
@@ -20,7 +20,7 @@ const REAL: Record<string, DemoScenario[]> = {
   jbacked: JBACKED_SCENARIOS,
 };
 const demos = [...DEMOS, JBACKED];
-const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ...TOKYO_TAP, ONCALL];
+const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR, ...WON_ABROAD, ...TOKYO_TAP, ...PICKLE, ONCALL];
 
 // The tables, diagrams and code under the scenarios, one file per tab group (jay, 2026-12-22: "I want to apply the changes on
 // security tab on scenarios table to all the scenarios").
@@ -28,7 +28,7 @@ const byGroup = Object.fromEntries(await Promise.all(EXHIBIT_GROUPS.map(async (g
 const EXHIBITS: JvExhibits = Object.assign({}, ...Object.values(byGroup));
 const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]) => id.startsWith("sec-")));
 const MAP_SCENARIOS = new Map<string, JvScenario>(
-  [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios), ...TOKYO_TAP,
+  [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios), ...TOKYO_TAP, ...PICKLE,
     ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s]),
 );
 
@@ -60,7 +60,7 @@ test("the CRE tab links to a docs page of its own", () => {
 // Group 2: jKRW to CRE, You can remove Harness/Loop". 문서의 시나리오 페이지는 지도의 탭과 같은 순서다(Detail 은 지도에만 있다).
 test("the scenarios come in the tabs' five groups, and Harness · Loop is gone", () => {
   assert.deepEqual(SCENARIO_GROUPS.map((g) => g.label), [
-    "UMA", "Agent Team", "Human Proof", "x402 Combos", "MPP Data", "ACP Checkout",
+    "UMA", "Agent Team", "Human Proof", "x402 Combos", "MPP Data", "ACP Checkout", "Pickle",
     "jKRW", "Bridge & Swap", "Hook Trap", "Combo Vault", "Weekend Price", "CRE", "Tokyo Tap",
     "Issuer · STO", "JBacked", "OTC", "Connector", "Won Abroad",
     "Proof", "Security",
@@ -189,4 +189,18 @@ test("the green Tokyo Tap tab lights every participant, says it is imaginary, an
   }
   const ids = NODES.map((n) => `${n.col},${n.row}`);
   assert.equal(new Set(ids).size, ids.length, "two boxes share a place on the map");
+});
+
+// jay, 2026-12-23: 피클 글 — "이거는 blue group에 추가하는데, 스토어에 올리는게 무슨 말인지 모르겠으니까. 그런것까지 고려해서 시나리오 짜줘".
+// 파란 묶음의 마지막 탭. 스토어에 올린다는 것(심사, 검색, 별점)을 단계로 풀고, 보도에 기댄 셋은 출처가 있고, 우리 설계는 설계라고 말한다.
+test("the blue Pickle tab explains the store, cites the reports, and says which part is our design", () => {
+  assert.equal(GROUP_OF_TAB.pickle, "blue");
+  assert.deepEqual(PICKLE.map((s) => s.id), ["pickle-make", "pickle-store", "pickle-doors", "pickle-pay"]);
+  const store = PICKLE.find((s) => s.id === "pickle-store")!;
+  assert.match(store.summary.en, /isn't open yet/);
+  assert.ok(store.steps.some((st) => /review/i.test(st.title.en)) && store.steps.some((st) => /Rate/.test(st.title.en)), "review and ratings are steps");
+  for (const id of ["pickle-make", "pickle-store", "pickle-doors"]) assert.match(PICKLE.find((s) => s.id === id)!.basedOn!.url!, /^https:\/\//, id);
+  assert.match(PICKLE.find((s) => s.id === "pickle-pay")!.summary.en, /design/);
+  const lit = new Set(PICKLE.flatMap((s) => s.steps.flatMap((st) => st.path)));
+  for (const id of ["pickle", "miniapp", "platforms"]) assert.ok(lit.has(id as never), `${id} never lights up`);
 });
