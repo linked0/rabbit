@@ -98,6 +98,9 @@ const MENU: NavItem[] = [
   { href: "/jbroker", ko: "증권사", en: "JBroker", code: "LIVE", pub: true },
   { href: "/jcustody", ko: "수탁기관", en: "JCustody", code: "LIVE", pub: true },
   { href: "/live/jbacked", ko: "제이백트", en: "JBacked", code: "LIVE", pub: true },
+  // JLex — 토큰증권과 스테이블코인을 다루는 한국과 해외의 법과 법안을 정리한 지어낸 연구소 (jay, 2026-12-23: "탑메뉴에도 넣어주고"). J-Town 입구 곁의
+  // 건물이기도 하다. 위 회사들이 따라야 할 규칙이라 그 뒤에 둔다. 한국어 이름은 하는 일(규제연구소), 영어 이름은 회사 이름이다. code 는 같은 ALLOW_LIVE.
+  { href: "/live/jlex", ko: "규제연구소", en: "JLex", code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
   // 2026-09-10 에 "자주 쓰는 데모는 한 번에"라며 셋을 올렸는데, 데모로 들어가는 문이
   // 데모 메뉴와 각자의 메뉴로 둘씩 생겨 상단바가 길어졌다. 이제 전부 /live 카드로 들어간다.

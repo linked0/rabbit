@@ -80,10 +80,19 @@ export const PLACES: Place[] = [
     blurb: bi("The Jayverse map: how every service connects to the others.", "제이버스 지도입니다. 서비스들이 서로 어떻게 이어지는지 보여 줍니다."),
   },
   {
-    key: "docs", street: "verex", href: "/live/docs", icon: "📚", shape: "box", at: [9, 18.5], size: [8, 8.8, 8], face: "w", color: "#f9d5d8", roof: "#ee5a72", trim: "#8f7fdc", awning: "#a99be3",
+    // 도서관은 입구 곁 자리를 규제연구소(JLex)에 내주고 한 블록 더 안쪽, 시청과 지갑 거리 사이로 옮겼다 (jay, 2026-12-23: "Library를 좀 더 안쪽 스토어로 옮기고")
+    key: "docs", street: "verex", href: "/live/docs", icon: "📚", shape: "box", at: [9, -19.5], size: [8, 8.8, 7], face: "w", color: "#f9d5d8", roof: "#ee5a72", trim: "#8f7fdc", awning: "#a99be3",
     sign: bi("Library", "도서관"),
     name: bi("Library", "도서관"),
     blurb: bi("The Jayverse docs: what each service is and how it works.", "제이버스 문서입니다. 서비스마다 무엇이고 어떻게 움직이는지 적혀 있습니다."),
+  },
+  {
+    // 토큰증권과 스테이블코인의 법과 법안을 정리한 연구소 (jay, 2026-12-23: "Gate 근처에 법률 사무소 하나 만들어서 … 법안들에 대해서 좀 알려줘").
+    // 조언하는 법률사무소도, 판결하는 법원도 아니라서 연구소다. 이름의 Lex 는 라틴어로 법. 내용은 lib/jlex.ts 하나에 있고 /live/jlex 와 방이 같이 읽는다
+    key: "jlex", street: "verex", href: "/live/jlex", icon: "⚖️", shape: "box", at: [9, 18.5], size: [8, 8.8, 8], face: "w", color: "#e6efdf", roof: "#5f8f6a", trim: "#7a5a3a", awning: "#c9b27a",
+    sign: bi("JLex", "제이렉스"),
+    name: bi("JLex Policy Institute", "제이렉스 규제연구소"),
+    blurb: bi("A made-up institute that sums up the laws and bills on token securities and stablecoins, in Korea and abroad.", "지어낸 연구소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안을 정리해 둡니다."),
   },
   {
     key: "store", street: "verex", href: "/store", icon: "🛍️", shape: "box", at: [-9, 17.5], size: [8, 8.6, 8], face: "e", color: "#fdf0da", roof: "#f07059", trim: "#5b9fe3", awning: "#f3a6cc",

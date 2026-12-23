@@ -65,7 +65,8 @@ const on = (x: number, z: number, w = 0, d = 0): CSSProperties => ({ left: `${((
 export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) => { Object.assign(el.style, on(x, z)); el.style.setProperty("--turn", `${180 - (heading * 180) / Math.PI}deg`); };
 
 // 이름을 쓰는 자리: 보통은 건물 아래(갈라진 거리에서는 길 위), 아래에 다른 건물이 있으면 위
-const NAMED: Record<string, "over"> = { verex: "over", map: "over", arcade: "over", universe: "over" };
+// 도서관이 시청 북쪽으로 오면서(places.ts) 도서관 이름은 칸 위로, 시청 이름은 칸 오른쪽으로(globals.css) 옮겼다
+const NAMED: Record<string, "over"> = { verex: "over", docs: "over", arcade: "over", universe: "over" };
 // 거리 이름을 쓰는 자리 (jay, 2026-12-23: "add street name in the map"). 갈라진 거리는 길 바로 아래, 서비스 건물이 없는 쪽에 쓴다(길 위쪽은 가게 이름
 // 자리다). 베렉스 거리는 길 한가운데에 세로로, 광장은 광장 아래쪽에.
 const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {

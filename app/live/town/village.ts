@@ -30,6 +30,7 @@ export const SHELLS: Record<string, Shell> = {
   verex: { m: "teahouse", s: [2.4, 2.1, 2], roof: ROOFS[0], wide: 7 },
   map: { drum: true, roof: ROOFS[1], tiers: 2, wide: 5.6 },
   docs: { m: "machiya", s: [1.12, 1.12, 1.12], roof: ROOFS[3], wide: 5.4 },
+  jlex: { m: "teahouse", s: [1.7, 1.6, 1.7], roof: ROOFS[5], wide: 5.6 }, // 규제연구소: 이끼색 지붕의 찻집 꼴. 마켓 홀(같은 찻집)보다 작다
   store: { m: "shop", s: [1.25, 1.25, 1.25], roof: ROOFS[1], wide: 6 },
   universe: { drum: true, roof: ROOFS[3], tiers: 1, wide: 5.4 },
   arcade: { m: "machiya", s: [1.12, 1.12, 1.12], roof: ROOFS[4], wide: 5.4 },
