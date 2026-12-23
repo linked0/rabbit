@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
+import { sipOf } from "./body";
 import { Vivi } from "./vivi";
-import { SEAT } from "./walk";
+import { SEAT, held } from "./walk";
 
 // 방문자 앨리스. 보통은 vivi.tsx 의 모델이 나오고, 그 파일을 받지 못하면 아래에서 코드로 빚은 앨리스가 대신 나온다.
 // 코드로 빚은 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
@@ -175,6 +176,8 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
 function Alice({ calm }: { calm: boolean }) {
   const a = useMemo(() => (made ??= sculpt()), []);
   const g = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null), skirt = useRef<THREE.Group>(null), face = useRef<THREE.Mesh>(null), joints = useRef<Record<string, THREE.Group | null>>({}), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
+  const grip = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리
+  useEffect(() => { const o = grip.current; held.grip = o; return () => { if (held.grip === o) held.grip = null; }; }, []);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
     if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
@@ -184,9 +187,12 @@ function Alice({ calm }: { calm: boolean }) {
     [1, -1].forEach((k) => {
       j[`hip${k}`]!.rotation.x = -k * s * 0.72 * go; j[`knee${k}`]!.rotation.x = Math.max(0, k * c) * 1.05 * go + 0.04; // 앞으로 나올 때 무릎이 굽는다
       j[`arm${k}`]!.rotation.x = k * s * 0.6 * go + 0.02 * rest; j[`elbow${k}`]!.rotation.x = -0.22 - 0.5 * go;
-      if (seated) { j[`hip${k}`]!.rotation.x = -1.5; j[`knee${k}`]!.rotation.x = 1.5; j[`arm${k}`]!.rotation.x = -0.45; j[`elbow${k}`]!.rotation.x = -0.9; } // 카페 의자에 앉아 손을 탁자 쪽으로
+      if (seated) { j[`hip${k}`]!.rotation.x = -1.5; j[`knee${k}`]!.rotation.x = 1.5; j[`arm${k}`]!.rotation.x = -0.3; j[`elbow${k}`]!.rotation.x = -0.6; } // 카페 의자에 앉아 손을 무릎에
     });
-    if (seated && !calm) { const q = now % 5.5, e = q < 0.5 ? q / 0.5 : q < 1.7 ? 1 : q < 2.2 ? 1 - (q - 1.7) / 0.5 : 0; j["arm-1"]!.rotation.x = -0.45 - 0.7 * e; j["elbow-1"]!.rotation.x = -0.9 - 1.1 * e; } // 가끔 오른손을 입으로
+    // 주문한 것이 손에 오면 왼손으로 들고, 가끔 입으로 가져간다. 든 것은 아래팔이 드는 만큼 거꾸로 돌려 똑바로 서 있게 하고, 마실 때만 입 쪽으로 기울인다
+    const e = seated && held.how && !calm ? sipOf(now - held.since) : 0;
+    if (seated && held.how) { j.arm1!.rotation.x = -0.45 - 0.55 * e; j.elbow1!.rotation.x = -0.9 - 1.5 * e; }
+    if (grip.current) grip.current.rotation.x = -(held.how === "straw" ? 0.35 : 0.85) * e - j.arm1!.rotation.x - j.elbow1!.rotation.x;
     g.current!.position.y += ((seated ? -Math.max(0, 0.79 * 1.04 - SEAT - 0.04) : 0) - g.current!.position.y) * (calm ? 1 : Math.min(1, dt * 10));
     g.current!.rotation.set(0.09 * go, 0, s * 0.025 * go);
     hair.current!.rotation.set(-0.2 * go + Math.abs(c) * 0.07 * go + rest * 0.015, 0, -s * 0.06 * go + Math.sin(now * 1.1) * 0.012);
@@ -215,7 +221,7 @@ function Alice({ calm }: { calm: boolean }) {
         <group key={k} position={[k * 0.215, 1.585, 0]} rotation={[0, 0, k * 0.26]}>
           <group ref={joint(`arm${k}`)}>
             <Bit s={a.upper} c={SKIN} at={[0, -0.08, 0]} />
-            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} /></group>
+            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} />{k > 0 && <group ref={grip} position={[-0.06, -0.29, 0]} />}</group>
             <Bit s={a.cuff} c={WHITE} /><Bit s={a.puff} c={DRESS} />
           </group>
           {/* 어깨의 앞치마 프릴 */}

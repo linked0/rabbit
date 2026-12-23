@@ -14,7 +14,7 @@ import type { Put } from "./pieces";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
 import { Bot, Handle } from "./people";
 import { VILLAGE } from "./village";
-import type { Walker } from "./walk";
+import { held, type Hold, type Walker } from "./walk";
 
 // 광장 서쪽(입구를 보는 방문자의 왼쪽) 잔디의 노천카페 (jay, 2026-12-23: "Can you create a cafe in front of the Gate on the grass that is open-air cafe. One agent can receive
 // an order from Alice from all kind of Starbucks menu like beverage and cake. Than Agent brings the ordered menu and Alice can enjoy it,all of which
@@ -23,6 +23,8 @@ import type { Walker } from "./walk";
 // 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
 // 앨리스는 의자에 앉아서 기다리고, 받은 것을 조금씩 즐기며 사용자가 다른 곳을 누르거나 방향키를 누를 때까지 앉아 있는다 (jay, 2026-12-23: "If click
 // the beverage, alice sit down on the chair and enjoy it before a user click something"). 일어서면 로봇이 상을 치운다.
+// 마시는 것은 나온 뒤에야 손에 들고 시작한다 (jay, 2026-12-23: "컵을 들고 마셔야하는데", "나오기도 전에 마시는 시늉을 하네"). 음료는 컵째 들고,
+// 크루아상 · 머핀 · 쿠키는 하나를 집고, 케이크는 포크로 먹는다. 접시는 탁자에 남는다. 손에 든 것의 꼭대기(빨대 끝, 잔의 테두리, 한 입)가 입에 닿는다.
 
 /* ── the menu ── */
 
@@ -56,6 +58,22 @@ export type Order = { item: string; table: number; stage: "making" | "bringing" 
 export type CafeAt = "" | "cafe" | "counter";
 
 const MAKE = 2.6, EAT = 11, SIP = 48, LAST = 0.15, PACE = 3.2, TOP = 1.2; // 만드는 데 걸리는 초, 서서 먹을 때와 앉아서 즐길 때 걸리는 초, 끝까지 남는 몫, 로봇의 걸음, 탁자 윗면의 높이
+/** Served, an order is drawn at 0.6 of its size on the tray: about a real cup in her hand. She picks it up `GRAB` s after it is in front of her. */
+const K = 0.6, GRAB = 0.7;
+/** How far above her grip the top of what she holds is (m), so the straw's tip, or the rim or the bite, meets her mouth: matched to the arm angles in body.ts. */
+const H: Record<Exclude<Hold, "">, number> = { straw: 0.364, lip: 0.09 };
+/** Where the order is put down, from her chair (forward, to her left): drinks under her left hand as it rests, plates further in. */
+const SPOT = { drink: [0.682, 0.136], plate: [0.8, 0.05] };
+const DRINK = new Set<Kind>(["mug", "cup", "cream", "iced"]);
+const howOf = (t: Treat): Exclude<Hold, ""> => (t.kind === "iced" ? "straw" : "lip");
+
+const box = new THREE.Box3(), piece = new THREE.Box3(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+/** The box around every mesh under `root`, in root's own frame (the bought models' sizes are only known once they are drawn). */
+function localBox(root: THREE.Object3D) {
+  root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert(); box.makeEmpty();
+  root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(piece.copy(m.geometry.boundingBox!).applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld))); });
+  return box;
+}
 
 /* ── what is on the plate ── */
 
@@ -82,40 +100,53 @@ function Slice({ t }: { t: Treat }) {
     </group>
   );
 }
-/** The treat itself, about knee-high to Alice so it can be seen from the street camera. `left` (1 → 0) is how much of it is still there. */
-function TreatModel({ t, left }: { t: Treat; left?: MutableRefObject<number> }) {
-  const jp = VILLAGE.on, food = useRef<THREE.Group>(null), sip = useRef<THREE.Mesh>(null);
+/** The fork she eats cake with, a bite on its tines, the tip at the top. */
+function Fork({ t }: { t: Treat }) {
+  const steel = solid("#d9dee4");
+  return (
+    <group>
+      <mesh geometry={TUBE} material={steel} position={[0, 0.15, 0]} scale={[0.016, 0.3, 0.016]} />
+      {[-0.02, 0, 0.02].map((x) => <mesh key={x} geometry={TUBE} material={steel} position={[x, 0.35, 0]} scale={[0.006, 0.1, 0.006]} />)}
+      <mesh geometry={BALL} material={solid(t.color!)} position={[0, 0.37, 0.012]} scale={[0.045, 0.035, 0.03]} />
+    </group>
+  );
+}
+/** Which part of an order to draw: all of it, what stays on the table while she holds the rest, or what she holds. */
+type Piece = "all" | "table" | "hand";
+/** The treat itself, about knee-high to Alice on the tray so it can be seen from the street camera. `left` (1 → 0) is how much of it is still there. */
+function TreatModel({ t, left, part = "all" }: { t: Treat; left?: MutableRefObject<number>; part?: Piece }) {
+  const jp = VILLAGE.on, food = useRef<THREE.Group>(null), sip = useRef<THREE.Mesh>(null), hand = part === "hand", table = part === "table";
   useFrame(() => {
     const k = left?.current ?? 1;
     if (food.current) food.current.scale.setScalar(Math.max(0.12, k)); // 한 입씩 줄어든다
     if (sip.current) { const h = 0.33 * Math.max(0.06, k); sip.current.scale.y = h; sip.current.position.y = 0.04 + h / 2; } // 빨대로 마신 만큼 내려간다
   });
   switch (t.kind) {
-    case "mug": return jp ? <Kit id={`treat ${t.key}`} puts={() => [{ p: "jp:mug", s: 3.2, r: -0.6 }]} /> : (
+    case "mug": return table ? null : jp ? <Kit id={`treat ${t.key}`} puts={() => [{ p: "jp:mug", s: 3.2, r: -0.6 }]} /> : (
       <group><mesh geometry={TUBE} material={solid("#fbf7ef")} position={[0, 0.15, 0]} scale={[0.14, 0.3, 0.14]} castShadow /><mesh geometry={TUBE} material={solid(t.key === "cocoa" ? "#6b3c22" : "#3b2416")} position={[0, 0.296, 0]} scale={[0.125, 0.01, 0.125]} /><mesh geometry={geo.handle} material={solid("#fbf7ef")} position={[0.14, 0.16, 0]} rotation={[0, 0, -Math.PI / 2]} /></group>
     );
-    case "cup": return jp ? <Kit id="treat cup" puts={() => [{ p: "jp:teacup", s: 3.8 }]} /> : <group><Plate /><mesh geometry={TUBE} material={solid("#fbf7ef")} position={[0, 0.12, 0]} scale={[0.15, 0.18, 0.15]} castShadow /></group>;
-    case "cream": return jp ? <Kit id="treat cream" puts={() => [{ p: "jp:creamcup", s: 3.2, r: -0.6 }]} /> : <group><mesh geometry={TUBE} material={solid("#8a5a3c")} position={[0, 0.16, 0]} scale={[0.14, 0.32, 0.14]} castShadow /><mesh geometry={DOME} material={solid("#fffaf2")} position={[0, 0.32, 0]} scale={[0.14, 0.12, 0.14]} /></group>;
-    case "iced": return (
+    case "cup": return jp ? (table ? null : <Kit id="treat cup" puts={() => [{ p: "jp:teacup", s: 3.8 }]} />) : <group>{!hand && <Plate />}{!table && <mesh geometry={TUBE} material={solid("#fbf7ef")} position={[0, 0.12, 0]} scale={[0.15, 0.18, 0.15]} castShadow />}</group>;
+    case "cream": return table ? null : jp ? <Kit id="treat cream" puts={() => [{ p: "jp:creamcup", s: 3.2, r: -0.6 }]} /> : <group><mesh geometry={TUBE} material={solid("#8a5a3c")} position={[0, 0.16, 0]} scale={[0.14, 0.32, 0.14]} castShadow /><mesh geometry={DOME} material={solid("#fffaf2")} position={[0, 0.32, 0]} scale={[0.14, 0.12, 0.14]} /></group>;
+    case "iced": return table ? null : (
       <group>
         <mesh ref={sip} geometry={geo.drink} material={solid(t.color!)} position={[0, 0.205, 0]} scale={[1, 0.33, 1]} />
         {t.top && <mesh geometry={geo.drink} material={solid(t.top)} position={[0, 0.39, 0]} scale={[1.02, 0.04, 1.02]} />}
         <mesh geometry={geo.iced} material={clear()} position={[0, 0.21, 0]} />
         <mesh geometry={DOME} material={clear()} position={[0, 0.42, 0]} scale={[0.155, 0.075, 0.155]} />
-        <mesh geometry={geo.straw} material={solid("#3fae93")} position={[0.03, 0.5, 0]} rotation={[0, 0, -0.18]} castShadow />
+        <mesh geometry={geo.straw} material={solid("#3fae93")} position={[hand ? 0 : 0.03, 0.5, 0]} rotation={[0, 0, hand ? 0 : -0.18]} castShadow />{/* 손에 들면 빨대가 곧게 서서 입에 닿는다 */}
       </group>
     );
-    case "cake": return <group><Plate /><group ref={food}><Slice t={t} /></group></group>;
-    case "croissant": return <group><Plate /><group ref={food}><mesh geometry={geo.horn} material={solid("#d9963f")} position={[0.03, 0.08, -0.06]} rotation={[-Math.PI / 2, 0, -0.5]} scale={[1, 1, 0.75]} castShadow /></group></group>;
-    case "cookies": return jp ? <group ref={food}><Kit id="treat cookies" puts={() => [{ p: "jp:cookies", s: 2.2 }]} /></group> : (
+    case "cake": return hand ? <Fork t={t} /> : <group><Plate /><group ref={food}><Slice t={t} /></group></group>;
+    case "croissant": return <group>{!hand && <Plate />}{!table && <group ref={food}><mesh geometry={geo.horn} material={solid("#d9963f")} position={[0.03, 0.08, -0.06]} rotation={[-Math.PI / 2, 0, -0.5]} scale={[1, 1, 0.75]} castShadow /></group>}</group>;
+    case "cookies": if (hand) return <mesh geometry={TUBE} material={solid("#d6a35c")} position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.1, 0.03, 0.1]} castShadow />; return jp ? <group ref={food}><Kit id="treat cookies" puts={() => [{ p: "jp:cookies", s: 2.2 }]} /></group> : (
       <group><Plate /><group ref={food}>{[[-0.08, 0], [0.09, 0.04], [0, -0.1]].map(([x, z], i) => <mesh key={i} geometry={TUBE} material={solid("#d6a35c")} position={[x, 0.05 + i * 0.02, z]} scale={[0.1, 0.03, 0.1]} castShadow />)}</group></group>
     );
     case "muffin": return (
-      <group><Plate /><group ref={food}>
+      <group>{!hand && <Plate />}{!table && <group ref={food}>
         <mesh geometry={geo.paper} material={solid("#f3d7a6")} position={[0, 0.115, 0]} castShadow />
         <mesh geometry={BALL} material={solid("#c98d4a")} position={[0, 0.2, 0]} scale={[0.155, 0.12, 0.155]} castShadow />
         {[[0.06, 0.29, 0.07], [-0.07, 0.28, 0.04], [0.01, 0.31, -0.06], [0.08, 0.26, -0.07]].map((p, i) => <mesh key={i} geometry={BALL} material={solid("#3d4aa8")} position={p as V3} scale={0.026} />)}
-      </group></group>
+      </group>}</group>
     );
   }
 }
@@ -144,16 +175,21 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
   const home = CAFE.home;
   const bot = useRef<Barista>({ x: home[0], z: home[1], heading: CAFE.look, path: [], moving: false });
   const body = useRef<THREE.Group>(null), tray = useRef<THREE.Group>(null), plate = useRef<THREE.Group>(null), yum = useRef<THREE.Group>(null);
-  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false });
+  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false, hold: false });
   const left = useRef(1);
+  const hand = useRef<THREE.Group>(null), inner = useRef<THREE.Group>(null), fit = useRef(""); // 앨리스 손에 든 것, 그 꼭대기를 손에서 얼마나 띄울지 잰 메뉴
+  const [holding, setHolding] = useState(false);
+  useEffect(() => () => { held.how = ""; }, []);
   const [say, setSay] = useState(""); // 로봇 머리 위의 짧은 말
   const [mood, setMood] = useState(""); // 먹는 앨리스 머리 위
   const t = order ? treatOf(order.item) : null, seat = order ? seatAt(order.table) : null;
   const [tx, tz] = order ? CAFE.tables[order.table] : [0, 0];
   const serve: [number, number] = [tx + 1.15, tz + (tz < MID ? 1.15 : -1.15)]; // 앨리스 곁, 돌길 쪽에서 내려놓는다
+  const [fwd, side] = t && DRINK.has(t.kind) ? SPOT.drink : SPOT.plate, h0 = seat?.chair.heading ?? 0;
+  const spot: [number, number] = seat ? [seat.chair.x + Math.sin(h0) * fwd + Math.cos(h0) * side, seat.chair.z + Math.cos(h0) * fwd - Math.sin(h0) * side] : [tx, tz];
   const back = (c: Barista): [number, number][] => [[c.x, MID], home];
 
-  useFrame((_, raw) => {
+  useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.1), c = bot.current, w = walker.current, s = seen.current;
     // 앨리스가 어디에 있는지: 카운터 앞이면 메뉴가 뜬다
     const at: CafeAt = Math.hypot(w.x - CAFE.order[0], w.z - CAFE.order[1]) < ORDER_NEAR ? "counter" : inCafe(w.x, w.z, -1.5) ? "cafe" : "";
@@ -168,19 +204,32 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
       if (stage === "done" || !stage) { if (Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 && !c.path.length) c.path = back(c); setSay(""); setMood(""); }
     }
     s.t += dt;
+    const sitting = !!(w.seat && seat && Math.hypot(w.seat.x - seat.chair.x, w.seat.z - seat.chair.z) < 0.05);
     if (stage === "making" && c.path.length) s.t = 0; // 돌아오는 동안은 아직 만들지 않는다
     if (stage === "making" && !c.path.length) c.heading = CAFE.look + Math.PI; // 카운터 쪽으로 돌아서서 만든다
     if (stage === "making" && s.t > (still ? 0.8 : MAKE)) onStage("bringing");
     if (stage === "served") {
       if (s.t > 1.2 && !c.path.length && Math.hypot(c.x - home[0], c.z - home[1]) > 0.1) { c.path = back(c); setSay(""); }
       // 그 탁자의 의자에 앉아 있는 동안은 끝나지 않는다. 조금씩 줄다가 한 모금쯤 남는다. 일어서면 치운다
-      const sitting = !!(w.seat && seat && Math.hypot(w.seat.x - seat.chair.x, w.seat.z - seat.chair.z) < 0.05);
       if (sitting) {
         s.sat = true; s.ate += dt;
         left.current = Math.max(LAST, 1 - s.ate / SIP);
         setMood(["😋", "♡ ♡", "✨"][Math.floor(s.ate / 3.2) % 3]);
       } else if (s.sat || s.t > EAT) onStage("done");
       else { left.current = Math.max(0, 1 - s.t / EAT); setMood(""); } // 앉지 않고 다른 데로 갔으면, 전처럼 잠시 뒤에 치운다
+    }
+
+    // 나온 것은 앉은 앨리스가 잠깐 뒤에 집어 든다. 일어서면 내려놓는다
+    const hold = !!(t && stage === "served" && sitting && s.ate > GRAB);
+    if (hold !== s.hold) { s.hold = hold; held.how = hold && t ? howOf(t) : ""; held.since = clock.elapsedTime; setHolding(hold); }
+    const hh = hand.current, inn = inner.current, grip = held.grip;
+    if (hh) hh.visible = false;
+    if (hold && t && hh && inn && grip) {
+      if (fit.current !== t.key) { const b = localBox(inn); if (!b.isEmpty()) { b.getCenter(v); inn.position.set(-v.x * K, H[howOf(t)] - b.max.y * K, -v.z * K); fit.current = t.key; } }
+      if (fit.current === t.key) {
+        grip.getWorldPosition(v); grip.getWorldQuaternion(q); hh.parent!.updateWorldMatrix(true, false);
+        hh.position.copy(hh.parent!.worldToLocal(v)); hh.quaternion.copy(hh.parent!.getWorldQuaternion(q2).invert().multiply(q)); hh.visible = true;
+      }
     }
 
     // 로봇의 걸음
@@ -223,7 +272,8 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
       </group>
 
       {t && seat && <>
-        <group ref={plate} visible={false} position={[tx, TOP, tz - 0.28]} rotation={[0, Math.PI / 2, 0]}><TreatModel t={t} left={left} /></group>
+        <group ref={plate} visible={false} position={[spot[0], TOP, spot[1]]} rotation={[0, Math.PI / 2, 0]} scale={K}><TreatModel t={t} left={left} part={holding ? "table" : "all"} /></group>
+        <group ref={hand} visible={false}><group ref={inner} scale={K}><TreatModel t={t} left={left} part="hand" /></group></group>
         <group ref={yum} position={[seat.chair.x, 3.45, seat.chair.z]}>{mood && <Pill text={mood} at={[0, 0, 0]} h={0.55} bg="#fff29a" near={4} />}</group>
       </>}
     </group>
