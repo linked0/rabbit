@@ -7,6 +7,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { STOCKS, officialAt, sessionAt, type Session } from "@/lib/jyse";
 import { tok } from "@/lib/jbacked-scenarios";
+import { AS_OF, REGIONS, type Region } from "@/lib/jlex";
 import { BALL, Bubble, DOME, Part, Pill, TUBE, lit, type V3 } from "./art";
 import { TURN } from "./Buildings";
 import { shopOf } from "./houses";
@@ -124,6 +125,31 @@ function Library({ lang, facts }: Ctx) {
           {[-1, 1].map((k) => <Part key={k} c="#fffaf0" at={[k * 0.4, 0.1, 0]} s={[0.74, 0.1, 0.98]} />)}
         </group>
         <Pill text={pick(lang, d.name.ko, d.name.en)} at={[0, i % 2 ? 3.3 : 2.65, 0]} h={0.54} />
+      </group>
+    ))}
+  </>);
+}
+
+/** The research desks of JLex, one per place; Hong Kong and Singapore share one. The words are in lib/jlex.ts, which /live/jlex reads too. */
+const DESKS: Region[][] = [["kr"], ["us"], ["eu"], ["jp"], ["hk", "sg"], ["uk"]].map((keys) => keys.map((k) => REGIONS.find((r) => r.key === k)!));
+const FOLDERS = ["#e8506e", "#5b9fe3", "#3f6fd8", "#ef5148", "#f08a3a", "#6a9b4e"];
+const deskName = (d: Region[]) => bi(d.map((r) => `${r.flag} ${r.name.en}`).join(" · "), d.map((r) => `${r.flag} ${r.name.ko}`).join(" · "));
+const deskText = (d: Region[]) => bi(d.map((r) => r.room.en).join(" "), d.map((r) => r.room.ko).join(" "));
+
+function Institute({ lang }: Ctx) {
+  const t = tx(lang);
+  return (<>
+    <Screen at={[0, 4.5, -5.75]} w={12.4} h={4.6} title={t(bi(`Where the rules stand · ${AS_OF}`, `규칙은 지금 어디까지 왔나 · ${AS_OF}`))} off=""
+      note={t(bi("A summary, not legal advice. Sources are on the JLex page.", "요약일 뿐 법률 조언이 아닙니다. 출처는 JLex 페이지에 있습니다."))}
+      rows={DESKS.flat().map((r) => ({ a: `${r.flag} ${t(r.name)}`, b: t(r.tag), c: r.tagColor }))} />
+    {DESKS.map((d, i) => (
+      <group key={i} position={[STAND_X[i], 0, -1.2]}>
+        <group position={[0, 1.5, 0.05]} rotation={[0.35, 0, 0]} scale={0.86}>
+          <Part c={FOLDERS[i]} at={[0, 0, 0]} s={[1.5, 0.1, 1.1]} />
+          <Part c="#fffaf0" at={[0, 0.08, 0.02]} s={[1.3, 0.08, 0.95]} />
+          <Part c="#2b2430" at={[0, 0.13, -0.2]} s={[0.9, 0.02, 0.06]} />
+        </group>
+        <Pill text={t(deskName(d))} at={[0, i % 2 ? 3.3 : 2.65, 0]} h={0.54} />
       </group>
     ))}
   </>);
@@ -442,6 +468,16 @@ export const ROOMS: Record<string, Room> = {
       bi("Stand at a book to open it. The chat rabbit reads these same pages before it answers.", "책 앞에 서면 펼칠 수 있어요. 채팅하는 토끼도 답하기 전에 이 글들을 읽어요."),
     ] },
     spots: BOOKS.map((d, i) => ({ key: `book${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `docs:${i}`, go: bi("Read it", "읽기"), who: bi(`${d.icon} ${d.name.en}`, `${d.icon} ${d.name.ko}`), text: d.text })),
+  },
+  jlex: {
+    size: [19, 12, 7.2], floor: "wood", tint: "#d9c9a3", Stuff: Institute,
+    blocks: [[-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.jlex],
+    host: { at: HOST, lines: [
+      bi("Welcome to JLex! We follow the laws and bills on token securities and stablecoins.", "제이렉스 규제연구소에 오신 걸 환영해요! 토큰증권과 스테이블코인을 다루는 법과 법안을 살펴요."),
+      bi("Each desk holds one place: Korea, the US, the EU, Japan, Hong Kong with Singapore, and the UK.", "탁자마다 한 곳씩 맡아요. 한국, 미국, EU, 일본, 홍콩과 싱가포르, 영국이에요."),
+      bi("It is a summary, not legal advice. Laws change, so check the sources on our page.", "요약일 뿐 법률 조언은 아니에요. 법은 바뀌니 저희 페이지의 출처를 꼭 확인하세요."),
+    ] },
+    spots: DESKS.map((d, i) => ({ key: `desk${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `/live/jlex#${d[0].key}`, go: bi("Read more", "자세히"), who: deskName(d), text: deskText(d) })),
   },
   store: {
     size: [18, 12, 7], floor: "tile", tint: "#f6d9c4", Stuff: Shop,

@@ -21,6 +21,7 @@ const DOES: Record<string, Bi> = {
   verex: bi("A prediction market. Bets settle on the chain.", "예측 시장입니다. 정산은 체인에서 합니다."),
   map: bi("The map of how every service connects.", "모든 서비스가 이어진 모양을 그린 지도입니다."),
   docs: bi("What each service is and how it works.", "서비스마다 무엇이고 어떻게 도는지 적었습니다."),
+  jlex: bi("Sums up the laws on token securities and stablecoins.", "토큰증권과 스테이블코인의 법과 법안을 정리합니다."),
   store: bi("Collectibles you buy with jUSD.", "jUSD로 수집품을 사는 가게입니다."),
   universe: bi("Pick a trigger and see where markets move.", "계기를 고르면 시장이 움직이는 쪽을 봅니다."),
   street: bi("The old street. Its gate shows how a card payment settles.", "옛 거리입니다. 카드 결제가 정산되는 길을 보여 줍니다."),
@@ -42,7 +43,7 @@ const DOES: Record<string, Bi> = {
 
 /** The board's two columns of stores, street by street. "plaza" holds the café. */
 const COLUMNS: { street: string; keys: string[] }[][] = [
-  [{ street: "verex", keys: ["verex", "map", "docs", "store", "universe", "street", "arcade"] }, { street: "agents", keys: ["office", "agent"] }, { street: "plaza", keys: ["cafe"] }],
+  [{ street: "verex", keys: ["verex", "map", "docs", "jlex", "store", "universe", "street", "arcade"] }, { street: "agents", keys: ["office", "agent"] }, { street: "plaza", keys: ["cafe"] }],
   [{ street: "exchange", keys: ["exchange", "jyse", "jkrw", "jbroker", "jcustody", "jbacked"] }, { street: "wallet", keys: ["wallet", "chains"] }, { street: "defi", keys: ["defi", "trader"] }],
 ];
 const TINT: Record<string, string> = { verex: "#8d6aa6", agents: "#3f9d97", plaza: "#db2777", exchange: "#d97706", wallet: "#5a7db3", defi: "#6a9b4e" };
@@ -55,6 +56,7 @@ const LINKS: { keys: string[]; arrow?: true; says: Bi }[] = [
   { keys: ["jyse", "jbroker", "jcustody", "jbacked"], arrow: true, says: bi("A share is bought, kept and reported to the chain. Then one jJAYX can be issued for it.", "주식을 사서 보관하고 체인에 알리면, 그만큼 jJAYX를 발행할 수 있습니다.") },
   { keys: ["jkrw", "jcustody"], says: bi("Each says what it holds. The coins on the chain should never be more than that.", "둘 다 가진 것을 알립니다. 체인 위 코인은 그보다 많으면 안 됩니다.") },
   { keys: ["wallet", "chains"], says: bi("Every step is a transaction: the Wallet shows it before you sign, and the networks carry it.", "모든 걸음은 거래입니다. 지갑이 서명 전에 보여 주고, 네트워크가 실어 나릅니다.") },
+  { keys: ["jlex", "jbacked", "jkrw"], says: bi("jJAYX copies a token security and jKRW a stablecoin. JLex explains the real laws for both.", "jJAYX는 토큰증권을, jKRW는 스테이블코인을 흉내 냅니다. 둘의 실제 법은 제이렉스가 설명합니다.") },
   { keys: ["map", "docs", "universe"], says: bi("For the whole picture: the map, the docs and the market map.", "전체 그림은 지도, 문서, 시장 지도에서 봅니다.") },
 ];
 
