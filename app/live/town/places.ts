@@ -3,8 +3,8 @@ import { shellFront, shellOf } from "./village";
 
 // J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town", "I want the town of streets including verex, agent office, DeFi"):
 // 제이버스 서비스마다 건물이 하나씩 있는 동네. 3D 화면(TownScene)과 그 아래 건물 목록(page)이 이 한 벌을 같이 읽는다.
-// 좌표는 (x, z) — x 는 동쪽, z 는 남쪽으로 커진다. 1 은 약 1m. 갈라지는 거리의 서비스 건물은 모두 길 북쪽에 있고 문이 남쪽으로 난다.
-// 길 남쪽은 서비스가 없는 집들이다(TownScene 의 COTTAGES).
+// 좌표는 (x, z) — x 는 동쪽, z 는 남쪽으로 커진다. 1 은 약 1m. 갈라지는 거리의 서비스 건물은 길 북쪽에 있고 문이 남쪽으로 난다.
+// 길 남쪽은 서비스가 없는 집들이다(land.tsx 의 COTTAGES). 거래소 거리 남쪽만 예외로, JYSE 의 주식이 토큰이 되는 회사 셋이 북쪽을 보고 선다.
 
 export type StreetKey = "plaza" | "verex" | "exchange" | "agents" | "wallet" | "defi";
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
@@ -127,6 +127,28 @@ export const PLACES: Place[] = [
     sign: bi("Bank", "은행"),
     name: bi("jKRW Bank", "jKRW 은행"),
     blurb: bi("What the bank signed for holding, against how much jKRW the chain says exists.", "은행이 가지고 있다고 서명한 금액과, 체인에 발행된 jKRW의 양을 나란히 보여 줍니다."),
+  },
+
+  // 거래소 거리 남쪽: 주식이 토큰이 되는 길 (jay, 2026-12-23: alice docs/tasks/plan-rabbit-stock-token-entities.md 를 "apply this in the J-Town").
+  // JYSE 맞은편에서 서쪽으로 증권사, 수탁기관, 발행사가 선다. 주식이 지나가는 순서라, 그 앞을 걸으면 이야기가 읽힌다. 간판은 위 메뉴의 이름이다.
+  // 발행사 서쪽의 빈집 자리(x 17.4, COTTAGES)는 코인거래소(JCEX, /jcex)가 생기면 쓴다
+  {
+    key: "jbroker", street: "exchange", href: "/jbroker", icon: "💼", shape: "box", at: [43.6, 16.5], size: [7.5, 8.6, 7], face: "n", color: "#d3e6ff", roof: "#5b8fe8", trim: "#5b9fe3", awning: "#8fc6f5",
+    sign: bi("JBroker", "증권사"),
+    name: bi("JBroker", "증권사"),
+    blurb: bi("A make-believe broker. It buys and sells JAYX on JYSE for JBacked, only while JYSE is open.", "지어낸 증권사입니다. JYSE가 열려 있을 때만 JBacked를 위해 JAYX를 사고팝니다."),
+  },
+  {
+    key: "jcustody", street: "exchange", href: "/jcustody", icon: "🔐", shape: "box", at: [34.9, 16.5], size: [7.5, 8.6, 7], face: "n", color: "#e4e0ec", roof: "#7d93ad", trim: "#4b4458", awning: "#a99be3",
+    sign: bi("JCustody", "수탁기관"),
+    name: bi("JCustody", "수탁기관"),
+    blurb: bi("A make-believe custodian. It keeps the shares behind jJAYX and reports their number to the chain.", "지어낸 수탁 기관입니다. jJAYX 뒤의 주식을 보관하고, 그 수를 체인에 알립니다."),
+  },
+  {
+    key: "jbacked", street: "exchange", href: "/live/jbacked", icon: "🪙", shape: "box", at: [26.1, 16.5], size: [7.5, 8.6, 7], face: "n", color: "#ffdfae", roof: "#f07059", trim: "#3fae93", awning: "#f8d648",
+    sign: bi("JBacked", "제이백트"),
+    name: bi("JBacked", "제이백트"),
+    blurb: bi("A make-believe issuer. One jJAYX for each share its custodian holds.", "지어낸 발행사입니다. 수탁 기관이 보관한 주식 한 주마다 jJAYX 하나를 발행합니다."),
   },
 
   // 에이전트 거리

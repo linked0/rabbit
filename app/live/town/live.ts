@@ -53,6 +53,15 @@ const readReserve = async () => {
 };
 export const useReserve = () => useLive(readReserve, 30_000);
 
+/* 증권사와 수탁기관 (2026-12-23): 로컬 데모에서만 답한다. 배포된 사이트는 403 이라 "off" 가 되고, 방은 그렇다고 적는다 */
+type Fill = { side: "buy" | "sell"; shares: string; price: number; at: string };
+const readBroker = async () => { const s = await json<{ waiting: unknown[]; fills: Fill[] }>("/api/jbroker/state"); return { waiting: s.waiting.length, fills: s.fills }; };
+export const useBroker = () => useLive(readBroker, 15_000);
+/** JBacked's own desk at JCustody: shares held (null when the server lost its records), last reported, and the token's supply. `null` until a desk exists. */
+type Account = { held: string | null; reported: string; supply: string };
+const readCustody = async () => { const s = await json<{ problem?: string; yours?: Account | null }>("/api/jcustody/state"); if (s.problem) throw new Error(s.problem); return s.yours ?? null; };
+export const useCustody = () => useLive(readCustody, 15_000);
+
 /* Sepolia 에서 바로 읽는 값들 */
 const readPool = async () => {
   const [{ sepoliaRead, EXCHANGE, amountText }, { exchangeAbi, JUSD_DECIMALS, JYVE_DECIMALS }] = await Promise.all([import("@/lib/sepolia"), import("@/lib/exchange")]);

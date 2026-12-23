@@ -41,6 +41,10 @@ export const SHELLS: Record<string, Shell> = {
   wallet: { m: "kura", s: [1.5, 1.5, 1.5], roof: ROOFS[1], wide: 5.2 },
   trader: { m: "servery", s: [1.5, 1.5, 1.5], roof: ROOFS[5], wide: 5.6 },
   chains: { m: "shop", s: [2.4, 1.5, 1.38], roof: ROOFS[4], wide: 7 },
+  // 거래소 거리 남쪽의 세 회사. 증권사는 길에 창을 낸 가게, 수탁기관은 높고 닫힌 마치야(은행의 곳간과 다르게), 발행사는 창구가 있는 찻집
+  jbroker: { m: "shop", s: [1.15, 1.3, 1.1], roof: ROOFS[0], wide: 5.6 },
+  jcustody: { m: "machiya", s: [1.05, 1.2, 1.05], roof: ROOFS[6], wide: 5.4 },
+  jbacked: { m: "servery", s: [1.4, 1.4, 1.3], roof: ROOFS[1], wide: 5.6 },
 };
 export const shellOf = (key: string): Shell | undefined => (VILLAGE.on ? SHELLS[key] : undefined);
 

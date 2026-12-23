@@ -37,8 +37,9 @@ import { aim, onWheel } from "./zoom";
 // - 주소에 자리를 적어 둔다(?at=<건물> 은 문 앞, ?in=<건물> 은 안). 진짜 화면을 보고 뒤로 가기를 하면 있던 자리로 돌아온다.
 // - 밝은 테마는 낮, 어두운 테마는 밤이다.
 
-/** Where the camera looks. `yaw` is now, `to` is where it is turning; 0 looks north. `front` means it stands in front of a building. */
-type View = { yaw: number; to: number; lift: number; front: boolean; zoom: number };
+/** Where the camera looks. `yaw` is now, `to` is where it is turning; 0 looks north. `front` means it stands in front of a building.
+ *  `high` is the view from above the whole town, and `was` the way the camera looked before it went up. */
+type View = { yaw: number; to: number; lift: number; front: boolean; zoom: number; high?: boolean; was?: number };
 const Q = Math.PI / 2;
 const quarter = (a: number) => Math.round(a / Q) * Q;
 
@@ -46,6 +47,10 @@ const quarter = (a: number) => Math.round(a / Q) * Q;
 
 // 높이 · 거리 · 내려다보는 각도(도). 길에서는 눈높이 가까이에서 길 끝을 보고, 건물 앞에서는 조금 물러나 건물을 본다
 const EYE = { street: { y: 4.7, back: 11.5, tilt: 5 }, front: { y: 8, back: 16.5, tilt: 14 } };
+// 위에서 보기 (jay, 2026-12-23: "add more higher view please that a user can see the overview of the town"): 동네 한가운데(MID) 위 높은 곳에서
+// 비스듬히 내려다본다. 내려다보는 각도는 높이와 거리로 정해서, 화면 가운데가 늘 MID 에 온다. 처음에는 작은 지도처럼 북쪽이 위다
+const HIGH = { y: 92, back: 78, tilt: (Math.atan2(92, 78) * 180) / Math.PI }, MID: [number, number] = [0, -8];
+const NEAR = new WeakMap<THREE.Fog, number>(); // 안개가 처음 시작하던 거리
 
 /** Where a building's door is on screen, for the words over it and the buttons beside it. */
 const spare = new THREE.Vector3();
@@ -70,7 +75,7 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
   const body = useRef<THREE.Group>(null);
   const seen = useRef({ near: "?", who: "?", street: "", turn: -1, faced: false, frames: 0 });
   useFrame((_, raw) => {
-    const w = walker.current, v = view.current, c = cam.current, dt = Math.min(raw, 0.1);
+    const w = walker.current, v = view.current, c = cam.current, dt = Math.min(raw, 0.1), high = !!v.high, keep = v.to;
     let moved = false;
     // 앞은 카메라가 보는 쪽. 누르고 있는 동안에는 카메라가 돌아도 걷던 방향을 지킨다
     // 걷다가 문 앞에 멈춰 카메라가 스스로 돌았으면, ▲ 는 가던 길을 계속 간다
@@ -97,26 +102,33 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
       if (!w.path.length && w.face !== undefined) { v.to = w.face; v.front = true; w.heading = w.turn ?? w.face + Math.PI; w.face = w.turn = undefined; }
       if (!w.path.length && w.into) { const k = w.into; w.into = undefined; onDoor(k); }
     }
+    if (high) { v.to = keep; v.front = false; } // 위에서 볼 때는 걷는 앨리스를 따라 돌지 않는다
     if (moved) { [w.x, w.z] = around(w.x, w.z); w.step += dt; onMove(); }
 
     // 문 앞에 멈춰 서면 그 건물을 마주 본다. 문 위의 설명과 양옆의 단추는 마주 볼 때만 읽힌다
     const at = seen.current, near = w.busy ? at.near : nearest(w.x, w.z)?.key ?? "", door = placeOf(near);
     c.idle = moved || w.busy || w.keys.size ? 0 : c.idle + dt;
     if (moved) c.met = false;
-    if (door && !v.front && !c.met && c.idle > 0.45) { c.met = true; c.way = quarter(v.to); v.to = TURN[door.face]; v.front = true; w.heading = v.to + Math.PI; }
+    if (door && !high && !v.front && !c.met && c.idle > 0.45) { c.met = true; c.way = quarter(v.to); v.to = TURN[door.face]; v.front = true; w.heading = v.to + Math.PI; }
     if (!v.front) c.way = undefined;
 
     if (body.current) pose(body.current, w, moved, calm, dt);
 
-    const st = streetAt(w.x, w.z), first = seen.current.frames === 0, snap = calm || first, eye = v.front ? EYE.front : EYE.street;
+    const st = streetAt(w.x, w.z), first = seen.current.frames === 0, snap = calm || first, eye = high ? HIGH : v.front ? EYE.front : EYE.street;
     const ease = snap ? 1 : 1 - Math.exp(-dt * 3), k = snap ? 1 : 1 - Math.exp(-dt * 8);
+    // 위에서는 휠이 높이를 바꾼다. 세로로 긴 폰 화면에서는 더 높이 올라가 동네 너비가 다 들어오게 한다
+    const wide = Math.min(1.7, Math.max(1, 0.8 / (size.width / size.height))), far = high ? (1 - v.zoom * 0.45) * wide : 1, lift = high ? 0 : v.lift;
     v.yaw += wrap(v.to - v.yaw) * (snap ? 1 : 1 - Math.exp(-dt * 4));
-    c.y += (eye.y + v.lift * 13 - c.y) * ease; c.back += (eye.back - c.back) * ease; c.tilt += (eye.tilt + v.lift * 38 - c.tilt) * ease;
-    const [ax, az] = v.front && door && !w.busy ? toStreet(...doorOf(door)) : [w.x, w.z]; // 건물 앞에서는 문이 화면 가운데에 온다
-    c.x += (ax - c.x) * k; c.z += (az - c.z) * k;
-    c.zoom += (v.zoom - c.zoom) * k;
+    c.y += (eye.y * far + lift * 13 - c.y) * ease; c.back += (eye.back * far - c.back) * ease; c.tilt += (eye.tilt + lift * 38 - c.tilt) * ease;
+    const [ax, az] = high ? MID : v.front && door && !w.busy ? toStreet(...doorOf(door)) : [w.x, w.z]; // 건물 앞에서는 문이 화면 가운데에 온다
+    const kk = high ? ease : k; // 위로 오르내릴 때는 천천히 옮긴다
+    c.x += (ax - c.x) * kk; c.z += (az - c.z) * kk;
+    c.zoom += ((high ? 0 : v.zoom) - c.zoom) * k;
     aim(camera, c, v.yaw, c.zoom, w);
     const { x: cx, z: cz } = camera.position;
+    // 높이 오를수록 안개를 멀리 밀어, 동네 끝까지 또렷하게 보인다
+    const fog = scene.fog as THREE.Fog | null;
+    if (fog) { if (!NEAR.has(fog)) NEAR.set(fog, fog.near); fog.near = NEAR.get(fog)! + Math.max(0, Math.min(1, (c.y - EYE.front.y) / (HIGH.y - EYE.front.y))) * 170; }
     const lens = camera as THREE.PerspectiveCamera, fov = size.width / size.height < 0.9 ? 64 : 52;
     if (lens.fov !== fov) { lens.fov = fov; lens.updateProjectionMatrix(); }
     // 카메라와 방문자 사이에 끼는 집은 잠시 숨긴다
@@ -125,10 +137,10 @@ function World({ walker, view, stage, signs, me, calm, onFaced, onNear, onWho, o
     if (!w.busy) { c.sx = ax; c.sz = az; } // 문 안으로 들어서는 동안에는 문 앞에 서 있는 것으로 친다 — 들어가는 건물까지 숨지 않게
     for (const o of solids.current) {
       const beside = room > 2 && Math.hypot(o.position.x - c.sx, o.position.z - c.sz) < Math.hypot(o.position.x - cx, o.position.z - cz); // 방문자 쪽에 있는 집은 남긴다
-      o.visible = !crosses(c.sx, c.sz, cx, cz, o.position.x, o.position.z, o.userData.w / 2 + (beside ? 1.3 : room), o.userData.d / 2 + 1.3);
+      o.visible = high || !crosses(c.sx, c.sz, cx, cz, o.position.x, o.position.z, o.userData.w / 2 + (beside ? 1.3 : room), o.userData.d / 2 + 1.3);
     }
 
-    const faced = !!door && v.front && !w.busy && c.zoom < 0.2 && Math.abs(wrap(TURN[door.face] - v.yaw)) < 0.3;
+    const faced = !!door && !high && v.front && !w.busy && c.zoom < 0.2 && Math.abs(wrap(TURN[door.face] - v.yaw)) < 0.3;
     if (faced && signs.current) onDoorSigns(signs.current, door, camera, size);
     if (faced !== at.faced) { at.faced = faced; onFaced(faced); }
     if (me.current) pinOn(me.current, w.x, w.z, w.heading);
@@ -214,6 +226,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const [card, setCard] = useState(() => matchMedia("(min-width: 1000px)").matches);
   const [order, setOrder] = useState<Order | null>(null); // 카페에서 시킨 것
   const [cafeAt, setCafeAt] = useState<CafeAt>("");
+  const [high, setHigh] = useState(false); // 위에서 보기
   const { talk, now, next: nextTurn } = useTalk(lang);
 
   const room = inside ? ROOMS[inside.key] : null;
@@ -231,7 +244,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     const s = spotOf(p.key, into);
     if (into) soon.current = false;
     Object.assign(walker.current, s.walker, { path: [], face: undefined, into: undefined, busy: false, fresh: true }); view.current = { ...s.view };
-    setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setWho(""); setLine(0); setReady(false); setOpen(into ? "" : p.key);
+    setHigh(false); setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setWho(""); setLine(0); setReady(false); setOpen(into ? "" : p.key);
   }, []);
   const leave = useCallback((p: Place) => {
     if (pass.current) { soon.current = true; return; } // 방이 나타나는 동안 누른 것은 다 나타난 뒤에 듣는다
@@ -262,12 +275,20 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     const w = walker.current, to = toStreet(x, z);
     w.path = route([w.x, w.z], to); w.face = face; w.into = into; w.turn = turn;
   }, []);
-  const enter = useCallback((p: Place) => walkTo(...doorOf(p), TURN[p.face], p.key), [walkTo]);
+  /** Up over the whole town, north at the top like the mini map, or back down behind Alice. */
+  const toHigh = useCallback((on: boolean) => {
+    const v = view.current;
+    if (!!v.high === on) return;
+    if (on) { v.was = v.to; v.to = 0; v.front = false; v.lift = 0; } else v.to = v.was ?? v.to;
+    v.high = on; v.zoom = 0; setHigh(on);
+  }, []);
+  // 건물이나 광장, 카페를 고르면 내려와 앨리스 뒤에서 걸어간다. 땅을 누르면 위에서 그대로 걷는 것을 본다
+  const enter = useCallback((p: Place) => { toHigh(false); walkTo(...doorOf(p), TURN[p.face], p.key); }, [walkTo, toHigh]);
   const onOver = useCallback((gate: string) => { if (stage.current) stage.current.dataset.gate = gate; }, []);
   const onGround = useCallback((x: number, z: number) => walkTo(x, z), [walkTo]);
-  const onBuilding = useCallback((p: Place) => walkTo(...doorOf(p), TURN[p.face]), [walkTo]);
-  const onSquare = useCallback(() => walkTo(...START), [walkTo]);
-  const onCafe = useCallback(() => walkTo(...CAFE.order, Math.PI / 2), [walkTo]); // 카운터 앞까지 가서 고양이를 본다
+  const onBuilding = useCallback((p: Place) => { toHigh(false); walkTo(...doorOf(p), TURN[p.face]); }, [walkTo, toHigh]);
+  const onSquare = useCallback(() => { toHigh(false); walkTo(...START); }, [walkTo, toHigh]);
+  const onCafe = useCallback(() => { toHigh(false); walkTo(...CAFE.order, Math.PI / 2); }, [walkTo, toHigh]); // 카운터 앞까지 가서 고양이를 본다
   /** An order at the café: Alice goes to the empty table nearest her, and the cat starts making it. */
   const onOrder = useCallback((item: string) => {
     const w = walker.current, d = (i: number) => Math.hypot(CAFE.tables[i][0] - w.x, CAFE.tables[i][1] - w.z);
@@ -307,6 +328,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     else if (e.key === "Enter" && inside && exhibit?.href) { e.preventDefault(); remember(inside, true); router.push(siteOf(exhibit.href)); }
     else if (e.code === "KeyO" && p) { e.preventDefault(); remember(p, !!inside); router.push(p.href); }
     else if (e.key === "Escape" && inside) { e.preventDefault(); leave(inside); }
+    else if (e.key === "Escape" && high) { e.preventDefault(); toHigh(false); }
+    else if (e.code === "KeyV" && !inside) { e.preventDefault(); toHigh(!high); }
   };
   const up = (e: KeyboardEvent) => { if (MOVES[e.code]) press(e.code, false); };
 
@@ -342,8 +365,8 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const site = (p: Place, into: boolean) => <Link href={p.href} className="jt-go" data-kind="site" onClick={() => remember(p, into)}><span>{pick(lang, "실제 사이트 열기", "Open the real site")}{"\u00a0"}↗</span> <kbd>O</kbd></Link>;
 
   return (
-    <div ref={stage} className="jt-stage" tabIndex={0} role="application" data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-open={open} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-facing={"nwse"[facing]}
-      aria-label={pick(lang, "J-Town. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. 아래에 건물 목록이 있습니다.", "J-Town. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. A list of the buildings follows.")}
+    <div ref={stage} className="jt-stage" tabIndex={0} role="application" data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-open={open} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-facing={"nwse"[facing]} data-high={high || undefined}
+      aria-label={pick(lang, "J-Town. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. V 를 누르면 동네 전체를 위에서 봅니다. 아래에 건물 목록이 있습니다.", "J-Town. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. Press V to see the whole town from above. A list of the buildings follows.")}
       onKeyDown={down} onKeyUp={up} onPointerDown={look} onClick={backToGame} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) walker.current.keys.clear(); }}>
       <Canvas shadows flat dpr={[1, 2]} camera={{ fov: 52, near: 0.5, far: 520, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}
         fallback={<p className="jt-nogl">{pick(lang, "이 브라우저에서는 3D를 그릴 수 없습니다. 아래 건물 목록으로 들어가 주세요.", "This browser can't draw 3D. Use the list of buildings below.")}</p>}>
@@ -383,13 +406,16 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
 
       <div className="jt-top">
         <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : cafeAt ? `☕ ${tx(CAFE_NAME)}` : `📍 ${tx(streetName)}`}</span>
+        {!inside && <div className="jt-doors">
+          <button type="button" className="jt-go" data-kind="high" aria-pressed={high} onClick={() => toHigh(!high)}>{high ? `🚶 ${pick(lang, "앨리스에게 돌아가기", "Back to Alice")}` : `🦅 ${pick(lang, "위에서 보기", "View from above")}`} <kbd>V</kbd></button>
+        </div>}
         {inside && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={() => leave(inside)}>🚪 {pick(lang, "나가기", "Leave")} <kbd>Esc</kbd></button>
           {site(inside, true)}
         </div>}
         {!moved && !inside && <span className="jt-hint">{touch
           ? pick(lang, "아래 단추로 걷고, 문을 누르면 들어가요", "Walk with the pad, or tap a door to go in")
-          : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러보고, 휠을 굴리면 가까이 봐요", "Walk with the arrow keys or WASD, click a door to go in, drag to look around, scroll to zoom")}</span>}
+          : pick(lang, "방향키나 WASD로 걷고, 문을 누르면 들어가요. 끌면 둘러보고, 휠을 굴리면 가까이 봐요. V는 위에서 보기", "Walk with the arrow keys or WASD, click a door to go in, drag to look around, scroll to zoom, V to see it from above")}</span>}
       </div>
 
       {!inside && <MiniMap me={me} near={near} lang={lang} onPick={onBuilding} onSquare={onSquare} onCafe={onCafe} cafe={!!cafeAt} />}

@@ -6,12 +6,13 @@ import type * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { STOCKS, officialAt, sessionAt, type Session } from "@/lib/jyse";
+import { tok } from "@/lib/jbacked-scenarios";
 import { BALL, Bubble, DOME, Part, Pill, TUBE, lit, type V3 } from "./art";
 import { TURN } from "./Buildings";
 import { shopOf } from "./houses";
 import { STANDS, STAND_X } from "./furnish";
 import { Cabinet, Kit, Monitor, Screen, Tank, Train, Turning, Words, type Row } from "./kit";
-import { useBlock, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
+import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
 import { Bot, Jay } from "./people";
 import { PLACES, STREETS } from "./places";
 import { Trade, type Play } from "./trade";
@@ -321,6 +322,87 @@ function Settlement({ lang, calm }: Ctx) {
 
 /* ── every room, by building ──────────────────────────────────────────────── */
 
+/* ── 거래소 거리 남쪽: 주식이 토큰이 되는 회사 셋 (alice docs/tasks/plan-rabbit-stock-token-entities.md 7절) ──
+   증권사의 가격과 열림은 JYSE 의 시계로 어디서나 보인다. 주문과 장부는 로컬 데모에서만 답하고(배포된 사이트는 403), 그때 화면은 그렇다고 적는다. */
+
+const LOCAL = bi("Local only. This desk works on a test chain, so its live numbers show only there.", "로컬에서만 돕니다. 이 창구는 시험용 체인 위에서 일해서, 실제 숫자는 거기서만 보입니다.");
+const RED = "#fb7185";
+const JAYX = STOCKS.find((s) => s.symbol === "JAYX") ?? STOCKS[0];
+/** The clock JYSE keeps: the room looks again every 15 seconds. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(id); }, []);
+  return now;
+}
+
+function BrokerDesk({ lang }: Ctx) {
+  const t = tx(lang), now = useNow(), open = sessionAt(now) !== "weekend", book = useBroker(); // 증권사는 주말에만 쉰다 (lib/jbroker.ts 의 brokerQuote)
+  return (<>
+    <Screen at={[-4.3, 4.6, -5.7]} w={7.6} h={3.4} title={`JBroker · ${t(open ? bi("Trading", "거래 중") : bi("Closed for the weekend", "주말 휴장"))}`} off="" note={t(bi("JYSE and its prices are made up", "JYSE도 그 가격도 지어낸 것입니다"))}
+      rows={[
+        { a: t(bi("JAYX, official price on JYSE", "JAYX, JYSE 공식 가격")), b: `$${officialAt(JAYX, now).price.toFixed(2)}` },
+        { a: t(open ? bi("Orders are filled at that price", "주문은 이 가격에 체결됩니다") : bi("Orders wait until Monday", "주문은 월요일까지 기다립니다")), c: open ? "#4ade80" : "#f8d648" },
+      ]} />
+    <Screen at={[4.3, 4.6, -5.7]} w={7.6} h={3.4} title={t(bi("Orders from JBacked", "JBacked의 주문"))} off={t(LOCAL)}
+      rows={rowsOf(book, (b) => [
+        { a: t(bi("Waiting", "기다리는 주문")), b: String(b.waiting) },
+        ...(b.fills.length
+          ? b.fills.slice(0, 2).map((f) => ({ a: t(f.side === "buy" ? bi(`Bought ${tok(f.shares)} JAYX`, `JAYX ${tok(f.shares)}주 삼`) : bi(`Sold ${tok(f.shares)} JAYX`, `JAYX ${tok(f.shares)}주 팖`)), b: `$${f.price.toFixed(2)}` }))
+          : [{ a: t(bi("Nothing filled yet", "아직 체결된 주문이 없습니다")) }]),
+      ])} />
+    {/* 주문 창구: 고양이 중개인이 화면 둘을 보고, 창구 앞에는 거래 중이나 휴장 팻말이 걸린다 */}
+    <Monitor at={[-1.1, 1.25, -1.75]} turn={0.2} c="#4da3ff" /><Monitor at={[1.1, 1.25, -1.75]} turn={-0.2} c={open ? "#4ade80" : "#f8d648"} />
+    <group position={[0, 0, -3.1]}><Bot color="#5b9fe3" seated /></group>
+    <Words text={t(open ? bi("OPEN", "거래 중") : bi("CLOSED · back Monday", "휴장 · 월요일에 열어요"))} at={[0, 0.85, -1.2]} w={open ? 1.6 : 3.4} h={0.5} bg={open ? "#3fae93" : "#e8506e"} />
+  </>);
+}
+
+function Vault({ lang }: Ctx) {
+  const t = tx(lang), c = useCustody(), v = c !== null && c !== "off" ? c : null, differ = !!v && v.held !== null && v.held !== v.reported;
+  return (<>
+    <Screen at={[-4.3, 4.6, -5.7]} w={7.8} h={3.4} title={t(bi("The shares behind jJAYX", "jJAYX 뒤의 주식"))} off={t(LOCAL)} note={t(bi("Red: the chain was told a different number", "빨간색: 체인에 알린 수가 다릅니다"))}
+      rows={rowsOf(c, (x) => !x ? [{ a: t(bi("JBacked has no desk yet.", "JBacked에 아직 창구가 없습니다.")) }]
+        : x.held === null ? [{ a: t(bi("Records lost in a restart", "재시작으로 장부를 잃었습니다")), c: RED }, { a: t(bi("Shares last reported", "마지막으로 알린 주식")), b: tok(x.reported) }]
+        : [
+          { a: t(bi("Shares held", "가진 주식")), b: tok(x.held), c: differ ? RED : undefined },
+          { a: t(bi("Shares last reported", "마지막으로 알린 주식")), b: tok(x.reported), c: differ ? RED : undefined },
+          { a: t(bi("jJAYX supply", "jJAYX 총량")), b: tok(x.supply), c: "#f8d648" },
+        ])} />
+    {/* 금고 문: 두꺼운 쇠문과 손잡이 바퀴. 은행의 작은 금고와 달리 벽 하나를 차지한다 */}
+    <group position={[4.4, 2.55, -5.75]}>
+      <Part g={TUBE} c="#6b7896" at={[0, 0, 0]} s={[2.5, 0.3, 2.5]} r={[Math.PI / 2, 0, 0]} /><Part g={TUBE} c="#b8c2d9" at={[0, 0, 0.2]} s={[2.15, 0.25, 2.15]} r={[Math.PI / 2, 0, 0]} />
+      {[0, 1.05, 2.1].map((a) => <Part key={a} c="#4b4458" at={[0, 0, 0.42]} s={[1.7, 0.13, 0.1]} r={[0, 0, a]} />)}
+      <Part g={TUBE} c="#ffd84d" at={[0, 0, 0.45]} s={[0.32, 0.14, 0.32]} r={[Math.PI / 2, 0, 0]} />
+      {[-1, 1].map((y) => <Part key={y} c="#4b4458" at={[2.15, y * 0.9, 0.3]} s={[0.4, 0.5, 0.2]} />)}
+    </group>
+    <Pill text={!v ? t(bi("🔐 JAYX vault", "🔐 JAYX 금고")) : `🔐 ${v.held === null ? "?" : tok(v.held)} JAYX`} at={[0, 2.35, -0.9]} h={0.6} bg={differ || v?.held === null ? "#ffd5dc" : "#ffffff"} />
+  </>);
+}
+
+function IssueDesk({ lang }: Ctx) {
+  const t = tx(lang), c = useCustody();
+  return (<>
+    <Screen at={[-4.3, 4.6, -5.7]} w={7.8} h={3.4} title={t(bi("How one jJAYX is made", "jJAYX 하나가 생기는 길"))} off=""
+      rows={[
+        { a: t(bi("1. You pay jUSD at this desk", "1. 이 창구에 jUSD를 냅니다")) },
+        { a: t(bi("2. JBroker buys JAYX on JYSE", "2. 증권사가 JYSE에서 JAYX를 삽니다")) },
+        { a: t(bi("3. JCustody keeps it and tells the chain", "3. 수탁기관이 보관하고 체인에 알립니다")) },
+        { a: t(bi("4. The desk issues jJAYX, up to that number", "4. 창구가 그 수만큼만 jJAYX를 발행합니다")), c: "#f8d648" },
+      ]} />
+    <Screen at={[4.3, 4.6, -5.7]} w={7.6} h={3.4} title={t(bi("Room left to issue", "더 발행할 수 있는 양"))} off={t(LOCAL)}
+      rows={rowsOf(c, (x) => {
+        if (!x) return [{ a: t(bi("No desk yet. Open one on the JBacked page.", "아직 창구가 없습니다. JBacked 페이지에서 엽니다.")) }];
+        const room = BigInt(x.reported) - BigInt(x.supply);
+        return [
+          { a: t(bi("Shares JCustody reported", "수탁기관이 알린 주식")), b: tok(x.reported) },
+          { a: t(bi("jJAYX issued", "발행된 jJAYX")), b: tok(x.supply), c: room < 0n ? RED : "#f8d648" },
+          { a: t(bi("Room left", "남은 양")), b: tok(room > 0n ? room : 0n) },
+        ];
+      })} />
+    <group position={[0, 0, -3.2]}><Bot color="#f08a3a" seated /></group>
+  </>);
+}
+
 export const ROOMS: Record<string, Room> = {
   verex: {
     size: [29, 14, 9.6], floor: "tile", tint: "#d9d2f0", Stuff: Verex,
@@ -437,6 +519,36 @@ export const ROOMS: Record<string, Room> = {
       bi("For that to hold, the bank needs a won for every jKRW. The scale compares the two.", "그러려면 jKRW 하나마다 은행에 1원이 있어야 해요. 저울이 둘을 견줘 봐요."),
     ] },
     spots: [{ key: "scale", at: [-0.6, 0.8], who: bi("⚖️ The scale", "⚖️ 저울"), text: bi("Left is what the bank signed for. Right is how much jKRW exists. Level means every coin is backed.", "왼쪽은 은행이 서명한 금액, 오른쪽은 발행된 jKRW예요. 수평이면 모든 코인이 뒷받침된다는 뜻이에요.") }],
+  },
+  jbroker: {
+    size: [18, 12, 7.2], floor: "tile", tint: "#cfdcf2", Stuff: BrokerDesk,
+    blocks: [[-3.8, -2.1, 3.8, -1.1], [-0.6, -3.7, 0.6, -2.5], ...STANDS.jbroker],
+    host: { at: HOST, lines: [
+      bi("Welcome to JBroker! We buy and sell JAYX on JYSE for JBacked.", "증권사 JBroker에 오신 걸 환영해요! JBacked를 위해 JYSE에서 JAYX를 사고팔아요."),
+      bi("We trade only while JYSE is open. On a weekend an order waits at the window until Monday.", "JYSE가 열려 있을 때만 거래해요. 주말에 온 주문은 월요일까지 창구에서 기다려요."),
+      bi("The shares we buy go straight to JCustody, next door.", "산 주식은 바로 옆 수탁기관 JCustody로 가요."),
+    ] },
+    spots: [{ key: "window", at: [0, 0.2], who: bi("💼 The order window", "💼 주문 창구"), text: bi("JBacked's orders come in here, and each one is filled at JYSE's official price.", "JBacked의 주문이 여기로 들어오고, 하나하나 JYSE의 공식 가격에 체결돼요.") }],
+  },
+  jcustody: {
+    size: [18, 12, 7.2], floor: "tile", tint: "#d9d2f0", Stuff: Vault,
+    blocks: [[-0.7, -1.6, 0.7, -0.2], ...STANDS.jcustody],
+    host: { at: HOST, lines: [
+      bi("Welcome to JCustody! We keep the real JAYX shares behind every jJAYX.", "수탁기관 JCustody에 오신 걸 환영해요! jJAYX 뒤에 있는 진짜 JAYX 주식을 보관해요."),
+      bi("We are the only ones who tell the chain how many shares there are.", "주식이 몇 주 있는지 체인에 알리는 건 저희뿐이에요."),
+      bi("If that number is wrong, the token can't tell. That is why the screen turns red.", "그 수가 틀려도 토큰은 알아채지 못해요. 그래서 화면이 빨갛게 바뀌어요."),
+    ] },
+    spots: [{ key: "vault", at: [3.2, -2.2], who: bi("🔐 The vault", "🔐 금고"), text: bi("Shares come in only with a JBroker fill we haven't seen before, so one purchase can't be counted twice.", "처음 보는 증권사 체결이 있어야만 주식을 받아요. 그래서 한 번 산 것을 두 번 셀 수 없어요.") }],
+  },
+  jbacked: {
+    size: [18, 12, 7.2], floor: "wood", tint: "#f0c9a0", Stuff: IssueDesk,
+    blocks: [[-2.6, -2.3, 2.6, -1.3], [-0.6, -3.8, 0.6, -2.6], ...STANDS.jbacked],
+    host: { at: HOST, lines: [
+      bi("Welcome to JBacked! We issue jJAYX, one token for each JAYX share.", "제이백트에 오신 걸 환영해요! JAYX 주식 한 주마다 jJAYX 토큰 하나를 발행해요."),
+      bi("We never keep the shares ourselves. JBroker buys them and JCustody keeps them.", "주식은 저희가 갖고 있지 않아요. 증권사가 사고, 수탁기관이 보관해요."),
+      bi("The desk can't issue more jJAYX than the shares JCustody last reported.", "창구는 수탁기관이 마지막으로 알린 주식보다 많은 jJAYX를 발행할 수 없어요."),
+    ] },
+    spots: [{ key: "desk", at: [0, -0.4], who: bi("🪙 The issue desk", "🪙 발행 창구"), text: bi("On the chain this desk is a contract called IssueDesk. It takes jUSD and hands out jJAYX.", "체인 위에서 이 창구는 IssueDesk라는 컨트랙트예요. jUSD를 받고 jJAYX를 내줘요.") }],
   },
   agent: {
     size: [18, 12, 7], floor: "wood", tint: "#e0b070", Stuff: Workshop,
