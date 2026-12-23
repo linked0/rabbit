@@ -12,6 +12,12 @@ cd "$(dirname "$0")/.."
   echo "❌ scripts/deploy.env 가 없습니다. scripts/deploy.env.example 을 복사해 작성하세요."
   exit 1
 }
+# J-Town 의 산 모델(public/live/town/jp.bin)은 라이선스 때문에 git 에 없다(scripts/town-jp.mjs). 없이 배포하면 마을이 예전 모습으로 돌아가니 멈춘다.
+if [ ! -s public/live/town/jp.bin ] && [ "${TOWN_WITHOUT_JP:-}" != "1" ]; then
+  echo "❌ public/live/town/jp.bin 이 없습니다. 이 파일이 있는 체크아웃에서 복사하거나 scripts/town-jp.mjs 로 만드세요."
+  echo "   그래도 배포하려면 TOWN_WITHOUT_JP=1 ./scripts/deploy.sh (J-Town 이 예전 모델로 그려집니다)."
+  exit 1
+fi
 source scripts/deploy.env # PROJECT_ID / REGION / SERVICE
 source .env         # AUTH_SECRET, AUTH_GOOGLE_*, AI_*, MARKET_API_KEY, ALLOWED_EMAILS …
 
