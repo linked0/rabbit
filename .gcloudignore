@@ -4,5 +4,7 @@
 .git
 .gitignore
 #!include:.gitignore
+# git 에는 없지만 배포에는 올리는 파일: J-Town 의 산 모델
+!public/live/town/jp.bin
 .env
 .env.*

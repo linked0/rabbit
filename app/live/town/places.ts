@@ -1,4 +1,5 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
+import { shellFront, shellOf } from "./village";
 
 // J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town", "I want the town of streets including verex, agent office, DeFi"):
 // 제이버스 서비스마다 건물이 하나씩 있는 동네. 3D 화면(TownScene)과 그 아래 건물 목록(page)이 이 한 벌을 같이 읽는다.
@@ -152,7 +153,8 @@ export const frame = (p: Place) => { const [x, H, z] = p.size, side = p.face ===
  *  from `up` to the roof (jay, 2026-12-21: "over the gate and under the roof"), `out` in front of the centre and no wider than `wide`.
  *  Every door has the size of the kit's round door (DOOR in houses.ts); upper floors lean out over the street, so the sign does too. */
 export function frontOf(p: Place): { w: number; h: number; y: number; z: number; up: number; out: number; wide: number } {
-  const { W, D } = frame(p), f = D / 2, door = { w: 1.62, h: 3.06, y: 1.53, z: f, up: 3.45 };
+  const { W, D } = frame(p), f = D / 2, door = { w: 1.62, h: 3.06, y: 1.53, z: f, up: 3.45 }, sh = shellOf(p.key);
+  if (sh) { const { h, up, out } = shellFront(sh, f); return { ...door, w: Math.min(1.62, h * 0.62), h, y: h / 2, up, out, wide: sh.wide }; } // 산 모델로 지은 집 (village.ts)
   switch (p.shape) {
     case "hall": return { ...door, out: f + 1.05, wide: W > 13 ? 7 : 5.6 };
     case "bank": return { ...door, out: f + 1.3, wide: 6 };
@@ -178,7 +180,7 @@ export function doorOf(p: Place): [number, number] {
 /** Just past a building's door, where the visitor goes when they walk in. A station's door is under its roof, further back. */
 export function sill(p: Place): [number, number] {
   const [x, z] = p.at, deep = p.face === "e" || p.face === "w" ? p.size[0] : p.size[2];
-  const k = (p.shape === "station" ? deep * 0.1 : p.shape === "gate" ? 0 : deep / 2) - 1.3;
+  const k = (p.shape === "station" && !shellOf(p.key) ? deep * 0.1 : p.shape === "gate" ? 0 : deep / 2) - 1.3;
   return p.face === "e" ? [x + k, z] : p.face === "w" ? [x - k, z] : [x, p.face === "s" ? z + k : z - k];
 }
 
