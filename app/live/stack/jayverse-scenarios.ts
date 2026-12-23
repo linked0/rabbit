@@ -312,7 +312,8 @@ export const FLOWS: JvScenario[] = [
 //   (github.com/circlefin/stablecoin-evm, 메인넷 구현 FiatTokenV2_2). USDT: addBlackList · removeBlackList · destroyBlackFunds 모두 onlyOwner,
 //   보내기만 막는다, owner 는 3-of-6 MultiSigWallet(etherscan 0xdAC17F95…1ec7 · 0xC6CDE7C3…a828, 2026-12-15 eth_call).
 // - 동결 직전 유출: USDT 제재 주소의 7.3% 이상, USDC 의 18.7% 가 동결 시점에 이미 0. USDT 멀티시그의 제안 → 실행 틈에서 116건,
-//   중간값 5.3시간(Wu et al., arXiv 2603.27739, 2026 preprint — 발행사 공식 자료 아님).
+//   중간값 5.3시간(Wu et al., arXiv 2603.27739, 2026 preprint — 발행사 공식 자료 아님). 116건은 1,000달러 이상이면서 주소 자산의
+//   10% 이상이 빠져나간 경우이고, 대상이 제안을 보고 옮겼다고는 논문이 말하지 않는다(2026-12-23 원문 확인).
 // - GENIUS 법 Sec. 4(a)(6)(B): 법적 명령(동결 · 몰수 · 소각 · 이전 차단)을 따를 기술적 능력 https://www.govinfo.gov/content/pkg/BILLS-119s1582enr/html/BILLS-119s1582enr.htm
 // - 한국 원화 스테이블코인: 「디지털자산업의 혁신과 이용자 보호에 관한 법률」 정부안 2026-11-24 발표, 11-26 발의, 2026-12-14 현재 정무위
 //   법안소위(fnnews https://www.fnnews.com/news/202612141056499320). 준비금 100% 이상 예치 · 신탁, 자기자본 50억 원, 은행 과반 컨소시엄부터.
@@ -352,7 +353,7 @@ export const ISSUER: JvScenario[] = [
       { path: ["issuer", "bank", "visitors"], title: { ko: "원화를 돌려준다", en: "Pay the won back" },
         what: { ko: "발행사가 은행에 지급을 지시하고, 30만 원이 사용자의 은행 계좌로 나가요.", en: "The issuer instructs the bank to pay, and 300,000 won goes to the user's bank account." } },
       { path: ["bank", "issuer"], title: { ko: "준비금을 맞춘다", en: "Match the reserve" },
-        what: { ko: "하루가 끝나면 발행사가 체인 위 총발행량(totalSupply)과 신탁 잔액을 맞춰 보고 보고서를 내요. 둘이 어긋나면 발행을 멈추고 원인부터 찾아요.", en: "At the end of the day the issuer compares the on-chain totalSupply with the trust balance and publishes the report. If they differ, it stops minting and finds out why first." } },
+        what: { ko: "하루가 끝나면 발행사가 체인 위 총발행량(totalSupply)과 신탁 잔액을 맞춰 보고 보고서를 내요. 신탁 잔액이 총발행량보다 모자라면 발행을 멈추고 원인부터 찾아요.", en: "At the end of the day the issuer compares the on-chain totalSupply with the trust balance and publishes the report. If the trust holds less than the supply, it stops minting and finds out why first." } },
     ],
   },
   {
@@ -370,7 +371,7 @@ export const ISSUER: JvScenario[] = [
       { path: ["issuer"], actor: ISSUER_OPS, title: { ko: "범위를 확인한다", en: "Check the scope" },
         what: { ko: "발행사의 준법 담당이 명령이 진짜인지, 대상과 범위가 맞는지 확인하고 동결 트랜잭션 초안을 만들어요.", en: "The issuer's compliance officer checks that the order is genuine and that the target and scope are right, then drafts the freeze transaction." } },
       { path: ["signers", "issuer"], title: { ko: "빠르게 승인한다", en: "Approve fast" },
-        what: { ko: "동결이 늦으면 그사이 돈이 빠져나가요. USDT의 3-of-6 멀티시그는 첫 서명자의 제안이 체인에 먼저 올라가서, 나머지 승인을 기다리는 동안(중간값 5.3시간) 대상이 그걸 보고 돈을 옮긴 일이 116건 있었어요. 그래서 jKRW는 서명을 체인 밖에서 모으고, 셋 중 둘이 모이면 완성된 트랜잭션 하나만 보내요.", en: "A slow freeze lets the money leave in the meantime. USDT's 3-of-6 multisig puts the first signer's proposal on chain, and in 116 cases the target saw it and moved the money while the other approvals were pending (median 5.3 hours). So jKRW collects signatures off chain and sends one finished transaction once two of the three have signed." } },
+        what: { ko: "동결이 늦으면 그사이 돈이 빠져나가요. USDT의 3-of-6 멀티시그는 첫 서명자의 제안이 체인에 먼저 올라가요. 나머지 승인을 기다리는 동안(중간값 5.3시간) 대상 주소의 돈이 10% 넘게 빠져나간 일이 116건, 모두 7,370만 달러였어요. 그래서 jKRW는 서명을 체인 밖에서 모으고, 셋 중 둘이 모이면 완성된 트랜잭션 하나만 보내요.", en: "A slow freeze lets the money leave in the meantime. USDT's 3-of-6 multisig puts the first signer's proposal on chain, and while the other approvals were pending (median 5.3 hours), a tenth or more of the target's money left in 116 cases, $73.7M in all. So jKRW collects signatures off chain and sends one finished transaction once two of the three have signed." } },
       { path: ["signers", "relay", "devnet"], title: { ko: "주소를 묶는다", en: "Freeze the address" },
         what: { ko: "승인된 트랜잭션이 jKRW 컨트랙트의 동결 목록에 주소를 올려요. 대기 중인 동결을 보고 대상이 먼저 돈을 옮기지 못하게, 공개 대기열이 아닌 비공개 경로로 보내요. 이제 그 주소는 보내지도 받지도 못해요.", en: "The approved transaction adds the address to the jKRW contract's freeze list. It goes by a private route, not the public queue, so the target can't see the pending freeze and move the money first. From now on the address can neither send nor receive." } },
       { path: ["devnet", "wallet"], title: { ko: "지갑이 알린다", en: "The wallet says so" },
@@ -657,10 +658,13 @@ export const COMPARE2 = {
 // - KDAC: FIU가 교환 · 중개 업무 추가 변경 신고를 수리(2026-12-08 심사위원회, 12-13 발표). 장외거래 데스크와 중개 게시판,
 //   KDAC와 임직원은 거래 상대방이 될 수 없고, 여러 주문을 모아 체결하는 거래소식 운영도 안 된다.
 //   https://biz.sbs.co.kr/amp/article/20000352433 , https://www.wikitree.co.kr/articles/1182903
-// - 넥스트블록: 국내 기관 대상 RFQ 플랫폼. B2C2(2026-09), 윈터뮤트(2026-12 초)와 제휴, 칼라단도 연결했다고 대표가 말함.
-//   출시 · 인가 보도는 못 찾았고, 새 법에서 중개업 인가를 신청할 계획. https://biz.heraldcorp.com/article/10959372
+// - 넥스트블록: 국내 기관 대상 RFQ 플랫폼. B2C2(2026-09), 칼라단(Caladan, 2026-11-09 보도자료: 라우팅 엔진 NextRoute로 연결),
+//   윈터뮤트(2026-12-04)와 제휴. 출시 · 인가 보도는 못 찾았다. 인가를 신청할 계획이라는 말은 두 원문 어디에도 없어서 뺐다
+//   (2026-12-23 원문 확인). 헤럴드는 인가제가 생기기 "앞서" 맺은 제휴라고만 쓴다.
+//   https://biz.heraldcorp.com/article/10959372 , https://www.webull.com/news/15897241910243328
 // - 법안 초안(2026-11-24): 매매업과 중개업 인가가 따로, 각각 자기자본 20억 원 이상(스테이블코인만이면 10억 원). 아직 법이 아니다.
-//   https://zdnet.co.kr/view/?no=20261124131610
+//   https://zdnet.co.kr/view/?no=20261124131610 (10억 원은 이 기사에 없고 머니투데이 2026-11-25 기사에 있다:
+//   https://mt.co.kr/stock/2026/11/25/2026112420193368192)
 const INSTITUTION: Txt = { ko: "기관", en: "Institution" };
 const OTC_DEALERS: Txt = { ko: "딜러들", en: "Dealers" };
 const KR_DEALER: Txt = { ko: "한국 딜러", en: "Korean dealer" };
@@ -703,7 +707,7 @@ export const OTC: JvScenario[] = [
       { path: ["institution", "otc"], actor: INSTITUTION, title: { ko: "가격을 묻는다", en: "Ask for a price" },
         what: { ko: "기관이 묻어요. BTC 100개를 사려면 얼마예요?", en: "The institution asks: how much to buy 100 BTC?" } },
       { path: ["otc", "dealer"], title: { ko: "딜러들에게 보낸다", en: "Send it to the dealers" },
-        what: { ko: "넥스트블록의 라우팅 엔진이 같은 요청을 윈터뮤트, B2C2, 칼라단에 보내요.", en: "NextBlock's routing engine sends the same request to Wintermute, B2C2 and Kaladan." } },
+        what: { ko: "넥스트블록의 라우팅 엔진이 같은 요청을 윈터뮤트, B2C2, 칼라단에 보내요.", en: "NextBlock's routing engine sends the same request to Wintermute, B2C2 and Caladan." } },
       { path: ["dealer", "otc"], actor: OTC_DEALERS, title: { ko: "딜러마다 가격을 낸다", en: "Each dealer quotes" },
         what: { ko: "딜러마다 자기 가격으로 답해요. 이미 가진 BTC에서 팔 수 있는 가격이에요.", en: "Each dealer answers with its own price, for BTC it already holds and can sell." } },
       { path: ["otc", "institution"], title: { ko: "가격을 나란히 보여 준다", en: "Show the prices side by side" },
@@ -711,7 +715,7 @@ export const OTC: JvScenario[] = [
       { path: ["institution", "otc", "dealer"], actor: INSTITUTION, title: { ko: "받아들인다", en: "Accept" },
         what: { ko: "고른 딜러가 자기 BTC 100개를 팔아요. 넥스트블록은 요청을 전했을 뿐 거래 상대가 아니에요.", en: "The chosen dealer sells 100 of its own BTC. NextBlock only passed the request on; it is not the counterparty." } },
       { path: ["regulator", "otc"], title: { ko: "인가는 아직", en: "The licence is still to come" },
-        what: { ko: "아직 출시도 인가도 전이에요. 넥스트블록은 새 법이 통과되면 중개업 인가를 신청할 계획이에요.", en: "It is not live or licensed yet. NextBlock plans to apply for a brokerage licence once the new law passes." } },
+        what: { ko: "아직 출시도 인가도 전이에요. 법안이 중개업 인가를 새로 만드는데, 제휴는 그보다 먼저 맺었어요.", en: "It is not live or licensed yet. The draft law brings in a brokerage licence, and the partnerships come ahead of it." } },
     ],
   },
   {
@@ -960,10 +964,12 @@ export const PROOF: JvScenario[] = [
     boxName: { ko: "크라켄", en: "Kraken" },
     title: { ko: "부채 증명 · 미국: 모두의 잔고를 덮되, 아무의 잔고도 보이지 않는다", en: "Proof of liabilities · US: every balance covered, none shown" },
     summary: {
-      ko: "거래소가 고객에게 빚진 것(고객 잔고의 합)보다 많이 갖고 있다는 걸 보이는 일이에요. 크라켄은 이걸 머클 트리로 실제로 하고 있어요. 고객마다 자기 잔고가 합계에 들어갔는지 확인하고, 외부 회계사가 보유량을 확인해요. 다만 머클 트리만으로는 잔고가 마이너스인 가짜 계정을 넣어 합계를 줄이는 걸 막지 못해요. 바이낸스는 2023년부터 영지식 증명으로 그런 계정이 없다는 것까지 보여요. 영지식이 가장 값을 하는 곳이에요.",
-      en: "This shows that an exchange holds more than it owes its customers, the sum of their balances. Kraken does this today with a Merkle tree: each client checks that their own balance is in the total, and an outside accountant checks the holdings. A Merkle tree alone can't stop fake accounts with negative balances from shrinking the total; since 2023 Binance has used a zero-knowledge proof to show there are none. This is where zero knowledge earns its cost.",
+      ko: "거래소가 고객에게 빚진 것(고객 잔고의 합)보다 많이 갖고 있다는 걸 보이는 일이에요. 크라켄은 이걸 머클 트리로 실제로 하고 있어요. 고객마다 자기 잔고가 합계에 들어갔는지 확인하고, 외부 회계사가 보유량을 확인해요. 다만 머클 트리만으로는 잔고가 마이너스인 가짜 계정을 넣어 합계를 줄이는 걸 막지 못해요. 바이낸스는 영지식 증명(zk-SNARK)으로 그런 계정이 없다는 것까지 보여요. 영지식이 가장 값을 하는 곳이에요.",
+      en: "This shows that an exchange holds more than it owes its customers, the sum of their balances. Kraken does this today with a Merkle tree: each client checks that their own balance is in the total, and an outside accountant checks the holdings. A Merkle tree alone can't stop fake accounts with negative balances from shrinking the total; Binance uses a zero-knowledge proof (a zk-SNARK) to show there are none. This is where zero knowledge earns its cost.",
     },
-    basedOn: { text: { ko: "크라켄의 준비금 증명 (2025-12-31 기준 검토)", en: "Kraken's Proof of Reserves (review as of 2025-12-31)" }, url: "https://www.kraken.com/proof-of-reserves" },
+    // 2026-12-23 원문 확인: 크라켄 페이지의 최근 스냅숏은 2026-09-30이다(전에 적은 2025-12-31은 페이지에 없다). 바이낸스의
+    // https://www.binance.com/en/proof-of-reserves 회로 설명에 "The user's total net balance is not negative."가 있다(시작 연도는 안 적혀 있다).
+    basedOn: { text: { ko: "크라켄의 준비금 증명 (2026-09-30 스냅숏 기준)", en: "Kraken's Proof of Reserves (snapshot of 2026-09-30)" }, url: "https://www.kraken.com/proof-of-reserves" },
     steps: [
       { path: ["visitors", "cex"], actor: CUSTOMER, title: { ko: "잔고를 맡긴다", en: "Keep a balance" },
         what: { ko: "고객들이 크라켄에 BTC와 달러를 맡겨요. 고객 잔고를 모두 더한 것이 크라켄의 부채예요.", en: "Clients keep BTC and dollars at Kraken. All their balances added up are what Kraken owes." } },

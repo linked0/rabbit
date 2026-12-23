@@ -7,7 +7,262 @@ import { m, T, type JvExhibits } from "../jayverse-exhibits";
 // **Public page.** Nothing about our own setup.
 const ATTACKER = T("공격자", "Attacker");
 
+const PF_EXCHANGE = T("거래소", "Exchange");
+const PF_REGULATOR = T("감독기관", "Regulator");
+const PF_CHECK = T("증명 확인 컨트랙트", "Proof-check contract");
+const PF_VERIFY = T("증명 확인", "Proof check");
+const PF_CUSTOMER = T("고객", "Customer");
+const PF_APP = T("앱", "App");
+const PF_BROKER = T("중개사", "Broker");
+const PF_BANK = T("은행", "Bank");
+const PF_ORACLE = T("오라클", "Oracle");
+const PF_AUDITOR = T("회계법인", "Accounting firm");
+const PF_ACCOUNTANT = T("회계사", "Accountant");
+
 export const EXHIBITS: JvExhibits = {
+  // Proof: six scenarios, all "risk". Upbit, NextBlock and the jKRW reserve are designs; Coinbase and Kraken are real flows
+  // where nothing is reported to have gone wrong; private account abstraction is a proposal. So every "who" is a role.
+  // Sources opened: github.com/coinbase/verifications (the help page refused us), kraken.com/proof-of-reserves,
+  // the ethresear.ch post and its replies, and EIP-8288. jKRW: lib/jkrw-oracle.ts, lib/jkrw-rules.ts and the ReserveFeed contract.
+  // Each code popup shows a different check: the paying wallet, revocation, no lower quote, the bank's signature,
+  // no negative balance, a salt per account.
+  "proof-upbit": {
+    kind: "risk",
+    mistakes: [
+      { who: PF_CHECK, what: T("증명이 어느 지갑의 것인지 묻지 않으면, 지난 결제에 붙은 증명을 누구나 베껴 와 그대로 낼 수 있어요. 결제 내용은 체인에 다 남거든요. 돈을 내는 지갑의 주소가 증명의 공개 입력에 들어가야 해요.", "If it never asks which wallet a proof is for, anyone can copy one from an earlier payment, which sits on chain for all to read, and pay with it. The paying wallet's address has to be one of the proof's public inputs.") },
+      { who: PF_REGULATOR, what: T("인가가 취소된 거래소의 키가 명단에 남아 있으면, 그 거래소의 서명은 계속 통과해요. 체인 위의 명단도 인가가 바뀌는 날 함께 바뀌어야 해요.", "If a firm loses its licence but its key stays on the list, its signatures keep passing. The list on chain has to change on the same day as the licence.") },
+      { who: PF_EXCHANGE, what: T("고객이 떠나도 마지막으로 받은 서명은 기한까지, 길면 하루 동안 쓸 수 있어요. 기한을 줄이면 그만큼 서명을 자주 해 줘야 해요.", "A customer who leaves can still use the last signature until it expires, up to a day. A shorter limit means signing more often.") },
+    ],
+    diagram: {
+      lanes: [PF_EXCHANGE, T("고객 지갑", "Customer's wallet"), T("다른 지갑", "Another wallet"), PF_CHECK],
+      msgs: [
+        m(0, 1, "plain", "'우리 고객, 내일까지'에 서명한다", "Signs: our customer, until tomorrow"),
+        m(1, 3, "plain", "증명을 붙여 낸다: 통과", "Pays with a proof: accepted"),
+        m(2, 2, "bad", "체인에서 그 증명을 베낀다", "Copies that proof from the chain"),
+        m(2, 3, "bad", "베낀 증명으로 낸다", "Pays with the copied proof"),
+        m(3, 3, "stop", "다른 지갑을 위한 증명: 거절", "Proof is for another wallet: refused"),
+      ],
+    },
+    code: {
+      note: T("증명 확인 컨트랙트가 증명과 함께 넘기는 공개 입력이에요. 아래쪽은 돈을 내는 지갑의 주소도 넣어서, 다른 지갑을 위해 만든 증명은 통과하지 못해요.", "The public inputs the proof-check contract passes along with the proof. The second adds the paying wallet's address, so a proof made for another wallet fails."),
+      bad: `function pay(uint256 amount, bytes calldata proof) external {
+    bytes32[] memory inputs = new bytes32[](2);
+    inputs[0] = licensedRoot;                 // the regulator's list of firm keys
+    inputs[1] = bytes32(block.timestamp);     // the signed expiry must be later
+    if (!verifier.verify(proof, inputs)) revert NoValidProof();
+    // nothing ties the proof to a wallet: a copy taken from the chain works
+    _pay(msg.sender, amount);
+}`,
+      good: `function pay(uint256 amount, bytes calldata proof) external {
+    bytes32[] memory inputs = new bytes32[](3);
+    inputs[0] = licensedRoot;                 // the regulator's list of firm keys
+    inputs[1] = bytes32(block.timestamp);     // the signed expiry must be later
+    inputs[2] = bytes32(uint256(uint160(msg.sender)));   // the firm signed for this wallet
+    if (!verifier.verify(proof, inputs)) revert NoValidProof();
+    _pay(msg.sender, amount);
+}`,
+    },
+  },
+  "proof-coinbase": {
+    kind: "risk",
+    mistakes: [
+      { who: PF_APP, what: T("지갑에 증명이 있는지만 보고, 취소됐는지는 보지 않아요. 취소된 증명도 EAS에서 그대로 읽혀서, 계정이 더는 인증되지 않은 사람도 들어올 수 있어요.", "Checks that the wallet has an attestation, not whether it was revoked. A revoked attestation still reads back from EAS, so someone whose account is no longer verified could get in.") },
+      { who: T("증명을 써 주는 거래소", "Attesting exchange"), what: T("증명은 발급할 때의 계정 상태를 보여 줘요. 코인베이스도 개발자 안내에, 그 뒤에 계정 상태가 바뀌어도 EAS에 바로 반영되지 않을 수 있다고 적어 두었어요.", "An attestation shows the account as it was when issued. Coinbase's notice for builders says a later change to the account may not show in EAS right away.") },
+      { who: T("지갑 주인", "Wallet owner"), what: T("이름은 체인에 없지만, 이 지갑이 코인베이스 고객의 것이라는 건 누구나 봐요. 이 지갑으로 한 거래도 모두 그 사실과 함께 읽혀요.", "No name goes on chain, but anyone can see that the wallet is a Coinbase customer's, and every transaction from it reads with that fact.") },
+    ],
+    more: [{ text: T("코인베이스 Verifications 저장소 (GitHub)", "Coinbase Verifications repository (GitHub)"), url: "https://github.com/coinbase/verifications" }],
+    diagram: {
+      lanes: [PF_CUSTOMER, T("증명을 써 주는 거래소", "Attesting exchange"), T("EAS (증명 기록)", "EAS (attestations)"), PF_APP],
+      msgs: [
+        m(0, 1, "plain", "지갑 하나를 인증해 달라고 한다", "Asks to verify one wallet"),
+        m(1, 2, "plain", "'인증된 계정' 증명을 남긴다", "Writes a Verified Account attestation"),
+        m(1, 2, "plain", "나중에 그 증명을 취소한다면", "If it later revokes it"),
+        m(3, 2, "bad", "증명이 있는지만 읽는다", "Reads only that one exists"),
+        m(3, 0, "bad", "취소된 증명으로 들여보낸다", "Lets the wallet in on a revoked one"),
+        m(3, 3, "stop", "revocationTime이 있으면 거절한다", "revocationTime set: refused"),
+      ],
+    },
+    code: {
+      note: T("베이스의 앱이 지갑을 들여보내기 전에 하는 확인이에요. 아래쪽은 증명이 취소됐는지(revocationTime)도 봐요.", "The check an app on Base makes before letting a wallet in. The second also looks at whether the attestation was revoked (revocationTime)."),
+      bad: `modifier onlyVerified() {
+    bytes32 uid = indexer.getAttestationUid(msg.sender, VERIFIED_ACCOUNT);
+    Attestation memory a = eas.getAttestation(uid);
+    if (a.uid == 0) revert AttestationNotFound();
+    if (a.recipient != msg.sender) revert AttestationRecipientMismatch(a.recipient, msg.sender);
+    if (a.schema != VERIFIED_ACCOUNT) revert AttestationSchemaMismatch(a.schema, VERIFIED_ACCOUNT);
+    // a revoked attestation is still returned, and passes
+    _;
+}`,
+      good: `modifier onlyVerified() {
+    bytes32 uid = indexer.getAttestationUid(msg.sender, VERIFIED_ACCOUNT);
+    Attestation memory a = eas.getAttestation(uid);
+    if (a.uid == 0) revert AttestationNotFound();
+    if (a.recipient != msg.sender) revert AttestationRecipientMismatch(a.recipient, msg.sender);
+    if (a.schema != VERIFIED_ACCOUNT) revert AttestationSchemaMismatch(a.schema, VERIFIED_ACCOUNT);
+    if (a.revocationTime != 0) revert AttestationRevoked(a.uid, a.revocationTime);   // no longer true
+    _;
+}`,
+    },
+  },
+  "proof-nextblock": {
+    kind: "risk",
+    mistakes: [
+      { who: PF_BROKER, what: T("가장 낮은 견적이 아니라 가까운 딜러의 견적을 넘길 수 있어요. 증명이 '서명된 견적 가운데 하나'라는 것만 보이면 그래도 통과해요. 넘긴 가격보다 낮은 견적이 없다는 것까지 증명해야 해요.", "Could pass on a friendly dealer's quote instead of the lowest. A proof that it is one of the signed quotes would still pass; it has to prove that no quote is lower.") },
+      { who: PF_BROKER, what: T("딜러를 몇 곳만 묻거나, 증명을 만들기 전에 견적 하나를 빼 둘 수 있어요. 증명은 넣은 견적 가운데 가장 좋다는 것만 말하고, 충분히 물어봤는지는 말하지 못해요.", "Could ask only a few dealers, or leave a quote out before building the proof. The proof speaks only for the quotes that went in, not for whether enough dealers were asked.") },
+      { who: T("딜러", "Dealer"), what: T("주문 없이 가격에만 서명하면, 그 견적이 다른 주문의 증명에 다시 쓰일 수 있어요. 서명에 이 주문이 들어가야 해요.", "If it signs only the price, without the order, the quote could be reused in another order's proof. The signature has to cover this order.") },
+    ],
+    diagram: {
+      lanes: [T("기관", "Institution"), PF_BROKER, T("딜러들", "Dealers"), PF_VERIFY],
+      msgs: [
+        m(0, 1, "plain", "BTC 100개를 사겠다고 한다", "Asks to buy 100 BTC"),
+        m(2, 1, "plain", "이 주문에 서명한 견적 다섯", "Five quotes, signed for this order"),
+        m(1, 0, "bad", "가장 낮지 않은 견적을 넘긴다", "Passes on a quote that isn't lowest"),
+        m(1, 3, "bad", "'서명된 견적'이라는 것만 증명한다", "Proves only that it's a signed quote"),
+        m(3, 3, "stop", "더 낮은 견적이 있다: 증명 실패", "A lower quote exists: no proof"),
+        m(3, 0, "stop", "가장 낮은 가격일 때만 통과한다", "Passes only for the lowest price"),
+      ],
+    },
+    code: {
+      note: T("중개사가 만드는 영지식 회로를 Noir로 줄여 쓴 거예요. 견적은 감춰진 채 들어가고, 아래쪽은 넘긴 가격이 어느 견적보다도 높지 않은지 확인해요.", "The broker's zero-knowledge circuit, cut down, in Noir. The quotes go in hidden; the second also checks that the price passed on is no higher than any of them."),
+      bad: `// quotes stay private; the order, the price passed on and the dealer list are public
+fn main(order: pub Field, passed: pub u64, dealers: pub Field, quotes: [Quote; 5]) {
+    let mut found = false;
+    for i in 0..5 {
+        assert(listed(quotes[i].dealer, dealers));   // a known dealer
+        assert(signed(quotes[i], order));            // signed by that dealer, for this order
+        found = found | (quotes[i].price == passed);
+    }
+    assert(found);   // only: the price is one of the quotes
+}`,
+      good: `// quotes stay private; the order, the price passed on and the dealer list are public
+fn main(order: pub Field, passed: pub u64, dealers: pub Field, quotes: [Quote; 5]) {
+    let mut found = false;
+    for i in 0..5 {
+        assert(listed(quotes[i].dealer, dealers));   // a known dealer
+        assert(signed(quotes[i], order));            // signed by that dealer, for this order
+        found = found | (quotes[i].price == passed);
+        assert(passed <= quotes[i].price);           // and no quote is lower
+    }
+    assert(found);
+}`,
+    },
+  },
+  "proof-jkrw-reserve": {
+    kind: "risk",
+    mistakes: [
+      { who: PF_BANK, what: T("거짓 잔액에 서명하면 서명 확인은 통과하고, 피드는 그 숫자를 올리고, jKRW는 그만큼 발행을 허락해요. 코드 안의 어떤 확인도 이건 잡지 못해요.", "If it signs a false balance, the signature checks out, the feed carries the number, and jKRW allows minting up to it. No check in the code can catch this.") },
+      { who: PF_ORACLE, what: T("자기 기록에 있는 잔액을 올려요. 그 잔액과 시각으로 서명한 사람을 직접 되짚어 보지 않으면, 서명 뒤에 바뀐 숫자도 피드에 올라가요.", "Posts the balance from its own records. Unless it recovers the signer from that exact balance and time, a number changed after signing reaches the feed too.") },
+      { who: PF_AUDITOR, what: T("거짓 잔액을 잡을 수 있는 건 은행 원장과 맞춰 보는 회계법인뿐이에요. 다음 검사 때까지 피드는 은행이 서명한 숫자를 그대로 보여 줘요.", "Is the only one who can catch a false balance, by comparing it with the bank's own records. Until the next check, the feed shows whatever the bank signed.") },
+    ],
+    diagram: {
+      lanes: [PF_BANK, PF_ORACLE, T("jKRW 컨트랙트", "jKRW contract"), PF_AUDITOR],
+      msgs: [
+        m(0, 1, "plain", "신탁 잔액과 시각에 서명한다", "Signs the trust balance and time"),
+        m(1, 1, "bad", "서명 뒤에 잔액이 바뀐다", "The balance is changed after signing"),
+        m(0, 1, "bad", "또는 은행이 거짓 잔액에 서명한다", "Or the bank signs a false balance"),
+        m(1, 2, "bad", "피드에 올라가 그만큼 더 발행된다", "Posted: that much more can be minted"),
+        m(1, 1, "stop", "서명자가 은행이 아니다: bad-statement", "Signer isn't the bank: bad-statement"),
+        m(3, 0, "stop", "은행 원장과 맞춰 본다", "Compares it with the bank's ledger"),
+      ],
+    },
+    code: {
+      note: T("데모의 오라클이 잔액을 피드에 올리는 함수인데, 아래쪽은 은행이 바로 이 잔액과 시각에 서명했는지 먼저 확인해요.", "The demo oracle's step that posts the balance; the second first checks that the bank signed exactly this balance and time."),
+      bad: `export async function postReserve() {
+  const s = await lastStatement();
+  if (!s) throw new DemoError("bad-statement", "no statement from the bank");
+  const { reserveFeed } = await contracts();
+  // posts the stored balance as it is, whoever wrote it
+  const r = await write(RPC_URL, { from: BANK, address: reserveFeed, abi: FEED, functionName: "post", args: [s.balance * WON, BigInt(s.asOf)] });
+  await record("oracle", "reserve", { balance: String(s.balance), asOf: s.asOf, tx: r.transactionHash });
+}`,
+      good: `export async function postReserve() {
+  const s = await lastStatement();
+  // recovers who signed { account, balance, asOf }: it must be the bank
+  if (!s || !(await checkStatement(s, s.signature as Hex, BANK))) throw new DemoError("bad-statement", "the bank's statement isn't signed by the bank");
+  const { reserveFeed } = await contracts();
+  const r = await write(RPC_URL, { from: BANK, address: reserveFeed, abi: FEED, functionName: "post", args: [s.balance * WON, BigInt(s.asOf)] });
+  await record("oracle", "reserve", { balance: String(s.balance), asOf: s.asOf, tx: r.transactionHash });
+}
+// this proves the bank said it, not that the balance is true`,
+    },
+  },
+  "proof-kraken": {
+    kind: "risk",
+    mistakes: [
+      { who: PF_EXCHANGE, what: T("잔고가 마이너스인 가짜 계정을 스냅숏에 끼울 수 있어요. 합계가 그만큼 작아져서, 보유량이 모자라도 덮는 것처럼 보여요. 머클 트리만으로는 이걸 막지 못해요.", "Could slip fake accounts with negative balances into the snapshot. The total shrinks by that much, so holdings that fall short still seem to cover it. A Merkle tree alone doesn't stop this.") },
+      { who: T("고객", "Client"), what: T("자기 잎이 트리에 있는지만 확인해요. 빠진 잔고는 그 주인이 직접 확인해야 드러나서, 확인하는 고객이 적으면 빠진 계정은 눈에 띄지 않아요.", "Checks only that their own leaf is in the tree. A balance left out shows only when its owner checks, so if few clients check, missing accounts go unnoticed.") },
+      { who: PF_ACCOUNTANT, what: T("스냅숏을 찍은 날 하루의 보유량을 봐요. 그날을 넘기려고 빌려 온 자금인지, 남에게 담보로 잡혀 있는지는 이 검토로 알 수 없다고 크라켄도 적어 두었어요.", "Looks at the holdings on the day of the snapshot. Kraken's own page says the review can't show that funds weren't borrowed to pass it, or find hidden encumbrances.") },
+    ],
+    diagram: {
+      lanes: [T("고객", "Client"), PF_EXCHANGE, PF_ACCOUNTANT, PF_VERIFY],
+      msgs: [
+        m(1, 2, "plain", "그날의 고객 잔고를 넘긴다", "Hands over the day's client balances"),
+        m(1, 2, "bad", "-500 BTC짜리 가짜 계정을 끼운다", "Slips in a fake account at -500 BTC"),
+        m(2, 2, "bad", "합계가 500 BTC 줄어 보유량이 덮는다", "Total is 500 BTC less: holdings cover"),
+        m(0, 3, "plain", "내 잎이 트리에 있는지 본다", "Checks that own leaf is in the tree"),
+        m(3, 3, "stop", "0보다 작은 잔고: 증명이 안 된다", "A balance below zero: no proof"),
+      ],
+    },
+    code: {
+      note: T("부채 합계를 증명하는 회로를 Noir로 줄여 쓴 거예요. 잔고는 감춰진 채 들어가고, 아래쪽은 계정마다 0 이상인지도 확인해요.", "The liabilities circuit, cut down, in Noir. Balances go in hidden; the second also checks that each one is at least zero."),
+      bad: `// balances stay private; the tree's root and the total are public
+fn main(root: pub Field, total: pub i64, ids: [Field; 4], balances: [i64; 4]) {
+    let mut sum: i64 = 0;
+    for i in 0..4 {
+        sum += balances[i];          // a -500 BTC account lowers the sum
+    }
+    assert(sum == total);
+    assert(merkle_root(ids, balances) == root);
+}`,
+      good: `// balances stay private; the tree's root and the total are public
+fn main(root: pub Field, total: pub i64, ids: [Field; 4], balances: [i64; 4]) {
+    let mut sum: i64 = 0;
+    for i in 0..4 {
+        assert(balances[i] >= 0);    // no account below zero
+        sum += balances[i];
+    }
+    assert(sum == total);
+    assert(merkle_root(ids, balances) == root);
+}`,
+    },
+  },
+  "proof-private-accounts": {
+    kind: "risk",
+    mistakes: [
+      { who: T("지갑", "Wallet"), what: T("계정마다 새 난수를 섞지 않고 규칙의 위치만 해시하면, 세 계정에 같은 값이 적혀요. 그러면 누구나 한 사람의 계정으로 묶을 수 있어요.", "If it hashes only the rule's location, with no fresh random value per account, all three accounts hold the same value, and anyone can group them as one person's.") },
+      { who: T("주인", "Owner"), what: T("두 계정 사이에 돈을 바로 옮겨요. 주소와 금액, 시각이 그대로 보여서 그것만으로도 이어질 수 있어요.", "Moves money straight between two of the accounts. The addresses, amount and time show, and that alone can link them.") },
+      { who: T("갱신하지 않은 계정", "An account not updated"), what: T("체인의 저장 구조가 바뀌기 전에 갱신하지 않으면 공개 출구만 남아요. 그 길로 쓰려면 난수와 규칙의 위치를 그대로 드러내야 해요.", "If the chain's storage changes before it is updated, only the public exit is left, and using it means revealing the random value and the rule's location.") },
+    ],
+    more: [{ text: T("EIP-8288 초안", "EIP-8288 (draft)"), url: "https://eips.ethereum.org/EIPS/eip-8288" }],
+    diagram: {
+      lanes: [T("주인의 지갑", "Owner's wallet"), T("계정 셋", "Three accounts"), T("규칙 저장소", "Rule store"), T("지켜보는 사람", "Onlooker")],
+      msgs: [
+        m(0, 2, "plain", "규칙 하나: 키 셋 중 둘", "One rule: two of three keys"),
+        m(0, 1, "plain", "세 계정이 같은 규칙을 가리킨다", "All three point to that rule"),
+        m(1, 1, "bad", "난수 없이: 세 계정에 같은 값", "No salt: the same value in all three"),
+        m(3, 1, "bad", "한 사람의 계정으로 묶는다", "Groups them as one person's"),
+        m(0, 1, "stop", "계정마다 새 난수를 섞는다", "A fresh salt for each account"),
+        m(3, 3, "stop", "서로 다른 값 셋만 보인다", "Sees three unrelated values"),
+      ],
+    },
+    code: {
+      note: T("지갑이 새 계정에 규칙의 위치를 적는 방법이에요. 아래쪽은 계정마다 새 난수를 섞어서, 같은 규칙을 가리켜도 밖에서는 서로 다른 값으로 보여요.", "How the wallet writes the rule's location into each new account. The second mixes in a fresh random value per account, so the same rule looks different from outside."),
+      bad: `// one rule at location H in the rule store, three accounts that use it
+const H = ruleLocation(owner);
+for (const name of ["salary", "savings", "investing"]) {
+  const pointer = hash(H);                  // the same value in all three
+  await createAccount(name, pointer);
+}`,
+      good: `// one rule at location H in the rule store, three accounts that use it
+const H = ruleLocation(owner);
+for (const name of ["salary", "savings", "investing"]) {
+  const salt = randomBytes(32);             // new for every account
+  const pointer = hash(salt, H);            // looks unrelated from outside
+  await createAccount(name, pointer);
+  await keepSecret(name, salt);             // needed for every proof, and for the public exit
+}`,
+    },
+  },
   "sec-fake-interview": {
     kind: "incident",
     mistakes: [

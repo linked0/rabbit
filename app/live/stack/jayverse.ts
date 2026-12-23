@@ -814,7 +814,7 @@ export const EDGES: JvEdge[] = [
   { a: "institution", b: "otc", kind: "plan", via: "request", what: { ko: "기관이 상대방을 찾아 달라거나 가격을 받아 달라고 한다(기사)", en: "the institution asks for the other side, or for prices (news)" } },
   { a: "otc", b: "dealer", kind: "plan", via: "RFQ", what: { ko: "중개가 요청을 딜러들에게 보내고 가격을 받아 온다(넥스트블록, 기사)", en: "the broker sends the request to dealers and brings back their prices (NextBlock, news)" } },
   { a: "institution", b: "dealer", kind: "plan", via: "direct quote", what: { ko: "법안대로라면 인가받은 한국 딜러가 기관에 바로 가격을 낸다(초안)", en: "under the draft law, a licensed Korean dealer quotes the institution directly (draft)" } },
-  { a: "regulator", b: "otc", kind: "plan", via: "filing · licence", what: { ko: "FIU가 KDAC의 중개 신고를 수리했다(2026-12). 넥스트블록은 중개업 인가를 신청할 계획", en: "the FIU accepted KDAC's brokering filing (2026-12); NextBlock plans to apply for a brokerage licence" } },
+  { a: "regulator", b: "otc", kind: "plan", via: "filing · licence", what: { ko: "FIU가 KDAC의 중개 신고를 수리했다(2026-12). 법안은 중개업 인가를 새로 만든다", en: "the FIU accepted KDAC's brokering filing (2026-12); the draft law brings in a brokerage licence" } },
   { a: "regulator", b: "dealer", kind: "plan", via: "dealing licence", what: { ko: "법안의 매매업 인가, 자기자본 20억 원 이상(초안)", en: "the draft law's dealing licence, at least 2 billion won of equity (draft)" } },
   // 사람 증명 (2026-12-15)
   { a: "visitors", b: "dep", kind: "plan", via: "human check", what: { ko: "휴대폰이 사람의 사용인지 판정하고, 누구인지 알 수 없는 결과만 체인에 보낸다(설계)", en: "the phone judges whether a person is using it and sends only a non-identifying result to the chain (design)" } },
