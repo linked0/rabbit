@@ -226,7 +226,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   const demoTab = (d: JvDemo, g: 2 | 3) => ({ id: d.id, g, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) });
   const TABS: { id: string; g: 1 | 2 | 3 | 4 | 5; label: string; title: string }[] = [
     { id: "detail", g: 1, label: "Detail", title: t("고른 칸의 설명", "The selected box") },
-    { id: "uma", g: 1, label: "UMA", title: t("UMA 로 해소된 실제 사례", "A real case resolved through UMA") },
+    { id: "uma", g: 1, label: "UMA", title: t("UMA 투표로 넘어간 실제 사례", "A real case that went to a UMA vote") },
     ...SCENARIOS.map((s, i) => { const label = s.tabLabel ?? `Scenario ${i + 1}`; return { id: s.id, g: 1 as const, label, title: `${label} · ${tx(s.title)}` }; }),
     // Payment Stack 탭(에이전트 결제 프로토콜의 층 그림)은 같은 날 레일의 Protocol Stacks 섹션으로 옮겼다 — app/live/protocols/payments
     // (jay, 2026-12-14: "I want the Payment stack moved to some new title after Jayverse …").
@@ -294,16 +294,19 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   };
 
   // 시나리오 아래의 표와 버튼: 누가 무엇을 (놓쳤나 · 잘못하나 · 잘못할 수 있나), 그리고 그림과 코드 팝업. 머리글은 exhibit 의 kind 가 정한다.
-  const exhibitView = (id: string) => {
+  // table=false 면 버튼(과 링크)만 — x402 Combos 의 c4 는 자기 표(누가 잡나)가 이미 있다.
+  const exhibitView = (id: string, table = true) => {
     const d = exhibits[id];
     if (!d) return null;
     return (
       <>
         {d.more?.map((l) => <p key={l.url} className="sub" style={{ fontSize: 12 }}><a href={l.url} target="_blank" rel="noopener noreferrer">{tx(l.text)}</a></p>)}
-        <table className="jv-table jv-mistakes">
-          <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{tx(EXHIBIT_HEAD[d.kind])}</th></tr></thead>
-          <tbody>{d.mistakes.map((x, i) => <tr key={i}><td>{tx(x.who)}</td><td>{tx(x.what)}</td></tr>)}</tbody>
-        </table>
+        {table && (
+          <table className="jv-table jv-mistakes">
+            <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{tx(EXHIBIT_HEAD[d.kind])}</th></tr></thead>
+            <tbody>{d.mistakes.map((x, i) => <tr key={i}><td>{tx(x.who)}</td><td>{tx(x.what)}</td></tr>)}</tbody>
+          </table>
+        )}
         <div className="jv-ex-btns">
           <button type="button" className="jv-ex-btn" aria-haspopup="dialog" onClick={() => setExhibit({ id, view: "diagram" })}>{t("그림 보기", "See the diagram")}</button>
           <button type="button" className="jv-ex-btn" aria-haspopup="dialog" onClick={() => setExhibit({ id, view: "code" })}>{t("코드 보기", "See the code")}</button>
@@ -354,7 +357,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     <div className={`jv-wrap jv-wide${mapOn ? "" : " jv-nomap"}`}>
       <div className="jv-board" id="jv-board" hidden={!mapOn}>
         <p className="sub" style={{ fontSize: 13, margin: "0 0 10px" }}>
-          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 로 해소된 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을, OTC 탭은 기사에 나온 기관 장외거래의 흐름 셋(연결만 하는 수탁사 KDAC, 해외 딜러에게 가격을 묻는 넥스트블록, 법안대로라면 생길 한국 딜러)을, Connector 탭은 쓰던 AI로 거래하는 세 방법(로빈후드의 전용 계좌와 Verex의 설계 둘)을, Won Abroad 탭은 원화로 내고 해외 가게는 달러로 받는 흐름 넷(카카오와 코인베이스의 기사 하나와 우리 설계 셋)을 보여 줍니다. 노란 Proof 탭은 개인정보를 보이지 않고 규칙을 지켰다는 것을 증명하는 여섯 흐름을 보여 줍니다. 업비트, 넥스트블록, jKRW의 것은 설계이고, 코인베이스의 지갑 인증과 크라켄의 준비금 증명은 지금 실제로 하는 일이며, 이더리움의 비공개 계정은 아직 제안입니다. 노란 Security 탭은 실제로 있었던 보안 사고 열 가지와, 같은 일을 막는 점검을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case resolved through UMA and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens, the OTC tab shows three OTC flows for institutions from the news: KDAC, a custodian that only matches; NextBlock, which asks global dealers for prices; and the Korean dealer the draft law would allow; the Connector tab shows three ways to trade from your own AI, Robinhood's separate account and two Verex designs; and the Won Abroad tab shows four flows in which a buyer pays won and a shop abroad gets dollars, one from the Kakao and Coinbase news and three of our own designs. The yellow Proof tab shows six ways to prove a rule was kept without showing private data: designs with Upbit, NextBlock and jKRW, what Coinbase (wallet verification) and Kraken (proof of reserves) really do today, and a proposal for private accounts on Ethereum. The yellow Security tab shows ten security incidents that really happened, and the checks that stop the same thing. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
+          {t("칸을 누르면 그 칸의 연결만 켜지고, 설명 패널이 열립니다. 화면이 있는 칸은 오른쪽 위의 ↗ 를 누르면 열립니다. 이 사이트의 화면은 바로, 다른 사이트는 새 탭에 열립니다. 패널의 UMA 탭은 UMA 투표로 넘어간 실제 사례를, Agent Team 탭은 에이전트 다섯이 포지션 하나를 함께 굴리는 시나리오를 지도에 순서 번호와 함께 켭니다. Human Proof 탭은 봇이 아니라 사람인지 확인하는 흐름을, Duet 탭은 Slack 에서 시작해 Claude Duet 을 거치는 흐름을, x402 Combos 탭은 x402로 내는 다섯 가지 방법을, MPP Data 탭과 ACP Checkout 탭은 에이전트가 MPP 와 ACP 로 대신 사는 흐름을 하나씩 보여 줍니다. 둘째 묶음의 jKRW, Bridge & Swap, Hook Trap, Combo Vault, Weekend Price 탭은 로컬 데모가 실제로 돌리는 시나리오를 보여 주고, CRE 탭은 설계를 보여 주며 자세한 페이지로 이어집니다. 셋째 묶음의 Issuer · STO 탭은 원화 스테이블코인 발행사와 토큰증권이 움직이는 흐름 다섯을, JBacked 탭은 주식을 토큰으로 바꿔 주는 가상의 발행사가 돌리는 시나리오 여덟을, OTC 탭은 기사에 나온 기관 장외거래의 흐름 셋(연결만 하는 수탁사 KDAC, 해외 딜러에게 가격을 묻는 넥스트블록, 법안대로라면 생길 한국 딜러)을, Connector 탭은 쓰던 AI로 거래하는 세 방법(로빈후드의 전용 계좌와 Verex의 설계 둘)을, Won Abroad 탭은 원화로 내고 해외 가게는 달러로 받는 흐름 넷(카카오와 코인베이스의 기사 하나와 우리 설계 셋)을 보여 줍니다. 노란 Proof 탭은 개인정보를 보이지 않고 규칙을 지켰다는 것을 증명하는 여섯 흐름을 보여 줍니다. 업비트, 넥스트블록, jKRW의 것은 설계이고, 코인베이스의 지갑 인증과 크라켄의 준비금 증명은 지금 실제로 하는 일이며, 이더리움의 비공개 계정은 아직 제안입니다. 노란 Security 탭은 실제로 있었던 보안 사고 열 가지와, 같은 일을 막는 점검을 보여 줍니다. 빨간 On-call 탭은 오류 알림이 담당자의 승인을 거쳐 배포가 되는 설계를 보여 줍니다. 같은 묶음의 탭은 글자 색이 같습니다.", "Press a box to light up only its connections and open its panel. On a box with a page of its own, press the ↗ in its top-right corner to open it: pages on this site open here, other sites in a new tab. The panel's UMA tab and Agent Team tab light up, numbered in order, a real case that went to a UMA vote and five agents working one position together; the Human Proof tab shows how a service can check that a person, not a bot, is there; the Duet tab shows flows that start in Slack and go through Claude Duet, the x402 Combos tab shows five ways to pay with x402, and the MPP Data and ACP Checkout tabs each show an agent buying for a user, over MPP and over ACP. In the second group, the jKRW, Bridge & Swap, Hook Trap, Combo Vault and Weekend Price tabs show the scenarios our local demos really run, and the CRE tab shows a design and links to its page. In the third group, the Issuer · STO tab shows five flows of a won stablecoin issuer and tokenized securities, the JBacked tab shows the eight scenarios of a make-believe issuer that turns shares into tokens, the OTC tab shows three OTC flows for institutions from the news: KDAC, a custodian that only matches; NextBlock, which asks global dealers for prices; and the Korean dealer the draft law would allow; the Connector tab shows three ways to trade from your own AI, Robinhood's separate account and two Verex designs; and the Won Abroad tab shows four flows in which a buyer pays won and a shop abroad gets dollars, one from the Kakao and Coinbase news and three of our own designs. The yellow Proof tab shows six ways to prove a rule was kept without showing private data: designs with Upbit, NextBlock and jKRW, what Coinbase (wallet verification) and Kraken (proof of reserves) really do today, and a proposal for private accounts on Ethereum. The yellow Security tab shows ten security incidents that really happened, and the checks that stop the same thing. The red On-call tab shows a design in which an error alert becomes a deploy, once the person in charge approves. Tabs in the same group share a text color.")}
         </p>
         <div style={{ overflowX: "auto" }}>
           <svg viewBox={`0 18 ${VB_W} ${VB_H}`} className="jv-svg" role="img"
@@ -513,6 +516,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
                     </tbody>
                   </table>
                 )}
+                {exhibitView(c.id, !c.catches)}
                 <p className="jv-combo-who">
                   <strong>{t("결제 서명", "Who signs the payment")}:</strong> {tx(c.signs)} · <strong>{t("한도", "Limit")}:</strong> {tx(c.limit)}
                 </p>
@@ -581,7 +585,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
               ) : tab === "duet" ? (
                 <>
                   <div className="stack-bubble-h">Claude Duet</div>
-                  <p>{t("Slack 에서 시작한 일이 Claude Duet 을 거쳐 개발, 거래, 결제로 이어지는 흐름입니다. Duet 은 Anthropic 의 능동형 업무 에이전트로(2026년 10월 공개), 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 먼저 묻습니다. 아래는 Jayverse 의 설계이지 Duet 의 기능 목록이 아닙니다.", "Work that starts in Slack and goes through Claude Duet into development, trading and payments. Duet is Anthropic's proactive work agent (launched October 2026): it checks connected apps, sends a morning brief and asks before it acts. These flows are the Jayverse design, not a list of Duet's features.")}</p>
+                  <p>{t("Slack 에서 시작한 일이 Claude Duet 을 거쳐 개발, 거래, 결제로 이어지는 흐름입니다. Duet 은 Anthropic 의 능동형 업무 에이전트로(2026년 10월 공개), 연결된 앱을 살피고, 아침 브리핑을 보내고, 민감한 메시지를 보내거나 결제하기 전에는 먼저 묻습니다. 아래는 Jayverse 의 설계이지 Duet 의 기능 목록이 아닙니다.", "Work that starts in Slack and goes through Claude Duet into development, trading and payments. Duet is Anthropic's proactive work agent (launched October 2026): it checks connected apps, sends a morning brief and checks with you before a sensitive message or a payment. These flows are the Jayverse design, not a list of Duet's features.")}</p>
                 </>
               ) : tab === "issuer" ? (
                 <>

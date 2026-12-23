@@ -42,7 +42,7 @@ const CRE: JvGuide = {
         step(["cre"], bi("The hour comes", "정각이 된다"), bi("The cron trigger fires and every node starts the same code.", "크론 트리거가 울리고, 모든 노드가 같은 코드를 시작합니다."), NODES),
         step(["cre", "bank"], bi("Each node asks the bank", "노드마다 은행에 묻는다"), bi("HTTPClient.sendRequest runs on every node. Each one gets the trust balance by itself.", "HTTPClient.sendRequest가 노드마다 돕니다. 신탁 잔액을 저마다 따로 받아 옵니다."), NODES),
         step(["cre"], bi("Agree and sign", "합의하고 서명한다"), bi("consensusMedianAggregation picks the middle value. runtime.report turns it into one report that the nodes sign.", "consensusMedianAggregation이 중간값을 고릅니다. runtime.report가 그 값을 노드들이 서명한 보고서 하나로 만듭니다."), NODES),
-        step(["cre", "sepolia"], bi("Write it on chain", "체인에 적는다"), bi("evmClient.writeReport sends the report. Chainlink's Forwarder contract checks the signatures, then calls our contract's _processReport.", "evmClient.writeReport가 보고서를 보냅니다. Chainlink의 Forwarder 컨트랙트가 서명을 확인한 다음 우리 컨트랙트의 _processReport를 부릅니다.")),
+        step(["cre", "sepolia"], bi("Write it on chain", "체인에 적는다"), bi("evmClient.writeReport sends the report. Chainlink's Forwarder contract checks the signatures, then calls our contract's onReport, which runs our _processReport after its own checks.", "evmClient.writeReport가 보고서를 보냅니다. Chainlink의 Forwarder 컨트랙트가 서명을 확인한 다음 우리 컨트랙트의 onReport를 부르고, onReport는 자체 확인을 마친 뒤 우리가 쓴 _processReport를 실행합니다.")),
       ],
     },
     {
@@ -52,7 +52,7 @@ const CRE: JvGuide = {
         step(["verex", "sepolia"], bi("Ask for the result", "결과를 요청한다"), bi("The market closes, and its contract emits an event that asks who won.", "마켓이 닫히고, 컨트랙트가 누가 이겼는지 묻는 이벤트를 냅니다.")),
         step(["sepolia", "cre"], bi("The event starts the code", "이벤트가 코드를 시작한다"), bi("evmClient.logTrigger watches that contract. Nobody has to press a button.", "evmClient.logTrigger가 그 컨트랙트를 지켜봅니다. 버튼을 누를 사람이 필요 없습니다."), NODES),
         step(["cre", "apis"], bi("Fetch the winner", "승자를 가져온다"), bi("Each node calls the sports API. consensusIdenticalAggregation is used here, because a winner has no middle value.", "노드마다 스포츠 API를 부릅니다. 승자에는 중간값이 없으므로 consensusIdenticalAggregation을 씁니다."), NODES),
-        step(["cre", "sepolia"], bi("Write the answer", "답을 적는다"), bi("The signed report reaches the market's contract, which pays the winning side. If the nodes disagree, nothing is written and a person looks at it.", "서명된 보고서가 마켓 컨트랙트에 닿고, 이긴 쪽에 돈이 갑니다. 노드들의 답이 갈리면 아무것도 적지 않고 사람이 봅니다.")),
+        step(["cre", "sepolia"], bi("Write the answer", "답을 적는다"), bi("The signed report reaches the market's contract, which pays the winning side. If the nodes disagree and the workflow sets no default value, nothing is written, and the workflow alerts a person to look at it.", "서명된 보고서가 마켓 컨트랙트에 닿고, 이긴 쪽에 돈이 갑니다. 노드들의 답이 갈리고 워크플로에 기본값이 없으면 아무것도 적지 않고, 워크플로가 사람에게 알려 확인하게 합니다.")),
       ],
     },
   ],
