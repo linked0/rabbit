@@ -30,7 +30,6 @@ const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]
 // Tabs whose exhibits aren't written yet, in jay's order: Hook Trap first, then the other demos, the money and law tabs, the rest.
 // Each step empties some; when the list is empty the work is done and this line goes.
 const PENDING = new Set([
-  "issuer", "otc", "connector", "won-abroad", "proof",
   "uma", "team", "human", "compare2", "flow-mpp", "flow-acp", "cre", "duet", "on-call",
 ]);
 const MAP_SCENARIOS = new Map<string, JvScenario>(
