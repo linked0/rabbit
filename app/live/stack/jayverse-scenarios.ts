@@ -106,10 +106,13 @@ export const CASES: JvScenario[] = [
     boxName: { ko: "Verex", en: "Verex" },
     title: { ko: "잘못 붙은 지갑 이름표", en: "The mislabeled wallet" },
     summary: {
-      ko: "서울경제TV 보도에 따르면, 잘못 붙은 지갑 이름표 하나가 예측시장을 4센트에서 53센트로 올렸다가 다시 떨어뜨렸고, 해소는 UMA 토큰 보유자들의 투표로 끝났어요. 이 사례는 그 이야기를, 이런 상황에 대비해 만든 Verex에서 재연해요.",
-      en: "As reported by 서울경제TV, a wrong wallet label once sent a prediction market from 4 cents to 53 cents and back, and its resolution ended in a vote by UMA token holders. This case replays the story on a Verex built to handle it.",
+      ko: "서울경제TV 보도에 따르면, 잘못 붙은 지갑 이름표 하나가 예측시장을 4센트에서 53센트로 올렸다가 다시 떨어뜨렸고, 뒤따른 이의는 UMA 토큰 보유자들의 투표로 넘어갔어요. 이 사례는 그 이야기를, 이런 상황에 대비해 만든 Verex에서 재연해요.",
+      en: "As reported by 서울경제TV, a wrong wallet label once sent a prediction market from 4 cents to 53 cents and back, and the dispute that followed went to a vote of UMA token holders. This case replays the story on a Verex built to handle it.",
     },
-    // 숫자(4 · 53 · 3센트)는 jay 가 영상을 요약한 글에서 왔고 두 번째 출처로 확인하지 않았다 — 그래서 "보도에 따르면".
+    // 숫자(4 · 53 · 3센트)는 jay 가 영상을 요약한 글에서 왔고, 두 번째 출처 둘이 같은 숫자를 적는다(2026-12-23 확인):
+    // Analytics Insight https://www.analyticsinsight.net/news/polymarket-traders-dispute-usd-21m-satoshi-bet-after-arkham-wallet-error
+    // CoinGabbar https://www.coingabbar.com/en/polymarket-satoshi-bitcoin-bet-why-is-21-million-in-dispute
+    // 두 기사 모두 12월 9일까지 UMA 투표 결과가 나오지 않았다고 해서, 요약은 "투표로 넘어갔다"까지만 말한다.
     basedOn: { text: { ko: "서울경제TV 보도, 2026-12-10", en: "As reported by 서울경제TV, 2026-12-10" }, url: "https://www.youtube.com/watch?v=Jso0YHY_qww" },
     steps: [
       { path: ["verex"], title: { ko: "시장이 열린다", en: "A market opens" },
@@ -117,7 +120,7 @@ export const CASES: JvScenario[] = [
       { path: ["agent", "verex"], title: { ko: "잘못 붙은 이름표", en: "A wrong label" },
         what: { ko: "분석 회사가 어떤 지갑에 유명한 지갑이라는 이름표를 붙이자 YES가 53센트까지 올라요. 뉴스로 거래하는 에이전트는 사기 전에 그 출처가 얼마나 믿을 만한지부터 확인해요.", en: "An analytics firm labels a wallet as the famous one, and YES climbs to 53 cents. An agent that trades on news checks how reliable the source is before it buys." } },
       { path: ["verex"], title: { ko: "이름표가 철회된다", en: "The label is withdrawn" },
-        what: { ko: "회사가 이름표를 거두고 YES는 3센트로 떨어져요.", en: "The firm takes the label back, and YES falls to 3 cents." } },
+        what: { ko: "회사가 이름표를 거두고, 폴리마켓이 규칙을 분명히 한 지 30분쯤 뒤 YES는 3센트를 조금 넘는 값까지 떨어져요.", en: "The firm takes the label back, and about 30 minutes after Polymarket clarifies its rule, YES is just above 3 cents." } },
       { path: ["verex", "sepolia"], title: { ko: "제안과 이의", en: "Proposed and disputed" },
         what: { ko: "누군가 그래도 UMA 오라클에 \"Yes\"를 제안하고, 다른 사람이 이의를 제기해요. Verex는 이의가 정리될 때까지 시장을 얼려요.", en: "Someone still proposes \"Yes\" to UMA's oracle, and someone else disputes it. Verex freezes the market until the dispute is settled." } },
       { path: ["sepolia"], title: { ko: "UMA 보유자들이 투표한다", en: "UMA holders vote" },
@@ -130,8 +133,8 @@ export const CASES: JvScenario[] = [
 
 // Duet 탭 (jay, 2026-12-11: "add more scenario where something is done from slack to developing or trading or something
 // through Claude Duet" → "not T but Duet"). Slack 에서 시작해 Claude Duet 을 거치는 흐름 셋 — 개발, 거래, 결제.
-// Duet 의 몫은 공개 보도에 맞춘다: 연결된 앱을 살피고, 아침 브리핑을 보내고, 움직이기 전에 묻는다. 증권 매매는 하지 않는다고
-// 알려져서 거래 시나리오에서 Duet 은 규칙 초안만 만들고, 사는 것은 Jayverse 의 트레이딩 에이전트다.
+// Duet 의 몫은 공개 보도에 맞춘다: 연결된 앱을 살피고, 아침 브리핑을 보내고, 민감한 메시지나 결제 전에는 묻는다. 거래 시나리오에서
+// Duet 은 규칙 초안만 만들고 사는 일은 Jayverse 의 트레이딩 에이전트에게 맡기는데, 이건 우리 설계다(claude.com/duet 에는 매매 이야기가 없다).
 const DUET_SOURCE = {
   text: { ko: "Duet의 역할은 2026년 10월 공개 때 알려진 내용 기준", en: "Duet's part as described at its October 2026 launch" },
   url: "https://claude.com/duet",
@@ -152,7 +155,7 @@ export const DUET: JvScenario[] = [
       { path: ["slack", "duet"], title: { ko: "Duet이 알아챈다", en: "Duet notices" },
         what: { ko: "채널에 연결된 Duet이 다음 점검 때 제보를 읽고, 작업 초안과 함께 소유자의 브리핑에 넣어요.", en: "Duet, connected to the channel, reads the report on its next check and puts it in the owner's brief with a drafted task." } },
       { path: ["slack", "duet"], actor: OWNER, title: { ko: "승인한다", en: "Approve" },
-        what: { ko: "Duet은 움직이기 전에 물어요. 소유자가 Slack에서 좋다고 답해요.", en: "Duet asks before it acts; the owner says yes in Slack." } },
+        what: { ko: "Duet은 이슈를 올리기 전에 물어요. 소유자가 Slack에서 좋다고 답해요.", en: "Duet asks before it files the issue; the owner says yes in Slack." } },
       { path: ["duet", "github"], title: { ko: "이슈가 된다", en: "Filed as an issue" },
         what: { ko: "승인된 작업이 rabbit 저장소의 GitHub 이슈로 올라가요.", en: "The approved task becomes a GitHub issue on the rabbit repository." } },
       { path: ["github", "claudecode", "llm"], title: { ko: "Claude Code가 고친다", en: "Claude Code makes the change" },
@@ -228,7 +231,7 @@ export const DUET: JvScenario[] = [
 //   사용자(또는 사람이 없는 흐름에서는 에이전트)가 그 해시에 묶인 닫힌 mandate 에 서명한다. 역할: 쇼핑 에이전트 · 자격 증명 제공자 ·
 //   상점 · 상점 결제 처리사 · 믿을 수 있는 화면(Trusted Surface). https://ap2-protocol.org/ap2/flows/
 // - MPP(2026-03-18, Stripe + Tempo): 402 + `WWW-Authenticate: Payment` → `Authorization: Payment` → 200 + `Payment-Receipt`.
-//   Stripe 카드 수단은 Shared Payment Token(최소 0.50 USD), 스테이블코인은 Tempo 의 USDC. https://docs.stripe.com/payments/machine/mpp
+//   Stripe 카드 수단은 Shared Payment Token(최소 0.50 USD), 스테이블코인은 Tempo 의 USDC.e. https://docs.stripe.com/payments/machine/mpp
 // - ACP(2025-09-29, OpenAI + Stripe): POST /checkout_sessions → 수정 → …/complete. 토큰은 Stripe Shared Payment Token
 //   (usage_limits: 금액 · 통화 · 만료, 판매자 프로필). 판매자는 끝까지 merchant of record. https://www.agenticcommerce.dev/docs/reference/checkout
 // - 미래 · AP2 + x402 (jay, 2026-12-11: "Future: AP2 + x402 | 7702 | AP2 (+ 7715) | x402 | shop"): 계정 7702, 권한 AP2 + ERC-7715,
@@ -243,8 +246,8 @@ export const FLOWS: JvScenario[] = [
     boxName: { ko: "MPP", en: "MPP" },
     title: { ko: "에이전트가 요청마다 값을 낸다", en: "The agent pays per request" },
     summary: {
-      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC를 함께 내놓을 수 있어요.",
-      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 to many payment methods, so one challenge can offer a card through Stripe and USDC on Tempo side by side.",
+      ko: "사용자가 에이전트에게 하루 데이터 예산을 줘요. 상점 API는 값을 안 낸 요청에 402 챌린지로 답하고, 에이전트는 사용자의 카드로 만든 Shared Payment Token으로 값을 내고 다시 요청해요. 상점은 영수증과 함께 데이터를 돌려줘요. MPP는 x402의 402 방식을 여러 결제 수단으로 넓힌 것이라, 같은 챌린지에 Stripe 카드와 Tempo의 USDC.e를 함께 내놓을 수 있어요.",
+      en: "A user gives the agent a daily data budget. The shop's API answers an unpaid request with a 402 challenge, and the agent pays with a Shared Payment Token made from the user's card and asks again. The shop returns the data with a receipt. MPP takes the 402 idea of x402 to many payment methods, so one challenge can offer a card through Stripe and USDC.e on Tempo side by side.",
     },
     basedOn: { text: { ko: "MPP 초안과 Stripe 문서 기준, 2026-03-18 공개", en: "Follows the MPP draft and Stripe's docs; launched 2026-03-18" }, url: "https://docs.stripe.com/payments/machine/mpp" },
     steps: [
@@ -253,7 +256,7 @@ export const FLOWS: JvScenario[] = [
       { path: ["agent", "shop"], title: { ko: "값 없이 묻는다", en: "Ask without paying" },
         what: { ko: "에이전트가 결제 없이 상점의 호가 스냅숏 API를 불러요.", en: "The agent calls the shop's order-book snapshot API with no payment attached." } },
       { path: ["agent", "shop"], title: { ko: "402 챌린지를 받는다", en: "Get a 402 challenge" },
-        what: { ko: "상점이 402 Payment Required와 WWW-Authenticate: Payment 챌린지로 답해요. 값은 0.50 USD이고, 받는 수단은 Stripe를 통한 카드나 Tempo의 USDC예요.", en: "The shop answers 402 Payment Required with a WWW-Authenticate: Payment challenge: 0.50 USD, payable by card through Stripe or in USDC on Tempo." } },
+        what: { ko: "상점이 402 Payment Required와 WWW-Authenticate: Payment 챌린지로 답해요. 값은 0.50 USD이고, 받는 수단은 Stripe를 통한 카드나 Tempo의 USDC.e예요.", en: "The shop answers 402 Payment Required with a WWW-Authenticate: Payment challenge: 0.50 USD, payable by card through Stripe or in USDC.e on Tempo." } },
       { path: ["agent", "stripe"], title: { ko: "범위가 정해진 토큰을 만든다", en: "Make a scoped token" },
         what: { ko: "에이전트가 카드를 고르고, Stripe에 사용자가 저장해 둔 카드로 Shared Payment Token을 만들어 달라고 해요. 토큰은 이 상점, 0.50 USD, 짧은 만료 시각에 묶여요.", en: "The agent picks the card and asks Stripe for a Shared Payment Token from the user's saved card, limited to this shop, 0.50 USD and a short expiry." } },
       { path: ["agent", "shop"], title: { ko: "자격 증명을 붙여 다시 묻는다", en: "Ask again with the credential" },
@@ -540,7 +543,7 @@ export const COMPARE2 = {
       limit: { ko: "체인 위", en: "on chain" },
       calls: DRAW_CALLS,
       does: { ko: "먼저 사용자가 위임에 정말 서명했는지 확인하고, 그다음 사용자 계정으로서 에이전트에게 jUSD를 보내요.", en: "First checks that the user really signed the delegation, then sends the jUSD to the agent as the user's account." },
-      note: { ko: "7715를 주려면 사용자 계정에 7702가 필요하니, 7702가 밑에 깔려 있어요.", en: "7702 sits underneath: the user's account needs it to grant 7715." },
+      note: { ko: "MetaMask의 방식에서는 7715를 주려면 사용자 계정에 7702가 필요해서, 7702가 밑에 깔려 있어요. ERC-7715 자체가 7702를 요구하지는 않아요.", en: "In MetaMask's version, 7702 sits underneath: the user's account needs it to grant 7715. ERC-7715 itself doesn't require 7702." },
     },
     {
       id: "c3", mark: "③",
@@ -556,7 +559,7 @@ export const COMPARE2 = {
       signs: { ko: "에이전트의 키", en: "the agent's key" },
       limit: { ko: "체인 밖에서만. 하루 1 예산을 지키려면 상태를 기억하는 검증자가 필요해요", en: "off chain only; the 1-a-day budget needs a verifier that keeps state" },
       calls: [],
-      does: { ko: "AP2 mandate는 상점이 체인 밖에서 확인하고, 에이전트는 자기 키로 내요. 사용자 주소는 한 번도 불리지 않아요.", en: "The shop checks AP2 mandates off chain, and the agent pays from its own key. The user's address is never called." },
+      does: { ko: "AP2 Checkout Mandate는 상점이 체인 밖에서 확인하고, 에이전트는 자기 키로 내요. 사용자 주소는 한 번도 불리지 않아요.", en: "The shop checks the AP2 Checkout Mandate off chain, and the agent pays from its own key. The user's address is never called." },
     },
     {
       id: "c4", mark: "④", // Flow 4 로 가던 링크는 그 탭과 함께 뺐다 (jay, 2026-12-14)
@@ -578,7 +581,7 @@ export const COMPARE2 = {
       catches: [
         { wrong: { ko: "다른 상점, 다른 가격", en: "Wrong shop or wrong price" },
           ap2: { ko: "✓ mandate가 맞지 않으면 상점이 거절", en: "✓ the shop refuses a mismatched mandate" },
-          p7715: { ko: "✗ \"에이전트에게 jUSD 송금\"만 보임", en: "✗ it only sees \"transfer jUSD to the agent\"" } },
+          p7715: { ko: "✗ jUSD 송금만 보임", en: "✗ it only sees a jUSD transfer" } },
         { wrong: { ko: "맞는 견적을 500번", en: "The right quote, 500 times" },
           ap2: { ko: "✗ 한 건씩 보면 모두 정상", en: "✗ each purchase looks valid on its own" },
           p7715: { ko: "✓ 상한에 닿으면 체인이 거절", en: "✓ the chain refuses at the cap" } },

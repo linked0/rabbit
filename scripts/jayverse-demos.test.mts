@@ -27,11 +27,6 @@ const all = [...[...demos, ...GUIDES].flatMap((d) => d.scenarios), ...CONNECTOR,
 const byGroup = Object.fromEntries(await Promise.all(EXHIBIT_GROUPS.map(async (g) => [g, await loadExhibits(g)] as const)));
 const EXHIBITS: JvExhibits = Object.assign({}, ...Object.values(byGroup));
 const SECURITY_DETAIL = Object.fromEntries(Object.entries(EXHIBITS).filter(([id]) => id.startsWith("sec-")));
-// Tabs whose exhibits aren't written yet, in jay's order: Hook Trap first, then the other demos, the money and law tabs, the rest.
-// Each step empties some; when the list is empty the work is done and this line goes.
-const PENDING = new Set([
-  "uma", "team", "human", "compare2", "flow-mpp", "flow-acp", "cre", "duet", "on-call",
-]);
 const MAP_SCENARIOS = new Map<string, JvScenario>(
   [...CASES, ...SCENARIOS, ...FLOWS, ...demos.flatMap((d) => d.scenarios), ...GUIDES.flatMap((g) => g.scenarios),
     ...ISSUER, ...OTC, ...CONNECTOR, ...WON_ABROAD, ...PROOF, ...SECURITY, ...DUET, ONCALL].map((s) => [s.id, s]),
@@ -126,13 +121,11 @@ test("the yellow Security tab: eleven checks, each incident cited, each ending a
 // the wrong file would never show.
 test("every scenario on the map has its exhibit, in its tab group's file, and every exhibit has a scenario", () => {
   assert.deepEqual(Object.keys(GROUP_OF_TAB).sort(), SCENARIO_GROUPS.map((g) => g.tab).sort(), "a tab group for every tab");
-  for (const tab of PENDING) assert.ok(GROUP_OF_TAB[tab], `pending tab ${tab} isn't a tab`);
   const ids = new Set<string>();
   for (const g of SCENARIO_GROUPS) {
     for (const sc of g.scenarios) {
       ids.add(sc.id);
-      if (PENDING.has(g.tab)) assert.ok(!EXHIBITS[sc.id], `${sc.id} has an exhibit, so ${g.tab} isn't pending any more`);
-      else assert.ok(byGroup[GROUP_OF_TAB[g.tab]][sc.id], `${sc.id} has no exhibit in exhibits/${GROUP_OF_TAB[g.tab]}.ts`);
+      assert.ok(byGroup[GROUP_OF_TAB[g.tab]][sc.id], `${sc.id} has no exhibit in exhibits/${GROUP_OF_TAB[g.tab]}.ts`);
     }
   }
   for (const id of Object.keys(EXHIBITS)) assert.ok(ids.has(id), `exhibit ${id} has no scenario`);

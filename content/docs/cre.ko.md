@@ -67,6 +67,7 @@ import {
   bytesToHex, consensusMedianAggregation, CronCapability, EVMClient, getNetwork, handler,
   hexToBase64, HTTPClient, Runner, TxStatus, type HTTPSendRequester, type Runtime,
 } from "@chainlink/cre-sdk";
+import { EVM_PB } from "@chainlink/cre-sdk/pb";
 import { encodeAbiParameters, parseAbiParameters } from "viem";
 
 type Config = {
@@ -109,6 +110,10 @@ const onCron = (runtime: Runtime<Config>): string => {
     .writeReport(runtime, { receiver: config.receiver, report, gasConfig: { gasLimit: config.gasLimit } })
     .result();
   if (tx.txStatus !== TxStatus.SUCCESS) throw new Error(tx.errorMessage || "write failed");
+  // The two statuses are independent: the transaction can succeed while our contract's onReport reverts.
+  if (tx.receiverContractExecutionStatus === EVM_PB.ReceiverContractExecutionStatus.REVERTED) {
+    throw new Error("onReport reverted");
+  }
 
   runtime.log(`Reserve ${reserve} written`);
   return bytesToHex(tx.txHash ?? new Uint8Array(32));

@@ -34,6 +34,17 @@ const WP_BORROWER = T("빌린 사람", "Borrower");
 const WP_SELLER = T("매도자", "Seller");
 const WP_INSTANT = T("‘토큰, 즉시’ 규칙", "The “Token, instant” rule");
 
+const CR_DEV = T("개발자", "Developer");
+const CR_SIM = T("시뮬레이션", "Simulation");
+const CR_NODES = T("노드들", "Nodes");
+const CR_RECEIVER = T("받는 컨트랙트", "Receiver contract");
+const CR_BANK = T("은행 API", "Bank API");
+const CR_FORWARDER = T("Forwarder 컨트랙트", "Forwarder");
+const CR_FEED = T("준비금 피드 컨트랙트", "ReserveFeed contract");
+const CR_MARKET = T("마켓 컨트랙트", "Market contract");
+const CR_SPORTS = T("스포츠 API", "Sports API");
+const CR_REVIEWER = T("확인하는 사람", "Reviewer");
+
 export const EXHIBITS: JvExhibits = {
   // jKRW: lib/jkrw-*.ts and the JKRW, ReserveFeed and AuditAnchor contracts. The bank and its won are imaginary; the signatures are real.
   // Scenarios 1, 3 and 6 make nothing fail ("risk"); the other five stage a failure and the check that stops it ("shown").
@@ -1134,6 +1145,139 @@ const first = steps.findIndex((s) => s.price <= LINE);   // Sun 11:00, $93.30`,
 const steps = weekend.hours.map((now) => ({ price: now.official, stopped: now.token <= LINE }));
 const first = steps.findIndex((s) => s.price <= LINE);   // none: JYSE reopens at $100.20
 const hoursStopped = steps.filter((s) => s.stopped).length;   // 1, Sun 11:00`,
+    },
+  },
+  // CRE: three guides, designs where nothing runs yet (the map's intro says so), so all three are `risk` and every row names a role.
+  // The code is cut down from the docs page (content/docs/cre.en.md), checked against Chainlink's CRE docs on 2026-12-23.
+  // Each popup shows a different check: the receiver's own status (1), the report's time in the contract (2), the consensus kind (3).
+  // None repeats jKRW's mint checks (green jkrw-1, jkrw-2) or the bank's signature (yellow proof-jkrw-reserve).
+  "cre-first": {
+    kind: "risk",
+    mistakes: [
+      { who: CR_SIM, what: T("cre workflow simulate의 가짜 Forwarder는 보고서를 기록만 하고, 내 컨트랙트의 onReport는 부르지 않아요. 그래서 받는 쪽 실행 상태가 늘 SUCCESS로 나와요. 보고서를 모두 거절할 컨트랙트도 시뮬레이션은 통과해요.", "cre workflow simulate uses a mock forwarder that records the report but never calls the contract's onReport. So the receiver's status always reads SUCCESS, and a contract that would refuse every report still passes.") },
+      { who: CR_RECEIVER, what: T("Forwarder 주소를 확인하는 컨트랙트라면, 배포할 때 그 주소를 실제 KeystoneForwarder로 바꿔야 해요. 시험용 주소가 남아 있으면 실제 보고서는 매번 InvalidSender로 되돌려지는데, 트랜잭션 자체는 성공으로 나와요.", "If it checks the forwarder's address, that address must change to the real KeystoneForwarder at deployment. Left at the test one, every real report reverts with InvalidSender, while the transaction itself still reads as a success.") },
+      { who: T("워크플로 코드", "Workflow code"), what: T("보고서에 넣을 시각을 Date.now()로 읽으면, 노드마다 시계가 조금씩 달라서 합의가 깨질 수 있다고 Chainlink 문서에 적혀 있어요. 시뮬레이션은 내 컴퓨터 한 대에서 돌아 시계도 하나뿐이라 이 문제가 드러나지 않아요. runtime.now()는 노드들이 합의한 시각을 줘요.", "Chainlink's docs say reading the report's time with Date.now() can break consensus, because each node's clock differs a little. Simulation runs on one machine with one clock, so it never shows. runtime.now() gives a time the nodes agreed on.") },
+    ],
+    more: [{ text: T("Chainlink: 체인에 쓰기 개요 (두 상태를 모두 확인)", "Chainlink: onchain write overview (check both statuses)"), url: "https://docs.chain.link/cre/guides/workflow/using-evm-client/onchain-write/overview-ts" }],
+    diagram: {
+      lanes: [CR_DEV, CR_SIM, CR_NODES, CR_RECEIVER],
+      msgs: [
+        m(0, 1, "plain", "simulate --broadcast로 시험 트랜잭션을 보낸다", "simulate --broadcast sends a test tx"),
+        m(1, 1, "bad", "가짜 Forwarder는 onReport를 부르지 않는다", "The mock never calls onReport"),
+        m(1, 0, "bad", "받는 쪽 상태는 언제나 SUCCESS", "Receiver status: always SUCCESS"),
+        m(0, 2, "plain", "승인을 받고 노드에 배포한다", "Approved, then deployed to the nodes"),
+        m(2, 3, "bad", "시험용 Forwarder 주소라 onReport가 되돌려진다", "Wrong forwarder set: onReport reverts"),
+        m(2, 2, "stop", "받는 쪽이 REVERTED면 오류로 멈춘다", "Tx SUCCESS, receiver REVERTED: throw"),
+      ],
+    },
+    code: {
+      note: T("문서 페이지 워크플로의 끝부분인데, 아래쪽은 트랜잭션이 성공해도 받는 컨트랙트의 onReport가 되돌려졌으면 멈춰요.", "The end of the docs page's workflow; the second also stops when the transaction succeeds but the contract's onReport reverted."),
+      bad: `const tx = evm
+  .writeReport(runtime, { receiver: config.receiver, report, gasConfig: { gasLimit: config.gasLimit } })
+  .result();
+if (tx.txStatus !== TxStatus.SUCCESS) throw new Error(tx.errorMessage || "write failed");
+// a mined transaction is read as "the contract stored it"
+runtime.log(\`Reserve \${reserve} written\`);`,
+      good: `const tx = evm
+  .writeReport(runtime, { receiver: config.receiver, report, gasConfig: { gasLimit: config.gasLimit } })
+  .result();
+if (tx.txStatus !== TxStatus.SUCCESS) throw new Error(tx.errorMessage || "write failed");
+// the transaction can succeed while onReport reverts; simulation always reports SUCCESS here
+if (tx.receiverContractExecutionStatus === EVM_PB.ReceiverContractExecutionStatus.REVERTED) {
+  throw new Error("onReport reverted");
+}
+runtime.log(\`Reserve \${reserve} written\`);`,
+    },
+  },
+  "cre-reserve": {
+    kind: "risk",
+    mistakes: [
+      { who: CR_BANK, what: T("노드가 여럿이어도 모두 같은 은행 API에 물어요. 중간값은 노드 한두 개가 틀린 답을 내는 것은 막지만, 은행 API가 틀린 잔액을 주면 모든 노드가 같은 숫자를 받고 그 숫자가 중간값이 돼요.", "However many nodes there are, they all ask the same bank API. The median stops a node or two that answer wrong, but if the API gives a wrong balance, every node gets the same number and it becomes the median.") },
+      { who: T("보고서의 시각", "The report's time"), what: T("이 설계는 runtime.now(), 곧 워크플로가 실행된 시각을 보고서에 적어요. 지금 모듈은 은행이 서명한 시각을 적어서, 은행이 멈추면 피드가 저절로 오래된 값이 돼요. CRE 설계에서는 은행 API가 지난 잔액을 계속 내주면, 한 시간마다 새것처럼 보이는 보고서가 올라가요.", "The design stamps the report with runtime.now(), when the workflow ran. Today's module stamps the bank's signing time, so a stopped bank makes the feed go stale by itself. Under CRE, a bank API that keeps serving its last balance sends a fresh-looking report every hour.") },
+      { who: CR_FEED, what: T("onReport가 되돌려진 보고서는 Forwarder가 쓴 것으로 표시하지 않아서, 나중에 다시 보낼 수 있어요. 시각을 비교하지 않으면 13시 보고서가 14시 보고서 뒤에 도착해 더 오래된 잔액으로 덮어써요.", "The Forwarder doesn't mark a report whose onReport reverted as used, so it can be sent again later. Without a time check, the 13:00 report can land after the 14:00 one and overwrite it with an older balance.") },
+    ],
+    more: [{ text: T("Chainlink: 받는 컨트랙트 만들기 (재전송 막기)", "Chainlink: building consumer contracts (replays)"), url: "https://docs.chain.link/cre/guides/workflow/using-evm-client/onchain-write/building-consumer-contracts" }],
+    diagram: {
+      lanes: [CR_NODES, CR_BANK, CR_FORWARDER, CR_FEED],
+      msgs: [
+        m(0, 1, "plain", "노드마다 신탁 잔액을 묻는다", "Each node asks for the trust balance"),
+        m(0, 2, "plain", "중간값을 보고서 하나로 서명한다", "Signs the median as one report"),
+        m(2, 3, "bad", "13시 보고서는 가스가 모자라 되돌려진다", "13:00 report reverts: out of gas"),
+        m(2, 3, "plain", "14시 보고서가 저장된다", "The 14:00 report is stored"),
+        m(2, 3, "bad", "13시 보고서를 가스를 늘려 다시 보낸다", "13:00 report resent with more gas"),
+        m(3, 3, "stop", "14시보다 이르니 old report로 거절한다", "Not later than 14:00: old report"),
+      ],
+    },
+    code: {
+      note: T("문서 페이지의 받는 컨트랙트인데, 되돌려진 보고서는 다시 보낼 수 있어서 아래쪽은 저장된 시각보다 나중이 아닌 보고서를 거절해요.", "The receiver contract from the docs page; a reverted report can be sent again, so the second refuses any report that isn't newer than the stored one."),
+      bad: `contract ReserveFeed is ReceiverTemplate {
+    uint256 public reserve;
+    uint256 public updatedAt;
+
+    function _processReport(bytes calldata report) internal override {
+        (uint256 newReserve, uint256 newTime) = abi.decode(report, (uint256, uint256));
+        // the last report to land wins, even one from an earlier hour
+        reserve = newReserve;
+        updatedAt = newTime;
+    }
+}`,
+      good: `contract ReserveFeed is ReceiverTemplate {
+    uint256 public reserve;
+    uint256 public updatedAt;
+
+    function _processReport(bytes calldata report) internal override {
+        (uint256 newReserve, uint256 newTime) = abi.decode(report, (uint256, uint256));
+        require(newTime > updatedAt, "old report");   // a resent 13:00 report can't undo 14:00
+        reserve = newReserve;
+        updatedAt = newTime;
+    }
+}`,
+    },
+  },
+  "cre-settle": {
+    kind: "risk",
+    mistakes: [
+      { who: CR_DEV, what: T("준비금 워크플로를 복사하면서 consensusMedianAggregation을 그대로 두고, 승자를 숫자로 바꿔 넘겨요(0 홈, 1 무승부, 2 원정). API 서버마다 결과가 반영되는 때가 달라 노드 다섯의 답이 0, 0, 1, 2, 2로 갈리면, 중간값은 1이라서 한 노드만 본 무승부로 정산돼요.", "Copies the reserve workflow, keeps consensusMedianAggregation and turns the winner into a number (0 home, 1 draw, 2 away). If the API's servers update at different moments and five nodes answer 0, 0, 1, 2, 2, the median is 1: a draw only one node saw.") },
+      { who: T("합의의 기본값", "A consensus default"), what: T("합의에 withDefault로 기본값을 붙이면, 모든 노드가 실패하거나 합의가 안 될 때 그 기본값을 대신 쓴다고 Chainlink 문서에 적혀 있어요. 승자에 기본값을 두면 노드들의 답이 갈려도 그 값이 결과처럼 적혀요.", "Chainlink's docs say that with withDefault, the default is used when every node fails or consensus can't be reached. Give the winner a default, and a split vote still writes that value as if it were the result.") },
+      { who: CR_MARKET, what: T("이긴 쪽에 돈을 보내는데도, 호출한 쪽이 Forwarder인지만 확인할 수 있어요. Chainlink 문서는 그것을 기본 보안이라고 하고, 한 워크플로만 이 컨트랙트에 쓴다면 그 워크플로 ID를 지정하는 것이 가장 안전하다고 해요.", "Sends money to the winners, yet may check only that the caller is the Forwarder. Chainlink's docs call that the baseline, and say that if only one workflow writes to the contract, setting its expected workflow ID is the most secure.") },
+    ],
+    more: [{ text: T("Chainlink: 합의 방식 (TypeScript SDK)", "Chainlink: consensus methods (TypeScript SDK)"), url: "https://docs.chain.link/cre/reference/sdk/consensus-ts" }],
+    diagram: {
+      lanes: [CR_MARKET, CR_NODES, CR_SPORTS, CR_REVIEWER],
+      msgs: [
+        m(0, 1, "plain", "마켓이 닫히고 누가 이겼는지 묻는다", "Market closes and asks who won"),
+        m(1, 2, "plain", "노드마다 스포츠 API에 묻는다", "Each node asks the sports API"),
+        m(2, 1, "bad", "답이 홈 2, 원정 2, 무승부 1로 갈린다", "Answers split: 2 home, 2 away, 1 draw"),
+        m(1, 1, "bad", "0, 0, 1, 2, 2의 중간값은 1, 무승부", "Median of 0, 0, 1, 2, 2 is 1: a draw"),
+        m(1, 0, "bad", "한 노드만 본 무승부로 정산된다", "Settles a draw only one node saw"),
+        m(1, 1, "stop", "같은 답이 정족수에 못 미쳐 적지 않는다", "No quorum: nothing is written"),
+        m(1, 3, "stop", "사람이 경기 결과를 확인한다", "A person checks the match"),
+      ],
+    },
+    code: {
+      note: T("승자를 가져오는 부분인데, 아래쪽은 중간값 대신 정족수만큼의 노드가 똑같은 답을 내야 하는 합의를 써요.", "The step that fetches the winner; the second swaps the median for a consensus that needs a quorum of nodes to return the very same answer."),
+      bad: `// each node reads the winner: 0 = home, 1 = draw, 2 = away
+const fetchWinner = (http: HTTPSendRequester, config: Config): number => {
+  const res = http.sendRequest({ url: config.resultUrl, method: "GET" }).result();
+  const body = JSON.parse(new TextDecoder().decode(res.body)) as { winner: "home" | "draw" | "away" };
+  return OUTCOME[body.winner];
+};
+
+// kept from the reserve workflow: answers 0, 0, 1, 2, 2 give 1, a draw
+const winner = new HTTPClient()
+  .sendRequest(runtime, fetchWinner, consensusMedianAggregation<number>())(config)
+  .result();`,
+      good: `// each node reads the winner: 0 = home, 1 = draw, 2 = away
+const fetchWinner = (http: HTTPSendRequester, config: Config): number => {
+  const res = http.sendRequest({ url: config.resultUrl, method: "GET" }).result();
+  const body = JSON.parse(new TextDecoder().decode(res.body)) as { winner: "home" | "draw" | "away" };
+  return OUTCOME[body.winner];
+};
+
+// a quorum of nodes must return the same number; a split gives nothing to write
+const winner = new HTTPClient()
+  .sendRequest(runtime, fetchWinner, consensusIdenticalAggregation<number>())(config)
+  .result();`,
     },
   },
 };
