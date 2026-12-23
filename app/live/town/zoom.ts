@@ -22,6 +22,7 @@ export function aim(camera: Camera, eye: { x: number; z: number; y: number; back
 export function onWheel(el: HTMLElement, view: { current: { zoom: number } }) {
   let zoomedAt = 0, scrolledAt = 0;
   const wheel = (e: WheelEvent) => {
+    if (e.target instanceof Element && e.target.closest("[data-scroll]")) return; // 글이 넘치는 판(안내판 글) 위에서는 그 판이 넘어간다
     const now = e.timeStamp, pinch = e.ctrlKey, d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); // 터치패드로 벌리고 오므리면 ctrl 이 눌린 휠로 온다
     if (!d) return;
     if (!pinch && (window.scrollY > 0 || now - scrolledAt < 250)) { scrolledAt = now; if (window.scrollY <= 0) e.preventDefault(); return; }

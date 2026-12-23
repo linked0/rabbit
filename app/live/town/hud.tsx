@@ -5,7 +5,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
-import { ARCH, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
+import { ARCH, BOARD, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -73,8 +73,8 @@ const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
 };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. A click on a building walks you to its door. On a phone it is small, and a tap opens it. */
-export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void; onCafe: () => void; cafe: boolean }) {
-  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café");
+export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, onBoard, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void; onCafe: () => void; onBoard: () => void; cafe: boolean }) {
+  const [big, setBig] = useState(false), gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café"), boardName = pick(lang, "제이타운 안내판 읽기", "Read the J-Town guide");
   return (
     <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
       {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
@@ -87,6 +87,8 @@ export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, cafe }: { me
       <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={onSquare}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
       {/* 광장 서쪽 잔디의 노천카페 (cafe.tsx) */}
       <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={onCafe}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
+      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx): 누르면 글로 펼친다 */}
+      <button type="button" title={boardName} aria-label={boardName} data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} onClick={onBoard}><span aria-hidden>📋</span><b aria-hidden>{pick(lang, "안내판", "Guide")}</b></button>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );
