@@ -1952,8 +1952,9 @@ main.stack-main { max-width: none; }
 /* 지도를 누르면 두 배로, 다시 누르면 처음 크기로. 화면을 넘지 않게 너비와 높이로 한 번 더 줄인다 */
 .jt-map[data-big] { z-index: 3; width: min(2 * clamp(260px, 21vw, 300px), 100% - 32px, (100dvh - var(--nav-h) - 28px) * 100 / 112); cursor: zoom-out; }
 @media (prefers-reduced-motion: reduce) { .jt-map { transition: none; } }
-.jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; box-shadow: 0 0 0 1px rgb(59 51 64 / .13); }
-.jt-map button { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #fff; border-radius: 1.4cqw; color: #2b2430; font-size: 4.2cqw; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgb(43 36 48 / .35); }
+.jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; box-shadow: 0 0 0 1px rgb(59 51 64 / .13); cursor: pointer; } /* 길을 누르면 그 자리로 걸어간다 (hud.tsx) */
+.jt-map i:hover { background: #fff; box-shadow: 0 0 0 1.5px rgb(219 39 119 / .45); }
+.jt-map button, .jt-map .jt-mark { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #fff; border-radius: 1.4cqw; color: #2b2430; font-size: 4.2cqw; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgb(43 36 48 / .35); }
 .jt-map b { position: absolute; left: 50%; top: calc(100% + 1px); width: max-content; max-width: 14cqw; transform: translateX(-50%); font-size: 3.1cqw; font-weight: 400; line-height: 1.05; text-align: center; white-space: normal; word-break: keep-all; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 .jt-st { position: absolute; z-index: 1; transform: translateX(-50%); font-size: 2.7cqw; line-height: 1.1; letter-spacing: .03em; white-space: nowrap; color: #8a7254; pointer-events: none; }
 .jt-st[data-mid] { transform: translate(-50%, -50%); }
@@ -1970,21 +1971,23 @@ main.stack-main { max-width: none; }
 .jt-map [data-key="street"] b { max-width: none; }
 /* 광장 문: 노란 간판 아래 빨강과 하양 기둥 둘 */
 .jt-map [data-key="gate"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; background: #fff29a; font-size: 3cqw; }
-.jt-stage .jt-map button[data-key="gate"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
+.jt-stage .jt-map [data-key="gate"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
 .jt-map [data-key="gate"]::before, .jt-map [data-key="gate"]::after { content: ""; position: absolute; top: 100%; left: 12%; width: 1.3cqw; height: 2.7cqw; border: 1px solid #3b3340; border-top: 0; background: repeating-linear-gradient(#ee5a72 0 .9cqw, #fff .9cqw 1.8cqw); }
 .jt-map [data-key="gate"]::after { left: auto; right: 12%; }
 /* 노천카페: 잔디 위의 크림색 자리에 찻잔 하나 */
 .jt-map [data-key="cafe"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-style: dashed; border-radius: 3cqw; background: #f8e3c4; font-size: 3cqw; }
 /* 광장 동쪽 잔디의 안내판: 누르면 글로 펼친다 (board.tsx) */
 .jt-map [data-key="board"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-radius: 1.4cqw; background: #fff1c9; font-size: 3cqw; }
-.jt-stage .jt-map button[data-key="board"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
+.jt-stage .jt-map [data-key="board"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
 .jt-stage .jt-map button[data-key="cafe"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
+.jt-map .jt-mark { pointer-events: none; } /* 입구 · 안내판은 표시만: 누르면 아래의 길이나 풀밭이 받는다 (hud.tsx) */
 .jt-map button:hover, .jt-map button:focus-visible { z-index: 1; outline: 2px solid #fff; }
 .jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
 .jt-me { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; background: #db2777; box-shadow: 0 0 0 1.5px #3b3340; transform: rotate(var(--turn, 0deg)); pointer-events: none; }
 .jt-me::before { content: ""; position: absolute; left: 50%; top: -10px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 8px solid #db2777; }
 .jt-stage[data-time="night"] .jt-map { background: #3f6a4c; box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 3px rgb(255 255 255 / .12); }
 .jt-stage[data-time="night"] .jt-map i { background: #8d7f97; }
+.jt-stage[data-time="night"] .jt-map i:hover { background: #b3a6bd; }
 .jt-stage[data-time="night"] .jt-st { color: #f1e6d2; }
 .jt-stage[data-time="night"] .jt-map b { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
 .jt-stage[data-in=""] .jt-top { right: 332px; }
@@ -2023,8 +2026,9 @@ main.stack-main { max-width: none; }
   .jt-menu-item { padding: 6px 8px; font-size: 13px; }
   .jt-map { top: 10px; right: 10px; width: 108px; border-width: 2px; border-radius: 10px; }
   /* 작을 때는 모양만. 누르면 커지고, 이름이 보이고, 건물을 고를 수 있다 */
-  .jt-map:not([data-big]) button { border-width: 1px; border-radius: 2px; pointer-events: none; }
-  .jt-map:not([data-big]) button > * { display: none; }
+  .jt-map:not([data-big]) :is(button, .jt-mark) { border-width: 1px; border-radius: 2px; pointer-events: none; }
+  .jt-map:not([data-big]) i { pointer-events: none; }
+  .jt-map:not([data-big]) :is(button, .jt-mark) > * { display: none; }
   .jt-map:not([data-big]) .jt-st { display: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
   .jt-go[data-kind="text"] { display: inline-flex; }

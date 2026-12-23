@@ -73,25 +73,34 @@ const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
   plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [30.5, 8, true], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
 };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
- *  bigger"). North is up. A click on a building walks you to its door. A click anywhere else makes it twice as big, and another makes it small
- *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). Picking a
- *  building from the big map makes it small, so you see Alice walk. On a phone it is a small picture, and a tap opens it. */
-export function MiniMap({ me, near, lang, onPick, onSquare, onCafe, onBoard, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onSquare: () => void; onCafe: () => void; onBoard: () => void; cafe: boolean }) {
-  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); setBig(false); go(); }, gate = pick(lang, "제이타운 입구", "J-Town Gate"), cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café"), boardName = pick(lang, "제이타운 안내판 읽기", "Read the J-Town guide");
+ *  bigger"). North is up. The cursor tells what a click does (jay, 2026-12-23: "맵위에서 플러스/마이너스 아이콘일때는 맵을 확장/축소하고,
+ *  손가락 모양일때는 그 지점으로 가도록", "도로와 스토어를 찍을때만 손가락으로 바뀌고, 나머지는 플러스/마이너스"): over a store (the café is one)
+ *  or a street it is a finger, and a click walks Alice there (to the door, or to that spot of the street) and leaves the map as big as it is.
+ *  Everywhere else (the grass, the gate and guide-board marks) it is a magnifier, and a click makes the map twice as big, or small
+ *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). On a phone
+ *  it is a small picture, and a tap opens it. */
+export function MiniMap({ me, near, lang, onPick, onCafe, onWalk, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onCafe: () => void; onWalk: (x: number, z: number) => void; cafe: boolean }) {
+  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); go(); },
+    // 길 위를 누른 자리를 땅의 좌표로 바꾼다. 지도는 LAND 를 그대로 늘려 그렸다
+    walk = (e: MouseEvent<HTMLElement>) => { // 테두리 안쪽이 땅이다
+      const m = e.currentTarget.parentElement!, r = m.getBoundingClientRect(); e.stopPropagation();
+      onWalk(LAND.x + ((e.clientX - r.left - m.clientLeft) / m.clientWidth) * LAND.w, LAND.z + ((e.clientY - r.top - m.clientTop) / m.clientHeight) * LAND.h);
+    }, cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café");
   return (
-    <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지 걸어갑니다.", "Mini map. Choose a building to walk to its door.")}>
-      {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} />)}
+    <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지, 길을 누르면 그 자리까지 걸어갑니다. 풀밭을 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building to walk to its door, or click a street to walk to that spot. Click the grass to make the map bigger or smaller.")}>
+      {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} onClick={walk} />)}
       {STREETS.map(({ key, name }) => { const [x, z, mid] = STREET_NAME[key]; return <span key={key} className="jt-st" data-mid={mid} data-up={key === "verex" || undefined} style={on(x, z)} aria-hidden>{pick(lang, name.ko, name.en)}</span>; })}
       {PLACES.map((p) => {
         const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
         return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={choose(() => onPick(p))}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
       })}
-      {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘") */}
-      <button type="button" title={gate} aria-label={gate} data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} onClick={choose(onSquare)}><span aria-hidden>🐇</span><b aria-hidden>{pick(lang, "입구", "Gate")}</b></button>
+      {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘"). 입구와 안내판은 표시일 뿐 누르는 곳이 아니다: 손가락은 길과 가게 위에서만
+          나온다 (jay, 2026-12-23: "도로와 스토어를 찍을때만 손가락으로 바뀌고, 나머지는 플러스/마이너스"). 누르면 그 아래의 광장 길이나 풀밭이 받는다 */}
+      <span className="jt-mark" data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} aria-hidden><span>🐇</span><b>{pick(lang, "입구", "Gate")}</b></span>
       {/* 광장 서쪽 잔디의 노천카페 (cafe.tsx) */}
       <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={choose(onCafe)}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
-      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx): 누르면 카메라가 판 앞으로 다가간다 */}
-      <button type="button" title={boardName} aria-label={boardName} data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} onClick={choose(onBoard)}><span aria-hidden>📋</span><b aria-hidden>{pick(lang, "안내판", "Guide")}</b></button>
+      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx). 판 앞으로 다가가는 것은 동네에서 판을 누를 때 */}
+      <span className="jt-mark" data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} aria-hidden><span>📋</span><b>{pick(lang, "안내판", "Guide")}</b></span>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );
