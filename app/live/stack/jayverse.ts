@@ -29,7 +29,8 @@ export type JvId =
   | "institution" | "otc" | "dealer" | "aiapp" | "connector" | "robinhood" | "kakao" | "coinbase" | "fxdealer" | "shopabroad"
   | "cex" | "zkcheck" | "auditor" | "security"
   | "campaign" | "applepay" | "mastercard" | "railway" | "merchant" | "cardissuer" | "acquirer"
-  | "pickle" | "miniapp" | "platforms";
+  | "pickle" | "miniapp" | "platforms"
+  | "plandoc" | "harness" | "models" | "checks";
 
 export type JvNode = {
   id: JvId;
@@ -748,6 +749,40 @@ export const NODES: JvNode[] = [
     runs: { ko: "로컬 Sepolia 포크의 컨트랙트 · 페이지는 Rabbit 안의 /store", en: "a contract on a local Sepolia fork · the page is /store inside Rabbit" },
     note: { ko: "로컬 체인에만 있어서 아직 방문자는 살 수 없다. 데브넷이나 Sepolia 에 올리는 일은 다음이다.", en: "It exists only on a local chain, so visitors can't buy yet. Putting it on the devnet or Sepolia comes later." },
   },
+  // 빨간 묶음의 두 탭 (jay, 2026-12-23: 하네스 설정 캡처를 보내며 "이거 Red group에 넣어주고, 하나더 레드 그룹에 넣어줄게 있는 프로젝트 진행이야").
+  // Model Mix 는 하네스와 다른 회사 모델 칸을, Project Flow 는 계획 · 기록 문서와 검사 칸을 지나간다. 공개 페이지라 문서와 검사의 안쪽(파일 이름, 경로)은 적지 않는다.
+  {
+    id: "plandoc", col: 0, row: 24, status: "live",
+    title: { ko: "계획 · 기록 문서", en: "Plan · history docs" },
+    sub: { ko: "지금 상태 · 요약 · 원본 로그", en: "current state · summaries · raw log" },
+    role: { ko: "일의 상태를 대화가 아니라 문서에 두는 곳. 세 층이다. 맨 위는 짧은 지금 상태(상태, 브랜치, 다음 할 일), 가운데는 요약과 링크로 된 계획 본문, 맨 아래는 지우지 않는 원본 로그(하루 기록과 커밋)다. 새 세션은 위에서부터 필요한 만큼만 읽는다.", en: "Where the state of the work lives in documents, not in a chat. Three layers: a short current state on top (status, branch, next step), the plan body of summaries and links in the middle, and a raw log at the bottom that is never deleted (each day's history and the commits). A new session reads from the top, only as deep as it needs." },
+    runs: { ko: "운영자 쪽 · 비공개 저장소", en: "operator side · private repository" },
+    note: { ko: "공개 페이지라 안쪽은 그리지 않는다.", en: "This is a public page, so the inside is not drawn." },
+  },
+  {
+    id: "harness", col: 1, row: 24, status: "plan",
+    title: { ko: "에이전트 하네스", en: "Agent harness" },
+    sub: { ko: "역할마다 다른 모델 · 연결 안 됨", en: "a model per role · not connected" },
+    role: { ko: "코딩 에이전트를 돌리는 틀. 리드, 오케스트레이터, 빌더, 리뷰어, 운영자 같은 역할을 두고, 역할마다 모델과 노력 수준을 따로 고를 수 있다. Model Mix 탭의 첫 흐름은 오픈소스 하네스 Opencode에서 회사 셋의 모델을 섞은 한 개발자의 설정이다.", en: "A frame that runs coding agents. It has roles such as lead, orchestrator, builder, reviewer and operator, and each role can get its own model and effort level. The first flow on the Model Mix tab is one developer's setup that mixes three companies' models in the open-source harness Opencode." },
+    runs: { ko: "바깥 도구", en: "an outside tool" },
+    note: { ko: "Jayverse와는 아직 이어져 있지 않다.", en: "Not connected to Jayverse yet." },
+  },
+  {
+    id: "models", col: 2, row: 24, status: "plan", url: "https://openrouter.ai/models",
+    title: { ko: "다른 회사 모델", en: "Other model APIs" },
+    sub: { ko: "Gemini · GPT · DeepSeek", en: "Gemini · GPT · DeepSeek" },
+    role: { ko: "Claude 말고 다른 회사의 모델 API. 값 차이가 크다. OpenRouter 정가로 출력 100만 토큰에 GPT-6.3 Astra는 40달러, Gemini 4 Neon은 15달러, DeepSeek V4.1 Flash는 1달러가 안 된다(2026-12-23 확인).", en: "Model APIs from companies other than Anthropic. Prices differ a lot: per million output tokens on OpenRouter, GPT-6.3 Astra lists at $40, Gemini 4 Neon at $15, and DeepSeek V4.1 Flash under $1 (checked 2026-12-23)." },
+    runs: { ko: "바깥 서비스", en: "outside services" },
+    note: { ko: "Jayverse와는 아직 이어져 있지 않다.", en: "Not connected to Jayverse yet." },
+  },
+  {
+    id: "checks", col: 1, row: 25, status: "partial",
+    title: { ko: "검사", en: "Checks" },
+    sub: { ko: "자동 검사 · 손 검사 목록", en: "automatic checks · manual checklist" },
+    role: { ko: "머지 전에 지나는 관문. 타입 검사와 테스트는 주요 저장소에서 돈다. 핵심 기능이 살아 있는지 한 번에 보는 스크립트와, 스크립트로 못 보는 것(화면, 지갑 연결, 결제)을 순서대로 확인하는 손 검사 목록이 더해질 자리다.", en: "The gate before a merge. Typechecks and tests already run in the main repositories. One script that checks every core function is alive, and an ordered manual checklist for what a script can't see (screens, wallet connection, payments), are still to come." },
+    runs: { ko: "주요 저장소", en: "in the main repositories" },
+    note: { ko: "타입 검사와 테스트만 돈다.", en: "Only the typechecks and tests run so far." },
+  },
 ];
 
 export const EDGES: JvEdge[] = [
@@ -867,6 +902,19 @@ export const EDGES: JvEdge[] = [
   { a: "pickle", b: "miniapp", kind: "plan", via: "build · review", what: { ko: "대화로 미니앱을 만들고, 스토어에 올릴 앱을 심사한다(바깥 서비스)", en: "builds mini apps from a chat, and reviews the ones sent to the store (outside service)" } },
   { a: "visitors", b: "miniapp", kind: "plan", via: "use · share · rate", what: { ko: "미니앱을 쓰고, 링크로 나누고, 스토어에서 찾아 별점을 단다(바깥 서비스)", en: "uses mini apps, shares them by link, and finds and rates them in the store (outside service)" } },
   { a: "pickle", b: "platforms", kind: "plan", via: "linked account", what: { ko: "사용자가 연결한 계정으로 들어간다 — 12월부터 막히는 곳이 늘었다(바깥 서비스)", en: "goes in on the account the user linked; more places block it since December (outside service)" } },
+  // 빨간 묶음의 Model Mix 탭 (2026-12-23) — 하네스와 다른 회사 모델은 바깥 것이라 점선
+  { a: "operator", b: "harness", kind: "ops", via: "task · approve", what: { ko: "일을 맡기고 결과를 승인한다", en: "hands over a task and approves the result" } },
+  { a: "harness", b: "models", kind: "plan", via: "a model per role", what: { ko: "역할마다 다른 회사의 모델을 부른다(바깥 서비스)", en: "calls a different company's model for each role (outside service)" } },
+  { a: "harness", b: "llm", kind: "plan", via: "fallback · a role", what: { ko: "Claude도 한 역할이나 대체 모델이 될 수 있다", en: "Claude can take a role too, or stand in as the fallback" } },
+  { a: "harness", b: "github", kind: "plan", via: "branch · review notes", what: { ko: "브랜치를 올리거나, 바뀐 부분을 받아 리뷰 메모를 단다", en: "pushes a branch, or takes a diff and leaves review notes" } },
+  // 빨간 묶음의 Project Flow 탭 (2026-12-23) — 운영자 쪽 선은 내용을 적지 않는다
+  { a: "operator", b: "claudecode", kind: "ops", via: "task · scope", what: { ko: "일과 만질 범위를 정해 맡긴다", en: "hands over a task and what it may touch" } },
+  { a: "operator", b: "plandoc", kind: "ops", via: "read · append", what: { ko: "지금 상태를 읽고, 기록은 덧붙이기만 한다", en: "reads the current state; the log is only appended to" } },
+  { a: "claudecode", b: "plandoc", kind: "ops", via: "summary · log", what: { ko: "맨 위 요약부터 읽고, 하루 기록에 원인과 결과를 남긴다", en: "reads the summary first, and writes cause and result in the day's log" } },
+  { a: "plandoc", b: "github", kind: "ops", via: "links · commits", what: { ko: "요약의 링크가 하루 기록과 커밋으로 이어진다", en: "the summary's links lead to each day's history and the commits" } },
+  { a: "claudecode", b: "checks", kind: "run", via: "typecheck · tests", what: { ko: "바꾸기 전과 후에 검사를 돌린다", en: "runs the checks before and after a change" } },
+  { a: "operator", b: "checks", kind: "ops", via: "manual checklist", what: { ko: "스크립트로 못 보는 것을 순서대로 확인한다", en: "goes through what a script can't see, in order" } },
+  { a: "checks", b: "github", kind: "plan", via: "gate before merge", what: { ko: "검사를 통과한 풀 리퀘스트만 머지한다", en: "only a pull request that passed the checks is merged" } },
   // 사용자 → 에이전트 → 구매: AP2 · MPP · ACP (2026-12-11, Flow 탭) — 모두 설계라 점선
   { a: "agent", b: "stripe", kind: "plan", via: "AP2 · MPP token", what: { ko: "결제 토큰을 받는다 — AP2 의 자격 증명 제공자, MPP 의 Shared Payment Token(설계)", en: "gets a payment token: from AP2's credential provider, or an MPP Shared Payment Token (design)" } },
   { a: "shop", b: "stripe", kind: "plan", via: "PaymentIntent", what: { ko: "AP2 · MPP 로 받은 결제를 청구한다(설계)", en: "charges payments taken over AP2 and MPP (design)" } },
