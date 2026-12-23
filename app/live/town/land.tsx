@@ -9,8 +9,8 @@ import { Cliff, cliffH, cliffZ } from "./cliff";
 import { Sign } from "./Buildings";
 import { cottage, gatehouse } from "./houses";
 import { Kit } from "./kit";
-import { build, paintOf, spread, type Built, type Put, type Tint } from "./pieces";
-import { ARCH, PLACES, STREETS, type Rect, type StreetKey } from "./places";
+import { build, paintOf, type Built, type Put, type Tint } from "./pieces";
+import { ARCH, PLACES, STREETS, inCafe, type Rect, type StreetKey } from "./places";
 import { MODELS, ROOFS, VILLAGE, WALL, type Model } from "./village";
 
 // 건물 말고 동네를 이루는 것들: 잔디와 돌길, 연석, 나무와 꽃, 등불, 울타리, 광장 어귀의 문, 간판 없는 집들, 그리고 동네 너머의 언덕과 산과 구름.
@@ -54,14 +54,14 @@ function Shapes({ geo, items }: { geo: THREE.BufferGeometry; items: { at: V3; s:
 const TREES: [number, number, number][] = [
   [-8.6, 24.8, 1], [8.7, 25, 0.95], [-9, 0.2, 0.85], [-15.5, -44, 1.1], [7.2, -51.5, 1.1], [-7.4, -52, 1.15],
   [-22, 0.6, 0.8], [33, -0.5, 1], [20.8, -37, 0.9], [-30.8, -37, 1], [-15.6, -36.5, 0.9], [47, -2, 1], [-35, -1, 1], [-46, -37, 1],
-  [-17.5, 29, 1.2], [18.5, 28.5, 1.2], [-20, 44, 1.1], [20, 45, 1.2], [-24, 25, 1.1], [26, 26, 1.1], [35, 25, 1.1], [27.6, -11.5, 1], [38, -11.5, 1.1], [-29.6, -11, 1], [-40, -11.5, 1.1],
+  [-30, 30.5, 1.2], [18.5, 28.5, 1.2], [-31, 44.5, 1.1], [20, 45, 1.2], // 광장 서쪽의 두 그루는 카페(places.ts 의 CAFE)를 비켜 더 서쪽으로 [-24, 25, 1.1], [26, 26, 1.1], [35, 25, 1.1], [27.6, -11.5, 1], [38, -11.5, 1.1], [-29.6, -11, 1], [-40, -11.5, 1.1],
   [-9, 51, 1.2], [7, 53, 1.1], [-27, 50, 1.2], [26, 51, 1.2],
 ];
 const PINES: [number, number, number][] = [
   [-14, 25.6, 1], [14.5, 25.2, 1.1], [-16, 55, 1.3], [0, 57, 1.3], [15, 57, 1.2], [36, 46, 1.3], [-36, 45, 1.3], [-20.5, 26.6, 1.1], [22, 26.6, 1.1], [41, 27, 1.2], [-38, 25, 1.2],
-  [-14, -52, 1.3], [-10.5, -56.5, 1.1], [10.5, -56, 1.2], [14.5, -52, 1.3], [-14, -61, 1.4], [14, -61, 1.4], [-20, -57, 1.3], [20, -56, 1.3], [-9, -66, 1.3], [9, -66, 1.3], [28, -52, 1.2], [-29, -53, 1.2], [42, -51, 1.3], [-42, -50, 1.3], [-23, 36, 1.2], [24.5, 38, 1.2],
+  [-14, -52, 1.3], [-10.5, -56.5, 1.1], [10.5, -56, 1.2], [14.5, -52, 1.3], [-14, -61, 1.4], [14, -61, 1.4], [-20, -57, 1.3], [20, -56, 1.3], [-9, -66, 1.3], [9, -66, 1.3], [28, -52, 1.2], [-29, -53, 1.2], [42, -51, 1.3], [-42, -50, 1.3], [-31.5, 37.5, 1.2], [24.5, 38, 1.2],
 ];
-const BUSHES: [number, number][] = [[-7.6, 23], [7.8, 26.2], [-7.4, 26.2], [7.4, -1.4], [-7.4, -22.2], [-6.5, -38.4], [6.6, -38.4], [-6.6, -49.8], [6.5, -49.6], [32, 1.6], [-22.4, 1.8], [20.8, -33.8], [-31, -34], [-14, 31], [14, 31], [-14.2, 44], [14.2, 44]];
+const BUSHES: [number, number][] = [[-7.6, 23], [7.8, 26.2], [-7.4, 26.2], [7.4, -1.4], [-7.4, -22.2], [-6.5, -38.4], [6.6, -38.4], [-6.6, -49.8], [6.5, -49.6], [32, 1.6], [-22.4, 1.8], [20.8, -33.8], [-31, -34], [-12.6, 27.9], [14, 31], [-14.2, 44], [14.2, 44]];
 // 울타리: 집과 집 사이 — [x0, z0, x1, z1]
 const FENCES: [number, number, number, number][] = [[-5.3, -39.6, -5.3, -33.4], [5.3, -39.6, 5.3, -33.4], [-5.3, -58, -5.3, -48.4], [5.3, -58, 5.3, -48.4], [-23.6, 3.2, -19.8, 3.2], [31.6, 3.2, 34.6, 3.2], [-33.6, -33.2, -28, -33.2], [20.4, -33.2, 25.4, -33.2], [23.8, 14.4, 27.2, 14.4], [34.8, 14.4, 38.2, 14.4], [-26, 14.4, -22, 14.4], [-33.4, 14.4, -36, 14.4], [25.8, -21.8, 29.2, -21.8], [36.8, -21.8, 39.4, -21.8], [-31.6, -21.8, -27.8, -21.8], [-41.4, -21.8, -38.8, -21.8]];
 const LAMPS: [number, number][] = [[-4.8, 13], [4.8, 13], [-4.8, 3], [4.8, 3], [-4.8, -23], [4.8, -23], [-4.8, -33], [4.8, -33], [-4.8, -37.5], [4.8, -37.5], [7.5, 12.8], [19.5, 12.8], [33, 12.8], [46.6, 12.8], [-7.5, 12.8], [-21, 12.8], [9, -23.2], [25, -23.2], [43, -23.2], [-13, -23.2], [-30.5, -23.2], [-46.8, -23.2]]; // 문을 마주 보는 카메라를 가리지 않는 자리
@@ -86,14 +86,14 @@ const built: Rect[] = [...PLACES.map(({ at: [x, z], size: [w, , d] }): Rect => [
 /** Stones along the edge of every road, except where another road joins it. */
 const KERBS: Spot[] = roads.flatMap(({ rect: [x0, z0, x1, z1] }) => ([[x0, z0, x1, z0, Math.PI], [x0, z1, x1, z1, 0], [x0, z0, x0, z1, -Math.PI / 2], [x1, z0, x1, z1, Math.PI / 2]] as const).flatMap(([ax, az, bx, bz, r]) => {
   const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 2);
-  return Array.from({ length: n }, (_, i) => { const k = (i + 0.5) / n; return { at: [ax + (bx - ax) * k, 0, az + (bz - az) * k] as V3, s: [len / n / 2, 1.1, 0.8] as V3, r }; }).filter(({ at: [x, , z] }) => !onRoad(x + Math.sin(r) * 0.4, z + Math.cos(r) * 0.4));
+  return Array.from({ length: n }, (_, i) => { const k = (i + 0.5) / n; return { at: [ax + (bx - ax) * k, 0, az + (bz - az) * k] as V3, s: [len / n / 2, 1.1, 0.8] as V3, r }; }).filter(({ at: [x, , z] }) => !onRoad(x + Math.sin(r) * 0.4, z + Math.cos(r) * 0.4) && !inCafe(x + Math.sin(r) * 0.6, z + Math.cos(r) * 0.6)); // 광장에서 카페로는 턱 없이 걸어 들어간다
 }));
 /** Small plants on the grass beside the roads, always in the same spots. */
 const scatter = (n: number, seed: number, near: number, far: number, s: [number, number]): Spot[] => {
   let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, out: Spot[] = [];
   for (let tries = 0; out.length < n && tries < n * 60; tries++) {
     const x = (rnd() - 0.5) * 122, z = -72 + rnd() * 132, size = s[0] + rnd() * (s[1] - s[0]), r = rnd() * 7;
-    if (!onRoad(x, z, near) && onRoad(x, z, far) && !built.some((b) => inside(b, x, z, 0.7))) out.push({ at: [x, 0, z], s: size, r });
+    if (!onRoad(x, z, near) && onRoad(x, z, far) && !built.some((b) => inside(b, x, z, 0.7)) && !inCafe(x, z, -0.8)) out.push({ at: [x, 0, z], s: size, r }); // 카페 잔디는 깔끔하게
   }
   return out;
 };
@@ -133,7 +133,7 @@ const rnd = (() => { let q = 9; return () => (q = (q * 16807) % 2147483647) / 21
 const BACK: { m: Model; at: V3; r: number; roof: string; k: number }[] = [];
 for (let x = -118; x <= 118; x += 12.5) for (let z = -86; z <= 74; z += 12) {
   const px = x + (rnd() - 0.5) * 4, pz = z + (rnd() - 0.5) * 3, m = HOMES[Math.floor(rnd() * HOMES.length)], roof = ROOFS[Math.floor(rnd() * ROOFS.length)], turn = Math.floor(rnd() * 4) * (Math.PI / 2) + (rnd() - 0.5) * 0.3, k = 0.9 + rnd() * 0.3;
-  if (onRoad(px, pz, 7.5) || built.some((b) => inside(b, px, pz, 4.5)) || (Math.abs(px) < 26 && pz > 20) || pz < cliffZ(px) + 10 || (Math.abs(px) < 17 && pz < -48) || Math.hypot(px, pz) > 128) continue;
+  if (onRoad(px, pz, 7.5) || built.some((b) => inside(b, px, pz, 4.5)) || inCafe(px, pz, -5) || (Math.abs(px) < 26 && pz > 20) || pz < cliffZ(px) + 10 || (Math.abs(px) < 17 && pz < -48) || Math.hypot(px, pz) > 128) continue;
   BACK.push({ m, at: [px, 0, pz], r: turn, roof, k });
 }
 // 둥근 집과 물탱크는 뒷줄 집 몇 채 곁에
@@ -164,19 +164,23 @@ const STRINGS: { at: V3; r: number }[] = [...[25, 0, -19, -36, -53].map((z) => (
 const POLES: { at: V3; s: V3; c: string }[] = STRINGS.flatMap(({ at: [x, , z], r }) => [-1, 1].map((k) => ({ at: [x + (r ? 0 : k * 4.85), 4.1, z + (r ? k * 4.85 : 0)] as V3, s: [0.11, 8.2, 0.11] as V3, c: "#5c3c22" })));
 
 /** The square: a well, a market stall, a cart, benches and pots. All of it stands at the edge, clear of the way. */
+// 광장 서쪽 잔디는 카페 자리다(cafe.tsx). 거기 있던 우물과 수레는 광장 남쪽 잔디로 옮겼고, 서쪽에는 모퉁이의 화분만 남겼다
 const SQUARE = (): Put[] => [
-  { p: "well", at: [-15.6, 0.6, 36.5], r: 0.5, s: 2.7 }, { p: "building_market_red", at: [18.4, 0.02, 37], r: -Math.PI / 2, s: 4.6 }, { p: "Prop_Wagon", at: [-15.4, 0, 42.6], r: 1.9, s: 1.15, tint: { paint: "#c98a55" } }, { p: "Prop_Crate", at: [-14.2, 0, 40.2], r: 0.4 }, { p: "crate_carrots", at: [14.4, 0, 33.6], r: -0.2, s: 0.8 }, { p: "crate_carrots", at: [14.6, 0, 40.6], r: 0.3, s: 0.8 }, { p: "barrel_large", at: [14.5, 0, 42.6], s: 0.6 },
-  ...[-1, 1].flatMap((k): Put[] => [{ p: "bench", at: [k * 12.2, 0, 34.2], r: -k * Math.PI / 2, s: 1.3 }, { p: "bench", at: [k * 12.2, 0, 39.4], r: -k * Math.PI / 2, s: 1.3 }, { p: "potted", at: [k * 12.3, 0, 32], s: 4.6 }, { p: "potted", at: [k * 12.3, 0, 36.8], s: 4.6 }, { p: "potted", at: [k * 12.3, 0, 41.8], s: 4.6 }]),
-  { p: "toadstool", at: [-13.9, 0, 32.6], s: 3.4 }, { p: "toadstool", at: [-14.9, 0, 31.8], s: 2.2 }, { p: "toadstool", at: [13.8, 0, 44.6], s: 3 }, { p: "toadstool", at: [-9.8, 0, 46.2], s: 3.8 }, { p: "toadstool", at: [-8.6, 0, 46.9], s: 2.2 }, // 이상한 나라의 버섯
+  { p: "well", at: [0, 0.6, 50], r: 0.5, s: 2.7 }, { p: "building_market_red", at: [18.4, 0.02, 37], r: -Math.PI / 2, s: 4.6 }, { p: "Prop_Wagon", at: [-5.6, 0, 48.6], r: 1.9, s: 1.15, tint: { paint: "#c98a55" } }, { p: "Prop_Crate", at: [-3.6, 0, 47.8], r: 0.4 }, { p: "crate_carrots", at: [14.4, 0, 33.6], r: -0.2, s: 0.8 }, { p: "crate_carrots", at: [14.6, 0, 40.6], r: 0.3, s: 0.8 }, { p: "barrel_large", at: [14.5, 0, 42.6], s: 0.6 },
+  { p: "bench", at: [12.2, 0, 34.2], r: -Math.PI / 2, s: 1.3 }, { p: "bench", at: [12.2, 0, 39.4], r: -Math.PI / 2, s: 1.3 }, { p: "potted", at: [12.3, 0, 36.8], s: 4.6 },
+  { p: "potted", at: [12.3, 0, 32], s: 4.6 }, { p: "potted", at: [12.3, 0, 41.8], s: 4.6 }, { p: "potted", at: [-12.3, 0, 29.4], s: 4.6 }, { p: "potted", at: [-12.3, 0, 42.6], s: 4.6 },
+  { p: "toadstool", at: [-28.4, 0, 44.2], s: 3.4 }, { p: "toadstool", at: [-29.3, 0, 43.6], s: 2.2 }, { p: "toadstool", at: [13.8, 0, 44.6], s: 3 }, { p: "toadstool", at: [-9.8, 0, 46.2], s: 3.8 }, { p: "toadstool", at: [-8.6, 0, 46.9], s: 2.2 }, // 이상한 나라의 버섯
 ];
 
 /** The square in the village: food stalls under the trees, a well, sake barrels, red benches under a parasol, and the mushrooms that were always here. */
+// 광장 서쪽 잔디는 카페 자리다(cafe.tsx). 거기 있던 우물과 채소 가게, 붕어빵 가게는 광장 남쪽 잔디로 옮겨 광장을 보게 했고, 서쪽에는 모퉁이의 화분만 남겼다
 const SQUARE_JP = (): Put[] => [
-  { p: "jp:well", at: [-15.6, 0, 36.5], r: 0.5, s: 1.3 }, { p: "jp:foodstall", at: [17.6, 0, 35.4], r: -Math.PI / 2, s: 1.5 }, { p: "jp:ramen", at: [17.6, 0, 40.6], r: -Math.PI / 2, s: 1.45 },
-  { p: "jp:taiyaki", at: [-17, 0, 41.4], r: Math.PI / 2, s: 1.45 }, { p: "jp:vegstall", at: [-17.2, 0, 31.8], r: Math.PI / 2, s: 1.3 }, { p: "jp:sake", at: [14.6, 0, 43.4], r: -0.4, s: 1.1 }, { p: "jp:bales", at: [-14.4, 0, 44.6], r: 0.3 },
-  ...[-1, 1].flatMap((k): Put[] => [{ p: "jp:redbench", at: [k * 12.4, 0, 34.4], r: -k * Math.PI / 2, s: 1.25 }, { p: "jp:redbench", at: [k * 12.4, 0, 39.6], r: -k * Math.PI / 2, s: 1.25 }, { p: "jp:parasol", at: [k * 13.4, 0, 37], s: 1.35 }, { p: "jp:pottedpine", at: [k * 12.3, 0, 31.6], s: 1.3 }, { p: "jp:pottedpine", at: [k * 12.3, 0, 42.2], s: 1.3 }]),
-  { p: "jp:carp", at: [-20.5, 0, 46], s: 1.6 }, { p: "jp:notice", at: [11.6, 0, 46.6], r: -0.3, s: 1.3 },
-  { p: "toadstool", at: [-13.9, 0, 32.6], s: 3.4 }, { p: "toadstool", at: [-14.9, 0, 31.8], s: 2.2 }, { p: "toadstool", at: [13.8, 0, 46], s: 3 }, { p: "toadstool", at: [-9.8, 0, 46.2], s: 3.8 }, { p: "toadstool", at: [-8.6, 0, 46.9], s: 2.2 }, // 이상한 나라의 버섯
+  { p: "jp:well", at: [0, 0, 50.2], r: 0.5, s: 1.3 }, { p: "jp:foodstall", at: [17.6, 0, 35.4], r: -Math.PI / 2, s: 1.5 }, { p: "jp:ramen", at: [17.6, 0, 40.6], r: -Math.PI / 2, s: 1.45 },
+  { p: "jp:taiyaki", at: [5.6, 0, 48.4], r: Math.PI, s: 1.45 }, { p: "jp:vegstall", at: [-5.6, 0, 48.4], r: Math.PI, s: 1.3 }, { p: "jp:sake", at: [14.6, 0, 43.4], r: -0.4, s: 1.1 }, { p: "jp:bales", at: [-14.4, 0, 44.6], r: 0.3 },
+  { p: "jp:redbench", at: [12.4, 0, 34.4], r: -Math.PI / 2, s: 1.25 }, { p: "jp:redbench", at: [12.4, 0, 39.6], r: -Math.PI / 2, s: 1.25 }, { p: "jp:parasol", at: [13.4, 0, 37], s: 1.35 },
+  { p: "jp:pottedpine", at: [12.3, 0, 31.6], s: 1.3 }, { p: "jp:pottedpine", at: [12.3, 0, 42.2], s: 1.3 }, { p: "jp:pottedpine", at: [-12.3, 0, 29.4], s: 1.3 }, { p: "jp:pottedpine", at: [-12.3, 0, 42.6], s: 1.3 }, // 서쪽 둘은 카페 모퉁이에
+  { p: "jp:carp", at: [20.5, 0, 46], s: 1.6 }, { p: "jp:notice", at: [11.6, 0, 46.6], r: -0.3, s: 1.3 }, // 잉어 깃대는 동쪽 잔디에: 서쪽에 두면 카페 자리를 비추는 카메라 앞을 막는다
+  { p: "toadstool", at: [-28.4, 0, 44.2], s: 3.4 }, { p: "toadstool", at: [-29.3, 0, 43.6], s: 2.2 }, { p: "toadstool", at: [13.8, 0, 46], s: 3 }, { p: "toadstool", at: [-9.8, 0, 46.2], s: 3.8 }, { p: "toadstool", at: [-8.6, 0, 46.9], s: 2.2 }, // 이상한 나라의 버섯
 ];
 
 /* ── ground ── */
@@ -191,13 +195,48 @@ const meadow = () => {
   return new THREE.MeshLambertMaterial({ map });
 };
 
+// 길바닥: 반듯하게 다듬은 돌판을 줄지어 엇갈려 깐다 (jay, 2026-12-23: "I don't like the road surface. Can you search a more clean and neat
+// texture?"). 산 모델 가운데 신사 앞 돌바닥(Jpn_Shrine_Paving)의 판 모양과 색을 따르되, 마을이 밝으니 한결 옅게 칠했다. 사진 질감은 이 마을의 평평한
+// 색과 어울리지 않아서 쓰지 않았다. 한 장의 그림이 PAVE m 를 덮고, 줄과 판이 그림 가장자리에서 이어진다.
+const PAVE = 6;
+let slabs: THREE.CanvasTexture | null = null;
+const paving = () => (slabs ??= (() => {
+  let q = 11; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, S = 1024, ROWS = 10, rh = S / ROWS, gap = 5;
+  const map = canvasTexture(S / 2, S / 2, (g) => {
+    g.setTransform(1, 0, 0, 1, 0, 0); // canvasTexture 는 두 배로 그린다. 여기서는 한 픽셀씩 그린다
+    g.fillStyle = "#c9bca8"; g.fillRect(0, 0, S, S); // 줄눈
+    for (let r = 0; r < ROWS; r++) {
+      let x = rnd() * S * 0.3; const end = x + S, y = r * rh;
+      while (x < end) {
+        const w = Math.min(Math.round((0.85 + rnd() * 0.65) * rh * 1.7), end - x), k = rnd(), tone = k < 0.12 ? "#e8d6bd" : k < 0.22 ? "#ddd8ce" : "#ece3d3";
+        for (const dx of [-S, 0, S]) {
+          const x0 = x + dx + gap / 2, w0 = w - gap;
+          if (x0 > S || x0 + w0 < 0) continue;
+          g.fillStyle = tone; g.beginPath(); g.roundRect(x0, y + gap / 2, w0, rh - gap, 7); g.fill();
+          g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x0 + 5, y + gap / 2 + 3, w0 - 10, 3); // 윗날의 빛
+          g.fillStyle = "rgba(120,100,80,.12)"; g.fillRect(x0 + 5, y + rh - gap / 2 - 6, w0 - 10, 3); // 아랫날의 그늘
+        }
+        x += w;
+      }
+    }
+  });
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return map;
+})());
+/** Paving laid on a `w` by `d` surface whose corner is at (x0, z0): the slabs run on from one street into the next. */
+export function paved(w: number, d: number, color: string, x0 = 0, z0 = 0) {
+  const map = paving().clone();
+  map.repeat.set(w / PAVE, d / PAVE); map.offset.set(x0 / PAVE, -(z0 + d) / PAVE); map.needsUpdate = true;
+  return new THREE.MeshLambertMaterial({ map, color });
+}
+
 /** The light a lamp throws on the road at night. */
 const pool = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTexture(128, 128, (g) => { const c = g.createRadialGradient(64, 64, 0, 64, 64, 64); c.addColorStop(0, "rgba(255,206,110,.5)"); c.addColorStop(0.45, "rgba(255,190,90,.2)"); c.addColorStop(1, "rgba(255,180,80,0)"); g.fillStyle = c; g.fillRect(0, 0, 128, 128); }) });
 
 export function Land({ night, onPick }: { night: boolean; onPick: (x: number, z: number) => void }) {
   // 돌길의 돌은 거리끼리 이어진다
-  const jp = VILLAGE.on, road = jp ? "#f2d9b3" : "#ffe0cd";
-  const mats = useMemo(() => ({ grass: meadow(), roads: roads.map(({ rect: [x0, z0, x1, z1] }) => spread("stones", x1 - x0, z1 - z0, 4.2, road, x0, z0)), ring: new THREE.MeshLambertMaterial({ color: "#d99c86" }), heart: spread("stones", 6.6, 6.6, 3, "#fff3e2"), pool: pool() }), [road]);
+  const jp = VILLAGE.on, road = jp ? "#ffffff" : "#fff1ea";
+  const mats = useMemo(() => ({ grass: meadow(), roads: roads.map(({ rect: [x0, z0, x1, z1] }) => paved(x1 - x0, z1 - z0, road, x0, z0)), ring: new THREE.MeshLambertMaterial({ color: "#c4b39c" }), heart: paved(6.6, 6.6, "#fffaf2"), pool: pool() }), [road]);
   useEffect(() => () => { for (const x of [mats.grass, ...mats.roads, mats.heart, mats.pool]) { x.map?.dispose(); x.dispose(); } mats.ring.dispose(); }, [mats]);
   const sky = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (sky.current) sky.current.position.x = Math.sin(clock.elapsedTime * 0.02) * 14; });

@@ -10,6 +10,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import { Pill, type V3 } from "./art";
 import { sit, walk, wave, type Turn } from "./body";
 import { Kit } from "./kit";
+import { boughtModel } from "./pieces";
 
 // J-Town 에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 흰 토끼, 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
 // (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). 셋 다 자유 이용(CC0) 모델이다
@@ -17,6 +18,11 @@ import { Kit } from "./kit";
 //   Jay     VRoid 견본 HairSample_Male, 주황 후드로 물들였다            scripts/town-people.py
 //   토끼    Quaternius 의 Rabbit, 가발을 벗기고 조끼를 빨갛게            scripts/town-cast.mjs
 //   로봇    100Avatars 의 Polybot, 에이전트마다 색을 달리 칠한다        scripts/town-cast.mjs
+// 토끼와 에이전트는 산 모델로 바꿨다 (jay, 2026-12-23: "Can you change the rabbit asset to more cute. and also the agent", "Rabbit is kind of big
+// currently which is not harmonic with other chracters in size"). 둘 다 Midnight Misfit Studio 의 것이라 jp.bin 에 담겨 온다(scripts/town-jp.mjs):
+//   토끼    Cozy Farm Animals 의 토끼. 갈색 털을 하얗게 칠해 흰 토끼로. 네 발로 서서 귀 끝이 Jay 의 허리께에 온다
+//   에이전트 Cozy Cats 의 둥근 고양이. 에이전트마다 털을 제 색으로 옅게 칠한다. 이상한 나라의 체셔 고양이처럼
+// jp.bin 이 없으면 위의 자유 이용 모델을 그대로 쓴다.
 
 /* ── the files ── */
 
@@ -35,8 +41,25 @@ const jayFile = once(async () => {
   VRMUtils.rotateVRM0(vrm); shadows(vrm.scene); vrm.scene.scale.setScalar(2.95 / heightOf(vrm.scene));
   return vrm;
 });
-const rabbitFile = once(() => packed().loadAsync("/live/town/rabbit.glb"));
+// 산 토끼의 갈색 털과 크림색 배를 흰 토끼의 색으로
+const WHITE: Record<string, string> = { "Farm Rabbit Fur": "#f6f2eb", "Farm Rabbit Cream": "#fff9f0" };
+const rabbitFile = once(async () => {
+  const bought = await boughtModel("rabbit");
+  if (!bought) return { cute: false, gltf: await packed().loadAsync("/live/town/rabbit.glb") };
+  const gltf = await packed().parseAsync(bought, "");
+  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) { const m = o.material as THREE.MeshStandardMaterial, c = WHITE[m.name]; if (c) m.color.set(c); } });
+  return { cute: true, gltf };
+});
 const robotFile = once(() => packed().loadAsync("/live/town/robot.glb"));
+/** The agents' model: the bought cat, or the free robot when jp.bin isn't here. */
+const agentFile = once(async () => {
+  const bought = await boughtModel("cat");
+  if (bought) return { cat: true as const, gltf: await packed().parseAsync(bought, "") };
+  const gltf = await robotFile();
+  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) skin ??= (o.material as THREE.MeshStandardMaterial).map; });
+  return { cat: false as const, gltf };
+});
+let skin: THREE.Texture | null = null; // 로봇 그림. 그림이 없는 조각도 이것으로 칠한다
 
 /* ── Jay ── */
 
@@ -68,15 +91,15 @@ const Seat = () => <Kit id="seat" puts={() => [{ p: "chair_A_wood", at: [0, 0, -
 /* ── the rabbit ── */
 
 /** The White Rabbit, who waits inside every building and dances in the square. It looks around, and waves now and then. */
-export function Rabbit({ tall = 2.55, dance = false }: { tall?: number; dance?: boolean }) {
-  const file = useFile<GLTF>(rabbitFile), [calm] = useState(calmly);
+export function Rabbit({ tall, dance = false }: { tall?: number; dance?: boolean }) {
+  const file = useFile(rabbitFile), [calm] = useState(calmly);
   const own = useMemo(() => {
     if (!file) return null;
-    const body = clone(file.scene), mixer = new THREE.AnimationMixer(body), play = (n: string) => mixer.clipAction(THREE.AnimationClip.findByName(file.animations, n)!).play();
-    shadows(body); const idle = play("Idle"), hello = play("Wave"), step = play("Walk");
+    const { gltf, cute } = file, body = clone(gltf.scene), mixer = new THREE.AnimationMixer(body), play = (n: string) => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, n)!).play();
+    shadows(body); const idle = play("Idle"), hello = play(cute ? "NibbleHop" : "Wave"), step = play("Walk"); // 산 토끼는 손 대신 깡충 뛴다
     hello.setEffectiveWeight(0); step.setEffectiveWeight(0); mixer.update(0); body.scale.setScalar(1); body.scale.setScalar(1 / heightOf(body));
-    return { body, mixer, idle, hello, step };
-  }, [file]);
+    return { body, mixer, idle, hello, step, tall: tall ?? (cute ? RABBIT_TALL : 2.55) };
+  }, [file, tall]);
   useEffect(() => () => { own?.mixer.stopAllAction(); }, [own]);
   const t = useRef(0);
   useFrame((_, raw) => {
@@ -87,22 +110,26 @@ export function Rabbit({ tall = 2.55, dance = false }: { tall?: number; dance?: 
     own.hello.setEffectiveWeight(k); own.step.setEffectiveWeight(dance ? 0.6 : 0); own.idle.setEffectiveWeight(dance ? 0 : 1 - k);
     own.mixer.update(dt * (dance ? 1.25 : 1));
   });
-  return own && <group scale={tall}><primitive object={own.body} /></group>;
+  return own && <group scale={own.tall}><primitive object={own.body} /></group>;
 }
+/** The bought rabbit's height, ears included: about Jay's waist. */
+export const RABBIT_TALL = 1.55;
+/** True once the rabbit is the bought one, so signs over it can come down to its height. */
+export const useCuteRabbit = () => useFile(rabbitFile)?.cute ?? false;
 
 /** The rabbit in the square, dancing where the street dancer used to be: it hops, sways, and squashes a little as it lands. */
 export function DancingRabbit({ at, turn = 0, still }: { at: V3; turn?: number; still: boolean }) {
-  const g = useRef<THREE.Group>(null);
+  const g = useRef<THREE.Group>(null), cute = useCuteRabbit();
   useFrame(({ clock }) => {
     if (!g.current || still) return;
     const t = clock.elapsedTime * 3.4, up = Math.abs(Math.sin(t)), low = Math.max(0, 0.25 - up);
-    g.current.position.y = at[1] + up * 0.34;
+    g.current.position.y = at[1] + up * (cute ? 0.22 : 0.34);
     g.current.rotation.set(0, turn + Math.sin(t / 2) * 0.4, Math.sin(t) * 0.09);
     g.current.scale.set(1 + low * 0.22, 1 - low * 0.35, 1 + low * 0.22);
   });
   return (<>
-    <group ref={g} position={at} rotation={[0, turn, 0]}><Rabbit tall={3.1} dance /></group>
-    <Pill text="♪ ♫" at={[at[0], 4.1, at[2]]} h={0.72} bg="#fff29a" />
+    <group ref={g} position={at} rotation={[0, turn, 0]}><Rabbit tall={cute ? RABBIT_TALL * 1.1 : 3.1} dance /></group>
+    <Pill text="♪ ♫" at={[at[0], cute ? 2.55 : 4.1, at[2]]} h={0.72} bg="#fff29a" />
   </>);
 }
 
@@ -120,11 +147,50 @@ function coat(map: THREE.Texture, color: string) {
 }
 const TALL = 2.3, DROP = 0.5; // 로봇의 키와, 벌리고 선 팔을 내리는 각도
 
-/** A robot in one colour. Agents are robots here. It walks while `moving` says so, and otherwise stands or sits. */
-export function Bot({ color, seated, moving }: { color: string; seated?: boolean; moving?: () => boolean }) {
-  const file = useFile<GLTF>(robotFile), [calm] = useState(calmly), me = useRef({ go: 0, t: 0, off: Math.random() * 9 });
+type Agent = { color: string; seated?: boolean; moving?: () => boolean };
+/** An agent in one colour: a cat (or, without jp.bin, a robot). It walks while `moving` says so, and otherwise stands or sits. */
+export function Bot(props: Agent) {
+  const file = useFile(agentFile);
+  return file && (file.cat ? <Cat {...props} gltf={file.gltf} /> : <Robot {...props} file={file.gltf} />);
+}
+
+const COAT = new Set(["CatBase", "CatBand", "CatPatch", "CatMask", "CatTip"]), CREAM = new Set(["CatBib", "CatSocks", "CatBelly"]);
+const catPaints = new Map<string, THREE.Material>();
+/** The cat's coat in the agent's colour, made pale; its bib, socks and belly cream; eyes, nose and ears as they are. */
+function catPaint(src: THREE.MeshStandardMaterial, color: string) {
+  const key = `${src.name} ${color}`; let m = catPaints.get(key); if (m) return m;
+  const c = COAT.has(src.name) ? new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.4) : CREAM.has(src.name) ? new THREE.Color("#fff6e6") : src.color;
+  m = new THREE.MeshLambertMaterial({ color: c, name: src.name }); catPaints.set(key, m);
+  return m;
+}
+/** How tall a standing cat is (ears included), and how high a chair's seat is. The model is 0.59 m tall. */
+export const CAT_TALL = 1.3, SEAT_Y = 0.7;
+function Cat({ gltf, color, seated, moving }: Agent & { gltf: GLTF }) {
+  const [calm] = useState(calmly), me = useRef({ go: 0 });
   const own = useMemo(() => {
-    if (!file) return null;
+    const body = clone(gltf.scene), mixer = new THREE.AnimationMixer(body), act = (n: string) => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, n)!).play();
+    body.traverse((o) => { if (o instanceof THREE.Mesh) o.material = catPaint(o.material as THREE.MeshStandardMaterial, color); });
+    shadows(body);
+    const idle = act("Idle"), step = act("Walk"), sit = act("Sit");
+    step.timeScale = 1.5; mixer.update(Math.random() * 3); // 고양이마다 다른 때에서 시작한다
+    return { body, mixer, idle, step, sit };
+  }, [gltf, color]);
+  useEffect(() => () => { own.mixer.stopAllAction(); }, [own]);
+  useFrame((_, raw) => {
+    const s = me.current, dt = Math.min(raw, 0.05);
+    s.go += ((moving?.() && !calm ? 1 : 0) - s.go) * Math.min(1, dt * 9);
+    own.sit.setEffectiveWeight(seated ? 1 : 0); own.step.setEffectiveWeight(seated ? 0 : s.go); own.idle.setEffectiveWeight(seated ? 0 : 1 - s.go);
+    own.mixer.update(calm ? 0 : dt);
+  });
+  return (<>
+    <group position={[0, seated ? SEAT_Y : 0, 0]} scale={CAT_TALL / 0.59}><primitive object={own.body} /></group>
+    {seated && <Seat />}
+  </>);
+}
+
+function Robot({ file, color, seated, moving }: Agent & { file: GLTF }) {
+  const [calm] = useState(calmly), me = useRef({ go: 0, t: 0, off: Math.random() * 9 });
+  const own = useMemo(() => {
     const body = clone(file.scene), bones = new Map<string, THREE.Object3D>();
     body.traverse((o) => { bones.set(o.name.replace(/^mixamorig:?/, ""), o); if (o instanceof THREE.Mesh) o.material = coat((o.material as THREE.MeshStandardMaterial).map ?? skin!, color); });
     shadows(body);
@@ -144,8 +210,7 @@ export function Bot({ color, seated, moving }: { color: string; seated?: boolean
     {seated && <Seat />}
   </>);
 }
-let skin: THREE.Texture | null = null;
-if (typeof window !== "undefined") robotFile().then((f) => f.scene.traverse((o) => { if (o instanceof THREE.Mesh) skin = (o.material as THREE.MeshStandardMaterial).map; }), () => {});
+
 
 /** Agents out for a walk, back and forth along one line. */
 export function Stroller({ from, to, color, pace = 2.4, still }: { from: [number, number]; to: [number, number]; color: string; pace?: number; still: boolean }) {

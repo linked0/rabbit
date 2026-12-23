@@ -14,12 +14,6 @@ const LEFT = Math.PI / 2, RIGHT = -Math.PI / 2, BACK = Math.PI; // 왼쪽 벽 ·
 
 /* ── the walls ── */
 
-/** A wooden floor, laid in boards. `c` is its colour. */
-export function boards([W, D]: V3, c: string): Put[] {
-  const o: Put[] = [], n = Math.round(W / 2), m = Math.round(D / 2);
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) o.push({ p: "Floor_WoodDark", at: [-W / 2 + ((i + 0.5) * W) / n, 0, -D / 2 + ((j + 0.5) * D) / m], s: [W / n / 2, 1, D / m / 2], tint: { wood: c }, lift: 1.6 });
-  return o;
-}
 /** Three walls of a room, timber showing: a low row with windows at the sides, and a plain row above. `glass` puts windows in the upper row too. */
 export function walls(p: Place, [W, D, H]: V3, glass = false): Put[] {
   const o: Put[] = [], tint = tintOf({ wall: p.color, roof: p.roof, trim: p.trim }), low = Math.min(3.7, H * 0.52), high = H - low;

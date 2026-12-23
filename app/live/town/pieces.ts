@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import type { V3 } from "./art";
+import { TOWN_FONT, type V3 } from "./art";
 import { VILLAGE } from "./village";
 
 // J-Town 을 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
@@ -30,14 +30,17 @@ const paints = new Map<Slot, THREE.Material>();
 
 const flat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: number) => { const out = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i); out[i * n + 1] = a.getY(i); if (n > 2) out[i * n + 2] = a.getZ(i); } return out; };
 type JpIndex = Record<string, { lo: number[]; hi: number[]; parts: { slot: Slot; rgb: [number, number, number]; shade: number; v: number; n: number; wide: boolean; pos: number; nor: number; idx: number }[] }>;
+/** Whole models with their clips (the rabbit and the agents' cat), as .glb bytes. jp.bin lists them under "@models". */
+const models = new Map<string, ArrayBuffer>();
 /** The bought models, unpacked from J-Town's own format (scripts/town-jp.mjs writes it). */
 async function loadJp(found: Map<string, Shape[]>) {
   const res = await fetch(JP_FILE); if (!res.ok) throw new Error(`${JP_FILE}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf);
   if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Town file`);
-  const jl = head.getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex, body = new Uint8Array(buf, 8 + jl).slice();
+  const jl = head.getUint32(4, true), { "@models": whole = {}, ...index } = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex & { "@models"?: Record<string, { at: number; length: number }> }, body = new Uint8Array(buf, 8 + jl).slice();
   for (let i = 0; i < body.length; i++) body[i] ^= JP_MASK[i % 4];
-  for (const [name, { lo, hi, parts }] of Object.entries(index)) {
+  for (const [name, { at, length }] of Object.entries(whole)) models.set(name, body.buffer.slice(at, at + length));
+  for (const [name, { lo, hi, parts }] of Object.entries(index as JpIndex)) {
     const step = hi.map((h, k) => (h - lo[k]) / 65535 || 1);
     found.set(`jp:${name}`, parts.map(({ slot, rgb, shade, v, n, wide, pos: po, nor: no, idx: io }) => {
       const q = new Uint16Array(body.buffer, po, v * 3), nb = new Int8Array(body.buffer, no, v * 3), pos = new Float32Array(v * 3), nor = new Float32Array(v * 3);
@@ -47,9 +50,12 @@ async function loadJp(found: Map<string, Shape[]>) {
     }));
   }
 }
+// 마을의 글꼴(Jua, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
+/** Wait for J-Town's font (globals.css loads it), at most a few seconds. */
+const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "제이타운 J").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Town: the bought models are not here, so they are left out.", e); return false; });
+  const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Town: the bought models are not here, so they are left out.", e); return false; });
   const { scene } = await loader.loadAsync(FILE), found = new Map<string, Shape[]>(), c = new THREE.Color();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -76,6 +82,7 @@ const load = () => (loading ??= (async () => {
   for (const s of ["roof", "wall", "thatch", "jleaf", "jp"] as Slot[]) paints.set(s, flatPaint);
   paints.set("shoji", new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   if (await bought) { for (const [k, v] of jp) found.set(k, v); VILLAGE.on = true; }
+  await font;
   shapes = found;
 })().catch((e) => { loading = null; throw e; }));
 if (typeof window !== "undefined") load().catch(() => {});
@@ -91,6 +98,8 @@ export const setNightGlass = (night: boolean) => {
   (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
   (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
 };
+/** A bought model with clips, as .glb bytes, or null when jp.bin isn't here (the town then uses its free models). */
+export const boughtModel = async (name: "rabbit" | "cat") => { await load().catch(() => {}); return models.get(name) ?? null; };
 /** True when the bought models came (jp.bin), so the town can be built with them. */
 export const hasJp = () => !!shapes?.has("jp:machiya");
 export const paintOf = (slot: Slot) => paints.get(slot)!;
