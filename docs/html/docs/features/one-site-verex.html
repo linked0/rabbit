@@ -104,7 +104,8 @@
 <td>Operator</td>
 </tr>
 </tbody></table>
-<p>Creating, resolving and editing markets, and the steps of the oracle, also stay on Verex. They appear as panels inside its market and group pages. Here a market that uses the oracle shows the state of the oracle and no buttons.</p>
+<p>Creating and editing markets, and the steps of the oracle, also stay on Verex. Here a market that uses the oracle shows the state of the oracle and no buttons.</p>
+<p>Resolving works here too since 2026-12-24, on the market and group pages. The panel shows only when the connected wallet is the operator that <code>/config</code> names. See &quot;Resolving with the operator&#39;s wallet&quot; below.</p>
 <h2 id="what-the-gate-passes-on">What the gate passes on</h2>
 <p>The list is <code>RULES</code> in <code>lib/verex-gate.ts</code>. A path that is not on it gets 404. An operator path gets 403.</p>
 <table>
@@ -175,8 +176,16 @@
 <td>Smart accounts (ERC-4337)</td>
 </tr>
 </tbody></table>
-<p>Not passed on: everything under <code>/admin</code>, <code>POST /market-groups</code>, every <code>resolve</code>, <code>uma-resolve</code>, <code>uma-propose</code>, <code>uma-dispute</code>, <code>uma-vote</code>, <code>uma-finalize</code>, every <code>PATCH</code>, <code>/funding/settle</code>, and account number 0, which is the operator. <code>/health</code> and <code>/webhooks/stripe</code> are not for a browser, so they get 404.</p>
+<p>Not passed on: everything under <code>/admin</code>, <code>POST /market-groups</code>, every <code>resolve</code> (but see the next part), <code>uma-resolve</code>, <code>uma-propose</code>, <code>uma-dispute</code>, <code>uma-vote</code>, <code>uma-finalize</code>, every <code>PATCH</code>, <code>/funding/settle</code>, and account number 0, which is the operator. <code>/health</code> and <code>/webhooks/stripe</code> are not for a browser, so they get 404.</p>
 <p>The paths that spend the service&#39;s money (relayer, paymaster, bundler, faucet, checkout) are counted for each visitor and for the whole site.</p>
+<h2 id="resolving-with-the-operators-wallet">Resolving with the operator&#39;s wallet</h2>
+<p>The Verex API takes account number 0 as the operator and asks for no proof, so the gate still refuses every request that names account 0. One path of this site&#39;s own does the job instead: <code>POST /api/verex/operator/resolve</code>, with <code>{ slug, outcome, deadline, signature }</code>.</p>
+<ol>
+<li>The page asks the wallet to sign a short text (<code>personal_sign</code>). It names the question, the result, the market, the condition, the site, the chain and a time limit of five minutes.</li>
+<li>The server reads the operator&#39;s address and the market from Verex, builds the same text again and checks that the operator signed it. If not, the answer is 403 and nothing reaches Verex.</li>
+<li>Only then does the server call Verex&#39;s own <code>resolve</code> as account 0. For a market in a group it calls the group&#39;s, with this answer as the winner, and Verex resolves the rest as No.</li>
+</ol>
+<p>So a signature can&#39;t be used for another result, market, site or chain. A UMA market gets 400: the oracle decides it. The rules are in <code>lib/verex-resolve.ts</code>, the panel in <code>app/live/verex/_ui/Resolve.tsx</code>, and <code>scripts/verex-resolve.test.mts</code> checks them.</p>
 <h2 id="code-this-site-needs">Code this site needs</h2>
 <table>
 <thead>
@@ -210,7 +219,7 @@
 <h2 id="three-answers">Three answers</h2>
 <ol>
 <li><strong>Is trading on?</strong> Yes. <code>curl https://verex.jaylabs.xyz/backend/config</code> answers chain 313370 (Jayverse Devnet) with <code>tradingEnabled: true</code>, <code>localWalletAllowed: true</code> and the relayer on.</li>
-<li><strong>Who can act as the operator?</strong> Not through this site: the gate refuses account number 0, in the path, in the query and in the body. <code>scripts/verex-gate.test.mts</code> checks it.</li>
+<li><strong>Who can act as the operator?</strong> Only the operator&#39;s own wallet, and only to resolve a market (the part above). The gate refuses account number 0, in the path, in the query and in the body. <code>scripts/verex-gate.test.mts</code> checks it.</li>
 <li><strong>What does the old site keep in a visitor&#39;s browser?</strong> <code>grep -rn &quot;localStorage\|_KEY = \&quot;&quot; packages/web/src packages/wallet/src</code> finds <code>verex-account</code>, <code>verex-wallet</code>, <code>verex-trade-from</code>, <code>verex-local-key</code>, <code>verex-local-delegations:&lt;owner&gt;:&lt;exchange&gt;</code>, <code>verex-locale</code> and <code>verex-welcome-seen</code>. Browser storage belongs to one address, so these do not move. The only one a visitor can lose is <code>verex-local-key</code>, the key of a wallet made in the browser. The old site shows how to export it before it forwards anyone.</li>
 </ol>
 <h2 id="moving-the-old-address">Moving the old address</h2>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { MarketGroup } from "@verex/wallet/api";
 import { useVerex } from "./Provider";
 import Book from "./Book";
+import Resolve from "./Resolve";
 import TradePanel from "./TradePanel";
 import { byChance, cents, chanceOf, pct, sideOf } from "./format";
 import s from "./verex.module.css";
@@ -40,6 +41,7 @@ export default function GroupView({ group, slots, children }: { group: MarketGro
         </section>
       </div>
       <aside className={s.aside} style={{ display: "grid", gap: 16 }}>
+        {selected && <Resolve market={selected} />}
         {over ? (
           <section className="panel">
             <h2>✓ {t("group.resolvedTitle")}</h2>
