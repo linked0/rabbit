@@ -9,6 +9,7 @@ import NavLinks, { type NavItem } from "./NavLinks";
 import NavLinksLive from "./NavLinksLive";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
+import { bi, type Bi } from "@/lib/demo-scenarios";
 import { jayverse } from "@/lib/jayverse";
 
 // Target IA 최상단 메뉴 (docs/features/README.md).
@@ -17,6 +18,8 @@ import { jayverse } from "@/lib/jayverse";
 // (2026-07-25, jay — 운영 서버 1대 체제). 라벨은 ko/en 둘 다 — 언어 토글로 전환.
 
 const MENU: NavItem[] = [
+  // role 은 탭에 마우스를 올리면 아래에 뜨는 말이다 (jay, 2026-12-24: "when a mouse point is hovering over a topmenu it should show the role?
+  // or general noun like Prediction Market for Verex"). 이름만으로는 무엇인지 알기 어려우니, 누구나 아는 말로 짧게 쓴다.
   // 탭 이름은 한 언어로만 (jay, 2026-12-21: "unify the top menu all Korean and all English"). 한국어 화면에서는 이름까지 한국어로 쓴다:
   // 제이버스(홈 페이지의 "제이버스 생태계"), 베렉스(프로필), 토끼굴(JYSE 의 "토끼굴광업"). JYSE 는 옆의 거래소(토큰)와 갈리게 증권거래소.
   // 홈 탭 제거 (2026-12-20, jay: "Top menu only have Jayverse, Agent Office, Store, JYSE, each site, each monitoring"). 홈으로 가는 길은
@@ -77,30 +80,29 @@ const MENU: NavItem[] = [
   // 이름: 데모 → Jayverse (jay, 2026-10-29). 라우트는 /live 그대로 — 옛 /jayverse 페이지(81행)와는 별개다.
   // 탭을 누르면 Jayverse Ecosystem 지도가 기본으로 열린다 (jay, 2026-11-30: "Jayverse ecosystem should be the default
   // selection when entering the Jayverse top menu"). 카드 그리드(/live)는 레일의 POCS › 전체 보기에 있다.
-  { href: "/live/stack?s=jayverse", match: "/live", ko: "제이버스", en: "Jayverse", code: "LIVE", pub: true },
+  { href: "/live/stack?s=jayverse", match: "/live", ko: "제이버스", en: "Jayverse", role: bi("Map of every service", "모든 서비스의 지도"), code: "LIVE", pub: true },
   // Docs — Jayverse 를 설명하는 문서. 왼쪽 패널에서 Jayverse 바로 옆 탭으로 옮겼다 (jay, 2026-12-21: "move Docs next to Jayverse").
   // /live/docs 아래라도 켜지는 탭은 Jayverse 가 아니라 Docs 다 — litTab 이 가장 길게 맞는 탭을 고른다.
-  { href: "/live/docs", ko: "문서", en: "Docs", code: "LIVE", pub: true },
-  // Agent Office — Jayverse 레일에서 상단 메뉴로 옮겨 왔다 (jay, 2026-12-18: "move it to top menu"). 주소도 /live/office → /office
-  // (옛 주소는 영구 이동). /live 밖이라 Jayverse 탭(match "/live")과 함께 켜지지 않는다.
-  // code 는 따로 두지 않고 Jayverse 와 같은 ALLOW_LIVE 를 쓴다 — Jayverse 에서 나온 페이지라 함께 보이고 함께 숨는 게 맞고,
-  // 새 ALLOW_OFFICE 를 만들면 .env 와 배포 환경에 둘 다 넣기 전까지 탭이 조용히 사라진다.
-  { href: "/office", ko: "에이전트 오피스", en: "Agent Office", code: "LIVE", pub: true },
+  { href: "/live/docs", ko: "문서", en: "Docs", role: bi("Guide to how it all works", "어떻게 움직이는지 설명한 글"), code: "LIVE", pub: true },
+  // 에이전트 — 내 계정으로 대신 사는 자율 쇼핑 에이전트 (jay, 2026-12-24: "remove topmenu 'Agent Office' and add instead Autonomous Agent",
+  // 이어서 "Autonomous Agent is too long. Just Agent"). 왼쪽 패널에는 "Autonomous Agent" 그대로 있고 ?from=live 로 열린다.
+  // Agent Office(/office)는 2026-12-18 부터 이 자리의 탭이었다. 페이지는 그대로이고, 이제 J-Town 의 에이전트 오피스 건물에서 들어간다.
+  { href: "/live/agent", ko: "에이전트", en: "Agent", role: bi("AI shopping agent", "AI 쇼핑 에이전트"), code: "LIVE", pub: true },
   // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
-  { href: "/store", ko: "스토어", en: "Store", code: "STORE", pub: true },
-  // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Agent Office 처럼 ALLOW_LIVE 를 같이 쓴다.
+  { href: "/store", ko: "스토어", en: "Store", role: bi("Collectibles shop", "수집품 가게"), code: "STORE", pub: true },
+  // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Jayverse 와 같은 ALLOW_LIVE 를 쓴다.
   // 이름 뒤의 "(가짜)" 는 뺐다 (jay, 같은 날: "가짜 제거"). 지어낸 곳이라는 말은 페이지가 한다.
-  { href: "/jyse", ko: "증권거래소", en: "JYSE", code: "LIVE", pub: true },
+  { href: "/jyse", ko: "증권거래소", en: "JYSE", role: bi("Stock exchange", "주식 거래소"), code: "LIVE", pub: true },
   // JYSE 옆의 회사들 (jay, 2026-12-23: "we can create the missing entities in the top menu--also the server--and diagram"). 순서는 주식이
   // 거래소에서 토큰으로 가는 길이다: 증권사가 사고, 수탁 기관이 보관하고, 발행사가 토큰을 만든다. 스펙: alice docs/tasks/plan-rabbit-stock-token-entities.md.
   // code 는 JYSE 처럼 ALLOW_LIVE. 새 code 를 만들면 .env 와 배포 환경에 넣기 전까지 탭이 조용히 사라진다.
   // JBacked 는 /live 아래라 Verex·체인처럼 제 탭이 켜지고, 왼쪽 패널의 JBacked 는 ?from=live 로 열린다 (app/live/LiveShell.tsx).
-  { href: "/jbroker", ko: "증권사", en: "JBroker", code: "LIVE", pub: true },
-  { href: "/jcustody", ko: "수탁기관", en: "JCustody", code: "LIVE", pub: true },
-  { href: "/live/jbacked", ko: "제이백트", en: "JBacked", code: "LIVE", pub: true },
+  { href: "/jbroker", ko: "증권사", en: "JBroker", role: bi("Stock broker", "주식을 사고파는 증권사"), code: "LIVE", pub: true },
+  { href: "/jcustody", ko: "수탁기관", en: "JCustody", role: bi("Stock custodian", "주식을 보관하는 기관"), code: "LIVE", pub: true },
+  { href: "/live/jbacked", ko: "제이백트", en: "JBacked", role: bi("Stock token issuer", "주식 토큰 발행사"), code: "LIVE", pub: true },
   // JLex — 토큰증권과 스테이블코인을 다루는 한국과 해외의 법과 법안을 정리한 지어낸 연구소 (jay, 2026-12-23: "탑메뉴에도 넣어주고"). J-Town 입구 곁의
   // 건물이기도 하다. 위 회사들이 따라야 할 규칙이라 그 뒤에 둔다. 한국어 이름은 하는 일(규제연구소), 영어 이름은 회사 이름이다. code 는 같은 ALLOW_LIVE.
-  { href: "/live/jlex", ko: "규제연구소", en: "JLex", code: "LIVE", pub: true },
+  { href: "/live/jlex", ko: "규제연구소", en: "JLex", role: bi("Crypto law institute", "토큰과 스테이블코인 법 연구소"), code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
   // 2026-09-10 에 "자주 쓰는 데모는 한 번에"라며 셋을 올렸는데, 데모로 들어가는 문이
   // 데모 메뉴와 각자의 메뉴로 둘씩 생겨 상단바가 길어졌다. 이제 전부 /live 카드로 들어간다.
@@ -124,21 +126,21 @@ const MENU: NavItem[] = [
   // 사이트와 모니터링 페이지도 하나씩 탭으로 둔다. 펼침 메뉴로 묶지 않는다 (jay, 2026-12-20: "Remove category in topmenu,
   // which is the reason why I use "each" in the first requirement"). 데모와 콘솔 페이지는 왼쪽 패널의 Ecosystem 칸에 있다
   // (app/live/layout.tsx).
-  site("wallet", "지갑", "Wallet"),
-  site("token", "거래소", "Exchange"),
-  site("defi", "디파이", "DeFi"),
-  site("verex", "베렉스", "Verex"),
+  site("wallet", "지갑", "Wallet", bi("Crypto wallet", "암호화폐 지갑")),
+  site("token", "거래소", "Exchange", bi("Token exchange", "토큰 거래소")),
+  site("defi", "디파이", "DeFi", bi("Liquid staking", "유동 스테이킹")),
+  site("verex", "베렉스", "Verex", bi("Prediction market", "예측 시장")),
   // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과
   // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
-  { href: "/live/town", ko: "제이타운", en: "J-Town", code: "LIVE", pub: true },
+  { href: "/live/town", ko: "제이타운", en: "J-Town", role: bi("3D town of the services", "서비스를 모은 3D 동네"), code: "LIVE", pub: true },
   // 체인은 상단 탭에만 있다. 왼쪽 패널에서는 뺐다 (jay, 2026-12-21: "We don't need Chains in Ecosystem which is already on topmenu").
-  { href: "/live/chains", ko: "체인", en: "Chains", code: "LIVE", pub: true },
+  { href: "/live/chains", ko: "체인", en: "Chains", role: bi("Blockchain networks", "블록체인 네트워크"), code: "LIVE", pub: true },
   // jKRW 준비금은 탭이 아니라 왼쪽 패널의 jKRW 아래에 있다 (jay, 2026-12-21: "jKRW 준비금 to Ecosystem"). app/live/layout.tsx.
 ];
 
 // lib/jayverse.ts 의 서비스 하나. 모두 이 사이트 안의 화면이다 (2026-12-20).
-function site(key: string, ko: string, en: string): NavItem {
-  return { href: jayverse(key).url!, ko, en, code: "LIVE", pub: true };
+function site(key: string, ko: string, en: string, role: Bi): NavItem {
+  return { href: jayverse(key).url!, ko, en, role, code: "LIVE", pub: true };
 }
 
 // 메뉴 표시 제어 — 로컬·운영 동일 규칙 (2026-07-27, jay).

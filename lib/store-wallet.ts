@@ -16,7 +16,8 @@ type Provider = {
   on?: (event: string, fn: (v: never) => void) => void;
   removeListener?: (event: string, fn: (v: never) => void) => void;
 };
-export type Wallet = { id: string; name: string; provider: Provider };
+/** `rdns` 와 `icon` 은 지갑이 스스로 알린 것이다(EIP-6963). window.ethereum 만 있는 브라우저에는 없다. */
+export type Wallet = { id: string; name: string; rdns?: string; icon?: string; provider: Provider };
 
 /** 화면에 그대로 보여 줄 문장을 든 에러. */
 export class Told extends Error {}
@@ -60,8 +61,8 @@ export function useWallet() {
 
   useEffect(() => {
     const found = (e: Event) => {
-      const { info, provider } = (e as CustomEvent<{ info: { uuid: string; name: string }; provider: Provider }>).detail;
-      setWallets((l) => (l.some((w) => w.id === info.uuid) ? l : [...l.filter((w) => w.id !== "injected"), { id: info.uuid, name: info.name, provider }]));
+      const { info, provider } = (e as CustomEvent<{ info: { uuid: string; name: string; rdns?: string; icon?: string }; provider: Provider }>).detail;
+      setWallets((l) => (l.some((w) => w.id === info.uuid) ? l : [...l.filter((w) => w.id !== "injected"), { id: info.uuid, name: info.name, rdns: info.rdns, icon: info.icon?.startsWith("data:image/") ? info.icon : undefined, provider }]));
     };
     window.addEventListener("eip6963:announceProvider", found);
     window.dispatchEvent(new Event("eip6963:requestProvider"));

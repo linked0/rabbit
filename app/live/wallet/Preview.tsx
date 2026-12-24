@@ -8,7 +8,7 @@ import { pick } from "@/lib/i18n";
 import { amountText, sepoliaRead } from "@/lib/sepolia";
 import { mined } from "@/lib/sepolia-wallet";
 import { SAMPLES, preview, type Preview as Result, type Tx } from "@/lib/wallet-preview";
-import { SendNote, WalletRow, useEvery, useSepolia } from "../_sepolia/useSepolia";
+import { SendNote, WalletPicker, useEvery, useSepolia } from "../_sepolia/useSepolia";
 import s from "../_sepolia/ui.module.css";
 
 export default function Preview() {
@@ -79,7 +79,7 @@ function Transfer() {
   return (
     <div className="panel">
       <h2>{t("내 지갑으로 ETH 보내기", "Send ETH from your wallet")}</h2>
-      <WalletRow sep={sep} why={t("이 페이지는 개인 키를 묻지도, 보지도 않습니다.", "This page never asks for your private key and never sees it.")} />
+      <WalletPicker sep={sep} why={t("이 페이지는 개인 키를 묻지도, 보지도 않습니다.", "This page never asks for your private key and never sees it.")} />
       {account && (
         <div style={{ marginTop: 14 }}>
           <div className={s.kv} style={{ marginBottom: 8 }}><span>{t("잔고", "Balance")}</span><strong data-balance>{balance?.of === account ? `${amountText(balance.wei, 18, 5)} ETH` : "…"}</strong></div>

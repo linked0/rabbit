@@ -14,7 +14,7 @@ import { auth, isOwnerEmail } from "@/auth";
 // The rail shows only under the Jayverse tab (jay, 2026-12-21); LiveShell.tsx holds that rule.
 // 레일은 네 칸 (jay, 2026-12-01: "create POCS View section and move all three views under it … create a item after
 // Jayverse ecosystem named Agent Office"; Protocol Stacks 는 2026-12-14):
-//   ECOSYSTEM       — Jayverse Ecosystem(시스템 지도), 서비스 넷(지갑 · 거래소 · DeFi · Verex), 에이전트 셋, 로컬 데모 다섯(jKRW 아래에 준비금), Markets(시장의 원인과 결과, 2026-12-15 — 처음 이름은 Universe Ecosystem). Agent Office 는 2026-12-18 에, Docs 는 2026-12-21 에 상단 메뉴로 옮겼고 Chains 는 같은 날 상단 탭에만 남겼다.
+//   ECOSYSTEM       — Jayverse Ecosystem(시스템 지도), 서비스 넷(지갑 · 거래소 · DeFi · Verex), 에이전트 셋, 로컬 데모 다섯(jKRW 아래에 준비금), Markets(시장의 원인과 결과, 2026-12-15 — 처음 이름은 Universe Ecosystem). Agent Office 는 2026-12-18 에 상단 메뉴로 옮겼다가 2026-12-24 에 메뉴에서도 뺐고(J-Town 의 건물에서 들어간다), Docs 는 2026-12-21 에 상단 메뉴로 옮겼고 Chains 는 같은 날 상단 탭에만 남겼다.
 //                     칸 이름은 JAYVERSE 였다. 상단 메뉴의 Jayverse 와 헷갈려서 바꿨고, 상단의 데모와 콘솔 묶음도 이리로 왔다 (jay, 2026-12-20)
 //   PROTOCOL STACKS — Jayverse 바깥의 프로토콜과 그 뒤의 회사들을 층으로 그린 그림. Payment Stack · Tokenization Stack
 //   POCS VIEW  — Bird View(세 시나리오) · Metaverse View · Game View · Rabbit Hole · 3D street

@@ -98,40 +98,61 @@ export function cut(g: CanvasRenderingContext2D, text: string, width: number) {
   return `${s.trimEnd()}…`;
 }
 
-/** Break at a space when there is one, otherwise anywhere (Korean); at most `max` lines, the last one cut with "…". */
+/** Break at a space or after a hyphen when there is one, otherwise anywhere (Korean); at most `max` lines, the last one cut with "…". `left` says whether anything was cut. */
 function wrap(g: CanvasRenderingContext2D, text: string, width: number, max: number) {
   const out: string[] = [];
   let rest = text;
   while (rest && out.length < max) {
     let n = 0, cut = 0;
-    while (n < rest.length && g.measureText(rest.slice(0, n + 1)).width <= width) { n++; if (rest[n] === " ") cut = n; }
+    while (n < rest.length && g.measureText(rest.slice(0, n + 1)).width <= width) { n++; if (rest[n] === " " || rest[n - 1] === "-") cut = n; }
     if (n >= rest.length) { out.push(rest); rest = ""; break; }
     const at = cut > n * 0.5 ? cut : Math.max(1, n); // 빈칸이 너무 앞이면 그냥 자른다 — 첫 줄이 짧게 남지 않게
     out.push(rest.slice(0, at)); rest = rest.slice(at).trimStart();
   }
-  if (rest && out.length) out[out.length - 1] = cut(g, `${out[out.length - 1]} ${rest}`, width);
-  return out;
+  const left = !!rest;
+  if (left && out.length) out[out.length - 1] = cut(g, `${out[out.length - 1]} ${rest}`, width);
+  return { lines: out, left };
 }
 
-export function Bubble({ who, text, color, at, width = 6.4 }: { who: string; text: string; color: string; at: V3; width?: number }) {
-  const { t, w, h } = useMemo(() => {
-    const W = 460, pad = 24, g0 = pen();
-    g0.font = `600 27px ${FONT}`;
-    const lines = wrap(g0, text, W - pad * 2, 3), H = pad * 2 + 30 + lines.length * 36;
+// 말풍선 (jay, 2026-12-24: "the screen shows too big text that the content doesn't show fully. make it smaller"). 한 마디가 다 보이도록 말풍선을
+// 넓히고, 길수록 글자를 조금씩 줄인다. 가장 작은 글자로도 넘치는 긴 글(붙여 넣은 기사 같은 것)은 "…"로 자르고, 전문은 아래 상자가 보여 준다.
+// 단위는 센티미터다: 캔버스의 100 이 방의 1 m.
+const SAY = { sizes: [34, 32, 30, 28, 26, 24], width: 1140, tall: 306, pad: 22, name: 34, tail: 24 };
+/** How a line is set in a bubble: the size of its letters, its rows, the bubble's width, and whether some of it had to be left out. */
+export function typeset(text: string) {
+  const g = pen(), inner = SAY.width - SAY.pad * 2;
+  for (const size of SAY.sizes) {
+    const row = Math.round(size * 1.34), max = Math.floor((SAY.tall - SAY.pad * 2 - SAY.name) / row);
+    g.font = `600 ${size}px ${FONT}`;
+    const all = g.measureText(text.slice(0, 2000)).width;
+    let { lines, left } = wrap(g, text, Math.min(inner, Math.max(260, Math.sqrt(all * row * 6))), max); // 짧은 말은 작고 도톰한 말풍선에
+    if (left) ({ lines, left } = wrap(g, text, inner, max)); // 글자를 줄이기 전에 먼저 넓혀 본다
+    if (!left || size === SAY.sizes[SAY.sizes.length - 1]) return { size, row, lines, left, w: Math.max(...lines.map((l) => g.measureText(l).width)) + SAY.pad * 2 };
+  }
+  throw new Error("unreachable");
+}
+
+/** A speech bubble whose tail points at `at`. It stays between `edge` metres left and right of the room's middle, so near a wall it leans the other way. */
+export function Bubble({ who, text, color, at, edge }: { who: string; text: string; color: string; at: V3; edge: number }) {
+  const { t, w, h, tip } = useMemo(() => {
+    const s = typeset(text), g0 = pen(), { pad, name, tail } = SAY;
+    g0.font = `800 26px ${FONT}`;
+    const W = Math.ceil(Math.max(s.w, g0.measureText(who).width + pad * 2, 150)), H = pad * 2 + name + s.lines.length * s.row - (s.row - s.size);
+    const from = Math.max(-edge * 100, Math.min(edge * 100 - W, at[0] * 100 - W / 2)), tip = Math.max(44, Math.min(W - 44, at[0] * 100 - from));
     return {
-      w: W, h: H + 22,
-      t: canvasTexture(W, H + 22, (g) => {
-        box(g, 4, 4, W - 8, H - 8, 26); fill(g, "#ffffff", 5);
-        g.beginPath(); g.moveTo(W / 2 - 15, H - 6); g.lineTo(W / 2, H + 16); g.lineTo(W / 2 + 15, H - 6); g.fillStyle = "#ffffff"; g.fill(); g.strokeStyle = INK; g.lineWidth = 5; g.stroke();
+      w: W, h: H + tail, tip,
+      t: canvasTexture(W, H + tail, (g) => {
+        box(g, 4, 4, W - 8, H - 8, 24); fill(g, "#ffffff", 5);
+        g.beginPath(); g.moveTo(tip - 15, H - 6); g.lineTo(tip, H + tail - 6); g.lineTo(tip + 15, H - 6); g.fillStyle = "#ffffff"; g.fill(); g.strokeStyle = INK; g.lineWidth = 5; g.stroke();
         g.textBaseline = "top";
-        g.font = `800 24px ${FONT}`; g.fillStyle = color; g.fillText(who, pad, pad);
-        g.font = `600 27px ${FONT}`; g.fillStyle = "#2b2430"; lines.forEach((l, i) => g.fillText(l, pad, pad + 32 + i * 36));
+        g.font = `800 26px ${FONT}`; g.fillStyle = color; g.fillText(who, pad, pad - 2);
+        g.font = `600 ${s.size}px ${FONT}`; g.fillStyle = "#2b2430"; s.lines.forEach((l, i) => g.fillText(l, pad, pad + name + i * s.row));
       }),
     };
-  }, [who, text, color]);
+  }, [who, text, color, edge, at[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => t.dispose(), [t]);
-  const k = width / w, ref = useRef<THREE.Sprite>(null);
+  const ref = useRef<THREE.Sprite>(null);
   useFrame(({ camera }) => { if (ref.current) ref.current.visible = ref.current.getWorldPosition(spot).distanceTo(camera.position) < 34; }); // 멀리서는 읽을 수 없으니 감춘다
-  // 꼬리 끝이 말하는 이의 머리 위에 오도록 가운데를 올린다
-  return <sprite ref={ref} position={[at[0], at[1] + (h * k) / 2, at[2]]} scale={[w * k, h * k, 1]} renderOrder={5}><spriteMaterial map={t} transparent depthWrite={false} depthTest={false} toneMapped={false} fog={false} /></sprite>;
+  // 그림의 꼬리 끝이 at 에 온다. 돌아보아도 꼬리는 말하는 이의 머리 위에 있다
+  return <sprite ref={ref} position={at} center={[tip / w, 0] as unknown as THREE.Vector2} scale={[w / 100, h / 100, 1]} renderOrder={5}><spriteMaterial map={t} transparent depthWrite={false} depthTest={false} toneMapped={false} fog={false} /></sprite>;
 }

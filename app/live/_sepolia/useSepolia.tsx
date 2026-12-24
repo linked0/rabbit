@@ -8,6 +8,7 @@ import { pick } from "@/lib/i18n";
 import { SEPOLIA_FAUCET, SEPOLIA_SCAN, shortAddress } from "@/lib/sepolia";
 import { explainWith, openSepolia, type Hands } from "@/lib/sepolia-wallet";
 import { explain, useWallet } from "@/lib/store-wallet";
+import { walletList } from "@/lib/wallet-list";
 import s from "./ui.module.css";
 
 type Note = { kind: "wait" | "ok" | "bad"; text: string; hash?: Hash };
@@ -41,7 +42,7 @@ export function useSepolia(reasons: Record<string, [string, string]> = {}) {
     connect(w, lang).catch((e) => setNote({ kind: "bad", text: explain(e, lang) }));
   }, [connect, lang]);
 
-  return { wallets, account, busy, note, setNote, send, open };
+  return { wallets, wallet, account, busy, note, setNote, send, open };
 }
 export type Sepolia = ReturnType<typeof useSepolia>;
 
@@ -66,6 +67,37 @@ export function WalletRow({ sep, why }: { sep: Sepolia; why: string }) {
   return <p className={s.fine} style={{ margin: 0 }} data-no-wallet={looked || undefined}>
     {looked ? t("이 브라우저에 지갑이 없습니다. MetaMask 같은 지갑을 설치하면 직접 해 볼 수 있습니다.", "There is no wallet in this browser. Install one such as MetaMask to try it yourself.") : t("지갑을 찾는 중…", "Looking for a wallet…")}
   </p>;
+}
+
+/// 지갑 고르기: 이 브라우저에 있는 지갑은 "연결", 없는 지갑은 "설치" (jay, 2026-12-24). 연결한 뒤에도 남아 있어 다른 지갑으로 바꿀 수 있다.
+export function WalletPicker({ sep, why }: { sep: Sepolia; why: string }) {
+  const { lang } = useLang();
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  return (
+    <>
+      <ul className={s.wallets} aria-label={t("지갑 고르기", "Choose a wallet")}>
+        {walletList(sep.wallets).map((w) => {
+          const name = w.name || t("브라우저 지갑", "Browser wallet"), on = !!sep.account && !!w.here && sep.wallet?.id === w.here.id;
+          const face = (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {w.icon ? <img src={w.icon} alt="" width={26} height={26} /> : <i style={{ background: w.color }} aria-hidden>{name[0]}</i>}
+              <span>{name}</span>
+              <small>{on ? t("연결됨", "Connected") : w.here ? t("연결", "Connect") : w.soon ? pick(lang, w.soon.ko, w.soon.en) : t("설치 ↗", "Install ↗")}</small>
+            </>
+          );
+          return (
+            <li key={w.key}>
+              {w.here ? <button type="button" className={s.wallet} data-here aria-pressed={on} disabled={sep.busy} onClick={() => sep.open(w.here!)}>{face}</button>
+                : w.install ? <a className={s.wallet} href={w.install} target="_blank" rel="noreferrer">{face}</a>
+                : <div className={s.wallet}>{face}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      {sep.account ? <WalletRow sep={sep} why={why} /> : <p className={s.fine} style={{ margin: 0 }}>{why}</p>}
+    </>
+  );
 }
 
 export function SendNote({ sep }: { sep: Sepolia }) {

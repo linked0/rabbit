@@ -1,21 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 
-// 에이전트 오피스 건물 안의 대화 — 에이전트 오피스의 최근 주제를 한 마디씩 말풍선으로 되돌려 보여 준다. GET /api/office 는 읽기만 하고
-// 모델을 부르지 않는다(누구나 볼 수 있는 대화다). 한 번만 읽는다. 읽지 못하거나 아직 아무도 말하지 않았으면 예시 대화를 쓰고, 화면에 예시라고 적는다.
+// 에이전트 오피스 건물 안의 대화. GET /api/office 는 읽기만 하고 모델을 부르지 않는다(누구나 볼 수 있는 대화다). 주제 목록과 한 주제의 말을 읽어 와
+// 방문자가 한 마디씩 넘겨 본다 (jay, 2026-12-24: "this space show the topic list", "add this play prev/next button … so that a user could
+// follow the conversation"). 저절로 넘어가지 않는다: 한 마디가 길어서, 읽는 중에 넘어가면 따라갈 수 없다. /office 의 재생도 그렇다.
+// 읽지 못하거나 그 주제에서 아직 아무도 말하지 않았으면 예시 대화를 쓰고, 화면에 예시라고 적는다.
 
+export type Topic = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number };
 type Raw = {
-  topic: { no: number; title: string; agents: { key: string; name: string; nameKo?: string }[] } | null;
+  topics?: Topic[];
+  topic: { id: number; no: number; title: string; agents: { key: string; name: string; nameKo?: string }[] } | null;
   turns: { agent: string; text: string; ko: string | null }[];
 };
-export type Line = { key: string; who: string; text: string };
-/** `quiet`: Agent Office answered, but nobody has spoken on its latest topic yet. */
-export type Talk = { live: boolean; quiet?: boolean; no?: number; title: string; lines: Line[] };
-
-const LAST = 8; // 최근 몇 마디를 돌려 볼지
-const EVERY = 5200; // 한 마디에 머무는 시간(ms)
+/** `text` is the line for the speech bubble, without line breaks or markdown. `full` is what was said, as it was written. */
+export type Line = { key: string; who: string; text: string; full: string };
+/** `quiet`: Agent Office answered, but nobody has spoken on this topic yet. */
+export type Talk = { live: boolean; quiet?: boolean; id?: number; no?: number; title: string; lines: Line[]; topics: Topic[] };
 
 const SAMPLE: { ko: string; en: string; lines: { key: string; ko: string; en: string }[] } = {
   ko: "결제 에이전트는 어디서 멈춰야 할까?", en: "Where should a payment agent stop?",
@@ -32,43 +34,45 @@ const NAMES: Record<string, { ko: string; en: string }> = {
 };
 
 const plain = (s: string) => s.replace(/```[\s\S]*?```/g, " ").replace(/[*_`#>]+/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
-const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 export function useTalk(lang: Lang) {
-  const [raw, setRaw] = useState<Raw | "none" | "quiet" | null>(null);
+  const [raw, setRaw] = useState<Raw | "none" | null>(null);
   const [now, setNow] = useState(0);
+  const [failed, setFailed] = useState(false); // 고른 주제를 읽지 못했다. 보던 대화는 그대로 둔다
+  const asked = useRef(0); // 마지막으로 부탁한 것. 그 앞의 답이 늦게 오면 버린다
 
-  useEffect(() => {
-    let on = true;
-    fetch("/api/office", { cache: "no-store" })
+  const load = useCallback((id?: number) => {
+    const mine = ++asked.current;
+    setFailed(false);
+    fetch(`/api/office${id === undefined ? "" : `?topic=${id}`}`, { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<Raw>) : Promise.reject(new Error(String(r.status)))))
-      .then((x) => { if (on) setRaw(x.topic && x.turns?.length ? x : "quiet"); })
-      .catch(() => { if (on) setRaw("none"); });
-    return () => { on = false; };
+      .then((x) => {
+        if (mine !== asked.current) return;
+        if (id !== undefined && !x.topic) throw new Error("no such topic");
+        setRaw(x); setNow(0);
+      })
+      .catch(() => { if (mine === asked.current) { if (id === undefined) setRaw("none"); else setFailed(true); } });
   }, []);
+  useEffect(() => { load(); return () => { asked.current++; }; }, [load]);
 
   const talk = useMemo<Talk | null>(() => {
     if (!raw) return null;
-    if (raw === "none" || raw === "quiet" || !raw.topic) {
-      return { live: false, quiet: raw === "quiet", title: SAMPLE[lang], lines: SAMPLE.lines.map((l) => ({ key: l.key, who: NAMES[l.key][lang], text: l[lang] })) };
+    const topics = raw === "none" ? [] : (raw.topics ?? []).map((t) => ({ ...t, title: plain(t.title) }));
+    if (raw === "none" || !raw.topic || !raw.turns?.length) {
+      return { live: false, quiet: raw !== "none", id: raw === "none" ? undefined : raw.topic?.id, title: SAMPLE[lang], topics, lines: SAMPLE.lines.map((l) => ({ key: l.key, who: NAMES[l.key][lang], text: l[lang], full: l[lang] })) };
     }
     const { topic, turns } = raw;
     const who = (key: string) => {
       const a = topic.agents.find((x) => x.key === key);
       return a ? (lang === "ko" && a.nameKo ? a.nameKo : a.name) : NAMES[key]?.[lang] ?? key;
     };
-    const lines = turns.slice(-LAST).map((t) => ({ key: t.agent, who: who(t.agent), text: short(plain(lang === "ko" && t.ko ? t.ko : t.text), 170) }));
-    return { live: true, no: topic.no, title: plain(topic.title), lines };
+    const lines = turns.map((t) => { const full = (lang === "ko" && t.ko ? t.ko : t.text).trim(); return { key: t.agent, who: who(t.agent), text: plain(full), full }; });
+    return { live: true, id: topic.id, no: topic.no, title: plain(topic.title), topics, lines };
   }, [raw, lang]);
 
-  // 탭이 보일 때만 다음 마디로 넘어간다.
-  const n = talk?.lines.length ?? 0;
-  useEffect(() => {
-    if (n < 2) return;
-    const id = setInterval(() => { if (document.visibilityState === "visible") setNow((i) => i + 1); }, EVERY);
-    return () => clearInterval(id);
-  }, [n, now]);
-  const next = useCallback(() => setNow((i) => i + 1), []);
+  const last = Math.max(0, (talk?.lines.length ?? 0) - 1);
+  /** Go to a line, counted from 0. Past either end it stays at that end. */
+  const to = useCallback((i: number) => setNow(Math.min(Math.max(i, 0), last)), [last]);
 
-  return { talk, now: n ? now % n : 0, next };
+  return { talk, now: Math.min(now, last), to, pick: load as (id: number) => void, failed };
 }

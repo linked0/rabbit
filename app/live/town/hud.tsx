@@ -6,6 +6,7 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
 import { ARCH, BOARD, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
+import type { Talk } from "./talk";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -33,13 +34,14 @@ function Typed({ text, calm }: { text: string; calm: boolean }) {
 }
 
 /** The game's talk box: who is speaking, what they say, and what you can do about it. */
-export function Say({ who, mood, color, text, calm, live, onNext, lang, children }: {
-  who: string; mood?: string; color?: string; text: string; calm: boolean; live?: boolean; onNext?: () => void; lang: Lang; children?: ReactNode;
+export function Say({ who, mood, color, text, calm, live, read, onNext, lang, children }: {
+  who: string; mood?: string; color?: string; text: string; calm: boolean; live?: boolean; read?: boolean; onNext?: () => void; lang: Lang; children?: ReactNode;
 }) {
   return (
     <div className="jt-say" style={{ borderColor: color }} aria-live={live ? "polite" : undefined}>
       <div className="jt-say-h" style={{ color }}><b>{who}</b>{mood && <span aria-hidden>{mood}</span>}</div>
-      <p><Typed key={text} text={text} calm={calm} /></p>
+      {/* read: 길 수 있는 글. 한 자씩 찍지 않고 다 보이며, 넘치면 상자 안에서 넘긴다 */}
+      {read ? <p key={text} className="jt-read" data-scroll tabIndex={0}>{text}</p> : <p><Typed key={text} text={text} calm={calm} /></p>}
       {children}
       {onNext && <button type="button" className="jt-next" onClick={onNext}>{pick(lang, "다음", "Next")} <kbd>{pick(lang, "스페이스", "Space")}</kbd></button>}
     </div>
@@ -140,6 +142,42 @@ export function PlayBar({ play, set, lang }: { play: Play; set: Dispatch<SetStat
       <button type="button" className="jt-speed" aria-label={pick(lang, `속도 ${play.speed}배`, `Speed ${play.speed}×`)} onClick={() => set((p) => ({ ...p, speed: SPEEDS[(SPEEDS.indexOf(p.speed) + 1) % SPEEDS.length] }))}>{play.speed}×</button>
       <input type="range" min={0} max={RUN.length - 1} value={play.tick} aria-label={pick(lang, "단계", "Tick")} onChange={(e) => seek(Number(e.target.value), false)} />
       <span>{play.tick + 1} / {RUN.length}</span>
+    </div>
+  );
+}
+
+/** Every topic of Agent Office, as the list on its own page has them (jay, 2026-12-24). The board on the wall shows only the latest few and is hard to
+ *  read on a phone; this one has them all, and works from the keyboard. */
+export function Topics({ talk, onPick, lang }: { talk: Talk; onPick: (id: number) => void; lang: Lang }) {
+  return (
+    <ol className="jt-topics" data-scroll>
+      {talk.topics.map((t) => (
+        <li key={t.id}><button type="button" aria-pressed={t.id === talk.id} onClick={() => onPick(t.id)}>
+          <b>{t.no}.</b><span>{t.title}</span>
+          <small>{t.status === "running" && <i role="img" aria-label={pick(lang, "진행 중", "running")} />}<span aria-label={pick(lang, `말 ${t.turns}개`, `${t.turns} lines`)}>{t.turns}</span></small>
+        </button></li>
+      ))}
+    </ol>
+  );
+}
+
+/** Step through the talk, with the buttons of Agent Office's own page. */
+export function TalkBar({ talk, now, to, failed, lang }: { talk: Talk; now: number; to: (i: number) => void; failed: boolean; lang: Lang }) {
+  const last = talk.lines.length - 1, left = last - now;
+  return (
+    <div className="jt-player">
+      <div className="jt-bar" role="group" aria-label={pick(lang, "대화 넘겨 보기", "Step through the talk")}>
+        <button type="button" aria-label={pick(lang, "처음", "First")} disabled={now === 0} onClick={() => to(0)}>|◀</button>
+        <button type="button" aria-label={pick(lang, "이전", "Previous")} disabled={now === 0} onClick={() => to(now - 1)}>◀</button>
+        <button type="button" aria-label={pick(lang, "다음", "Next")} disabled={!left} onClick={() => to(now + 1)}>▶</button>
+        <button type="button" aria-label={pick(lang, "끝", "Last")} disabled={!left} onClick={() => to(last)}>▶|</button>
+        <input type="range" min={0} max={last} value={now} disabled={!last} aria-label={pick(lang, "대화의 현재 위치", "Conversation current position")} onChange={(e) => to(Number(e.target.value))} />
+        <span>{now + 1} / {last + 1}</span>
+      </div>
+      <p role="status">{failed ? pick(lang, "그 주제를 불러오지 못했어요. 다시 골라 주세요.", "That topic didn't load. Pick it again.")
+        : left ? pick(lang, `${left}개 더 있어요. ▶나 스페이스로 넘겨 보세요.`, `${left} more to go. Use ▶ or Space.`)
+        : pick(lang, "맨 끝이에요. 다른 주제도 골라 보세요.", "This is the end. Try another topic.")}{" "}
+        {talk.live && <small>{pick(lang, "AI가 만든 대화라 사실과 다를 수 있어요.", "AI-generated discussion. It may be wrong.")}</small>}</p>
     </div>
   );
 }
