@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext } from "react";
+import type { Bi } from "@/lib/demo-scenarios";
 import { useLang } from "./LangContext";
 
 // 메뉴 링크 — 현재 언어(ko/en)에 맞는 라벨을 고른다. 필터링(pub/오너)은 서버 Nav에서 끝냄.
@@ -13,6 +14,7 @@ export type NavItem = {
   match?: string;
   ko: string;
   en: string;
+  role: Bi; // 무엇인지 말해 주는 보통 이름 (Verex → 예측 시장). 탭에 마우스를 올리거나 키보드로 오면 아래에 뜬다 (globals.css)
   pub?: boolean; // 비로그인 방문자에게도 노출. 없으면 오너 로그인 시에만 보인다.
   code?: string; // 클라우드 표시 제어 키 → env ALLOW_<code>
 };
@@ -49,6 +51,8 @@ export default function NavLinks({ items, fromLive = false }: { items: NavItem[]
           key={m.href}
           href={m.href}
           aria-current={m === lit ? "page" : undefined}
+          data-role={m.role[lang]}
+          aria-description={m.role[lang]}
           onClick={(e) => {
             // 새 탭으로 여는 클릭은 이 화면을 바꾸지 않는다.
             if (m.match !== "/live" && !e.metaKey && !e.ctrlKey && !e.shiftKey) section?.leave();

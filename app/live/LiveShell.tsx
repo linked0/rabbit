@@ -30,7 +30,7 @@ export default function LiveShell({ label, sections, tabs, closed: closedAtFirst
   const path = usePathname();
   const sp = useSearchParams();
   const fromLive = sp.get("from") === "live";
-  // 제 탭이 없는 페이지(Docs, 에이전트, 데모)는 언제나 Jayverse 다.
+  // 제 탭이 없는 페이지(시장 지도, 거래 에이전트, 데모)는 언제나 Jayverse 다.
   const lit = litTab(tabs, path);
   const jayverse = fromLive || !lit || lit.match === "/live";
 

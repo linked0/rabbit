@@ -87,8 +87,10 @@ test("askLocal: fails loudly after two wrong answers, or on an HTTP error, so th
   await assert.rejects(askLocal(provider, "S", "x".repeat(60_001), fakeJayi([]).doFetch), /too long for the local model/);
 });
 
-test("Agent Office is a top-menu tab at /office, and no longer in the Jayverse rail", () => {
-  assert.match(src("app/Nav.tsx"), /\{ href: "\/office", ko: "에이전트 오피스", en: "Agent Office", code: "LIVE", pub: true \}/);
+test("Agent Office lives at /office, its tab gave way to Agent, and it is not in the Jayverse rail (2026-12-24)", () => {
+  assert.doesNotMatch(src("app/Nav.tsx"), /href: "\/office"/);
+  assert.match(src("app/Nav.tsx"), /\{ href: "\/live\/agent", ko: "에이전트", en: "Agent", role: /);
+  assert.match(src("app/live/town/places.ts"), /key: "office",[^\n]*href: "\/office"/); // the way in that is left
   assert.doesNotMatch(src("app/live/layout.tsx"), /\/live\/office|OFFICE/);
   assert.match(src("app/live/office/page.tsx"), /permanentRedirect\("\/office"\)/);
   assert.equal(existsSync(new URL("../app/live/office/OfficeClient.tsx", import.meta.url)), false);

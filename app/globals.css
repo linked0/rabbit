@@ -545,6 +545,17 @@ a.ghost:hover {
   background: var(--muted-surface);
   font-weight: 600;
 }
+/* 탭이 무엇인지 말해 주는 보통 이름 (NavLinks 의 role). 손가락으로 누르는 화면에는 올려 두는 동작이 없어 띄우지 않는다. */
+.topbar nav a { position: relative; }
+.topbar nav a::after {
+  content: attr(data-role);
+  content: attr(data-role) / ""; /* 화면 읽기 프로그램에는 aria-description 이 한 번만 읽힌다 */
+  position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  display: none; width: max-content; padding: 4px 9px; border-radius: 6px;
+  background: var(--foreground); color: var(--bg); font-size: 12px; font-weight: 500; line-height: 1.4; pointer-events: none;
+}
+.topbar nav a:focus-visible::after { display: block; }
+@media (hover: hover) { .topbar nav a:hover::after { display: block; } }
 
 @media (max-width: 640px) {
   /* 탭이 세 줄이라 붙여 두면 화면을 너무 차지한다 — 폰에서는 본문과 함께 올라간다. */
@@ -2016,6 +2027,22 @@ main.stack-main { max-width: none; }
 .jt-bar button:hover { background: #334155; }
 .jt-bar input { flex: 1; min-width: 60px; width: auto; margin: 0; padding: 0; accent-color: #4da3ff; }
 .jt-bar span { flex: none; min-width: 48px; text-align: right; }
+.jt-bar button:disabled { opacity: .4; cursor: default; background: #1e293b; }
+/* 에이전트 오피스의 대화 넘겨 보기 (hud.tsx 의 TalkBar) 와 주제 목록 (Topics) */
+.jt-player { border-radius: 12px; background: rgb(18 24 38 / .9); color: #cbd5e1; }
+.jt-player .jt-bar { background: none; padding-bottom: 5px; }
+.jt-player .jt-bar button { font-size: 12px; font-family: system-ui, sans-serif; }
+.jt-player p { margin: 0; padding: 0 14px 9px; font-size: 13px; line-height: 1.4; }
+.jt-player small { margin-left: 6px; font-size: 12px; color: #9fb0cf; }
+.jt-say .jt-read { max-height: min(30vh, 250px); overflow-y: auto; font-size: 16px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.jt-topics { display: grid; gap: 7px; width: min(340px, 100vw - 32px); max-height: min(60vh, 460px); overflow-y: auto; margin: 0; padding: 10px; list-style: none; border-radius: 12px; background: rgb(18 24 38 / .94); box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
+.jt-topics button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.jt-topics button:hover { background: #2b3a55; }
+.jt-topics button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; }
+.jt-topics b { color: #9fb0cf; }
+.jt-topics button > span { flex: 1; min-width: 0; }
+.jt-topics small { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9fb0cf; font-variant-numeric: tabular-nums; }
+.jt-topics i { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
 .jt-pad { position: absolute; left: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
 .jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(18 24 38 / .62); color: #fff; font-size: 17px; touch-action: none; }
 .jt-pad button:first-child { grid-column: 2; }
@@ -2053,6 +2080,14 @@ main.stack-main { max-width: none; }
   .jt-guide { top: 10px; max-height: calc(100% - 20px); }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
+  .jt-player { position: absolute; left: 10px; right: 84px; bottom: 10px; }
+  .jt-player .jt-bar { position: static; gap: 5px; padding: 8px 9px 5px; }
+  .jt-player .jt-bar button { min-width: 34px; padding: 0 4px; }
+  .jt-player .jt-bar span { min-width: 38px; }
+  .jt-player p { padding: 0 10px 8px; font-size: 12px; }
+  .jt-player small { display: block; margin-left: 0; font-size: 11px; }
+  .jt-stage[data-in="office"] .jt-pad { bottom: 122px; }
+  .jt-say .jt-read { max-height: 118px; font-size: 15px; }
 }
 
 /* ── JLex 규제연구소 (/live/jlex, 2026-12-23): 나라마다 법과 법안, 상태 딱지, 출처 ── */

@@ -12,6 +12,7 @@ import OfficeClient from "./OfficeClient";
 // 2026-12-18 (jay: "Add selection for the LLM model in Agent Office and move it to top menu"): 상단 메뉴의 탭이 되어 /live/office 에서
 // /office 로 옮겼다 — Jayverse 레일이 따라오지 않으므로 "← Jayverse" 링크도 뺐다. 그리고 이 서버에 로컬 모델(jayi)이 있으면 그 이름을
 // 화면에 넘겨 모델 고르는 칸에 jayi 가 하나 더 보이게 한다. Cloud Run 에서는 localOpenModel() 이 늘 null 이다 (Jay Chat 이 클라우드에서 jayi 를 쓰게 된 뒤에도, lib/ai-provider.ts).
+// 2026-12-24 (jay: "remove topmenu 'Agent Office'"): 상단 메뉴에서 뺐다. J-Town 의 에이전트 오피스 건물에서 들어온다.
 export default async function OfficePage() {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);

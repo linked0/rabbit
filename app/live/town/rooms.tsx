@@ -33,7 +33,7 @@ export type Facts = {
 };
 export type Ctx = {
   lang: Lang; night: boolean; calm: boolean; facts: Facts;
-  talk: Talk | null; now: number;
+  talk: Talk | null; now: number; onTopic: (id: number) => void; small: boolean;
   play: Play; trader: MutableRefObject<{ x: number; z: number }>; onThere: () => void; onNext: () => void;
 };
 /** A place to stand and read. `href` opens something other than the building's own page. */
@@ -70,16 +70,22 @@ const SEATS: Record<string, { at: V3; turn: number; color: string }> = {
 };
 export const seatOf = (key: string) => SEATS[key] ?? SEATS.coordinator;
 
-function Office({ lang, calm, talk, now }: Ctx) {
-  const t = tx(lang), line = talk?.lines[now];
+const SHOWN = 4; // 칠판에 한꺼번에 적는 주제 수. 전부는 화면 위의 목록에 있다 (hud.tsx 의 Topics)
+/** The latest topics, or the ones from the picked topic on when it is older than those. */
+const onBoard = ({ topics, id }: Talk) => { const at = topics.findIndex((t) => t.id === id), from = Math.max(0, topics.length - SHOWN); return topics.slice(at < 0 ? from : Math.min(from, at)).slice(0, SHOWN); };
+
+function Office({ lang, calm, talk, now, onTopic, small }: Ctx) {
+  const t = tx(lang), line = talk?.lines[now], topics = talk ? onBoard(talk) : [], [, D, H] = ROOMS.office.size;
+  const note = !talk || talk.live ? undefined : t(talk.quiet ? bi("Nobody has spoken on this topic yet, so these are sample lines.", "이 주제에서는 아직 아무도 말하지 않아 예시 대화를 보여 줍니다.")
+    : bi("Agent Office isn't answering, so these are sample lines.", "에이전트 오피스가 답하지 않아 예시 대화를 보여 줍니다."));
   return (<>
-    <Screen at={[-1.2, 5.3, -6.25]} w={11.6} h={2.7} title={t(bi("On the table today", "오늘의 주제"))} off={t(QUIET)}
-      rows={talk ? [{ a: talk.title, sub: t(talk.live ? bi(`Topic ${talk.no} in Agent Office`, `에이전트 오피스의 ${talk.no}번 주제`)
-        : talk.quiet ? bi("Nobody has spoken on the latest topic yet, so these are sample lines.", "최근 주제에서 아직 아무도 말하지 않아 예시 대화를 보여 줍니다.")
-        : bi("Agent Office isn't answering, so these are sample lines.", "에이전트 오피스가 답하지 않아 예시 대화를 보여 줍니다.")) }] : null} />
+    <Screen at={[-1.2, H - 1.95, 0.25 - D / 2]} w={11.6} h={3.3} title={t(topics.length ? bi("Topics (click one to listen)", "주제 (눌러서 들어 보세요)") : bi("On the table today", "오늘의 주제"))} off={t(QUIET)} note={note}
+      onPick={topics.length ? (i) => onTopic(topics[i].id) : undefined}
+      rows={!talk ? null : topics.length ? topics.map((p) => ({ a: `${p.no}. ${p.title}`, b: String(p.turns), c: "#9fb0cf", dot: p.status === "running", on: p.id === talk.id })) : [{ a: talk.title }]} />
     {Object.entries(SEATS).filter(([k]) => k !== "jay").map(([k, s]) => <group key={k} position={s.at} rotation={[0, s.turn, 0]}><Bot color={s.color} seated /></group>)}
     {talk?.lines.some((l) => l.key === "jay") && <Jay at={SEATS.jay.at} turn={0} still={calm} seated />}
-    {line && <Bubble who={line.who} text={line.text} color={seatOf(line.key).color} at={[seatOf(line.key).at[0], 2.75, seatOf(line.key).at[2]]} />}
+    {/* 좁은 화면에서는 말풍선 글씨가 너무 작다. 누가 말하는지만 보이고, 말은 화면 위의 상자에서 읽는다 */}
+    {line && <Bubble who={line.who} text={small ? "…" : line.text} color={seatOf(line.key).color} at={[seatOf(line.key).at[0], 2.75, seatOf(line.key).at[2]]} edge={9.6} />}
     {[-3.6, 0].map((z, i) => <group key={z}><Monitor at={[8.2, 1.15, z]} turn={RIGHT} c={i ? "#f8b62d" : "#4da3ff"} /><group position={[6.5, 0, z]} rotation={[0, Math.PI / 2, 0]}><Bot color={i ? "#e8506e" : "#22c55e"} seated /></group></group>)}
   </>);
 }
@@ -442,12 +448,12 @@ export const ROOMS: Record<string, Room> = {
     spots: [{ key: "maker", at: [9.4, 3.2], who: bi("🤖 Market maker", "🤖 마켓메이커"), text: bi("I always have a price ready, so you never wait for someone to trade with. After every trade I set new prices.", "저는 늘 가격을 내놓고 있어요. 그래서 거래할 상대를 기다리지 않아도 돼요. 거래가 끝날 때마다 가격을 새로 내요.") }],
   },
   office: {
-    size: [21, 13, 7.6], floor: "wood", tint: "#b9cbe8", Stuff: Office,
+    size: [21, 13, 9.4], floor: "wood", tint: "#b9cbe8", Stuff: Office, // 칠판과 말풍선이 겹치지 않게 천장이 높다
     blocks: [[-4.8, -3.7, 2.4, 0.5], [-6.7, -1.6, -5.5, -0.2], [3.1, -1.6, 4.3, -0.2], [5.9, -5, 8.8, 1.4], [-9.8, -5.2, -8.6, -4], ...STANDS.office],
     host: { at: [-3.8, 4], lines: [
       bi("Welcome to the Agent Office! Shh, a meeting is going on.", "에이전트 오피스에 오신 걸 환영해요! 쉿, 지금 회의 중이에요."),
       bi("Each agent takes one side of the topic, and a coordinator pulls it together.", "에이전트마다 한쪽 입장을 맡고, 조율자가 이야기를 모아요."),
-      bi("Walk up to the table to follow what they say.", "탁자 앞으로 가면 무슨 말을 하는지 따라 읽을 수 있어요."),
+      bi("Press ▶ below to follow the talk one line at a time. To hear another topic, pick one from the list on the wall.", "아래의 ▶를 누르면 이야기를 한 마디씩 따라갈 수 있어요. 다른 주제가 궁금하면 벽의 목록에서 골라 보세요."),
     ] },
     spots: [{ key: "table", at: [-1.2, 1.8], r: 2, who: bi("The meeting", "회의"), text: bi("The agents are getting ready.", "에이전트들이 준비하고 있어요.") }],
   },
