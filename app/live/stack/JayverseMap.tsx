@@ -312,7 +312,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
     if (!d) return null;
     return (
       <>
-        {d.more?.map((l) => <p key={l.url} className="sub" style={{ fontSize: 12 }}><a href={l.url} target="_blank" rel="noopener noreferrer">{tx(l.text)}</a></p>)}
+        {d.more?.map((l) => <p key={l.url} className="jv-src"><a href={l.url} target="_blank" rel="noopener noreferrer">{tx(l.text)}</a></p>)}
         {table && (
           <table className="jv-table jv-mistakes">
             <thead><tr><th scope="col">{t("누가", "Who")}</th><th scope="col">{tx(EXHIBIT_HEAD[d.kind])}</th></tr></thead>
@@ -333,7 +333,7 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
       {heading && <div className="stack-bubble-h">{heading}</div>}
       <p>{tx(s.summary)}</p>
       {s.basedOn && (
-        <p className="sub" style={{ fontSize: 12 }}>
+        <p className="jv-src">
           {s.basedOn.url ? <a href={s.basedOn.url} target="_blank" rel="noopener noreferrer">{tx(s.basedOn.text)}</a> : tx(s.basedOn.text)}
         </p>
       )}
