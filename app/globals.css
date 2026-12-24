@@ -1660,10 +1660,10 @@ main.stack-main { max-width: none; }
 .jv-site-link:focus-visible { outline: none; }
 .jv-panel { position: sticky; top: calc(var(--nav-h) + 20px); box-sizing: border-box; background: var(--panel); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; max-height: calc(100vh - var(--nav-h) - 40px); overflow: auto; }
 .jv-panel p { margin: 6px 0 0; }
-/* 탭 아래 내용만 1.5배 (jay, 2026-12-24: "make the content text a little bigger" → "30% bigger" → "no 50 percent"). 글자와 함께
+/* 탭 아래 내용만 1.2배 (jay, 2026-12-24: "make the content text a little bigger" → "30% bigger" → "no 50 percent" → "a little bit smaller" → "20%"). 글자와 함께
    단계 번호의 원, 표의 칸, 버튼도 같은 비율로 커진다. 탭 줄과 📌 버튼, 이 id 가 없는 다른 .jv-panel 페이지는 그대로. */
-#jv-tabpanel { zoom: 1.5; }
-/* 휴대폰 폭에서는 1.5배가 된 긴 함수 이름이 패널 밖으로 나간다: 낱말 안에서도 줄을 바꾼다. 표의 첫 칸(누가)은 짧은 낱말이라 뺀다. */
+#jv-tabpanel { zoom: 1.2; }
+/* 휴대폰 폭에서는 커진 긴 함수 이름이 패널 밖으로 나간다: 낱말 안에서도 줄을 바꾼다. 표의 첫 칸(누가)은 짧은 낱말이라 뺀다. */
 @media (max-width: 640px) { #jv-tabpanel :is(td:not(:first-child), .jv-flow li > span) { overflow-wrap: anywhere; } }
 .jv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .jv-note { padding: 6px 8px; border-left: 3px solid var(--jv-warn); background: var(--muted-surface); border-radius: 4px; }
