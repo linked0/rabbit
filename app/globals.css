@@ -2034,6 +2034,26 @@ main.stack-main { max-width: none; }
 .jt-player .jt-bar button { font-size: 12px; font-family: system-ui, sans-serif; }
 .jt-player p { margin: 0; padding: 0 14px 9px; font-size: 13px; line-height: 1.4; }
 .jt-player small { margin-left: 6px; font-size: 12px; color: #9fb0cf; }
+.jt-player .jt-bar button[data-new] { border-color: #ffd84d; background: #ffd84d; color: #2b2430; font-weight: 700; }
+.jt-player .jt-bar button[data-new]:disabled { opacity: .5; }
+.jt-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 12px; }
+.jt-foot p { flex: 1; min-width: 0; }
+.jt-lang { flex: none; display: flex; margin-bottom: 9px; border: 1px solid #3d4b70; border-radius: 999px; overflow: hidden; }
+.jt-lang button { padding: 4px 11px; border: 0; background: transparent; color: #cbd5e1; font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; }
+.jt-lang button:hover { background: #334155; }
+.jt-lang button[aria-pressed="true"] { background: #ffd84d; color: #2b2430; }
+/* 말풍선이 높이 자랄 수 있게, 이 방에서는 왼쪽 위의 단추들이 한 줄에 선다 */
+.jt-stage[data-in="office"] .jt-top { flex-direction: row; flex-wrap: wrap; align-items: center; }
+/* 에이전트 오피스의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */
+.jt-bubble { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: .5em 17px .7em; border: 3px solid #3b3340; border-radius: 18px; background: #fff; color: #2b2430; font-size: 20px; line-height: 1.42; user-select: text; -webkit-user-select: text; }
+.jt-bubble b { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: .95em; line-height: 1.4; }
+.jt-bubble b small { font-size: 13px; font-weight: 400; color: #7b7184; }
+.jt-bubble:not([data-long]) .jt-bubble-more { display: none; }
+.jt-bubble[data-small] b { display: none; }
+.jt-bubble p { margin: 0; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.jt-bubble[data-long] p { overflow-y: auto; padding-right: 8px; }
+.jt-bubble svg { position: absolute; left: -3px; top: -3px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.jt-bubble path { fill: #fff; stroke: #3b3340; stroke-width: 3; stroke-linejoin: round; }
 .jt-say .jt-read { max-height: min(30vh, 250px); overflow-y: auto; font-size: 16px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .jt-topics { display: grid; gap: 7px; width: min(340px, 100vw - 32px); max-height: min(60vh, 460px); overflow-y: auto; margin: 0; padding: 10px; list-style: none; border-radius: 12px; background: rgb(18 24 38 / .94); box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
 .jt-topics button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
@@ -2086,7 +2106,11 @@ main.stack-main { max-width: none; }
   .jt-player .jt-bar span { min-width: 38px; }
   .jt-player p { padding: 0 10px 8px; font-size: 12px; }
   .jt-player small { display: block; margin-left: 0; font-size: 11px; }
-  .jt-stage[data-in="office"] .jt-pad { bottom: 122px; }
+  .jt-stage[data-in="office"] .jt-top { flex-direction: column; align-items: flex-start; }
+  .jt-foot { gap: 4px; padding-right: 8px; }
+  .jt-lang button { padding: 4px 8px; font-size: 12px; }
+  .jt-keys { display: none; }
+  .jt-stage[data-in="office"] .jt-pad { bottom: 152px; }
   .jt-say .jt-read { max-height: 118px; font-size: 15px; }
 }
 

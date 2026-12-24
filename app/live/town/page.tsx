@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { auth, isListedOwner } from "@/auth";
 import { getLang } from "@/lib/lang";
 import { pick, type Lang } from "@/lib/i18n";
 import Nav from "../../Nav";
@@ -28,14 +29,15 @@ function factsFor(lang: Lang): Facts {
   };
 }
 
-export default function TownPage() {
+export default async function TownPage() {
   const lang = getLang();
+  const owner = isListedOwner((await auth())?.user?.email); // 에이전트 오피스의 방에서 대화를 이어 갈 수 있는지. 실제로 막는 것은 API 다
   return (
     <>
       <Nav />
       <main className="jt-main">
         <h1 className="jt-name">{pick(lang, "제이타운", "J-Town")}</h1>
-        <TownLazy lang={lang} facts={factsFor(lang)} />
+        <TownLazy lang={lang} facts={factsFor(lang)} owner={owner} />
 
         <section className="jt-places" aria-labelledby="jt-places-h">
           <h2 id="jt-places-h">{pick(lang, "건물 목록", "Every building")}</h2>
