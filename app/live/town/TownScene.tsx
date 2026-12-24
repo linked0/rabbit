@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
@@ -20,9 +20,9 @@ import type { Play } from "./trade";
 import { RUN } from "./run";
 import { DoorSigns, JAY_LINES, MiniMap, PlayBar, Say, TalkBar, TickCard, Topics, agentLine, pinOn } from "./hud";
 import { useTalk, type Talk } from "./talk";
-import { typeset } from "./art";
+import { Bubble, type Follow } from "./bubble";
 import Inside from "./Inside";
-import { ROOMS, seatOf, type Facts } from "./rooms";
+import { BETWEEN, ROOMS, headOf, seatOf, type Facts } from "./rooms";
 import { MOVES, SPEED, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
 import { FAR, FAR_OUT, aim, onWheel } from "./zoom";
 
@@ -226,10 +226,10 @@ function asked(query: { get(k: string): string | null }): [key: string | null, i
   return [query.get("in") ?? query.get("at"), !!query.get("in")];
 }
 
-const SMALL = "(max-width: 700px), (max-height: 640px)"; // 말풍선의 글씨를 읽기 어려운 창 (폭은 globals.css 의 폰 규칙과 같다)
+const SMALL = "(max-width: 700px), (max-height: 640px)"; // 말풍선이 들어갈 자리가 없는 창 (폭은 globals.css 의 폰 규칙과 같다)
 const PAD: [string, string, string, string][] = [["ArrowUp", "▲", "앞으로", "Forward"], ["ArrowLeft", "◀", "왼쪽", "Left"], ["ArrowDown", "▼", "뒤로", "Back"], ["ArrowRight", "▶", "오른쪽", "Right"]];
 
-export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts }) {
+export default function TownScene({ lang, facts, owner }: { lang: Lang; facts: Facts; owner: boolean }) {
   const router = useRouter(), query = useSearchParams();
   const night = useNight(), kit = useKit();
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -259,7 +259,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const [high, setHigh] = useState(false); // 위에서 보기
   const [board, setBoard] = useState(false); // 안내판을 가까이서 보는지
   const [text, setText] = useState(false); // 안내판을 글로 펼쳤는지 (판의 글씨가 작은 좁은 화면에서만)
-  const { talk, now, to: toLine, pick: pickTopic, failed } = useTalk(lang);
+  const player = useTalk(lang, owner), { talk, now, to: toLine, pick: pickTopic, more, thinking } = player, bubble = useRef<Follow | null>(null);
   const [small, setSmall] = useState(() => matchMedia(SMALL).matches);
   useEffect(() => { const m = matchMedia(SMALL), on = () => setSmall(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   const [listed, setListed] = useState(false); // 주제 목록을 펼쳤는지
@@ -270,10 +270,11 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
   const exhibit = room?.spots.find((s) => s.key === spot);
   const lines = inside ? (spot === "host" ? room!.host.lines.length : 0) : who === "jay" && !place ? JAY_LINES.length : 0;
   const meeting = inside?.key === "office", speaker = talk?.lines[now];
-  const long = useMemo(() => !!speaker && typeset(speaker.text).left, [speaker]); // 말풍선에 다 들어가지 않는 말
-  /** The talk in the box at the bottom: at the table, and wherever the bubble can't show all of it, once the guide has been heard out. */
-  const reading = meeting && !!speaker && (spot === "table" || ((small || long) && (heard || spot !== "host")));
+  /** The words in a box, on a screen too small for the bubble, once the guide has been heard out. Elsewhere the bubble has all of them (jay, 2026-12-24: "이건 가운데 놓지 말고"). */
+  const reading = meeting && !!speaker && small && (heard || spot !== "host");
   const go = useCallback((i: number) => { toLine(i); setHeard(true); }, [toLine]);
+  /** The next line. After the last one, the owner gets a new one from the agent whose turn it is. */
+  const step = () => { setHeard(true); if (talk && now < talk.lines.length - 1) toLine(now + 1); else if (owner) void more(); };
   const onTopic = useCallback((id: number) => { pickTopic(id); setHeard(true); if (matchMedia(SMALL).matches) setListed(false); }, [pickTopic]);
   const siteOf = useCallback((href: string) => (href.startsWith("docs:") ? facts.docs[Number(href.slice(5))].href : href), [facts]);
 
@@ -389,7 +390,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
     const id = setTimeout(nextLine, 6500);
     return () => clearTimeout(id);
   }, [lines, line, inside, nextLine]);
-  const skip = meeting && (heard || spot !== "host") ? () => go(now + 1) : lines ? nextLine : null; // 스페이스가 하는 일
+  const skip = meeting && (heard || spot !== "host") ? step : lines ? nextLine : null; // 스페이스가 하는 일
 
   const press = (code: string, on: boolean) => { const w = walker.current; if (on) { w.keys.add(code); toBoard(false); } else w.keys.delete(code); w.fresh = true; };
   const down = (e: KeyboardEvent) => {
@@ -454,7 +455,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-camera-left={-75} shadow-camera-right={75} shadow-camera-top={75} shadow-camera-bottom={-75} shadow-camera-near={5} shadow-camera-far={190} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
-            ctx={{ lang, night, calm, facts, talk, now, onTopic, small, play, trader, onThere, onNext }} />
+            ctx={{ lang, night, calm, facts, talk, now, onTopic, onLine: go, bubble, play, trader, onThere, onNext }} />
         ) : (<>
           <Land night={night} onPick={onGround} />
           <Signs lang={lang} facing={facing} street={street} />
@@ -475,6 +476,11 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
       {kit !== "here" && <p className="jt-wait" role="status">{kit === "wait" ? pick(lang, "동네를 짓고 있어요…", "Building the town…")
         : pick(lang, "동네의 모델을 불러오지 못했습니다. 새로 고침하거나 아래 건물 목록으로 들어가 주세요.", "The town's models couldn't be loaded. Reload the page, or use the list of buildings below.")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
+
+      {meeting && speaker && (thinking && talk!.next
+        ? <Bubble who={pick(player.lang, talk!.next.ko, talk!.next.en)} text="…" color={seatOf(talk!.next.key).color} at={headOf(talk!.next.key)} walls={BETWEEN} follow={bubble} small={small} lang={lang} />
+        : <Bubble who={speaker.who} text={small ? "…" : speaker.text} color={seatOf(speaker.key).color} at={headOf(speaker.key)} walls={BETWEEN} follow={bubble} small={small} lang={lang}
+            note={small ? undefined : !talk!.live ? pick(lang, "예시 대화", "Sample line") : !speaker.other ? undefined : player.turning ? pick(lang, "옮기는 중…", "Translating…") : player.lang === "en" ? pick(lang, "한국어 원문", "Written in Korean") : pick(lang, "영어 원문", "Written in English")} />)}
 
       {place && <DoorSigns at={signs} on={faced} place={place} lang={lang} enter={() => enter(place)} site={site(place, false)}>
         {place.key === "office" && talk && <Topic talk={talk} lang={lang} />}
@@ -513,10 +519,10 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
 
       <div className="jt-bottom" data-read={reading || undefined}>
         {place || board ? null : reading ? (
-          <Say who={`🗣️ ${speaker!.who}`} color={seatOf(speaker!.key).color} text={speaker!.full} calm={calm} live read lang={lang}>{(!small || !talk!.live) && <Topic talk={talk!} lang={lang} />}</Say>
-        ) : inside && spot === "host" ? (
+          <Say who={`🗣️ ${speaker!.who}`} color={seatOf(speaker!.key).color} text={speaker!.text} calm={calm} live read lang={lang}>{(!small || !talk!.live) && <Topic talk={talk!} lang={lang} />}</Say>
+        ) : inside && spot === "host" && !(meeting && talk && heard) ? (
           <Say who={`🐇 ${tx(inside.sign)} ${pick(lang, "안내원", "guide")}`} mood={line === 0 ? "👋" : undefined} text={tx(room!.host.lines[line] ?? room!.host.lines[0])} calm={calm} live onNext={nextLine} lang={lang} />
-        ) : exhibit ? (
+        ) : exhibit && !(meeting && talk) ? (
           <Say who={tx(exhibit.who)} text={tx(exhibit.text)} calm={calm} live lang={lang}>
             {exhibit.href && <div className="jt-choice"><Link href={siteOf(exhibit.href)} className="jt-go" data-kind="in" onClick={() => remember(inside!, true)}>{tx(exhibit.go!)} <kbd>Enter ↵</kbd></Link></div>}
           </Say>
@@ -528,7 +534,7 @@ export default function TownScene({ lang, facts }: { lang: Lang; facts: Facts })
           <Say who={`🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`} color="#4da3ff" text={agentLine(play, lang)} calm={calm} lang={lang} />
         ) : null}
         {trading && <PlayBar play={play} set={setPlay} lang={lang} />}
-        {meeting && talk && <TalkBar talk={talk} now={now} to={go} failed={failed} lang={lang} />}
+        {meeting && talk && <TalkBar player={player} to={go} next={step} owner={owner} lang={lang} />}
       </div>
 
       {touch && <div className="jt-pad">{PAD.map(([code, face, ko, en]) => (

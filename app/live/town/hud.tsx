@@ -6,7 +6,7 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
 import { ARCH, BOARD, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
-import type { Talk } from "./talk";
+import type { Player, Talk } from "./talk";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -161,23 +161,46 @@ export function Topics({ talk, onPick, lang }: { talk: Talk; onPick: (id: number
   );
 }
 
-/** Step through the talk, with the buttons of Agent Office's own page. */
-export function TalkBar({ talk, now, to, failed, lang }: { talk: Talk; now: number; to: (i: number) => void; failed: boolean; lang: Lang }) {
-  const last = talk.lines.length - 1, left = last - now;
+// 새 말을 만들지 못한 까닭 (API 의 reason). 모델이나 하루 한도를 바꾸는 일은 에이전트 오피스 페이지에서 한다
+const WHY: Record<string, Bi> = {
+  busy: bi("Someone is already speaking. Try again in a moment.", "지금 다른 말을 만드는 중이에요. 잠시 뒤에 다시 눌러 주세요."),
+  budget: bi("Today's budget is used up. It starts again at midnight KST.", "오늘 쓸 수 있는 돈을 다 썼어요. 자정이 지나면 이어 갈 수 있어요."),
+  "over-cap": bi("One line from this model could cost more than a day's budget. Pick another model on the Agent Office page.", "이 모델은 한 마디가 하루 한도보다 비쌀 수 있어요. 에이전트 오피스 페이지에서 다른 모델을 골라 주세요."),
+  refused: bi("The model declined to answer. Pick another one on the Agent Office page.", "모델이 답을 거절했어요. 에이전트 오피스 페이지에서 다른 모델을 골라 주세요."),
+  "no-key": bi("No API key is set, so nobody can speak.", "API 키가 없어서 새 말을 만들 수 없어요."),
+  "no-local": bi("jayi isn't available here. Pick a Claude model on the Agent Office page.", "여기서는 jayi를 쓸 수 없어요. 에이전트 오피스 페이지에서 Claude 모델을 골라 주세요."),
+  error: bi("That didn't work. Try again in ten seconds or so.", "새 말을 만들지 못했어요. 10초쯤 뒤에 다시 눌러 주세요."),
+};
+/** 이 or 가, after a name. */
+const ga = (s: string) => { const c = s.charCodeAt(s.length - 1) - 0xac00; return `${s}${c >= 0 && c < 11172 && c % 28 ? "이" : "가"}`; };
+
+/** Step through the talk, with the buttons of Agent Office's own page. After the last line ▶ asks the next agent for a new one, for the owner only. */
+export function TalkBar({ player, to, next, owner, lang }: { player: Player; to: (i: number) => void; next: () => void; owner: boolean; lang: Lang }) {
+  const { now, failed, thinking, why, lang: spoken, setLang } = player, talk = player.talk!, last = talk.lines.length - 1, left = last - now;
+  const adds = owner && !!talk.next, who = talk.next && pick(lang, ga(talk.next.ko), talk.next.en), said = WHY[why] ?? (why ? WHY.error : undefined);
   return (
     <div className="jt-player">
       <div className="jt-bar" role="group" aria-label={pick(lang, "대화 넘겨 보기", "Step through the talk")}>
         <button type="button" aria-label={pick(lang, "처음", "First")} disabled={now === 0} onClick={() => to(0)}>|◀</button>
         <button type="button" aria-label={pick(lang, "이전", "Previous")} disabled={now === 0} onClick={() => to(now - 1)}>◀</button>
-        <button type="button" aria-label={pick(lang, "다음", "Next")} disabled={!left} onClick={() => to(now + 1)}>▶</button>
+        <button type="button" aria-label={left || !adds ? pick(lang, "다음", "Next") : pick(lang, "새 말 듣기", "Hear a new line")} data-new={(!left && adds) || undefined} disabled={thinking || (!left && !adds)} onClick={next}>{!left && adds ? "▶+" : "▶"}</button>
         <button type="button" aria-label={pick(lang, "끝", "Last")} disabled={!left} onClick={() => to(last)}>▶|</button>
         <input type="range" min={0} max={last} value={now} disabled={!last} aria-label={pick(lang, "대화의 현재 위치", "Conversation current position")} onChange={(e) => to(Number(e.target.value))} />
         <span>{now + 1} / {last + 1}</span>
       </div>
-      <p role="status">{failed ? pick(lang, "그 주제를 불러오지 못했어요. 다시 골라 주세요.", "That topic didn't load. Pick it again.")
-        : left ? pick(lang, `${left}개 더 있어요. ▶나 스페이스로 넘겨 보세요.`, `${left} more to go. Use ▶ or Space.`)
-        : pick(lang, "맨 끝이에요. 다른 주제도 골라 보세요.", "This is the end. Try another topic.")}{" "}
-        {talk.live && <small>{pick(lang, "AI가 만든 대화라 사실과 다를 수 있어요.", "AI-generated discussion. It may be wrong.")}</small>}</p>
+      <div className="jt-foot">
+        <p role="status">{failed ? pick(lang, "그 주제를 불러오지 못했어요. 다시 골라 주세요.", "That topic didn't load. Pick it again.")
+          : thinking ? pick(lang, `${who} 생각하고 있어요…`, `${who} is thinking…`)
+          : said ? pick(lang, said.ko, said.en)
+          : left ? pick(lang, `${left}개 더 있어요.`, `${left} more to go.`)
+          : adds ? pick(lang, `맨 끝이에요. ▶+를 누르면 ${who} 이어서 말해요.`, `This is the end. Press ▶+ and ${who} speaks next.`)
+          : pick(lang, "맨 끝이에요. 다른 주제도 골라 보세요.", "This is the end. Try another topic.")}{" "}
+          {left > 0 && !failed && !thinking && !said && <span className="jt-keys">{pick(lang, "▶나 스페이스로 넘겨 보세요. ", "Use ▶ or Space. ")}</span>}
+          {talk.live && !said && <small>{pick(lang, "AI가 만든 대화라 사실과 다를 수 있어요.", "AI-generated discussion. It may be wrong.")}</small>}</p>
+        <div className="jt-lang" role="group" aria-label={pick(lang, "대화의 언어", "Language of the talk")}>
+          {(["ko", "en"] as const).map((l) => <button key={l} type="button" lang={l} aria-pressed={spoken === l} onClick={() => setLang(l)}>{l === "ko" ? "한국어" : "English"}</button>)}
+        </div>
+      </div>
     </div>
   );
 }

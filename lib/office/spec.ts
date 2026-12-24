@@ -64,6 +64,22 @@ export const DEFAULT_AGENTS: Agent[] = [
 // 기본 주제 (jay, 2026-12-15: "You can add one default topic like …"). 주제 표가 비어 있으면 엔진이 이것을 멈춘 채로 하나 넣는다 —
 // 페이지가 빈 채로 열리지 않게. 멈춘 채인 이유: 배포만으로 돈이 나가지 않게. 오너가 고르고 Start 를 누르면 그때 돈다.
 export const DEFAULT_TOPIC = "AI에 대한 과도한 투자는 향후 2년 동안 어떻게 전개될 것인가?";
+export const DEFAULT_TOPIC_EN = "How will the heavy investment in AI play out over the next two years?";
+
+// 한영 전환 (jay, 2026-12-24: "한영 전환 가능하게 해줘"). 에이전트의 말은 처음부터 두 언어로 쓰지만, Jay 의 말과 주제 제목은 적은 그대로 한 언어뿐이다.
+// 다른 언어로 처음 볼 때 오너의 화면이 번역을 청하고(engine.ts translate), 저장해 두어 방문자도 본다.
+export type Said = { text: string; ko?: string | null; en?: string | null };
+/** The language a text is mostly written in, or null when it has no letters. A Hangul letter is a whole syllable, and Korean lines here are full of English names
+ *  (git reset --hard, done_when), so it counts for four. */
+export function langOf(s: string): "ko" | "en" | null {
+  const ko = s.match(/[ㄱ-ㅎㅏ-ㅣ가-힣]/g)?.length ?? 0, en = s.match(/[a-z]/gi)?.length ?? 0;
+  return !ko && !en ? null : ko * 4 >= en ? "ko" : "en";
+}
+/** What was said, in `lang`. `missing`: there is no version in it yet, so this is the original. */
+export function said(x: Said, lang: "ko" | "en"): { text: string; missing: boolean } {
+  const own = langOf(x.text), other = own === lang ? null : lang === "ko" ? x.ko : x.en;
+  return other ? { text: other, missing: false } : { text: x.text, missing: own !== null && own !== lang };
+}
 
 /** 기본 참가자 그대로인가 — 왼쪽 칸의 "use default setting" 체크를 주제에 맞춰 보이려고. */
 export const isDefaultSet = (agents: Agent[]) =>

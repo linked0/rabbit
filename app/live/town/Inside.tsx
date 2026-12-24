@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick } from "@/lib/i18n";
+import type { Follow } from "./bubble";
 import { PLANE, Part, Pill, canvasTexture } from "./art";
 import { FURNITURE, walls } from "./furnish";
 import { Kit, Words } from "./kit";
@@ -95,18 +96,18 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, on
       <group position={[room.host.at[0], 0, room.host.at[1]]} rotation={[0, 0.5, 0]}><Rabbit /><Handle onPick={meetHost} w={1.4} h={2.7} /></group>
       <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />
       <Stuff {...ctx} />
-      <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} {...{ walker, view, stage, onSpot, onLeave, onReady, onMove }} key={place.key} />
+      <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} bubble={place.key === "office" ? ctx.bubble : null} calm={ctx.calm} {...{ walker, view, stage, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
   );
 }
 
-function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave, onReady, onMove }: {
-  room: Room; spots: { key: string; at: [number, number]; r?: number }[]; trader: MutableRefObject<{ x: number; z: number }> | null; calm: boolean;
+function Walk({ room, spots, trader, bubble, calm, walker, view, stage, onSpot, onLeave, onReady, onMove }: {
+  room: Room; spots: { key: string; at: [number, number]; r?: number }[]; trader: MutableRefObject<{ x: number; z: number }> | null; bubble: MutableRefObject<Follow | null> | null; calm: boolean;
   walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { camera, size } = useThree(), [W, D, H] = room.size;
-  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, zoom: 0, frame: 0, spot: "?", frames: 0, gone: false });
+  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, zoom: 0, up: 0, frame: 0, spot: "?", frames: 0, gone: false });
   useFrame((_, raw) => {
     const w = walker.current, v = view.current, c = at.current, dt = Math.min(raw, 0.1);
     const free = (x: number, z: number) => roomFree(room, x, z) && Math.hypot(x - room.host.at[0], z - room.host.at[1]) > 1.2;
@@ -127,11 +128,12 @@ function Walk({ room, spots, trader, calm, walker, view, stage, onSpot, onLeave,
     const first = c.frames === 0, narrow = size.width / size.height < 0.9, k = calm || first ? 1 : 1 - Math.exp(-dt * 6);
     const side = Math.max(0, W / 2 - (narrow ? 4.5 : 9)), tx = Math.max(-side, Math.min(side, w.x * (narrow ? 1 : 0.75))), tz = w.z * 0.5;
     c.x += (tx - c.x) * k; c.z += (tz - c.z) * k;
-    const back = D / 2 + 6.2 + (H - 7) * 1.1;
+    const back = D / 2 + 6.2 + (H - 7) * 1.1 + (bubble && !narrow ? Math.max(0, 1.3 - size.width / size.height) * 11 : 0); // 오피스는 좁은 창에서 조금 물러나 두 벽의 판을 다 담는다
     c.zoom += (v.zoom - c.zoom) * k;
-    aim(camera, { x: c.x, z: c.z, y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 }, v.yaw, c.zoom, w);
+    aim(camera, { x: c.x, z: c.z, y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 - c.up }, v.yaw, c.zoom, w);
     const lens = camera as THREE.PerspectiveCamera, fov = narrow ? 64 : 52;
     if (lens.fov !== fov) { lens.fov = fov; lens.updateProjectionMatrix(); }
+    if (bubble) c.up += ((bubble.current?.(lens, size, c.up) ?? 0) - c.up) * (calm ? 1 : 1 - Math.exp(-dt * 4)); // 긴 말이 들어갈 만큼 고개를 든다 (bubble.tsx)
 
     let spot = "", best = Infinity;
     for (const s of spots) { const d = Math.hypot(w.x - s.at[0], w.z - s.at[1]); if (d < (s.r ?? 2.4) + (s.key === "host" ? 1.4 : 0) && d < best) { best = d; spot = s.key; } }

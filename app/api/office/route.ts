@@ -1,10 +1,11 @@
 import { auth, isListedOwner } from "@/auth";
-import { addJayTurn, createTopic, generate, resumeTopic, setTopicModel, snapshot, stopTopic } from "@/lib/office/engine";
+import { addJayTurn, createTopic, generate, resumeTopic, setTopicModel, snapshot, stopTopic, translate } from "@/lib/office/engine";
 import { DEFAULT_AGENTS, SAY_MAX, TITLE_MAX, isEffort, parseAgentLines } from "@/lib/office/spec";
 import { pickOfficeModel } from "@/lib/office/local-model";
 
 // Agent Office 의 API (2026-12-15 새로 — 명세는 lib/office/spec.ts). middleware PUBLIC_PATHS 에 있다: 읽기는 공개, 쓰기는 오너만.
-// 백그라운드는 없다 (jay, 같은 날: "proceeding with the next button is enough") — 모델을 부르는 길은 Start 와 ▶ 둘뿐이다.
+// 백그라운드는 없다 (jay, 같은 날: "proceeding with the next button is enough") — 의견을 만드는 길은 Start 와 ▶ 둘뿐이다.
+// 그 밖에 모델을 부르는 것은 번역 하나다: 한 언어로만 적힌 Jay 의 말과 제목을, 다른 언어로 처음 볼 때 한 번 (2026-12-24, 한영 전환).
 //
 //   GET  /api/office?topic=<id>&after=<seq>   주제 목록 + 그 주제(없으면 running, 그것도 없으면 최근)의 참가자·말(after 뒤만)
 //                                             + 모델 + 오늘 쓴 돈. 모델을 부르지 않는다.
@@ -13,7 +14,9 @@ import { pickOfficeModel } from "@/lib/office/local-model";
 //   POST /api/office {action:"stop", topicId}                          대화를 멈춤.
 //   POST /api/office {action:"model", topicId, model?, effort?}        이 주제의 모델 · effort 를 바꾼다 (다음 ▶ 부터). 목록(spec)에 있는 것만,
 //                                                                      그리고 로컬 모델 jayi 는 이 서버에 있을 때만 (2026-12-18, Cloud Run 에는 없다).
-//   POST /api/office {action:"next", topicId, after}                   맨 끝의 ▶ — 다음 차례 한 명의 의견.
+//   POST /api/office {action:"next", topicId, after, resume?}          맨 끝의 ▶ — 다음 차례 한 명의 의견. resume 이면 멈춘 주제를 먼저 다시 시작한다
+//                                                                      (J-Town 의 방에는 Start 가 없다. 다른 주제는 멈춘다).
+//   POST /api/office {action:"translate", topicId, seq?, to}           그 말(seq 가 없으면 제목)을 to(ko|en) 로. 답은 { text, reason }.
 //   POST /api/office {action:"say", topicId, text, after}              Jay 의 말 한 줄을 대화에. 모델을 부르지 않는다.
 // POST 는 모두 오너만 (jay, 2026-12-15: 방문자는 지난 대화 보기만 — 토큰비 때문에. ALLOWED_EMAILS 가 비면 아무도 못 한다). 답은 그 주제의 GET 과 같은 스냅숏 + { result }.
 export const dynamic = "force-dynamic";
@@ -78,7 +81,11 @@ export async function POST(req: Request) {
       if (!(await setTopicModel(topicId, model, effort))) return Response.json({ error: "no such topic" }, { status: 404 });
     } else if (action === "next") {
       if (topicId == null) return Response.json({ error: "topicId" }, { status: 400 });
+      if (body.resume === true && !(await resumeTopic(topicId))) return Response.json({ error: "no such topic" }, { status: 404 });
       result = await generate(topicId, intOf(body.after) ?? -1, "next");
+    } else if (action === "translate") {
+      if (topicId == null || (body.to !== "ko" && body.to !== "en")) return Response.json({ error: "topicId, and to (ko or en)" }, { status: 400 });
+      return Response.json(await translate(topicId, intOf(body.seq), body.to));
     } else if (action === "say") {
       const text = typeof body.text === "string" ? body.text.trim() : "";
       if (topicId == null || !text) return Response.json({ error: "topicId and text" }, { status: 400 });

@@ -76,8 +76,8 @@ export const FURNITURE: Record<string, () => Put[]> = {
     rug(-1.2, -1.1, 11, 6.4, "#86aee6"),
     ...[-3, 0.6].map((x) => put("table_long", x, -0.9, { r: LEFT, s: [1.28, 1.15, 0.9] })), put("candle_triple", -1.3, -1, { y: 1.15, s: 0.7 }), put("book_single", -4.3, -0.4, { y: 1.33, r: [LEFT, 0, 0.5], s: 1.1 }), put("book_single", 1.9, -1.5, { y: 1.33, r: [LEFT, 0, -0.6], s: 1.1, tint: { flat: "#9fd0ff" } }), put("bottle_A_labeled_green", 0.4, -0.5, { y: 1.15, s: 0.7 }),
     ...[-3.6, 0].map((z) => put("table_medium_long", 8, z, { r: LEFT, s: [0.95, 1.15, 0.72] })), put("lamp_table", 8.2, -4.7, { y: 1.15, s: 0.8 }), put("book_set", 8.3, 1.1, { y: 1.44, r: RIGHT, s: 1.1 }),
-    put("cabinet_medium_decorated", -8.4, -5.7, { s: 1.45 }), ...moved(bookcase(2.8, 3.7), 6.6, -5.95), put("couch_pillows", -9.3, 1.2, { r: LEFT, s: 1.2 }), put("lamp_standing", -9.5, -1.6, { s: 1.3 }), put("cabinet_small_decorated", 9.7, 2.6, { r: RIGHT, s: 1.25 }),
-    bush(-9.4, 4.4), bush(9.4, 4.8), banner("banner_blue", -8.4, -6.4, 3.6), banner("banner_blue", 6.6, -6.4, 3.9),
+    put("cabinet_medium_decorated", -8.4, -5.7, { s: 1.45 }), ...moved(bookcase(2.8, 2.6), 6.6, -5.95), put("couch_pillows", -9.3, 1.2, { r: LEFT, s: 1.2 }), put("lamp_standing", -9.5, 3.3, { s: 1.3 }), put("cabinet_small_decorated", 9.7, 2.6, { r: RIGHT, s: 1.25 }),
+    bush(-9.4, 4.4), bush(9.4, 4.8), banner("banner_blue", -3.6, -6.4, 4.2), banner("banner_blue", 3.6, -6.4, 4.2),
   ],
   map: () => [
     rug(0, -0.6, 9.6, 8.6, "#ef8371"),
@@ -180,7 +180,7 @@ export const FURNITURE: Record<string, () => Put[]> = {
 /** Where that furniture stands on the floor, so nobody walks through it. The things in the middle of a room are in its own `blocks` (rooms.tsx). */
 export const STANDS: Record<string, Rect[]> = {
   verex: [[-12.3, 1.6, -8.5, 3.5], [-11.4, -0.4, -9.4, 0.8], [-14, 1.9, -12.9, 2.9], [12.5, -2.3, 13.8, -0.8], [12.7, 0.1, 13.7, 1.3], [12.7, 1.9, 13.3, 2.5], [-13.8, 4.8, -13, 5.6], [13, 4.8, 13.8, 5.6]],
-  office: [[-9.7, -6.3, -7, -5.1], [5.3, -6.1, 5.3, -5.8], [-10.1, -0.5, -8.4, 2.9], [-10.1, -2.2, -8.9, -1.1], [9, 2, 10.2, 3.1], [-9.8, 4, -9, 4.8], [9, 4.4, 9.8, 5.2]],
+  office: [[-9.7, -6.3, -7, -5.1], [5.3, -6.1, 5.3, -5.8], [-10.1, -0.5, -8.4, 2.9], [-10.1, 2.7, -8.9, 3.9], [9, 2, 10.2, 3.1], [-9.8, 4, -9, 4.8], [9, 4.4, 9.8, 5.2]],
   map: [[-8.8, -5.8, -6.3, -4.6], [6.4, -5.8, 8.9, -4.6], [-9.1, -1.4, -8.1, 1.4], [8.1, -1.4, 9.1, 1.4], [7.9, 2.7, 9, 3.8], [-8.9, 4, -8.1, 4.8]],
   docs: [[6.5, 0.8, 9.2, 4.3], [-8.7, 1.4, -7.7, 2.4], [-8.9, 4.2, -8.1, 5]],
   jlex: [[-8.8, -5.8, -6.3, -4.6], [6.4, -5.8, 8.9, -4.6], [6.5, 0.8, 9.2, 4.3], [-8.7, 1.4, -7.7, 2.4], [-8.9, 4.2, -8.1, 5]],

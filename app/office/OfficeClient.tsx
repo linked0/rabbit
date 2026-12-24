@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
   DEFAULT_AGENTS, DEFAULT_AGENT_LINES, DEFAULT_EFFORT, EFFORTS, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, OFFICE_MODELS, SAY_MAX, SEAT_COLORS, TITLE_MAX,
-  LOCAL_MODEL_ID, agentName, isDefaultSet, isLocalModel, isOfficeModel, modelLabel, parseAgentLines, speakerOf, type Agent, type Effort,
+  LOCAL_MODEL_ID, agentName, isDefaultSet, isLocalModel, isOfficeModel, modelLabel, parseAgentLines, said, speakerOf, type Agent, type Effort,
 } from "@/lib/office/spec";
 import { transcriptName, transcriptText } from "@/lib/office/transcript";
 import s from "./office.module.css";
@@ -32,7 +32,7 @@ import s from "./office.module.css";
 //   - **방문자는 지난 대화 보기만** (jay, 2026-12-15: "외부 사용자는 일단 대화의 전개는 못시키고, 지난 대화만 확인할 수 있도록" — 토큰비 때문에).
 //     주제 고르기와 |◀ ◀ ▶ ▶| · 막대만 남기고 New · Start · Stop, 모델 · effort, Jay 입력칸, 쓴 돈은 보이지 않는다. 막는 것은 API 의 오너 검사.
 
-type Turn = { seq: number; agent: string; text: string; ko: string | null; model?: string | null; effort?: string | null; source: "round" | "next" | "jay"; at: string };
+type Turn = { seq: number; agent: string; text: string; ko: string | null; en?: string | null; model?: string | null; effort?: string | null; source: "round" | "next" | "jay"; at: string };
 type TopicRow = { id: number; no: number; title: string; status: "running" | "stopped"; turns: number; createdAt: string };
 type TopicInfo = {
   id: number; no: number; title: string; status: "running" | "stopped"; agents: Agent[]; total: number; busy: boolean; model: string; effort: Effort;
@@ -66,7 +66,7 @@ const WIDE = new Set(["t", "b"]); // 가로 세 칸을 차지하는 자리 — �
 export default function OfficeClient({ lang, isOwner, localModel }: { lang: Lang; isOwner: boolean; localModel: string | null }) {
   const t = (ko: string, en: string) => (lang === "ko" ? ko : en);
   const overCap = t("이 모델과 effort 로는 한 마디에 들 수 있는 돈이 하루 상한보다 커서 부를 수 없습니다. effort 를 낮추거나 더 싼 모델을 골라 주세요.", "One opinion at this model and effort could cost more than the daily cap, so it can't run. Lower the effort or pick a cheaper model.");
-  const say = (x: Turn) => (lang === "ko" && x.ko ? x.ko : x.text);
+  const say = (x: Turn) => said(x, lang).text;
 
   const [topics, setTopics] = useState<TopicRow[]>([]);
   const [topic, setTopic] = useState<TopicInfo | null>(null);
