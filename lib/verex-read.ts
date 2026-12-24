@@ -1,6 +1,6 @@
 // /live/verex 의 서버가 Verex API 에서 읽는 것 (2026-12-20). 서버에서만 쓴다: 주소가 들어 있다.
 // @verex/wallet 의 읽기 함수는 실패를 빈 목록으로 바꾼다. 그러면 "마켓이 없음"과 "Verex 가 꺼져 있음"이 같은 화면이 되므로 여기서 가른다.
-import type { GroupSeries, Market, MarketGroup, PricePoint, Trade } from "@verex/wallet/api";
+import type { ApiConfig, GroupSeries, Market, MarketGroup, PricePoint, Trade } from "@verex/wallet/api";
 
 const API = process.env.VEREX_API_URL ?? "http://127.0.0.1:4000";
 const TIMEOUT_MS = 8_000;
@@ -32,6 +32,8 @@ const slugOf = (s: string) => encodeURIComponent(s);
 /// 그룹의 거래량은 API 가 주지 않는다. 속한 마켓의 것을 더한다.
 const withVolume = (g: MarketGroup): MarketGroup => ({ ...g, volume: g.markets.reduce((a, m) => a + Number(m.volume), 0) });
 
+/// `operator` 는 /config 에 있지만 @verex/wallet 의 타입에는 없다.
+export const readConfig = () => read<ApiConfig & { operator?: string | null }>("/config");
 export const readCategories = async () => (await read<{ categories: string[] }>("/categories"))?.categories ?? [];
 export const readMarkets = async (category?: string, q?: string) =>
   (await read<{ markets: Market[] }>(`/markets${filter(category, q)}`))?.markets ?? [];

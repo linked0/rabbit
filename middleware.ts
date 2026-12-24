@@ -75,7 +75,7 @@ const isPublicDemoPath = (p: string) =>
 // 로컬에서도 루프백의 Anvil 과 가짜 데이터만 건드린다 (lib/demo-local.ts 의 demoRoute). jKRW 의 운영 콘솔은 라우트가 오너 세션을 또 본다.
 //
 // /api/verex/ 는 Verex 화면(/live/verex)의 브라우저가 부르는 문이다 (2026-12-20). 역시 라우트가 막는다: 목록에 있는 경로만
-// 넘기고, 운영자 일과 0번 계좌는 거절한다 (lib/verex-gate.ts).
+// 넘기고, 운영자 일과 0번 계좌는 거절한다 (lib/verex-gate.ts). 결과 확정만 운영자 지갑의 서명을 확인하고 넘긴다 (lib/verex-resolve.ts).
 //
 // /api/jbacked/ 는 JBacked 데모(/live/jbacked, 2026-12-22)다. 다른 다섯 데모와 같이 demoRoute 가 막는다.
 // /api/jbroker/ 와 /api/jcustody/ 는 JBacked 에서 나온 두 회사다 (2026-12-23). 역시 demoRoute 가 막는다.

@@ -8,6 +8,7 @@ import Book from "../../_ui/Book";
 import { cents, chanceOf, dayOf, pct, usd, winnerOf } from "../../_ui/format";
 import Oracle from "../../_ui/Oracle";
 import PriceChart from "../../_ui/PriceChart";
+import Resolve from "../../_ui/Resolve";
 import TradePanel from "../../_ui/TradePanel";
 import s from "../../_ui/verex.module.css";
 
@@ -74,6 +75,7 @@ export default async function MarketPage({ params }: { params: { slug: string } 
           </section>
         </div>
         <aside className={s.aside} style={{ display: "grid", gap: 16 }}>
+          <Resolve market={market} />
           <TradePanel market={market} />
           {market.status === "OPEN" && <Book slug={market.slug} />}
         </aside>
