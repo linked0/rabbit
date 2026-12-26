@@ -341,7 +341,10 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
 
   const bottom = pos?.y ?? DEFAULT_BOTTOM;
   // In J-Town the bottom centre is where the game talks, so until it is dragged the rabbit waits in the corner there (2026-12-21).
-  const corner = usePathname() === "/live/town" && !open;
+  // J-Town 에서는 이 토끼가 게임 안에 산다: 앨리스가 게이트를 지나면 게이트의 토끼가 이 픽셀 토끼가 되어 그녀의 어깨에 탄다
+  // (app/live/town/genie.tsx, jay 2026-12-26: "J-Town말고 다른 페이지에서는 저 이모지는 계속 보이도록"). 그래서 여기서는 그리지 않고 연필만 남긴다.
+  const inTown = usePathname() === "/live/town";
+  const corner = inTown && !open;
   const showLog = messages.length > 0 || Boolean(error);
   const close = () => {
     backToPen.current = true;
@@ -376,7 +379,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
           pointerEvents: "none", // only the rabbit and the box take clicks, not the gaps
         }}
       >
-        <button
+        {!inTown && <button
           type="button"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -400,7 +403,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
           }}
         >
           <Rabbit pose={pose} />
-        </button>
+        </button>}
 
         {!open ? (
           // Closed: a small pill with one pencil button. Only this opens the conversation.
