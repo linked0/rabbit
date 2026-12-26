@@ -20,6 +20,7 @@ import { CAFE_NAME } from "./menu";
 import { Visitor } from "./alice";
 import { guideKey, npcOf } from "./npcs";
 import { DancingRabbit, Jay, Stroller } from "./people";
+import { GeniePanel, GenieRabbit, Poof, WITH_KEY } from "./genie";
 import type { Play } from "./trade";
 import { RUN } from "./run";
 import { DoorSigns, JAY_LINES, MiniMap, PlayBar, Say, TalkBar, TickCard, Topics, agentLine, pinOn } from "./hud";
@@ -102,6 +103,8 @@ function onDoorSigns(el: HTMLElement, p: Place, camera: THREE.Camera, size: { wi
   for (const [k, v] of Object.entries(at)) el.style.setProperty(k, `${v.toFixed(1)}px`);
   el.style.setProperty("--k", Math.min(1.6, Math.max(0.95, one / 47)).toFixed(3));
 }
+
+const GATE_RABBIT = new THREE.Vector3(RABBIT[0], 1.2, RABBIT[1]);
 
 function World({ walker, view, stage, signs, me, calm, folk, asking, follow, onAsk, onFaced, onNear, onWho, onStreet, onTurn, onReady, onMove, onDoor, onShut }: {
   walker: MutableRefObject<Walker>; view: MutableRefObject<View>; stage: MutableRefObject<HTMLDivElement | null>; signs: RefObject<HTMLDivElement>; me: RefObject<HTMLDivElement>; calm: boolean;
@@ -426,6 +429,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
   // 앨리스는 그의 왼쪽 앞에 선다. 물음판은 오른쪽에 뜬다
   const meetHost = useCallback(() => { if (inside) meetIn(guideKey(inside.key), ...ROOMS[inside.key].host.at, -0.9); }, [inside, meetIn]);
   const meetPayer = useCallback(() => meetIn("payer", trader.current.x, trader.current.z, -0.7), [meetIn]);
+  // 토끼의 질문판에서 "어깨에 태우기"를 누르면 뿅 하고 작은 픽셀 토끼가 되어 앨리스의 어깨에 올라탄다. 어깨의 토끼를 누르면 지니처럼 나타나고 다시 누르면 사라진다 (genie.tsx)
+  const [withRabbit, setWithRabbit] = useState(false), [genie, setGenie] = useState(false), [hello, setHello] = useState(false), [gatePoof, setGatePoof] = useState(0);
+  useEffect(() => { if (localStorage.getItem(WITH_KEY) === "1") setWithRabbit(true); }, []);
+  const toggleGenie = useCallback(() => { if (shut()) return; setHello(false); setGenie((o) => !o); }, [shut]);
+  const closeGenie = useCallback(() => { setGenie(false); stage.current?.focus({ preventScroll: true }); }, []);
+  // 토끼가 어깨에 있으면 게이트는 비어 있다: 그 빈자리에서 질문판이 뜨지 않게 토끼를 사람 목록에서 뺀다
+  useEffect(() => { folk.current.rabbit = withRabbit ? undefined : { x: RABBIT[0], z: RABBIT[1], h: 2.4, w: 0.95 }; }, [withRabbit]);
   // 카페 로봇도 Jay 나 토끼처럼 만난다: 제자리(카운터 바로 앞)에서 광장을 보는 로봇 앞 1.7 m(CAFE.order)에 서서 얼굴을 마주 본다. 그 자리에서 메뉴가 뜬다
   // (jay, 2026-12-23: "카페 에이전트를 만날때 정면에서 마주하도록 해")
   // 폰에서는 메뉴와 물음판이 같은 자리를 쓴다. 그래서 메뉴가 먼저 뜨고, 물음판은 메뉴의 "물어보기"로 연다
@@ -434,6 +444,8 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const askBarista = useCallback(() => setAsking("barista"), []);
   /** Close the questions and give the keys back to the game. */
   const closeAsk = useCallback(() => { setAsking(""); stage.current?.focus({ preventScroll: true }); }, []);
+  /** The rabbit's board button: the board closes, and the rabbit poofs onto Alice's shoulder and pops out once to say hello. */
+  const joinRabbit = useCallback(() => { closeAsk(); localStorage.setItem(WITH_KEY, "1"); setWithRabbit(true); setGatePoof((n) => n + 1); setHello(true); setGenie(true); }, [closeAsk]);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
   const closeBoard = useCallback(() => toBoard(false), [toBoard]);
   /** A store's name in the board's text version (narrow screens): walk to its door. */
@@ -544,7 +556,9 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Signs lang={lang} facing={facing} street={street} />
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} night={night} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={gate} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={0.45} line={line} still={calm} chatter={asking === "jay" ? undefined : `👋 ${pick(lang, "어서 오세요!", "Welcome to J-Town!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
-          <DancingRabbit at={[RABBIT[0], 0, RABBIT[1]]} turn={-0.4} still={calm} asked={asking === "rabbit"} alice={walker} onPick={meetRabbit} />
+          {!withRabbit && <DancingRabbit at={[RABBIT[0], 0, RABBIT[1]]} turn={-0.4} still={calm} asked={asking === "rabbit"} alice={walker} onPick={meetRabbit} />}
+          <Poof at={GATE_RABBIT} id={gatePoof} />
+          {withRabbit && <GenieRabbit walker={walker} out={genie} calm={calm} onPick={toggleGenie} />}
           <Cafe lang={lang} walker={walker} order={order} still={calm} asked={asking === "barista"} folk={folk} onStage={onStage} onWhere={onCafeAt} onBarista={onCafe} />
           <Billboard lang={lang} close={board} onOpen={openBoard} onClose={closeBoard} />
           <Stroller id="bot-verex" from={[1.2, 22]} to={[1.2, -50]} color="#4da3ff" pace={2.6} still={calm} asked={asking === "bot-verex"} alice={walker} folk={folk} onPick={meet} />
@@ -558,8 +572,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
       {kit !== "here" && <p className="jt-wait" role="status">{pick(lang, "동네를 짓고 있어요…", "Building the town…")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
+      {withRabbit && genie && !inside && !asking && <GeniePanel lang={lang} hello={hello} onClose={closeGenie} />}
 
-      {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk} />}
+      {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk}
+        extra={npc.key === "rabbit" && !withRabbit ? <button type="button" className="jt-genie-join" onClick={joinRabbit}>🐇 {pick(lang, "어깨에 태우고 다니기 · 지갑과 JYVE 받기", "Take me along · wallet and free JYVE")}</button> : undefined} />}
 
       {meeting && speaker && !asking && (thinking && talk!.next
         ? <Bubble who={pick(player.lang, talk!.next.ko, talk!.next.en)} text="…" color={seatOf(talk!.next.key).color} at={headOf(talk!.next.key)} walls={BETWEEN} follow={bubble} small={small} lang={lang} />

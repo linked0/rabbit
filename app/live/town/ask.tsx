@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
@@ -77,8 +77,9 @@ export const fourOf = (npc: Npc, turns: Turn[], lang: Lang) => {
 const spare = new THREE.Vector3(), TAIL = 14, EDGE = 14; // 몸에서 판까지, 판에서 화면 끝까지 (px)
 
 /** The board itself. On a wide screen it stands to the right of their head and follows it; on a phone it lies across the top (globals.css). */
-export function AskBoard({ npc, asker, models, follow, phone, lang, onClose }: {
-  npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void;
+/** `extra` is drawn under the four questions, e.g. the rabbit's "ride on my shoulder" button (genie.tsx). */
+export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra }: {
+  npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void; extra?: ReactNode;
 }) {
   const { turns, now, ask, back } = asker, box = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
   const [own, setOwn] = useState("");
@@ -129,6 +130,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose }: {
         <ol className="jt-ask-four">
           {four.map((q, i) => <li key={q}><button type="button" data-heard={turns.some((t) => t.q === q && answered(t)) || undefined} onClick={() => ask(q)}><b aria-hidden>{i + 1}</b><span>{q}</span></button></li>)}
         </ol>
+        {extra}
         {!free && <small className="jt-ask-n">{pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>}
       </>)}
       {free && <form className="jt-ask-free" onSubmit={send}>
