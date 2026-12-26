@@ -8,7 +8,8 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES } = await import("../app/live/town/menu.ts");
-const { fourOf } = await import("../app/live/town/ask.tsx");
+const { boxRoom, fourOf } = await import("../app/live/town/ask.tsx");
+const THREE = await import("three");
 const { buildChatSystemMessage, NOTES_MARK } = await import("../lib/jay-chat-prompt.ts");
 const { sceneOf } = await import("../lib/npc-scene.ts");
 const { ownerNotes } = await import("../lib/about-me.ts");
@@ -38,10 +39,35 @@ test("four questions show at a time; for Jay an answered one makes room for the 
   const jay = NPCS.jay, first = fourOf(jay, [], "ko"), heard = (q: string) => ({ q, a: "…", state: "done" as const });
   assert.equal(first.length, 4);
   const next = fourOf(jay, [heard(first[0])], "ko");
-  assert.equal(next.length, 4); assert.ok(!next.includes(first[0])); assert.equal(next[3], jay.asks[4].ko);
+  assert.deepEqual(next, [jay.asks[4].ko, ...first.slice(1)], "the new one takes its place, and the other three stay where they are");
+  assert.deepEqual(fourOf(jay, [heard(first[0])], "ko", first[0]), first, "while its answer shows, the question stays");
+  assert.deepEqual(fourOf(jay, [heard(first[2]), heard(first[0])], "ko", first[0]), [first[0], first[1], jay.asks[4].ko, first[3]], "and only the one before it is replaced");
   assert.equal(fourOf(jay, jay.asks.map((q) => heard(q.ko)), "ko").length, 4, "and when all are answered there are still four");
   assert.deepEqual(fourOf(jay, [{ q: first[0], a: "", state: "fail" }], "ko"), first, "one that failed stays");
   assert.deepEqual(fourOf(NPCS.barista, [heard(NPCS.barista.asks[0].en)], "en"), NPCS.barista.asks.map((q) => q.en));
+});
+
+// Alice's questions are beside her and the answer is beside the one who gives it (jay, 2026-12-27)
+test("the boxes fit beside the two of them, on a wide screen both at once", () => {
+  const at = { x: 0.85, z: 0, h: 2.6, w: 0.35 }, alice = { x: -0.85, z: 0 };
+  const see = (width: number, height: number, answer: boolean, step = 0) => {
+    const c = new THREE.PerspectiveCamera(52, width / height); c.position.set(step, 3.4, 8.5); c.rotation.x = -0.157; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const on = (p: { x: number; z: number }, h: number) => ((new THREE.Vector3(p.x, h, p.z).project(c).x + 1) / 2) * width;
+    return { room: boxRoom(c, { width, height }, at, alice, answer), her: on(alice, 2.4), them: on(at, at.h) };
+  };
+  for (const [w, h] of [[1920, 1020], [1440, 840], [1280, 660], [1100, 640]]) for (const answer of [false, true]) {
+    const { room, her, them } = see(w, h, answer);
+    assert.ok(room.two, `${w}: both fit`); assert.ok(Math.abs(room.aside) < 0.2, `${w}: the camera hardly has to move`);
+    assert.deepEqual(room, see(w, h, !answer).room, `${w}: and nothing swings when the answer comes`);
+    assert.ok(her - room.width > 14 && them + room.width < w - 14, `${w}: on the screen`); assert.ok(room.width >= 330 && room.width <= 430);
+  }
+  for (const [w, h] of [[768, 960], [900, 840]]) {
+    const ask = see(w, h, false).room, tell = see(w, h, true).room;
+    assert.ok(!ask.two && !tell.two, `${w}: one at a time`); assert.ok(ask.aside < 0 && tell.aside > 0, `${w}: the camera steps left for her questions and right for their answer`);
+    const a = see(w, h, false, ask.aside), b = see(w, h, true, tell.aside);
+    assert.ok(a.her - ask.width >= 26, `${w}: her box is on the screen`); assert.ok(b.them + tell.width <= w - 26, `${w}: and so is theirs`);
+  }
+  assert.equal(see(390, 700, false).room.aside, 0, "on a phone the box lies across the top and the camera stays");
 });
 
 test("the rules, which are the part that is cached, are the same for everybody", () => {

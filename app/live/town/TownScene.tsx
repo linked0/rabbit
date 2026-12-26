@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import type { Bi } from "@/lib/demo-scenarios";
-import { AskBoard, fourOf, useAsk, type AskFollow, type Folk } from "./ask";
+import { AskBoard, NO_ROOM, boxRoom, fourOf, useAsk, type AskFollow, type BoxRoom, type Folk } from "./ask";
 import { Building } from "./Buildings";
 import { Fountain } from "./fountain";
 import { CROWNS, Land } from "./land";
@@ -58,9 +58,9 @@ type View = { yaw: number; to: number; lift: number; front: boolean; zoom: numbe
 // 높이 · 거리 · 내려다보는 각도(도). 걸을 때는 눈높이보다 조금 위에서 앞을 보고, 건물 앞에서는 조금 물러나 건물을 본다
 const EYE = { walk: { y: 5.6, back: 12.5, tilt: 7.5 }, front: { y: 8, back: 16.5, tilt: 14 }, talk: { y: 3.4, back: 8.5, tilt: 9 }, seat: { y: 4.4, back: 7.2, tilt: 15 } };
 /** How far round from Alice's back the camera stands when she meets somebody: nearly side-on, so both faces show. Always the same way round, so she is
- *  on the left and they are on the right, with their questions to the right of them (jay's drawing, 2026-12-26). */
+ *  on the left with her questions beside her, and they are on the right with their answer (jay, 2026-12-27). */
 const SIDE = 1.4;
-const ASIDE = 2.1; // 물음판이 떠 있으면 카메라가 오른쪽으로 비켜 서서(m) 판이 들어갈 자리를 만든다
+const probe = new THREE.PerspectiveCamera(); // 두 상자의 자리를 재 볼 때만 쓰는 카메라 (ask.tsx 의 boxRoom)
 // 위에서 보기 (jay, 2026-12-23: "add more higher view please that a user can see the overview of the town"): 광장 한가운데(MID) 위 높은 곳에서
 // 비스듬히 내려다본다. 내려다보는 각도는 높이와 거리로 정해서, 화면 가운데가 늘 MID 에 온다. 처음에는 작은 지도처럼 북쪽이 위다
 const HIGH = { y: 66, back: 52, tilt: (Math.atan2(66, 52) * 180) / Math.PI }, MID: [number, number] = [0, -1];
@@ -108,16 +108,16 @@ const JAY_TURN = 0.55, RABBIT_TURN = -0.5;
 const POOF = new THREE.Vector3(RABBIT[0], 1.2, RABBIT[1]); // 분수 앞의 토끼가 뿅 하고 사라지는 자리
 const LEAVE = 9; // 처음 자리에서 이만큼(m) 멀어지면 인사가 끝난 것으로 본다
 
-function World({ walker, view, stage, signs, me, calm, folk, asking, follow, onAsk, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
+function World({ walker, view, stage, signs, me, calm, folk, asking, answering, follow, onAsk, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
   walker: MutableRefObject<Walker>; view: MutableRefObject<View>; stage: MutableRefObject<HTMLDivElement | null>; signs: RefObject<HTMLDivElement>; me: RefObject<HTMLDivElement>; calm: boolean;
-  folk: MutableRefObject<Folk>; asking: string; follow: MutableRefObject<AskFollow | null>; onAsk: (k: string) => void;
+  folk: MutableRefObject<Folk>; asking: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; onAsk: (k: string) => void;
   onFaced: (on: boolean) => void; onNear: (k: string) => void; onReady: () => void; onMove: () => void; onDoor: (k: string) => void; onShut: () => boolean;
 }) {
   const { camera, size, scene } = useThree();
   const cam = useRef({ x: walker.current.x, z: walker.current.z, y: 4.7, back: 11.5, tilt: 5, zoom: 0, frame: 0, turning: 0, sx: walker.current.x, sz: walker.current.z, idle: 0, met: false, way: undefined as number | undefined, pair: undefined as [number, number] | undefined, fresh: false }); // fresh: 걷고 나서 아직 누구에게도 말을 걸지 않았다
   const solids = useRef<THREE.Object3D[]>([]);
   const body = useRef<THREE.Group>(null);
-  const seen = useRef({ near: "?", way: "", faced: false, frames: 0 });
+  const seen = useRef({ near: "?", way: "", faced: false, frames: 0 }), boxes = useRef<{ key: string; room: BoxRoom }>({ key: "", room: NO_ROOM });
   useFrame((_, raw) => {
     const w = walker.current, v = view.current, c = cam.current, dt = Math.min(raw, 0.1), high = !!v.high, board = !!v.board, keep = v.to;
     let moved = false, met: [number, number] | undefined;
@@ -176,7 +176,22 @@ function World({ walker, view, stage, signs, me, calm, folk, asking, follow, onA
 
     const first = seen.current.frames === 0, snap = calm || first, tall = size.width / size.height < 0.9;
     const lensTo = (tall ? 64 : 52) + (v.wide && !high && !board ? (tall ? 6 : 18) : 0);
-    const other = asking && !high && !board ? folk.current[asking] : undefined, talk = c.pair && !high && !board && !v.wide ? c.pair : undefined, aside = talk && other && size.width > 700 ? ASIDE * Math.min(1, size.width / size.height / 1.5) : 0;
+    const other = asking && !high && !board ? folk.current[asking] : undefined, talk = c.pair && !high && !board && !v.wide ? c.pair : undefined;
+    // 두 상자가 들어갈 자리가 모자라면 카메라가 옆으로 비켜 선다. 카메라가 다 온 자리에서 한 번만 재서, 움직이는 동안 상자가 흔들리지 않는다
+    const mid = talk ? [(w.x + talk[0]) / 2, (w.z + talk[1]) / 2] : undefined;
+    if (mid && other) {
+      const key = [asking, answering, size.width, size.height, v.zoom.toFixed(2), v.to.toFixed(2), w.x.toFixed(1), w.z.toFixed(1), other.x.toFixed(1), other.z.toFixed(1)].join();
+      if (boxes.current.key !== key) {
+        let aside = 0, room = NO_ROOM;
+        for (let i = 0; i < 2; i++) { // 비켜 선 자리의 나무 때문에 더 다가설 수 있으니 한 번 더 잰다
+          probe.fov = lensTo; probe.aspect = size.width / size.height; probe.updateProjectionMatrix();
+          aim(probe, { x: mid[0], z: mid[1], ...talkEye(mid[0] + Math.cos(v.to) * aside, mid[1] - Math.sin(v.to) * aside, v.to, tall) }, v.to, v.zoom, { x: mid[0], z: mid[1] });
+          room = boxRoom(probe, size, other, w, answering); aside = room.aside;
+        }
+        boxes.current = { key, room };
+      }
+    } else boxes.current.key = "";
+    const aside = mid && other ? boxes.current.room.aside : 0;
     const eye = board ? boardEye(size.width / size.height, lensTo) : high ? HIGH : talk ? talkEye((w.x + talk[0]) / 2 + Math.cos(v.to) * aside, (w.z + talk[1]) / 2 - Math.sin(v.to) * aside, v.to, tall && !!other) : w.seat && !v.wide ? EYE.seat : v.wide ? (tall ? WIDE_TALL : WIDE) : v.front ? EYE.front : EYE.walk;
     const ease = snap ? 1 : 1 - Math.exp(-dt * 3), k = snap ? 1 : 1 - Math.exp(-dt * 8);
     // 위에서는 휠이 높이를 바꾼다. 세로로 긴 폰 화면에서는 더 높이 올라가 광장 너비가 다 들어오게 한다
@@ -187,8 +202,8 @@ function World({ walker, view, stage, signs, me, calm, folk, asking, follow, onA
     const kk = high || board ? ease : k; // 위로 오르내리거나 안내판으로 갈 때는 천천히 옮긴다
     c.x += (ax - c.x) * kk; c.z += (az - c.z) * kk;
     c.zoom += ((high || board ? 0 : v.zoom) - c.zoom) * k;
-    aim(camera, c, v.yaw, c.zoom, w);
-    if (other) follow.current?.(camera as THREE.PerspectiveCamera, size, other, w);
+    aim(camera, c, v.yaw, c.zoom, mid && other ? { x: c.x, z: c.z } : w); // 묻고 답하는 동안에는 휠을 굴려도 둘의 가운데로 다가간다
+    if (other) follow.current?.(camera as THREE.PerspectiveCamera, size, other, w, boxes.current.room);
     const { x: cx, z: cz } = camera.position;
     // 높이 오를수록 안개를 멀리 밀어, 광장 끝까지 또렷하게 보인다
     const fog = scene.fog as THREE.Fog | null;
@@ -494,7 +509,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const down = (e: KeyboardEvent) => {
     if (MOVES[e.code] && !(e.target instanceof HTMLInputElement) && !(e.target as Element).closest("[data-scroll]") && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (!e.repeat) press(e.code, true); return; }
     if (npc && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.nativeEvent.isComposing) { // 물음판: 숫자로 고르고 Esc 로 닫는다. 판의 단추에 초점이 있어도 된다
-      const typing = e.target instanceof HTMLInputElement && e.target.type === "text", q = /^[1-4]$/.test(e.key) && !typing && !asker.now ? fourOf(npc, asker.turns, lang)[Number(e.key) - 1] : undefined;
+      const typing = e.target instanceof HTMLInputElement && e.target.type === "text", q = /^[1-4]$/.test(e.key) && !typing && stage.current?.querySelector(".jt-ask-four") ? fourOf(npc, asker.turns, lang, asker.now?.q)[Number(e.key) - 1] : undefined;
       if (e.key === "Escape") { e.preventDefault(); closeAsk(); return; }
       if (q) { e.preventDefault(); asker.ask(q); return; }
     }
@@ -556,13 +571,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
           shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-camera-left={-62} shadow-camera-right={62} shadow-camera-top={62} shadow-camera-bottom={-62} shadow-camera-near={5} shadow-camera-far={190} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
-            follow={askFollow} onAsk={onAsk} onHost={meetHost}
+            follow={askFollow} answering={!!asker.now} onAsk={onAsk} onHost={meetHost}
             ctx={{ lang, night, calm, facts, talk, now, onTopic, onLine: go, bubble, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer }} />
         ) : (<>
           <Land night={night} onPick={onGround} />
           <Fountain night={night} still={calm} />
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} night={night} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={gate} onOver={onOver} />)}
-          <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking === "jay" ? undefined : `👋 ${pick(lang, "어서 오세요!", "Welcome to J-Square!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
+          <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "어서 오세요!", "Welcome to J-Square!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
           {!withRabbit && <DancingRabbit at={[RABBIT[0], 0, RABBIT[1]]} turn={RABBIT_TURN} still={calm} asked={asking === "rabbit"} alice={walker} onPick={meetRabbit} />}
           <Poof at={POOF} id={poofs} />
           {withRabbit && <GenieRabbit walker={walker} out={popped} talking={!!asking} calm={calm} onPick={toggleGenie} />}
@@ -573,7 +588,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Stroller id="bot-exchange" arc={[19, 0.95, 2.6]} color="#ef4444" pace={3} still={calm} asked={asking === "bot-exchange"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-defi" arc={[17, -1.3, -0.5]} color="#22c55e" pace={2} still={calm} asked={asking === "bot-defi"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-wallet" arc={[21.5, -0.7, -0.12]} color="#a855f7" pace={2.7} still={calm} asked={asking === "bot-wallet"} alice={walker} folk={folk} onPick={meet} />
-          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={shut} folk={folk} asking={asking} follow={askFollow} onAsk={onAsk} />
+          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={shut} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} onAsk={onAsk} />
         </>)}
       </Canvas>
 

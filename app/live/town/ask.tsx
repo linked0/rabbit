@@ -7,7 +7,9 @@ import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 import { answeredLabel, withBold } from "../../JayChatClient";
 import type { Npc } from "./npcs";
 
-// 누군가에게 다가가면 뜨는 물음판 (jay, 2026-12-26 손그림: npc 의 머리 오른쪽에 "ask" 와 네 칸). 앨리스가 하나를 고르면 그 자리에서 답한다.
+// 누군가에게 다가가면 뜨는 물음판 (jay, 2026-12-26 손그림: 네 칸). 앨리스가 하나를 고르면 상대가 답한다.
+// 묻는 것은 앨리스이니 물음판은 앨리스 곁에, 답은 답하는 동안에만 상대 곁에 뜬다 (jay, 2026-12-27: "that question box should be next Alice instead of
+// NPC because that questions are going out from Alice", "answer box should be displayed when NPC is answering").
 // 답은 Jay Chat 과 같은 곳(/api/jay-chat)에서 온다: 있으면 jayi, 아니면 Claude. 브라우저는 물음과 누구인지(npc)만 보낸다.
 // 한 번에 한 명만 답한다. 다른 물음을 고르면 먼저 것은 그만둔다. 끝까지 들은 답은 이 방문 동안 간직해서, 다시 물으면 모델을 또 부르지 않는다.
 // Jay 에게는 직접 써서 물을 수도 있고, 앞에 나눈 말을 이어서 물을 수 있다. 여기가 Jay Chat 이다.
@@ -15,8 +17,35 @@ import type { Npc } from "./npcs";
 /** Where somebody Alice can talk to stands now, how high their head is, and how far their body reaches to the side (m). */
 export type Person = { x: number; z: number; h: number; w: number };
 export type Folk = Record<string, Person | undefined>;
-/** Called once a frame after the camera has moved, with where the one Alice talks to stands, and where she does. */
-export type AskFollow = (camera: THREE.PerspectiveCamera, size: { width: number; height: number }, at: Person, alice: { x: number; z: number }) => void;
+/** Called once a frame after the camera has moved, with where the one Alice talks to stands, where she does, and the room there is for the two boxes. */
+export type AskFollow = (camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: { x: number; z: number }, room: BoxRoom) => void;
+type Size = { width: number; height: number };
+
+const spare = new THREE.Vector3(), TAIL = 14, EDGE = 14; // 몸에서 상자까지, 상자에서 화면 끝까지 (px)
+const WIDEST = 430, LEAST = 330; // 상자의 너비 (px). 이보다 좁아져야 하면 두 상자를 한꺼번에 띄우지 않는다
+const ALICE = { h: 2.4, w: 0.45 }; // 앨리스의 머리 높이와 몸의 옆 너비 (m)
+const TALKING = 700; // 이보다 좁은 화면은 상자 하나가 위쪽에 가로로 놓인다 (globals.css 의 폰 규칙)
+
+/** Where somebody's head is on screen, and how far from it their box starts (px). */
+function headOn(camera: THREE.PerspectiveCamera, { width: W, height: H }: Size, p: { x: number; z: number }, body: { h: number; w: number }) {
+  spare.set(p.x, body.h, p.z).project(camera);
+  const m = H / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.hypot(camera.position.x - p.x, camera.position.y - body.h, camera.position.z - p.z);
+  return { x: ((spare.x + 1) / 2) * W, y: ((1 - spare.y) / 2) * H, gap: TAIL + body.w * m, m };
+}
+
+/** `two`: both boxes fit, one on either side. If not, only the one who speaks has a box. `aside`: how far the camera steps to its right to make room (m). */
+export type BoxRoom = { width: number; two: boolean; aside: number };
+export const NO_ROOM: BoxRoom = { width: WIDEST, two: true, aside: 0 };
+/** The room for the boxes, worked out from where the camera will stand once it has come to rest. `answer`: somebody is answering, so their box counts too. */
+export function boxRoom(camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: { x: number; z: number }, answer: boolean): BoxRoom {
+  camera.updateMatrixWorld();
+  const W = size.width, her = headOn(camera, size, alice, ALICE), them = headOn(camera, size, at, at), [lo, hi] = her.x <= them.x ? [her, them] : [them, her];
+  if (W <= TALKING) return { width: 0, two: false, aside: 0 };
+  const each = (W - (hi.x - lo.x) - lo.gap - hi.gap - 2 * EDGE) / 2, two = each >= LEAST, width = Math.min(WIDEST, two ? each : W - 2 * EDGE);
+  const over = EDGE + width + lo.gap - lo.x, past = hi.x + hi.gap + width + EDGE - W, one = answer ? them : her; // 왼쪽 상자와 오른쪽 상자에 모자라는 자리 (px)
+  const move = two ? (over > 0 ? over : past > 0 ? -past : 0) : one === lo ? Math.max(0, over) : -Math.max(0, past); // 사람들을 화면 오른쪽으로 옮길 만큼
+  return { width, two, aside: -move / them.m || 0 };
+}
 
 export type Turn = { q: string; a: string; state: "wait" | "say" | "done" | "fail"; by?: string; why?: string; claude?: boolean };
 const NONE: Turn[] = [];
@@ -68,37 +97,47 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[]): Aske
   return { turns, now, busy: now?.state === "wait" || now?.state === "say", ask, back };
 }
 
-/** The four to show: for Jay the ones he hasn't answered yet come first, for the others always the same four. */
-export const fourOf = (npc: Npc, turns: Turn[], lang: Lang) => {
-  const all = npc.asks.map((q) => pick(lang, q.ko, q.en)), heard = (q: string) => turns.some((t) => t.q === q && answered(t));
-  return all.length <= 4 ? all : [...all.filter((q) => !heard(q)), ...all.filter(heard)].slice(0, 4);
+/** The four to show: for Jay an answered one makes room for one not asked yet, in the same place, so nothing else moves. `open` is the one whose
+ *  answer is showing now, and it stays. The others always have the same four. */
+export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
+  const all = npc.asks.map((q) => pick(lang, q.ko, q.en)), four = all.slice(0, 4), rest = all.slice(4);
+  for (const t of turns) { const i = four.indexOf(t.q); if (i >= 0 && answered(t) && t.q !== open && rest.length) four[i] = rest.shift()!; }
+  return four;
 };
 
-const spare = new THREE.Vector3(), TAIL = 14, EDGE = 14; // 몸에서 판까지, 판에서 화면 끝까지 (px)
-
-/** The board itself. On a wide screen it stands to the right of their head and follows it; on a phone it lies across the top (globals.css). */
+/** The boxes themselves. On a wide screen Alice's questions stay on her side of the two, and the answer opens on the other one's side while they
+ *  answer. Where only one fits, and on a phone (across the top, globals.css), the answer takes the place of the questions. */
 /** `extra` is drawn under the four questions, e.g. the rabbit's "ride on my shoulder" button (genie.tsx). */
 export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra }: {
   npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void; extra?: ReactNode;
 }) {
-  const { turns, now, ask, back } = asker, box = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
-  const [own, setOwn] = useState("");
-  const four = fourOf(npc, turns, lang), free = npc.key === "jay";
+  const { turns, now, ask, back } = asker, asks = useRef<HTMLDivElement>(null), tells = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
+  const [own, setOwn] = useState(""), [fits, setFits] = useState(true), fit = useRef(true), both = fits && !phone;
+  const four = fourOf(npc, turns, lang, now?.q), free = npc.key === "jay";
+  // 다시 다가왔을 때는 물음부터. 지난번에 다 들은 답은 띄우지 않는다. 아직 답하는 중이면 이어서 보인다
+  const [fresh, setFresh] = useState(false);
+  useLayoutEffect(() => { if (now && !asker.busy) back(); setFresh(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const e = box.current!;
-    if (phone) { e.style.transform = ""; e.style.visibility = ""; follow.current = null; return; }
-    // 판의 자리: 머리 오른쪽(자리가 없으면 왼쪽), 머리가 판의 위쪽 삼분의 일쯤에 오게. 화면 아래의 말 상자가 있으면 그 위까지만
-    follow.current = (camera, { width: W, height: H }, at, alice) => {
+    // 상자의 자리: 머리 옆에, 머리가 상자의 위쪽 삼분의 일쯤에 오게. 왼쪽 위의 단추와 아래의 말 상자가 있으면 그 사이에
+    const put = (e: HTMLElement, head: ReturnType<typeof headOn>, left: boolean, width: number, { width: W, height: H }: Size) => {
+      e.style.width = `${width.toFixed(1)}px`;
+      const w = e.offsetWidth, h = e.offsetHeight, x = Math.max(EDGE, Math.min(W - w - EDGE, left ? head.x - head.gap - w : head.x + head.gap)), all = e.parentElement!, top = all.getBoundingClientRect().top;
+      const under = [...all.querySelectorAll<HTMLElement>(".jt-top > *")].map((o) => o.getBoundingClientRect()).filter((r) => r.height && r.left < x + w).reduce((y, r) => Math.max(y, r.bottom - top + 8), EDGE);
+      const low = all.querySelector<HTMLElement>(".jt-bottom > *"), floor = low ? low.getBoundingClientRect().top - top : H;
+      const y = Math.max(EDGE, Math.min(floor - h - EDGE, Math.max(under, head.y - h * 0.34))), tail = head.y + 14 - y;
+      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.visibility = "visible"; e.style.setProperty("--tail", `${Math.max(26, Math.min(h - 26, tail)).toFixed(1)}px`);
+      e.dataset.tail = tail < 0 || tail > h ? "" : left && x + w < head.x ? "r" : !left && x > head.x ? "l" : "";
+    };
+    follow.current = (camera, size, at, alice, room) => {
       camera.updateMatrixWorld();
-      const acrossOf = (p: { x: number; z: number }) => { spare.set(p.x, at.h, p.z).project(camera); return ((spare.x + 1) / 2) * W; };
-      const me = acrossOf(alice), head = acrossOf(at), hy = ((1 - spare.y) / 2) * H, hx = me > head && me - head < 300 ? me : head, // 앨리스가 오른쪽에 섰으면 둘 다의 오른쪽에 놓는다
-         w = e.offsetWidth, h = e.offsetHeight;
-      const low = e.parentElement!.querySelector<HTMLElement>(".jt-bottom > *"), floor = low ? low.getBoundingClientRect().top - e.parentElement!.getBoundingClientRect().top : H;
-      const gap = TAIL + (at.w * H) / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.hypot(camera.position.x - at.x, camera.position.y - at.h, camera.position.z - at.z);
-      const right = hx + gap + w <= W - EDGE || hx - gap - w < EDGE, x = Math.max(EDGE, Math.min(W - w - EDGE, right ? hx + gap : hx - gap - w)), y = Math.max(EDGE, Math.min(floor - h - EDGE, hy - h * 0.34));
-      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.visibility = "visible";
-      const tail = hy + 14 - y; e.style.setProperty("--tail", `${Math.max(26, Math.min(h - 26, tail)).toFixed(1)}px`);
-      e.dataset.tail = hx !== head || tail < 0 || tail > h ? "" : x > hx + 20 ? "l" : x + w < hx - 20 ? "r" : "";
+      const her = headOn(camera, size, alice, ALICE), them = headOn(camera, size, at, at), left = her.x <= them.x;
+      if (fit.current !== room.two) { fit.current = room.two; setFits(room.two); }
+      if (phone) { // 위쪽에 가로로 놓인 상자. 아래로 난 꼬리가 말하는 이를 가리킨다
+        for (const [e, who] of [[asks.current, her], [tells.current, them]] as const) if (e) { e.dataset.tail = "b"; e.style.setProperty("--tail", `${Math.max(26, Math.min(e.offsetWidth - 26, who.x - e.offsetLeft)).toFixed(1)}px`); }
+        return;
+      }
+      if (asks.current) put(asks.current, her, left, room.width, size);
+      if (tells.current) put(tells.current, them, !left, room.width, size);
     };
     return () => { follow.current = null; };
   }, [follow, phone]);
@@ -109,35 +148,35 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
   const send = (e: FormEvent) => { e.preventDefault(); const q = own.trim(); if (!q) return; setOwn(""); ask(q); };
   const other = models.find((m) => m.id === "claude")?.label ?? "Claude", claude = other.startsWith("Claude") ? "Claude" : other; // 로컬에서는 다른 모델이 그 자리에 있을 수 있다
   const runs = models[0]?.id === "jayi" ? "jayi" : models[0]?.id === "claude" ? claude : ""; // 비어 있으면 자동: 답이 온 뒤에야 누구였는지 안다
-  return (
-    <div ref={box} className="jt-ask" data-npc={npc.key} data-state={now?.state ?? "ask"} style={{ borderColor: npc.color, visibility: phone ? undefined : "hidden" }} role="group" aria-label={pick(lang, `${name}에게 물어보기`, `Ask ${name}`)}>
-      <div className="jt-ask-h">
-        <b>{npc.icon} {name}</b>{!now && <span>{pick(lang, "무엇이 궁금해요?", "What would you like to ask?")}</span>}
-        <button type="button" className="jt-ask-x" aria-label={pick(lang, "닫기", "Close")} onClick={onClose}>✕</button>
+  const look = { borderColor: npc.color, visibility: phone ? undefined : "hidden" } as const, state = now?.state ?? "ask", x = (label: string, does: () => void) => <button type="button" className="jt-ask-x" aria-label={label} onClick={does}>✕</button>;
+  const type = free && <form className="jt-ask-free" onSubmit={send}>
+    <input type="text" value={own} maxLength={500} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onChange={(e) => setOwn(e.target.value)} />
+    <button type="submit" disabled={!own.trim()}>{pick(lang, "묻기", "Ask")}</button>
+  </form>;
+  if (!fresh) return null;
+  return (<>
+    {(both || !now) && <div ref={asks} key={`asks-${phone}`} className="jt-ask" data-who="alice" data-npc={npc.key} data-state={state} style={{ ...look, borderColor: undefined }} role="group" aria-label={pick(lang, `${name}에게 물어보기`, `Ask ${name}`)}>
+      <div className="jt-ask-h"><b>💬 {pick(lang, `${name}에게 물어보기`, `Ask ${name.replace(/^The /, "the ")}`)}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <ol className="jt-ask-four">
+        {four.map((q, i) => <li key={i}><button type="button" data-heard={turns.some((t) => t.q === q && answered(t)) || undefined} aria-pressed={now ? now.q === q : undefined} onClick={() => ask(q)}><b aria-hidden>{i + 1}</b><span>{q}</span></button></li>)}
+      </ol>
+      {extra}
+      {type}
+      <small className="jt-ask-n">{free ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong.`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
+    </div>}
+    {now && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={pick(lang, `${name}의 답`, `${name}: the answer`)}>
+      <div className="jt-ask-h"><b>{npc.icon} {name}</b>{both ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <p className="jt-ask-q">{now.q}</p>
+      <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>
+        {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : withBold(now.a)}
       </div>
-      {now ? (<>
-        <p className="jt-ask-q">{now.q}</p>
-        <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>
-          {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : withBold(now.a)}
-        </div>
-        <div className="jt-ask-f">
-          <button type="button" className="jt-ask-back" onClick={back}>◀ {pick(lang, "다른 질문", "Ask something else")}</button>
-          {now.state === "fail" && <button type="button" className="jt-ask-back" onClick={() => ask(now.q)}>↻ {pick(lang, "다시 묻기", "Try again")}</button>}
-          {now.state === "fail" && now.claude && <button type="button" className="jt-ask-back" onClick={() => ask(now.q, "claude")}>{pick(lang, `${claude}에게 묻기`, `Ask ${claude} instead`)}</button>}
-          {now.by && now.state !== "fail" && <small>{pick(lang, `AI의 답 · ${now.by}`, `AI answer · ${now.by}`)}</small>}
-        </div>
-      </>) : (<>
-        <ol className="jt-ask-four">
-          {four.map((q, i) => <li key={q}><button type="button" data-heard={turns.some((t) => t.q === q && answered(t)) || undefined} onClick={() => ask(q)}><b aria-hidden>{i + 1}</b><span>{q}</span></button></li>)}
-        </ol>
-        {extra}
-        {!free && <small className="jt-ask-n">{pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>}
-      </>)}
-      {free && <form className="jt-ask-free" onSubmit={send}>
-        <input type="text" value={own} maxLength={500} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onChange={(e) => setOwn(e.target.value)} />
-        <button type="submit" disabled={!own.trim()}>{pick(lang, "묻기", "Ask")}</button>
-      </form>}
-      {free && !now && <small className="jt-ask-n">{pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong.`)}</small>}
-    </div>
-  );
+      <div className="jt-ask-f">
+        {!both && <button type="button" className="jt-ask-back" onClick={back}>◀ {pick(lang, "다른 질문", "Ask something else")}</button>}
+        {now.state === "fail" && <button type="button" className="jt-ask-back" data-again onClick={() => ask(now.q)}>↻ {pick(lang, "다시 묻기", "Try again")}</button>}
+        {now.state === "fail" && now.claude && <button type="button" className="jt-ask-back" onClick={() => ask(now.q, "claude")}>{pick(lang, `${claude}에게 묻기`, `Ask ${claude} instead`)}</button>}
+        {now.by && now.state !== "fail" && <small>{pick(lang, `AI의 답 · ${now.by}`, `AI answer · ${now.by}`)}</small>}
+      </div>
+      {!both && type}
+    </div>}
+  </>);
 }
