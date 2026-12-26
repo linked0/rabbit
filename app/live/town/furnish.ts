@@ -3,7 +3,7 @@ import { tintOf } from "./houses";
 import type { Put } from "./pieces";
 import type { Place, Rect } from "./places";
 
-// 건물 안의 벽과 가구. 거리의 집과 같은 부품 상자(pieces.ts)에서 꺼낸다. 방 가운데가 (0, 0), 안쪽 벽이 -z, 들어오는 문이 +z 다.
+// 건물 안의 벽과 가구. 광장의 집과 같은 부품 상자(pieces.ts)에서 꺼낸다. 방 가운데가 (0, 0), 안쪽 벽이 -z, 들어오는 문이 +z 다.
 // 화면 · 글 · 로봇처럼 부품으로 없는 것은 rooms.tsx 가 그린다. 가구가 막는 자리는 맨 아래 STANDS 에 있다.
 
 type More = Partial<Omit<Put, "p" | "at">> & { y?: number };
@@ -135,7 +135,7 @@ export const FURNITURE: Record<string, () => Put[]> = {
     put("coin_stack_large", 4.3, -4.4, { s: 1.05 }), put("coin_stack_medium", 5.3, -3.6, { s: 1 }), put("coin_stack_small", 3.5, -3.4, { s: 1 }), put("goldchest", 7.5, -2.4, { r: RIGHT + 0.3, s: 1.05 }),
     ...moved(counters(2, 4), -7.6, 0.2, LEFT), put("coin_stack_small", -7.6, -0.8, { y: 1.25, s: 0.75 }), put("lamp_table", -7.6, 1.6, { y: 1.25, s: 0.8 }), banner("banner_yellow", -8, -5.9, 3.2, 0, 1), bush(8, 1.6), bush(8.1, 4.6), bush(-8.1, 4.8), put("chest", -6.3, -4.9, { s: 1 }),
   ],
-  // 거래소 거리 남쪽의 세 회사 (rooms.tsx 의 BrokerDesk · Vault · IssueDesk)
+  // 광장 남동쪽의 세 회사 (rooms.tsx 의 BrokerDesk · Vault · IssueDesk)
   jbroker: () => [
     rug(0, -1.6, 12, 5, "#8fb3e8"), ...moved(counters(3, 7.2), 0, -1.6), put("coin_stack_small", -2.9, -1.6, { y: 1.25, s: 0.7 }), put("book_set", 2.9, -1.5, { y: 1.25, s: 0.9 }),
     put("cabinet_small_decorated", -7.6, -5.3, { s: 1.3 }), put("cabinet_small_decorated", 7.6, -5.3, { s: 1.3 }), put("bench", 8.2, 1.2, { r: RIGHT, s: 1.4 }), put("lamp_standing", -8.2, 1.4, { s: 1.3 }),

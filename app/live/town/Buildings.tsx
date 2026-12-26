@@ -7,14 +7,11 @@ import { pick, type Lang } from "@/lib/i18n";
 import { DOOR, doorLeaf, shopOf } from "./houses";
 import { Kit } from "./kit";
 import { spread } from "./pieces";
-import { frame, frontOf, type Place } from "./places";
+import { SQUARE, frame, frontOf, type Place } from "./places";
 import { BOX, Clock, DOME, FONT, PLANE, Part, TUBE, UNSEEN, canvasTexture, lit, shade, solid, type V3 } from "./art";
 import { VILLAGE, WALL, drumOf, shellOf, type Shell } from "./village";
 
-// 건물은 모두 문이 +z 를 보게 짓고, 거리를 보도록 돌려 놓는다. 무엇으로 짓는지는 houses.ts 에 있고, 여기서는 그것을 세우고 문과 간판을 단다.
-
-/** The way each front faces. It is also where the camera stands to look at that front. */
-export const TURN = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 } as const;
+// 건물은 모두 문이 +z 를 보게 짓고, 광장을 보도록 돌려 놓는다(places.ts 의 turn). 무엇으로 짓는지는 houses.ts 에 있고, 여기서는 그것을 세우고 문과 간판을 단다.
 
 /* ── doors that open ── */
 
@@ -142,15 +139,21 @@ export function Sign({ text, near = false, at, wide, tall = 1.05 }: { text: stri
   );
 }
 
+const Q = Math.PI / 2;
+/** Which end wall of a shop in a lane looks at the square: 1 is its own right-hand end, -1 the left, and 0 is a shop on the square itself. */
+const asideOf = ({ at: [x, z], turn, shape }: Place) => (Math.abs(x) > 12 || Math.abs(z) < SQUARE.half || shape === "gate" ? 0 : Math.sign(z * Math.sin(turn) - x * Math.cos(turn)));
+/** How far out a sign on that end wall hangs. */
+const sideOf = (p: Place) => { const sh = shellOf(p.key); return sh && "drum" in sh ? drumOf(p.size[2], sh.tiers)[0].r + 0.15 : p.size[0] / 2 + 0.05; };
+
 export function Building({ p, lang, night, near, read, open, calm, onPick, onGate, onOver }: {
   p: Place; lang: Lang; night: boolean; near: boolean; read: boolean; open: boolean; calm: boolean; onPick: (p: Place) => void; onGate: (p: Place) => void; onOver: (gate: string) => void;
 }) {
-  const { up, out, wide } = frontOf(p), f = frame(p).D / 2, sh = shellOf(p.key), drum = sh && "drum" in sh ? sh : null;
+  const { up, out, wide } = frontOf(p), f = frame(p).D / 2, sh = shellOf(p.key), drum = sh && "drum" in sh ? sh : null, aside = asideOf(p); // 골목 안 가게는 광장을 보는 옆벽에도 간판을 단다. 광장 한가운데에서 이름이 다 읽히게
   const go = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8 || !shown(e.eventObject)) return; e.stopPropagation(); onPick(p); };
   const way = useMemo<Way>(() => ({ open, calm, onGo: () => onGate(p), onOver: (on) => { document.body.style.cursor = on ? "pointer" : ""; onOver(on ? p.key : ""); } }), [open, calm, p, onGate, onOver]);
   return (
-    <group position={[p.at[0], 0, p.at[1]]} userData={{ solid: p.shape !== "gate", w: p.size[0], d: p.size[2] }}>
-      <group rotation={[0, TURN[p.face], 0]} onClick={go}
+    <group position={[p.at[0], 0, p.at[1]]} userData={{ solid: p.shape !== "gate", w: p.size[0], d: p.size[2], turn: p.turn }}>
+      <group rotation={[0, p.turn, 0]} onClick={go}
         onPointerOver={(e) => { if (!shown(e.eventObject)) return; e.stopPropagation(); document.body.style.cursor = "pointer"; }}
         onPointerOut={() => { document.body.style.cursor = ""; }}>
         <Kit id={p.key} puts={() => shopOf(p)} />
@@ -159,6 +162,7 @@ export function Building({ p, lang, night, near, read, open, calm, onPick, onGat
         {p.key === "universe" && <Dome p={p} drum={!!drum} />}
         {(sh ? drumClock(p, sh) : CLOCKS[p.key])?.map(([x, y, z]) => <Clock key={y} c={p.trim} night={night} at={[x, y, f + z]} />)}
         {!read && <Sign text={`${p.icon} ${pick(lang, p.sign.ko, p.sign.en)}`} near={near} at={[0, up, out]} wide={wide} />}
+        {!!aside && <group rotation={[0, aside * Q, 0]}><Sign text={`${p.icon} ${pick(lang, p.sign.ko, p.sign.en)}`} near={near} at={[0, up, sideOf(p)]} wide={wide} /></group>}
       </group>
     </group>
   );

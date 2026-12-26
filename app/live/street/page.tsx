@@ -11,7 +11,7 @@ export default function StreetPage() {
   const lang = getLang();
   return (
     <ServicePage
-      back={{ href: "/live/town", label: bi("J-Town", "제이타운") }}
+      back={{ href: "/live/town", label: bi("J-Square", "제이스퀘어") }}
       title={bi("3D street", "3D 거리")}
       sub={bi(
         "The boards on this street replay one saved run of the payment agent, step by step. It is a recording, not something happening now. Click the gate at the far end to see how a trade settles.",

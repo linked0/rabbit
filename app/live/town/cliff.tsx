@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { BALL, type V3 } from "./art";
 
 // 마을 뒤의 사암 절벽 (village.ts): 북쪽에 서서 양옆으로 휘어 내려와 마을을 감싼다. 켜켜이 다른 빛깔의 돌결이 있고, 위는 숲이다.
-// 베렉스 거리 끝에서 보이는 가운데에 J-Town 의 토끼 얼굴을 새겼다.
+// 광장 북쪽 너머로 보이는 가운데에 제이스퀘어의 토끼 얼굴을 새겼다.
 
 /** The foot of the cliff: z for each x. It bends south at both ends. */
 export const cliffZ = (x: number) => FOOT + Math.max(0, Math.abs(x) - 60) ** 2 / 110;

@@ -1,6 +1,6 @@
-// J-Town 을 산골의 동아시아 마을처럼 (jay, 2026-12-23: "Can you apply this Naruto style to our town?"): 흰 회벽에 청록 · 주황 · 황토 · 남색 지붕을 얹은
+// 제이스퀘어를 산골의 동아시아 마을처럼 (jay, 2026-12-23: "Can you apply this Naruto style to our town?"): 흰 회벽에 청록 · 주황 · 황토 · 남색 지붕을 얹은
 // 집들이 빽빽하고, 둥근 원통 건물과 지붕 위 물탱크가 솟고, 마을 뒤로 사암 절벽이 선다. 그림체만 빌리고, 그 만화의 표식(얼굴 바위, 불 火 자)은 쓰지 않는다.
-// 절벽에는 J-Town 의 토끼를 새긴다.
+// 절벽에는 제이스퀘어의 토끼를 새긴다.
 //
 // 서비스 건물이 어떤 산 모델(jp.bin, pieces.ts)로 서는지가 여기 있다. 숫자는 모델의 크기 단위(m)로 재었다: 앞벽이 어디인지(front), 문을 얼마나 높게
 // 낼 수 있는지(door), 간판을 어디에 거는지(up, out). places.ts 의 frontOf 와 houses.ts 의 shopOf 가 같이 읽는다. 3D 가 아니라 숫자뿐이라 목록 페이지도 읽을 수 있다.
@@ -26,11 +26,12 @@ export const MODELS: Record<Model, { front: number; door: number; up: number; ou
 
 /** A service building: a bought model, stretched by `s` (across, up, deep), with its roof in `roof`. `drum` builds a round tower instead (Buildings.tsx). */
 export type Shell = { m: Model; s: [number, number, number]; roof: string; wide: number } | { drum: true; roof: string; tiers: number; wide: number };
+// 처마 끝에서 끝까지의 너비가 places.ts 의 size 를 넘지 않게 늘린다. 옆 가게의 처마와 닿지 않게
 export const SHELLS: Record<string, Shell> = {
-  verex: { m: "teahouse", s: [2.4, 2.1, 2], roof: ROOFS[0], wide: 7 },
+  verex: { m: "teahouse", s: [2.3, 2.1, 2], roof: ROOFS[0], wide: 7 },
   map: { drum: true, roof: ROOFS[1], tiers: 2, wide: 5.6 },
   docs: { m: "machiya", s: [1.12, 1.12, 1.12], roof: ROOFS[3], wide: 5.4 },
-  jlex: { m: "teahouse", s: [1.7, 1.6, 1.7], roof: ROOFS[5], wide: 5.6 }, // 규제연구소: 이끼색 지붕의 찻집 꼴. 마켓 홀(같은 찻집)보다 작다
+  jlex: { m: "teahouse", s: [1.5, 1.6, 1.5], roof: ROOFS[5], wide: 5.6 }, // 규제연구소: 이끼색 지붕의 찻집 꼴. 마켓 홀(같은 찻집)보다 작다
   store: { m: "shop", s: [1.25, 1.25, 1.25], roof: ROOFS[1], wide: 6 },
   universe: { drum: true, roof: ROOFS[3], tiers: 1, wide: 5.4 },
   arcade: { m: "machiya", s: [1.12, 1.12, 1.12], roof: ROOFS[4], wide: 5.4 },
@@ -41,8 +42,8 @@ export const SHELLS: Record<string, Shell> = {
   agent: { m: "minka", s: [0.95, 0.95, 0.95], roof: ROOFS[6], wide: 5.6 },
   wallet: { m: "kura", s: [1.5, 1.5, 1.5], roof: ROOFS[1], wide: 5.2 },
   trader: { m: "servery", s: [1.5, 1.5, 1.5], roof: ROOFS[5], wide: 5.6 },
-  chains: { m: "shop", s: [2.4, 1.5, 1.38], roof: ROOFS[4], wide: 7 },
-  // 거래소 거리 남쪽의 세 회사. 증권사는 길에 창을 낸 가게, 수탁기관은 높고 닫힌 마치야(은행의 곳간과 다르게), 발행사는 창구가 있는 찻집
+  chains: { m: "shop", s: [1.95, 1.5, 1.38], roof: ROOFS[4], wide: 7 },
+  // 광장 남동쪽 모퉁이의 세 회사. 증권사는 광장에 창을 낸 가게, 수탁기관은 높고 닫힌 마치야(은행의 곳간과 다르게), 발행사는 창구가 있는 찻집
   jbroker: { m: "shop", s: [1.15, 1.3, 1.1], roof: ROOFS[0], wide: 5.6 },
   jcustody: { m: "machiya", s: [1.05, 1.2, 1.05], roof: ROOFS[6], wide: 5.4 },
   jbacked: { m: "servery", s: [1.4, 1.4, 1.3], roof: ROOFS[1], wide: 5.6 },

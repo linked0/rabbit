@@ -6,7 +6,7 @@ import { DEVNET_CHAIN_ID, DEVNET_RPC, devnetRead, fetchRegistry, fetchStatus } f
 
 export const dynamic = "force-dynamic";
 
-// J-Town 의 토끼가 주는 JYVE (jay, 2026-12-26: "새로운 사용자가 오면 새로운 월릿을 사용해서 레빗을 통해서 펀딩을 받을 수 있도록",
+// 제이스퀘어의 토끼가 주는 JYVE (jay, 2026-12-26: "새로운 사용자가 오면 새로운 월릿을 사용해서 레빗을 통해서 펀딩을 받을 수 있도록",
 // "레빗 앞으로 갔을 때 … 새로운 자이브 토큰 펀딩 해줘"). Jayverse devnet(313370) 에서만 준다. 거기 토큰은 시험용이라 값이 없다.
 //
 //   GET  ?address=0x…  → 그 주소의 devnet ETH 와 JYVE.

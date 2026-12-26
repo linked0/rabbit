@@ -1,8 +1,8 @@
 import type { Camera } from "three";
 
 // 마우스 휠로 앨리스에게 다가가고 물러난다 (jay, 2026-12-21: "zoom in out feature with mouse vertical scroll because I wan the alice look").
-// 0 이 보통 화면, 1 이 얼굴과 어깨가 화면을 채우는 자리, FAR 가 방에서 가장 먼 자리, FAR_OUT 이 거리에서 가장 먼 자리.
-// 거리에서는 더 멀리 물러날 수 있다 (jay, 2026-12-23: "Let me zoom out farther with the mouse wheel"). FAR 보다 멀어지면 카메라가 뒤로 물러나는
+// 0 이 보통 화면, 1 이 얼굴과 어깨가 화면을 채우는 자리, FAR 가 방에서 가장 먼 자리, FAR_OUT 이 광장에서 가장 먼 자리.
+// 광장에서는 더 멀리 물러날 수 있다 (jay, 2026-12-23: "Let me zoom out farther with the mouse wheel"). FAR 보다 멀어지면 카메라가 뒤로 물러나는
 // 것보다 더 빨리 올라가 지붕 너머로 내려다보고, 앨리스는 화면의 같은 자리에 남도록 고개를 숙인다. 구름(60m 위) 속으로는 들어가지 않게 CEIL 에서
 // 멈춘다. 방은 벽이 있어 예전 FAR 까지만.
 

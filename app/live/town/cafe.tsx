@@ -18,7 +18,7 @@ import { Bot, Handle } from "./people";
 import { VILLAGE } from "./village";
 import { held, type Walker } from "./walk";
 
-// 광장 서쪽(입구를 보는 방문자의 왼쪽) 잔디의 노천카페 (jay, 2026-12-23: "Can you create a cafe in front of the Gate on the grass that is open-air cafe. One agent can receive
+// 광장 서쪽(분수를 보는 방문자의 왼쪽)의 노천카페 (jay, 2026-12-23: "Can you create a cafe in front of the Gate on the grass that is open-air cafe. One agent can receive
 // an order from Alice from all kind of Starbucks menu like beverage and cake. Than Agent brings the ordered menu and Alice can enjoy it,all of which
 // is jut for fun"). 이름과 메뉴는 우리 것이다: 다른 회사의 가게 이름, 로고, 상표가 붙은 메뉴 이름은 쓰지 않고, 어느 카페에나 있는 음료와 케이크만 둔다.
 // 주문을 받는 이는 에이전트 로봇이다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 로봇은 잠깐 만든 뒤 쟁반을
@@ -267,7 +267,7 @@ function Drink({ t, left, part }: { t: Treat; left?: MutableRefObject<number>; p
 }
 /** Which part of an order to draw: all of it, what stays on the table while she holds the rest, or what she holds. */
 type Piece = "all" | "table" | "hand";
-/** The treat itself, about knee-high to Alice on the tray so it can be seen from the street camera. `left` (1 → 0) is how much of it is still there. */
+/** The treat itself, about knee-high to Alice on the tray so it can be seen from the walking camera. `left` (1 → 0) is how much of it is still there. */
 function TreatModel({ t, left, part = "all" }: { t: Treat; left?: MutableRefObject<number>; part?: Piece }) {
   const jp = VILLAGE.on, food = useRef<THREE.Group>(null), hand = part === "hand", table = part === "table";
   useFrame(() => { if (food.current) food.current.scale.setScalar(Math.max(0.12, left?.current ?? 1)); }); // 한 입씩 줄어든다
@@ -288,7 +288,7 @@ function TreatModel({ t, left, part = "all" }: { t: Treat; left?: MutableRefObje
   }
 }
 
-/* ── the café on the lawn ── */
+/* ── the café on its lawn ── */
 
 /** Tables with a chair north and south on the grass, and the stall the robot works at, its counter facing the square. */
 const furniture = (jp: boolean): Put[] => [
@@ -302,6 +302,13 @@ const furniture = (jp: boolean): Put[] => [
  *  hidden while it stands between the camera and Alice (TownScene): the two-shot with the robot at the counter looks past the front ones. */
 const PARASOL = { solid: true, w: 2.4, d: 2.4 };
 const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로봇은 돌길을 따라 오간다
+
+/** The café's lawn on the paving: a rectangle with round corners, and the narrow border round it. */
+function lawnOf() {
+  const [x0, z0, x1, z1] = CAFE.rect, shape = (m: number, r: number) => { const a = x0 - m, b = x1 + m, c = -z1 - m, d = -z0 + m, s = new THREE.Shape(); s.moveTo(a + r, c); s.lineTo(b - r, c); s.absarc(b - r, c + r, r, -Math.PI / 2, 0, false); s.lineTo(b, d - r); s.absarc(b - r, d - r, r, 0, Math.PI / 2, false); s.lineTo(a + r, d); s.absarc(a + r, d - r, r, Math.PI / 2, Math.PI, false); s.lineTo(a, c + r); s.absarc(a + r, c + r, r, Math.PI, Math.PI * 1.5, false); return s; };
+  const edge = shape(0.25, 2.25); edge.holes.push(shape(0, 2));
+  return { grass: new THREE.ShapeGeometry(shape(0, 2)).rotateX(-Math.PI / 2), edge: new THREE.ShapeGeometry(edge).rotateX(-Math.PI / 2) };
+}
 
 /** The barista robot, with a tray on its head while it carries an order. */
 type Barista = { x: number; z: number; heading: number; path: [number, number][]; moving: boolean };
@@ -402,13 +409,16 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
   const [cx, cz] = CAFE.counter, [px0, pz0, px1, pz1] = CAFE.path;
   const stones = useMemo(() => paved(px1 - px0, pz1 - pz0, "#ffffff", px0, pz0), [px0, pz0, px1, pz1]);
   useEffect(() => () => { stones.map?.dispose(); stones.dispose(); }, [stones]);
+  const lawn = useMemo(() => lawnOf(), []);
+  useEffect(() => () => { for (const g of Object.values(lawn)) g.dispose(); }, [lawn]);
   return (
     <group>
       <Kit id={jp ? "cafe jp" : "cafe"} puts={() => furniture(jp)} />
       {CAFE.tables.map(([x, z], i) => <group key={i} position={[x - 1.6, 0, z]} userData={PARASOL}><Kit id="cafe parasol" puts={() => [{ p: "jp:parasol", s: 1.8 }]} /></group>)}
       {!jp && <Part c="#c98a55" at={[cx, 0.7, cz]} s={[1.6, 1.4, 4.6]} />}
-      {/* 광장에서 카운터까지의 돌길 */}
-      <mesh geometry={PLANE} material={stones} position={[(px0 + px1) / 2, 0.03, (pz0 + pz1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[px1 - px0, pz1 - pz0, 1]} receiveShadow />
+      {/* 광장 돌바닥 위의 잔디와 낮은 테두리, 그 가운데로 난 광장에서 카운터까지의 돌길 */}
+      <mesh geometry={lawn.grass} material={solid("#93c86c")} position={[0, 0.06, 0]} receiveShadow /><mesh geometry={lawn.edge} material={solid("#d3bd9d")} position={[0, 0.065, 0]} receiveShadow />
+      <mesh geometry={PLANE} material={stones} position={[(px0 + px1) / 2, 0.075, (pz0 + pz1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[px1 - px0, pz1 - pz0, 1]} receiveShadow />
       <group position={[cx, 0, cz]} rotation={[0, Math.PI / 2, 0]}><Sign text={`☕ ${name}`} at={[0, jp ? 4.75 : 1.6, 0.2]} wide={4.6} tall={0.95} /></group>
 
       <group ref={body} position={[home[0], 0, home[1]]} rotation={[0, CAFE.look, 0]}>

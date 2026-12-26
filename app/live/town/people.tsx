@@ -13,7 +13,7 @@ import { sit, walk, wave, type Turn } from "./body";
 import { Kit } from "./kit";
 import { wrap } from "./walk";
 
-// J-Town 에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 흰 토끼, 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
+// 제이스퀘어에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 흰 토끼, 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
 // (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). 셋 다 자유 이용(CC0) 모델이다
 // (jay, 2026-12-21: "can you find a good assets for other characters Jay, Rabbit, Agents"):
 //   Jay     VRoid 견본 HairSample_Male, 주황 후드로 물들였다            scripts/town-people.py
@@ -66,23 +66,21 @@ export function lookAt(o: THREE.Object3D, alice: { x: number; z: number } | fals
 
 /* ── Jay ── */
 
-/** Jay, who meets visitors at the arch: waving, hopping when he starts a new line, and moving his mouth while he says it. `asked` is set while Alice
- *  is asking him something, and `saying` while his answer comes. */
-export function Jay({ at, turn = 0, line = 0, still, seated, chatter, asked, saying, alice, onPick }: {
-  at: V3; turn?: number; line?: number; still: boolean; seated?: boolean; chatter?: string; asked?: boolean; saying?: boolean; alice?: Alice; onPick?: () => void;
+/** Jay, who meets visitors in front of the fountain: waving, with one small hop as he says hello. `asked` is set while Alice is asking him something,
+ *  and `saying` while his answer comes: then he moves his mouth. */
+export function Jay({ at, turn = 0, still, seated, chatter, asked, saying, alice, onPick }: {
+  at: V3; turn?: number; still: boolean; seated?: boolean; chatter?: string; asked?: boolean; saying?: boolean; alice?: Alice; onPick?: () => void;
 }) {
-  const g = useRef<THREE.Group>(null), hop = useRef({ line, t: 0 }), vrm = useFile(jayFile);
+  const g = useRef<THREE.Group>(null), hop = useRef(0), vrm = useFile(jayFile);
   useFrame(({ clock, camera }, raw) => {
     if (!vrm || !g.current) return;
-    const h = hop.current, dt = Math.min(raw, 0.05), now = still ? 0 : clock.elapsedTime, bone: Turn = (b, x, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
-    if (h.line !== line) { h.line = line; h.t = 0; }
-    h.t += dt;
+    const dt = Math.min(raw, 0.05), t = (hop.current += dt), now = still ? 0 : clock.elapsedTime, bone: Turn = (b, x, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
     if (g.current.position.distanceTo(camera.position) > 70) return; // 멀리서는 움직임이 보이지 않는다
     if (seated) sit(bone, now); else if (asked) walk(bone, 0, 0, now); else wave(bone, now);
     lookAt(g.current, asked && alice?.current, turn, dt);
-    g.current.position.y = at[1] + (h.t < 0.5 && !still && !seated ? Math.sin(h.t * 2 * Math.PI) ** 2 * 0.35 : 0);
+    g.current.position.y = at[1] + (t < 0.5 && !still && !seated ? Math.sin(t * 2 * Math.PI) ** 2 * 0.35 : 0);
     const face = vrm.expressionManager;
-    face?.setValue("relaxed", 0.7); face?.setValue("aa", (h.t < 2.6 || saying) && !still ? Math.abs(Math.sin(now * 9)) * 0.55 : 0); face?.setValue("blink", still ? 0 : Math.max(0, 1 - Math.abs(((now + 1.7) % 3.9) - 0.09) / 0.08));
+    face?.setValue("relaxed", 0.7); face?.setValue("aa", (t < 2.6 || saying) && !still ? Math.abs(Math.sin(now * 9)) * 0.55 : 0); face?.setValue("blink", still ? 0 : Math.max(0, 1 - Math.abs(((now + 1.7) % 3.9) - 0.09) / 0.08));
     vrm.update(still ? 0 : dt);
   });
   return (
@@ -179,14 +177,16 @@ export function Bot({ color, seated, moving }: { color: string; seated?: boolean
   </>);
 }
 
-/** Agents out for a walk, back and forth along one line. A click stops one, and so does Alice asking it something (`asked`): it turns to her, and
+/** Where an agent walks: a part of a circle round the fountain, `r` metres from its middle, between two directions (0 is south, π/2 east). */
+export type Arc = [r: number, a0: number, a1: number];
+/** Agents out for a walk, back and forth in front of their own shops. A click stops one, and so does Alice asking it something (`asked`): it turns to her, and
  *  walks on once she has gone. `id` is its key in npcs.ts, and it keeps where it is now in `folk`. */
-export function Stroller({ id, from, to, color, pace = 2.4, still, asked, alice, folk, onPick }: {
-  id: string; from: [number, number]; to: [number, number]; color: string; pace?: number; still: boolean; asked: boolean;
+export function Stroller({ id, arc: [r, a0, a1], color, pace = 2.4, still, asked, alice, folk, onPick }: {
+  id: string; arc: Arc; color: string; pace?: number; still: boolean; asked: boolean;
   alice: Alice; folk: MutableRefObject<Folk>; onPick: (id: string, x: number, z: number, turn: number) => void;
 }) {
   const g = useRef<THREE.Group>(null), me = useRef({ d: -1, held: false });
-  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const len = r * Math.abs(a1 - a0);
   useFrame(({ clock }, raw) => {
     const o = g.current, s = me.current, dt = Math.min(raw, 0.1), here = (folk.current[id] ??= { x: 0, z: 0, h: 2, w: 0.45 });
     if (!o) return;
@@ -201,9 +201,10 @@ export function Stroller({ id, from, to, color, pace = 2.4, still, asked, alice,
     if (still) return;
     s.d = (s.d + dt * pace) % (len * 2);
     const back = s.d > len, k = (back ? len * 2 - s.d : s.d) / len;
-    o.position.set(from[0] + (to[0] - from[0]) * k, 0, from[1] + (to[1] - from[1]) * k);
-    o.rotation.y = Math.atan2((to[0] - from[0]) * (back ? -1 : 1), (to[1] - from[1]) * (back ? -1 : 1));
+    const a = a0 + (a1 - a0) * k, way = (back ? -1 : 1) * Math.sign(a1 - a0);
+    o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r);
+    o.rotation.y = Math.atan2(Math.cos(a) * way, -Math.sin(a) * way);
   });
   const pick = () => { const o = g.current; if (!o) return; me.current.held = true; onPick(id, o.position.x, o.position.z, o.rotation.y); };
-  return <group ref={g} position={[from[0], 0, from[1]]}><Bot color={color} moving={() => !still && !me.current.held} /><Handle onPick={pick} w={1.3} h={2.5} /></group>;
+  return <group ref={g} position={[Math.sin(a0) * r, 0, Math.cos(a0) * r]}><Bot color={color} moving={() => !still && !me.current.held} /><Handle onPick={pick} w={1.3} h={2.5} /></group>;
 }

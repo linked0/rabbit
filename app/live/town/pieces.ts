@@ -7,7 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { TOWN_FONT, type V3 } from "./art";
 import { VILLAGE } from "./village";
 
-// J-Town 을 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
+// 제이스퀘어를 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
 // completely"). 벽 · 문 · 지붕 · 나무 · 등불 · 가구는 모두 자유 이용(CC0) 모델이고, Quaternius 의 Medieval Village MegaKit 과 Stylized Nature, Kay
 // Lousberg 의 KayKit 에서 왔다. 출처와 만드는 법은 scripts/town-kit.mjs 에 있다. 파일은 하나(kit.glb)이고, 집은 여기서 부품을 합쳐 짓는다.
 // 마을을 동아시아 산골 마을처럼 바꾸면서(jay, 2026-12-23: "Can you apply this Naruto style to our town?") 산 모델을 더했다: Midnight Misfit Studio 의
@@ -30,11 +30,11 @@ const paints = new Map<Slot, THREE.Material>();
 
 const flat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: number) => { const out = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i); out[i * n + 1] = a.getY(i); if (n > 2) out[i * n + 2] = a.getZ(i); } return out; };
 type JpIndex = Record<string, { lo: number[]; hi: number[]; parts: { slot: Slot; rgb: [number, number, number]; shade: number; v: number; n: number; wide: boolean; pos: number; nor: number; idx: number }[] }>;
-/** The bought models, unpacked from J-Town's own format (scripts/town-jp.mjs writes it). */
+/** The bought models, unpacked from J-Square's own format (scripts/town-jp.mjs writes it). */
 async function loadJp(found: Map<string, Shape[]>) {
   const res = await fetch(JP_FILE); if (!res.ok) throw new Error(`${JP_FILE}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf);
-  if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Town file`);
+  if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Square file`);
   const jl = head.getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex, body = new Uint8Array(buf, 8 + jl).slice();
   delete index["@models"]; // 하루 동안의 jp.bin 은 토끼와 고양이를 여기에 실었다. 이제는 쓰지 않는다
   for (let i = 0; i < body.length; i++) body[i] ^= JP_MASK[i % 4];
@@ -49,11 +49,11 @@ async function loadJp(found: Map<string, Shape[]>) {
   }
 }
 // 마을의 글꼴(Jua, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
-/** Wait for J-Town's font (globals.css loads it), at most a few seconds. */
-const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "제이타운 J").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
+/** Wait for J-Square's font (globals.css loads it), at most a few seconds. */
+const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "제이스퀘어 J").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Town: the bought models are not here, so they are left out.", e); return false; });
+  const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Square: the bought models are not here, so they are left out.", e); return false; });
   const { scene } = await loader.loadAsync(FILE), found = new Map<string, Shape[]>(), c = new THREE.Color();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -112,7 +112,7 @@ export type Built = { slot: Slot; geo: THREE.BufferGeometry }[];
 export function build(puts: Put[]): Built {
   const jobs = new Map<Slot, { s: Shape; put: Put }[]>();
   for (const put of puts) {
-    const list = shapes?.get(put.p); if (!list) { if (put.p.startsWith("jp:")) continue; throw new Error(`J-Town has no piece called ${put.p}`); } // 산 모델이 없으면 빼고 짓는다
+    const list = shapes?.get(put.p); if (!list) { if (put.p.startsWith("jp:")) continue; throw new Error(`J-Square has no piece called ${put.p}`); } // 산 모델이 없으면 빼고 짓는다
     for (const s of list) { const slot = put.as?.[s.slot] ?? s.slot, l = jobs.get(slot); if (l) l.push({ s, put }); else jobs.set(slot, [{ s, put }]); }
   }
   return [...jobs].map(([slot, list]) => {

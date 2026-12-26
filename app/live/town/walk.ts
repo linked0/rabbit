@@ -1,7 +1,7 @@
 import type { Object3D } from "three";
 import type { Rect } from "./places";
 
-// 거리(TownScene)와 건물 안(Inside)이 같이 쓰는 걸음. 방향키 · WASD 는 한글 자판에서도 되게 e.code 로 읽는다.
+// 광장(TownScene)과 건물 안(Inside)이 같이 쓰는 걸음. 방향키 · WASD 는 한글 자판에서도 되게 e.code 로 읽는다.
 
 export const SPEED = 9;
 /** How near Alice has to stop for somebody's questions to open by themselves (m). */
@@ -39,13 +39,20 @@ export function pushed(w: Walker, frame: number): [number, number] | null {
   return [kx * cos + kz * sin, kz * cos - kx * sin];
 }
 
-/** One step in a direction. Walking into a wall at an angle slides along it. */
+/** One step in a direction. Walking into a wall at an angle slides along it, and round things are walked around. */
 export function stride(w: Walker, [dx, dz]: [number, number], dt: number, free: (x: number, z: number) => boolean) {
   const n = SPEED * dt / Math.hypot(dx, dz), nx = w.x + dx * n, nz = w.z + dz * n;
   w.heading = Math.atan2(dx, dz);
   if (free(nx, nz)) { w.x = nx; w.z = nz; return true; }
   if (Math.abs(dx) > 0.05 && free(nx, w.z)) { w.x = nx; return true; }
   if (Math.abs(dz) > 0.05 && free(w.x, nz)) { w.z = nz; return true; }
+  // 벤치나 꽃밭처럼 작은 것에 막히면 비켜 돌아간다. 옆으로 3 m 안에 앞이 트인 쪽이 있으면 그쪽으로, 되도록 조금만 비켜서. 벽 앞에서는 그대로 선다
+  const l = Math.hypot(dx, dz), fx = dx / l, fz = dz / l, side = (k: number) => { for (let s = 0.2; s <= 3; s += 0.2) { const x = w.x + fz * s * k, z = w.z - fx * s * k; if (!free(x, z)) return Infinity; if (free(x + fx * 0.35, z + fz * 0.35)) return s; } return Infinity; };
+  const right = side(1), left = side(-1), k = right <= left ? 1 : -1, m = SPEED * dt;
+  if (Math.min(right, left) < Infinity) for (let i = 1; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2) * k, on = Math.max(0.5, Math.cos(a)) * m, x = w.x + (fx * Math.cos(a) + fz * Math.sin(a)) * on, z = w.z + (fz * Math.cos(a) - fx * Math.sin(a)) * on;
+    if (free(x, z)) { w.x = x; w.z = z; return true; }
+  }
   return false;
 }
 

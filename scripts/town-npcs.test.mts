@@ -1,4 +1,4 @@
-// Tests for the people of J-Town who answer questions (jay, 2026-12-26: "각 캐릭터 npc로 만들기 … 네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함").
+// Tests for the people of J-Square who answer questions (jay, 2026-12-26: "각 캐릭터 npc로 만들기 … 네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함").
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/town-npcs.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -51,7 +51,7 @@ test("the rules, which are the part that is cached, are the same for everybody",
 });
 
 test("without a character the message has no scene", () => {
-  for (const q of ["What are you best at?", "제이버스가 뭐예요?"]) assert.doesNotMatch(prompt(q), /this scene\]|J-Town, the little 3D game town/);
+  for (const q of ["What are you best at?", "제이버스가 뭐예요?"]) assert.doesNotMatch(prompt(q), /this scene\]|J-Square, the little 3D game square/);
 });
 
 test("Jay speaks as himself, from the same notes as Jay Chat, and says who answers", () => {

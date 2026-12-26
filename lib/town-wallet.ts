@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getAddress, isAddress, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-// J-Town 의 지갑 (jay, 2026-12-26: "사용자가 새로 왔을 때 그 사용자가 새로운 월릿을 만들 수 있게 … 나는 원래 유저 1의 월릿을 사용하고").
+// 제이스퀘어의 지갑 (jay, 2026-12-26: "사용자가 새로 왔을 때 그 사용자가 새로운 월릿을 만들 수 있게 … 나는 원래 유저 1의 월릿을 사용하고").
 //
 // 누구의 지갑인지는 브라우저가 알려 준다. IP 는 쓰지 않는다: 같은 와이파이의 다른 사람도 같은 IP 로 보이고, 집과 회사에서 IP 가 바뀐다.
 //   • Jayverse Wallet 확장이 있는 브라우저(jay 의 브라우저) → 확장의 계정(User 1)을 쓴다. 키는 확장 안에만 있다.

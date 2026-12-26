@@ -5,23 +5,11 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
-import { ARCH, BOARD, CAFE, PLACES, STREETS, frame, type Place, type StreetKey } from "./places";
+import { BOARD, CAFE, LANES, PLACES, POOL, SQUARE, frame, type Place } from "./places";
 import type { Player, Talk } from "./talk";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
-
-export const JAY_LINES: { mood: string; text: Bi }[] = [
-  { mood: "👋", text: bi("Hi, I'm Jay. Welcome to J-Town! I'm glad you're here.", "안녕하세요, Jay예요. 제이타운에 어서 오세요! 와 주셔서 반가워요.") },
-  { mood: "🐇", text: bi("Today you're Alice, and this is your Wonderland. The rabbit is your guide. It's waiting inside every building.", "오늘은 당신이 앨리스예요. 여기가 이상한 나라고요. 안내는 토끼가 맡았어요. 건물마다 안에서 기다리고 있어요.") },
-  { mood: "💬", text: bi("Come closer, and you can ask me anything. The rabbits and the robots answer questions too.", "가까이 오면 저한테 뭐든 물어볼 수 있어요. 토끼와 로봇들도 물어보면 대답해 줘요.") },
-  { mood: "👉", text: bi("Walk up the street. Every building with a sign over its door is one of my services.", "길을 따라 걸어 보세요. 문 위에 간판이 달린 건물은 모두 제가 만든 서비스예요.") },
-  { mood: "🚪", text: bi("Stop at a door and pick one: go inside and look around, or open the real site.", "문 앞에 멈추면 고를 수 있어요. 안에 들어가 둘러보거나, 실제 사이트를 열거나.") },
-  { mood: "📈", text: bi("In the Verex hall, my payment agent walks from board to board and trades on evidence.", "베렉스 홀에서는 제 결제 에이전트가 가격판을 돌며 근거가 있을 때만 사요.") },
-  { mood: "🏢", text: bi("In the Agent Office, you can listen in while the agents talk a topic through.", "에이전트 오피스에서는 에이전트들이 한 주제를 두고 나누는 이야기를 들을 수 있어요.") },
-  { mood: "☕", text: bi("Thirsty? On the grass to the left of the square there's an open-air café. The robot barista will make you anything on the menu.", "목마르면 광장 왼쪽 잔디밭의 노천카페에 가 보세요. 로봇 바리스타가 메뉴에 있는 건 뭐든 만들어 줘요.") },
-  { mood: "✨", text: bi("That's all from me. Enjoy your walk!", "제 이야기는 여기까지예요. 즐겁게 둘러보세요!") },
-];
 
 /** Text that types itself out. All of it is on the page from the start, so the box doesn't grow and a screen reader reads it once. */
 function Typed({ text, calm }: { text: string; calm: boolean }) {
@@ -61,49 +49,50 @@ export function DoorSigns({ at, on, place, lang, enter, site, children }: { at: 
   );
 }
 
-// 지도가 담는 땅 (m): 왼쪽 위 모퉁이와 너비 · 높이
-const LAND = { x: -50, z: -66, w: 100, h: 112 };
+// 지도가 담는 땅 (m): 왼쪽 위 모퉁이와 너비 · 높이. globals.css 의 .jt-map 도 같은 비율이다
+const LAND = { x: -48, z: -49, w: 96, h: 96 };
 const on = (x: number, z: number, w = 0, d = 0): CSSProperties => ({ left: `${((x - w / 2 - LAND.x) / LAND.w) * 100}%`, top: `${((z - d / 2 - LAND.z) / LAND.h) * 100}%`, ...(w && { width: `${(w / LAND.w) * 100}%`, height: `${(d / LAND.h) * 100}%` }) });
 /** Put the visitor on the map. `heading` is the way they look: 0 is south. */
 export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) => { Object.assign(el.style, on(x, z)); el.style.setProperty("--turn", `${180 - (heading * 180) / Math.PI}deg`); };
 
-// 이름을 쓰는 자리: 보통은 건물 아래(갈라진 거리에서는 길 위), 아래에 다른 건물이 있으면 위
-// 도서관이 시청 북쪽으로 오면서(places.ts) 도서관 이름은 칸 위로, 시청 이름은 칸 오른쪽으로(globals.css) 옮겼다
-const NAMED: Record<string, "over"> = { verex: "over", docs: "over", arcade: "over", universe: "over" };
-// 거리 이름을 쓰는 자리 (jay, 2026-12-23: "add street name in the map"). 갈라진 거리는 길 바로 아래, 서비스 건물이 없는 쪽에 쓴다(길 위쪽은 가게 이름
-// 자리다). 베렉스 거리는 길 한가운데에 세로로, 광장은 광장 아래쪽에.
-const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
-  plaza: [0, 41.6, true], verex: [0, -10, true], exchange: [30.5, 8, true], agents: [-24, 12.5], wallet: [26, -23.5], defi: [-26, -23.5],
+// 가게 이름은 광장 쪽에 쓴다. 가게마다 광장을 보고 서 있으니 이름이 안쪽으로 모이고, 뒤의 풀밭은 비어 깔끔하다. 골목 안 가게는 골목이 아니라 광장 쪽에,
+// 정산 문은 골목이 좁아 문 오른쪽 풀밭에 쓴다. 모퉁이에서는 이름이 서로 닿아 조금씩 옮긴다 (NUDGE, m)
+const NUDGE: Record<string, [x: number, z: number]> = { universe: [-1.2, 0], wallet: [-0.8, 0], map: [1.1, 2.7], docs: [0, 2.6], jcustody: [0, -1.8], jbacked: [1.1, -0.2], jlex: [-1.1, 0] };
+const nameAt = ({ key, at: [x, z], turn, size: [w, , d] }: Place): CSSProperties => {
+  if (key === "street") return { ...on(x + w / 2 + 0.8, z), transform: "translate(0, -50%)" };
+  const lane = Math.abs(x) < 12 && Math.abs(z) > SQUARE.half , [dx, dz] = lane ? [0, -Math.sign(z)] : [Math.sin(turn), Math.cos(turn)], out = (lane ? w : Math.max(d, 7)) / 2 + 1, [nx, nz] = NUDGE[key] ?? [0, 0];
+  return { ...on(x + dx * out + nx, z + dz * out + nz), transform: `translate(${(dx * 50 - 50).toFixed(0)}%, ${(dz * 50 - 50).toFixed(0)}%)` };
 };
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. The cursor tells what a click does (jay, 2026-12-23: "맵위에서 플러스/마이너스 아이콘일때는 맵을 확장/축소하고,
  *  손가락 모양일때는 그 지점으로 가도록", "도로와 스토어를 찍을때만 손가락으로 바뀌고, 나머지는 플러스/마이너스"): over a store (the café is one)
- *  or a street it is a finger, and a click walks Alice there (to the door, or to that spot of the street) and leaves the map as big as it is.
- *  Everywhere else (the grass, the gate and guide-board marks) it is a magnifier, and a click makes the map twice as big, or small
+ *  or the paving it is a finger, and a click walks Alice there (to the door, or to that spot) and leaves the map as big as it is.
+ *  Everywhere else (the grass, the guide board's mark) it is a magnifier, and a click makes the map twice as big, or small
  *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). On a phone
  *  it is a small picture, and a tap opens it. */
 export function MiniMap({ me, near, lang, onPick, onCafe, onWalk, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onCafe: () => void; onWalk: (x: number, z: number) => void; cafe: boolean }) {
   const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); if (matchMedia("(max-width: 700px)").matches) setBig(false); go(); }, // 폰에서는 커진 지도가 화면을 다 가리니, 고르면 접는다
-    // 길 위를 누른 자리를 땅의 좌표로 바꾼다. 지도는 LAND 를 그대로 늘려 그렸다
+    // 돌바닥 위를 누른 자리를 땅의 좌표로 바꾼다. 지도는 LAND 를 그대로 늘려 그렸다
     walk = (e: MouseEvent<HTMLElement>) => { // 테두리 안쪽이 땅이다
       const m = e.currentTarget.parentElement!, r = m.getBoundingClientRect(); e.stopPropagation();
       onWalk(LAND.x + ((e.clientX - r.left - m.clientLeft) / m.clientWidth) * LAND.w, LAND.z + ((e.clientY - r.top - m.clientTop) / m.clientHeight) * LAND.h);
     }, cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café");
   return (
-    <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지, 길을 누르면 그 자리까지 걸어갑니다. 풀밭을 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building to walk to its door, or click a street to walk to that spot. Click the grass to make the map bigger or smaller.")}>
-      {STREETS.map(({ key, rect: [x0, z0, x1, z1] }) => <i key={key} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0)} onClick={walk} />)}
-      {STREETS.map(({ key, name }) => { const [x, z, mid] = STREET_NAME[key]; return <span key={key} className="jt-st" data-mid={mid} data-up={key === "verex" || undefined} style={on(x, z)} aria-hidden>{pick(lang, name.ko, name.en)}</span>; })}
+    <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지, 광장을 누르면 그 자리까지 걸어갑니다. 풀밭을 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building to walk to its door, or click the square to walk to that spot. Click the grass to make the map bigger or smaller.")}>
+      {/* 광장과 두 골목. 광장의 모퉁이는 실제와 같은 만큼 둥글다 */}
+      {LANES.map(([x0, z0, x1, z1]) => <i key={z0} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 2, z1 - z0)} onClick={walk} />)}
+      <i data-key="square" style={{ ...on(0, 0, SQUARE.half * 2 + 2, SQUARE.half * 2 + 2), borderRadius: `${((SQUARE.round + 1) / (SQUARE.half * 2 + 2)) * 100}%` }} onClick={walk} />
+      {/* 분수와 안내판은 표시일 뿐 누르는 곳이 아니다. 누르면 그 아래의 광장이나 풀밭이 받는다 */}
+      <span className="jt-mark" data-key="fountain" style={on(0, 0, POOL.a * 2, POOL.b * 2)} aria-hidden>⛲</span>
       {PLACES.map((p) => {
-        const { W, D } = frame(p), side = p.face === "e" || p.face === "w", name = pick(lang, p.name.ko, p.name.en);
-        return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-name={NAMED[p.key] ?? "under"} data-face={p.face} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], side ? D : W, Math.max(side ? W : D, 7)), background: p.roof }} onClick={choose(() => onPick(p))}><span aria-hidden>{p.icon}</span><b aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b></button>;
+        const { W, D } = frame(p), name = pick(lang, p.name.ko, p.name.en), turn = `${((p.turn * 180) / Math.PI).toFixed(1)}deg`;
+        return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], W, Math.max(D, 7)), background: p.roof, transform: `rotate(-${turn})`.replace("--", "") }} onClick={choose(() => onPick(p))}><span aria-hidden style={{ transform: `rotate(${turn})` }}>{p.icon}</span></button>;
       })}
-      {/* Jay 와 토끼가 서 있는 문 (jay, 2026-12-21: "여기 Gate도 표시해줘"). 입구와 안내판은 표시일 뿐 누르는 곳이 아니다: 손가락은 길과 가게 위에서만
-          나온다 (jay, 2026-12-23: "도로와 스토어를 찍을때만 손가락으로 바뀌고, 나머지는 플러스/마이너스"). 누르면 그 아래의 광장 길이나 풀밭이 받는다 */}
-      <span className="jt-mark" data-key="gate" data-name="in" style={on(ARCH[0], ARCH[1] - 0.4, 14, 4.4)} aria-hidden><span>🐇</span><b>{pick(lang, "입구", "Gate")}</b></span>
-      {/* 광장 서쪽 잔디의 노천카페 (cafe.tsx) */}
-      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-name="in" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 15, 10)} onClick={choose(onCafe)}><span aria-hidden>☕</span><b aria-hidden>{pick(lang, "카페", "Café")}</b></button>
-      {/* 광장 동쪽 잔디의 큰 안내판 (board.tsx). 판 앞으로 다가가는 것은 동네에서 판을 누를 때 */}
-      <span className="jt-mark" data-key="board" data-name="in" style={on(BOARD.at[0] + 1, BOARD.at[1], 9, 5)} aria-hidden><span>📋</span><b>{pick(lang, "안내판", "Guide")}</b></span>
+      {PLACES.map((p) => <b key={p.key} data-name={p.key} style={nameAt(p)} aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b>)}
+      {/* 광장 서쪽의 노천카페 (cafe.tsx) */}
+      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.4, (CAFE.rect[1] + CAFE.rect[3]) / 2, 14.4, 11)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{pick(lang, "카페", "Café")}</em></button>
+      {/* 광장 동쪽의 큰 안내판 (board.tsx). 판 앞으로 다가가는 것은 광장에서 판을 누를 때 */}
+      <span className="jt-mark" data-key="board" style={on(BOARD.at[0] - 5.4, BOARD.at[1], 13, 6)} aria-hidden><span>📋</span><em>{pick(lang, "안내판", "Guide")}</em></span>
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );

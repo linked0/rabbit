@@ -86,7 +86,7 @@ const MENU: NavItem[] = [
   { href: "/live/docs", ko: "문서", en: "Docs", role: bi("Guide to how it all works", "어떻게 움직이는지 설명한 글"), code: "LIVE", pub: true },
   // 에이전트 — 내 계정으로 대신 사는 자율 쇼핑 에이전트 (jay, 2026-12-24: "remove topmenu 'Agent Office' and add instead Autonomous Agent",
   // 이어서 "Autonomous Agent is too long. Just Agent"). 왼쪽 패널에는 "Autonomous Agent" 그대로 있고 ?from=live 로 열린다.
-  // Agent Office(/office)는 2026-12-18 부터 이 자리의 탭이었다. 페이지는 그대로이고, 이제 J-Town 의 에이전트 오피스 건물에서 들어간다.
+  // Agent Office(/office)는 2026-12-18 부터 이 자리의 탭이었다. 페이지는 그대로이고, 이제 제이스퀘어의 에이전트 오피스 건물에서 들어간다.
   { href: "/live/agent", ko: "에이전트", en: "Agent", role: bi("AI shopping agent", "AI 쇼핑 에이전트"), code: "LIVE", pub: true },
   // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
   { href: "/store", ko: "스토어", en: "Store", role: bi("Collectibles shop", "수집품 가게"), code: "STORE", pub: true },
@@ -100,7 +100,7 @@ const MENU: NavItem[] = [
   { href: "/jbroker", ko: "증권사", en: "JBroker", role: bi("Stock broker", "주식을 사고파는 증권사"), code: "LIVE", pub: true },
   { href: "/jcustody", ko: "수탁기관", en: "JCustody", role: bi("Stock custodian", "주식을 보관하는 기관"), code: "LIVE", pub: true },
   { href: "/live/jbacked", ko: "제이백트", en: "JBacked", role: bi("Stock token issuer", "주식 토큰 발행사"), code: "LIVE", pub: true },
-  // JLex — 토큰증권과 스테이블코인을 다루는 한국과 해외의 법과 법안을 정리한 지어낸 연구소 (jay, 2026-12-23: "탑메뉴에도 넣어주고"). J-Town 입구 곁의
+  // JLex — 토큰증권과 스테이블코인을 다루는 한국과 해외의 법과 법안을 정리한 지어낸 연구소 (jay, 2026-12-23: "탑메뉴에도 넣어주고"). 제이스퀘어의
   // 건물이기도 하다. 위 회사들이 따라야 할 규칙이라 그 뒤에 둔다. 한국어 이름은 하는 일(규제연구소), 영어 이름은 회사 이름이다. code 는 같은 ALLOW_LIVE.
   { href: "/live/jlex", ko: "규제연구소", en: "JLex", role: bi("Crypto law institute", "토큰과 스테이블코인 법 연구소"), code: "LIVE", pub: true },
   // Hot demos(AA / 정산 에이전트 / 오디터) 최상단 메뉴는 제거 (2026-09-15, jay).
@@ -132,7 +132,7 @@ const MENU: NavItem[] = [
   site("verex", "베렉스", "Verex", bi("Prediction market", "예측 시장")),
   // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과
   // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
-  { href: "/live/town", ko: "제이타운", en: "J-Town", role: bi("3D town of the services", "서비스를 모은 3D 동네"), code: "LIVE", pub: true },
+  { href: "/live/town", ko: "제이스퀘어", en: "J-Square", role: bi("3D square of the services", "서비스를 모은 3D 광장"), code: "LIVE", pub: true },
   // 체인은 상단 탭에만 있다. 왼쪽 패널에서는 뺐다 (jay, 2026-12-21: "We don't need Chains in Ecosystem which is already on topmenu").
   { href: "/live/chains", ko: "체인", en: "Chains", role: bi("Blockchain networks", "블록체인 네트워크"), code: "LIVE", pub: true },
   // jKRW 준비금은 탭이 아니라 왼쪽 패널의 jKRW 아래에 있다 (jay, 2026-12-21: "jKRW 준비금 to Ecosystem"). app/live/layout.tsx.
