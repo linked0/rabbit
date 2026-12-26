@@ -13,7 +13,7 @@ import { Building, TURN } from "./Buildings";
 import { CROWNS, Land, Signs } from "./land";
 import { setNightGlass, useKit } from "./pieces";
 import { VILLAGE } from "./village";
-import { ARCH, BOARD, CAFE, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { BOARD, CAFE, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
 import { Billboard, GuideCard } from "./board";
 import { Cafe, CafeSay, type CafeAt, type Order } from "./cafe";
 import { CAFE_NAME } from "./menu";
@@ -105,6 +105,7 @@ function onDoorSigns(el: HTMLElement, p: Place, camera: THREE.Camera, size: { wi
 }
 
 const GATE_RABBIT = new THREE.Vector3(RABBIT[0], 1.2, RABBIT[1]);
+const LEAVE = 9; // 처음 자리에서 이만큼(m) 멀어지면 인사가 끝난 것으로 본다
 
 function World({ walker, view, stage, signs, me, calm, folk, asking, follow, onAsk, onFaced, onNear, onWho, onStreet, onTurn, onReady, onMove, onDoor, onShut }: {
   walker: MutableRefObject<Walker>; view: MutableRefObject<View>; stage: MutableRefObject<HTMLDivElement | null>; signs: RefObject<HTMLDivElement>; me: RefObject<HTMLDivElement>; calm: boolean;
@@ -446,13 +447,14 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const closeAsk = useCallback(() => { setAsking(""); stage.current?.focus({ preventScroll: true }); }, []);
   /** The rabbit's board button: the board closes, and the rabbit poofs onto Alice's shoulder and pops out once to say hello. */
   const joinRabbit = useCallback(() => { closeAsk(); localStorage.setItem(WITH_KEY, "1"); setWithRabbit(true); setGatePoof((n) => n + 1); setHello(true); setGenie(true); }, [closeAsk]);
-  // 앨리스가 게이트(ARCH)를 지나 베렉스 거리로 들어서는 순간 게이트의 토끼가 저절로 뿅 하고 픽셀 토끼가 되어 어깨에 탄다
-  // (jay, 2026-12-26: "앨리스가 게이트를 통과하는 순간 게이트 토끼가 자동으로 이 이모지로 바뀌도록"). 한 번 탄 뒤로는 이 브라우저가 기억한다
+  // 처음 자리(START)에서 Jay·토끼와 인사를 나눈 뒤 다른 곳으로 걸어가면 게이트의 토끼가 저절로 뿅 하고 픽셀 토끼가 되어 어깨에 탄다
+  // (jay, 2026-12-26: "처음에 대화하고 나서 다른 곳으로 이동할때 토끼가 이모지로 변경되도록 해줘. 왜냐면 게이트가 없어질 거라서"). 게이트에 기대지 않고
+  // 처음 자리에서 LEAVE m 넘게 멀어지는 것으로 본다. Jay 나 토끼에게 다가가는 것(약 6.6 m)은 아직 인사 중이라 넘지 않는다. 질문판이 열려 있는 동안은 기다린다
   useEffect(() => {
     if (withRabbit || inside) return;
-    const id = setInterval(() => { const w = walker.current; if (w.z < ARCH[1] - 0.5 && Math.abs(w.x - ARCH[0]) < 6) joinRabbit(); }, 200);
+    const id = setInterval(() => { const w = walker.current; if (!asking && Math.hypot(w.x - START[0], w.z - START[1]) > LEAVE) joinRabbit(); }, 200);
     return () => clearInterval(id);
-  }, [withRabbit, inside, joinRabbit]);
+  }, [withRabbit, inside, asking, joinRabbit]);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
   const closeBoard = useCallback(() => toBoard(false), [toBoard]);
   /** A store's name in the board's text version (narrow screens): walk to its door. */
