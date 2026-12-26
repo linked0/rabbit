@@ -9,14 +9,16 @@ import type { Walker } from "./walk";
 
 // 지니 토끼 (jay, 2026-12-26: "그 레빗이 작은 그 레빗, 지금 원래 지금 떠 있는 그 레빗으로 살짝 변환되고 계속 앨리스의 어깨 위를 따라가도록",
 // "알라딘의 지니처럼 … 누르면 갑자기 뿅 하고 나타나는", "내가 얘기하는 레빗은 그 게이트에 있는 레빗"). 분수 앞에서 춤추는 토끼가 뿅 하고
-// 사이트에 떠 있는 픽셀 토끼(/jayi/rabbit-*.png)로 바뀌어 앨리스의 오른쪽 어깨에 올라탄다. 어깨의 토끼를 누르면 뿅 하고 곁에 크게 나타나
+// 사이트에 떠 있는 픽셀 토끼(/jayi/rabbit-*.png)로 바뀌어 앨리스의 오른쪽 어깨에 올라탄다. 어깨의 토끼를 누르면 뿅 하고 머리 옆에 나타나
 // 지갑과 JYVE 받기를 보여 주고, 다시 누르거나 × 를 누르면 뿅 하고 어깨로 돌아간다. 함께 다니는지는 이 브라우저에 기억한다.
 
 export const WITH_KEY = "jtown.rabbit.v1";
 // 앨리스 기준 자리. 그녀의 방향(heading)으로 돌리면 x 가 음수인 쪽이 그녀의 오른쪽이다 (화면으로 확인함)
-const SHOULDER = new THREE.Vector3(-0.4, 2.42, 0.02), SIDE = new THREE.Vector3(-1.3, 1.6, 0.35);
-const FAR_SHOULDER = new THREE.Vector3(0.4, 2.42, 0.02); // 누군가와 말할 때 카메라는 그녀의 오른쪽에 선다. 얼굴을 가리지 않게 왼쪽 어깨로 옮겨 앉는다
-const SMALL = 0.72, BIG = 1.5; // 픽셀 토끼의 높이(m)
+// (jay, 2026-12-27: "the rabbit is too big it should be place next to Alice's head with smaller image … a smaller size like alice's head")
+const SHOULDER = new THREE.Vector3(-0.46, 2.26, 0.02);
+const BESIDE = 0.64, UP = 2.34; // 나타났을 때는 화면에서 본 그녀의 머리 오른쪽에 뜬다(m). 왼쪽에는 지갑 카드가 있어서, 어느 쪽을 보고 서든 가리지 않는다
+const ON_HEAD = new THREE.Vector3(0, 2.86, -0.06); // 누군가와 말할 때는 양옆에 물음판과 상대가 있다. 얼굴을 가리지 않게 머리 위에 올라앉는다
+const SMALL = 0.5, BIG = 0.74; // 픽셀 토끼의 높이(m). 나타났을 때가 앨리스의 머리만 하다
 
 let sheet: THREE.Texture | null = null;
 function face() {
@@ -42,19 +44,21 @@ export function Poof({ at, id }: { at: THREE.Vector3; id: number }) {
   return <group ref={g} visible={false}>{Array.from({ length: 10 }, (_, i) => <mesh key={i} geometry={ball} material={mat} />)}</group>;
 }
 
-/** The pixel rabbit riding on Alice's right shoulder, or floating big beside her while `out`. A click on it toggles `out`. */
+/** The pixel rabbit riding on Alice's right shoulder, or floating beside her head, as big as her head, while `out`. A click on it toggles `out`. */
 export function GenieRabbit({ walker, out, talking, calm, onPick }: { walker: MutableRefObject<Walker>; out: boolean; talking: boolean; calm: boolean; onPick: () => void }) {
   const g = useRef<THREE.Group>(null), k = useRef(0), puff = useRef(new THREE.Vector3()), [poof, setPoof] = useState(0), first = useRef(true);
   const mat = useMemo(() => new THREE.SpriteMaterial({ map: face(), transparent: true, alphaTest: 0.1 }), []);
-  const spot = useMemo(() => new THREE.Vector3(), []), turn = useMemo(() => new THREE.Euler(), []);
+  const air = useMemo(() => new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }), []); // 작아서 누르기 어려우니, 눌리는 자리는 그림보다 넓다
+  const spot = useMemo(() => new THREE.Vector3(), []), side = useMemo(() => new THREE.Vector3(), []), turn = useMemo(() => new THREE.Euler(), []);
   useEffect(() => { if (first.current) { first.current = false; return; } setPoof((n) => n + 1); }, [out]);
-  useFrame(({ clock }, raw) => {
+  useFrame(({ clock, camera }, raw) => {
     if (!g.current) return;
-    const w = walker.current, dt = Math.min(raw, 0.05);
+    const w = walker.current, dt = Math.min(raw, 0.05), m = camera.matrixWorld.elements;
     k.current += ((out ? 1 : 0) - k.current) * Math.min(1, dt * 14); // 뿅: 빠르게 커지고 줄어든다
-    const p = k.current, bob = calm ? 0 : Math.sin(clock.elapsedTime * (out ? 2.2 : 6)) * (out ? 0.12 : 0.03);
+    const p = k.current, bob = calm ? 0 : Math.sin(clock.elapsedTime * (out ? 2.2 : 6)) * (out ? 0.06 : 0.02);
     turn.set(0, w.heading, 0);
-    spot.lerpVectors(talking ? FAR_SHOULDER : SHOULDER, SIDE, p).applyEuler(turn);
+    side.set(m[0], 0, m[2]).normalize().multiplyScalar(BESIDE).setY(UP); // 카메라의 오른쪽
+    spot.copy(talking ? ON_HEAD : SHOULDER).applyEuler(turn).lerp(side, p);
     g.current.position.set(w.x + spot.x, spot.y + bob, w.z + spot.z);
     const h = SMALL + (BIG - SMALL) * p;
     g.current.scale.set(h * 0.8, h, 1);
@@ -63,7 +67,9 @@ export function GenieRabbit({ walker, out, talking, calm, onPick }: { walker: Mu
   const hit = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onPick(); };
   const point = (on: boolean) => { document.body.style.cursor = on ? "pointer" : ""; };
   return (<>
-    <sprite ref={g as unknown as React.Ref<THREE.Sprite>} material={mat} onClick={hit} onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
+    <sprite ref={g as unknown as React.Ref<THREE.Sprite>} material={mat}>
+      <sprite material={air} scale={[1.7, 1.5, 1]} onClick={hit} onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
+    </sprite>
     <Poof at={puff.current} id={poof} />
   </>);
 }
