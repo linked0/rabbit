@@ -35,6 +35,7 @@ const PUBLIC_PATHS = new Set([
   "/api/jay-chat/ticket", // 입장권 발급 (T1 §1.9 item 2) — 같은 출처에서만, 서명 쿠키를 심는다
   "/api/discord/interactions", // Discord 슬래시 명령 (T4) — 로그인 대신 Discord 의 Ed25519 서명으로 막힌다
   "/live/ap2", // AP2 — Stripe 정산 데모 (test mode) — 메뉴에선 PoCs 허브 카드로만 노출 (라우트는 공개)
+  "/api/town/fund", // J-Town 지니 토끼가 주는 devnet JYVE (2026-12-26) — 시험용 토큰, 라우트가 양과 IP·주소별 횟수를 막는다
   "/api/ap2/checkout", // /live/ap2 용 Stripe Checkout 세션 생성 — 공개(로그인 불필요, 테스트 결제만)
   "/live/toss", // Toss Payments — KRW 정산 데모 (test mode) — /live/ap2와 동일하게 PoCs 허브 카드로만 노출
   "/live/aa", // AA — ERC-7702/7715 세션 키 + Agentic AA 4대 요소 데모 (Sepolia) — PoCs 허브 카드로만 노출
