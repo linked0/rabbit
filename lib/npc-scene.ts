@@ -2,10 +2,10 @@ import { pick, type Lang } from "./i18n";
 import { AS_OF, REGIONS } from "./jlex";
 import { CAFE_NAME, CAKES, DRINKS, type Treat } from "@/app/live/town/menu";
 import { GUIDES, guideKey, npcOf, type Npc } from "@/app/live/town/npcs";
-import { PLACES, STREETS } from "@/app/live/town/places";
+import { PLACES, SIDES } from "@/app/live/town/places";
 import { BOXES, RULES } from "@/app/live/universe/universe";
 
-// J-Town 의 누군가에게 말을 걸었을 때, 채팅의 시스템 메시지에 덧붙이는 장면 (jay, 2026-12-26: "각 캐릭터 npc로 만들기. 우리가 돌리는 모델과 연동").
+// 제이스퀘어의 누군가에게 말을 걸었을 때, 채팅의 시스템 메시지에 덧붙이는 장면 (jay, 2026-12-26: "각 캐릭터 npc로 만들기. 우리가 돌리는 모델과 연동").
 // 브라우저는 누구인지(key)만 보낸다. 그가 누구이고 무엇을 아는지는 여기서 정하므로, 방문자가 지시문을 넣을 길은 없다.
 //
 // Jay 는 Jay Chat 이다 (jay: "제이는 jaychat 기능"): 규칙과 글감은 Jay Chat 과 똑같고 말투만 다르다. 채팅창은 이현재를 3인칭으로 말하지만
@@ -22,7 +22,7 @@ function known(npc: Npc, lang: Lang): string[] {
   if (p) out.unshift(`${t(p.name)}: ${t(p.blurb)} The page: ${p.href}`, ...GUIDES[p.key].lines.map(t));
   if (p?.key === "jlex") out.push(`What the institute has on file, checked ${AS_OF}:`, ...REGIONS.map((r) => `${t(r.name)}: ${t(r.gist)} ${pick(lang, "토큰증권", "Token securities")}: ${t(r.glance.sto)} ${pick(lang, "스테이블코인", "Stablecoins")}: ${t(r.glance.stable)}`));
   if (p?.key === "universe") for (const r of RULES) if (r.when.box === "fed" && r.when.choice === "higher") out.push(`${pick(lang, "금리 인상", "A rate rise")} → ${t(BOXES.find((b) => b.id === r.to)!.title)} ${r.sign === "up" ? "↑" : r.sign === "down" ? "↓" : ""}: ${t(r.why)}`);
-  if (npc.key === "rabbit") out.push(...STREETS.map((s) => [s, PLACES.filter((x) => x.street === s.key)] as const).filter(([, here]) => here.length).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));
+  if (npc.key === "rabbit") out.push(...SIDES.map((s) => [s, PLACES.filter((x) => x.side === s.key)] as const).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));
   if (npc.key === "barista") out.push(`${t(CAFE_NAME)}. Drinks: ${DRINKS.map((x) => t(x.name)).join(", ")}. Cakes and bakes: ${CAKES.map((x) => t(x.name)).join(", ")}. There is nothing else on the menu.`,
     `When they ask what is good, pick one drink and one cake that go together and say in a few words how they taste. Good pairs: ${[["latte", "croissant"], ["americano", "cheesecake"], ["berry", "shortcake"], ["matcha", "cookies"]].map(([a, b]) => `${named(DRINKS, a)} + ${named(CAKES, b)}`).join(", ")}.`);
   return out;
@@ -33,7 +33,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
   const npc = npcOf(key);
   if (!npc) return null;
   const topic = npc.topic && pick(lang, npc.topic.ko, npc.topic.en), jay = npc.key === "jay";
-  const where = "this scene]\nThe visitor is in J-Town, the little 3D game town on this website. They play Alice, and they have walked up to";
+  const where = "this scene]\nThe visitor is in J-Square, the little 3D game square on this website. They play Alice, and they have walked up to";
   if (jay) return {
     jay, topic,
     text: `${where} Jay, who is 이현재 himself. In this scene you play him. Speak AS him, in the first person: "I" and "my" in English, "저는" and "제가" in Korean, in polite 해요체. ` +
@@ -45,7 +45,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
   return {
     jay, topic,
     text: `${where} "${npc.name.en}" (${npc.name.ko}). In this scene you play that character, warm and a little playful, and speak as it, in the first person; in Korean, polite 해요체. ` +
-      `Keep to what you know, which is the context about Jayverse and the lines below. If neither has the answer, say you don't know and suggest asking Jay in the square. Jay (이현재) built this town. Bring him up only when they ask about him, and then speak of him in the third person. ${TALK}\n` +
+      `Keep to what you know, which is the context about Jayverse and the lines below. If neither has the answer, say you don't know and suggest asking Jay in the square. Jay (이현재) built this square. Bring him up only when they ask about him, and then speak of him in the third person. ${TALK}\n` +
       known(npc, lang).map((x) => `- ${x}`).join("\n"),
   };
 }

@@ -1,0 +1,88 @@
+// Tests for the layout of J-Square (app/live/town/places.ts): nothing stands on anything else, and Alice can walk to every door.
+//   npx tsx --test scripts/town-square.test.mts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, RABBIT, SIDES, SQUARE, STALLS, START, around, beyond, doorOf, edgeAt, halfEdge, inCafe, inPlace, nearest, route, seatAt, toGround, walkable } from "../app/live/town/places.ts";
+import { stride, type Walker } from "../app/live/town/walk.ts";
+
+type XZ = [number, number];
+type Block = { key: string; at: XZ; turn: number; w: number; d: number };
+const near = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const corners = ({ at: [x, z], turn, w, d }: Block): XZ[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = (a * w) / 2, v = (b * d) / 2; return [x + u * Math.cos(turn) + v * Math.sin(turn), z - u * Math.sin(turn) + v * Math.cos(turn)]; });
+/** The gap between two turned rectangles, measured along the four ways they face. Below 0 they overlap. */
+const gap = (a: Block, b: Block) => Math.max(...[a.turn, a.turn + Math.PI / 2, b.turn, b.turn + Math.PI / 2].map((t) => {
+  const on = (p: XZ) => p[0] * Math.sin(t) + p[1] * Math.cos(t), p = corners(a).map(on), q = corners(b).map(on);
+  return Math.max(Math.min(...q) - Math.max(...p), Math.min(...p) - Math.max(...q));
+}));
+const SHOPS: Block[] = PLACES.map((p) => ({ key: p.key, at: p.at, turn: p.turn, w: p.size[0], d: p.size[2] }));
+const BLOCKS: Block[] = [...SHOPS, { key: "café stall", at: CAFE.counter, turn: Math.PI / 2, w: 5, d: 3 }, { key: "guide board", at: BOARD.at, turn: BOARD.turn, w: BOARD.w + 0.7, d: 1 }, ...STALLS.map((s) => ({ key: s.p, at: s.at, turn: s.turn, w: 2.7 * s.s, d: 2 * s.s }))];
+/** Every spot on the way from one place to another, 20 cm apart. */
+const steps = (from: XZ, to: XZ) => { const out: XZ[] = []; let a = from; for (const b of route(from, to)) { const n = Math.max(1, Math.ceil(near(a, b) / 0.2)); for (let i = 1; i <= n; i++) out.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]); a = b; } return out; };
+
+/** On walkable ground, or a hand's width from it: `route` looks every 20 cm, so it may cut a corner by that much. Alice keeps 50 cm from everything. */
+const stands = (x: number, z: number) => walkable(x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some((i) => walkable(x + Math.sin((i * Math.PI) / 4) * 0.12, z + Math.cos((i * Math.PI) / 4) * 0.12));
+
+test("the overlap check can see an overlap", () => {
+  const a = { key: "a", at: [0, 0] as XZ, turn: 0, w: 4, d: 4 };
+  assert.ok(gap(a, { ...a, at: [3, 0] }) < 0); assert.ok(gap(a, { ...a, at: [5, 0] }) > 0.9); assert.ok(gap(a, { ...a, at: [4.5, 0], turn: Math.PI / 4 }) < 0, "a turned one reaches further");
+});
+
+test("no two of the shops, the café, the guide board and the stalls overlap", () => {
+  for (const [i, a] of BLOCKS.entries()) for (const b of BLOCKS.slice(i + 1)) assert.ok(gap(a, b) > (SHOPS.includes(a) && SHOPS.includes(b) ? 0.5 : 0), `${a.key} and ${b.key}: ${gap(a, b).toFixed(2)} m`);
+});
+
+test("all twenty buildings stand off the paving, and each side has some", () => {
+  assert.equal(PLACES.length, 20); assert.equal(new Set(PLACES.map((p) => p.key)).size, 20);
+  for (const s of SIDES) assert.ok(PLACES.some((p) => p.side === s.key), s.key);
+  for (const b of SHOPS) for (const [x, z] of corners(b)) { assert.ok(beyond(x, z) > 0, `${b.key} reaches ${(-beyond(x, z)).toFixed(2)} m into the square`); if (b.key !== "street") for (const [x0, z0, x1, z1] of LANES) assert.ok(!(x > x0 && x < x1 && z > z0 && z < z1), `${b.key} is in a lane`); }
+});
+
+test("a building's door looks at the square, or into a short lane", () => {
+  for (const p of PLACES) { const [x, z] = doorOf(p); assert.ok(walkable(x, z), `${p.key}'s door`); assert.ok(near([x, z], [0, 0]) < near(p.at, [0, 0]), p.key); assert.ok(!inPlace(p, x, z)); assert.equal(nearest(x, z)?.key, p.key, "its own card opens there"); }
+});
+
+test("Alice can walk from the start to every door, and between any two doors, without stepping on anything", () => {
+  const spots: [string, XZ][] = [["start", START], ["Jay", toGround(JAY[0], JAY[1] + 1.7)], ["the rabbit", toGround(RABBIT[0], RABBIT[1] + 1.7)], ["the counter", CAFE.order], ...CAFE.tables.map((_, i): [string, XZ] => [`table ${i + 1}`, seatAt(i).at]), ...PLACES.map((p): [string, XZ] => [p.key, doorOf(p)])];
+  for (const [name, at] of spots) assert.ok(walkable(...at), name);
+  for (const [a, from] of spots) for (const [b, to] of spots) if (a !== b) {
+    const way = steps(from, to); assert.ok(near(way.at(-1)!, to) < 1e-6, `${a} → ${b} gets there`);
+    for (const [x, z] of way) assert.ok(stands(x, z), `${a} → ${b} steps off at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    const long = way.reduce((m, p, i) => m + near(i ? way[i - 1] : from, p), 0); assert.ok(long < near(from, to) * 1.6 + 4, `${a} → ${b} is ${long.toFixed(0)} m for ${near(from, to).toFixed(0)}`);
+  }
+});
+
+test("she can't walk through the fountain, the flower beds, the benches, the stalls or a café table", () => {
+  for (const [x, z] of [[0, 0], [POOL.a, 0], [0, -POOL.b], ...BEDS.map(([x, z]) => [x, z]), ...BENCHES.map((b) => b.at), ...STALLS.map((s) => s.at), ...CAFE.tables, CAFE.counter]) assert.ok(!walkable(x, z), `${x}, ${z}`);
+  for (const p of PLACES) assert.ok(!walkable(...p.at), p.key);
+});
+
+test("a click anywhere comes out on ground she can stand on", () => {
+  for (let x = -60; x <= 60; x += 7.5) for (let z = -60; z <= 60; z += 7.5) { const [a, b] = toGround(x, z); assert.ok(walkable(a, b), `${x}, ${z}`); }
+  const [x, z] = around(...JAY); assert.ok(near([x, z], JAY) > 1.3);
+});
+
+test("the square's edge runs all the way round and closes", () => {
+  for (const grow of [0, 1, 17]) { const h = halfEdge(grow); for (let s = -h; s <= h; s += 1.7) { const { x, z, out } = edgeAt(s, grow); assert.ok(Math.abs(beyond(x, z) - grow) < 1e-6, `${s}`); assert.ok(beyond(x + Math.sin(out) * 0.5, z + Math.cos(out) * 0.5) > grow, `${s} looks out`); } const a = edgeAt(-h, grow), b = edgeAt(h, grow); assert.ok(near([a.x, a.z], [b.x, b.z]) < 1e-6); }
+});
+
+test("what Alice sees first is in front of her: Jay on the left, the rabbit on the right, the café west and the guide board east", () => {
+  assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b && RABBIT[1] > POOL.b); assert.ok(JAY[0] < 0 && RABBIT[0] > 0); assert.ok(CAFE.counter[0] < -SQUARE.half); assert.ok(BOARD.at[0] > SQUARE.half);
+  assert.ok(inCafe(...CAFE.order)); assert.ok(LANES.every(([, z0, , z1]) => Math.abs(z1 - z0) <= 16), "the lanes are short");
+});
+
+test("the robots on the square walk their arcs without stepping on anything", () => {
+  const arcs = [...readFileSync(new URL("../app/live/town/TownScene.tsx", import.meta.url), "utf8").matchAll(/arc[=:]\s*\{?\[(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\]/g)].map((m) => m.slice(1).map(Number)); assert.equal(arcs.length, 5);
+  for (const [r, a0, a1] of arcs) for (let i = 0; i <= 60; i++) { const a = a0 + ((a1 - a0) * i) / 60, x = Math.sin(a) * r, z = Math.cos(a) * r; assert.ok(walkable(x, z), `${r}: ${x.toFixed(1)}, ${z.toFixed(1)}`); for (const p of [JAY, RABBIT, START]) assert.ok(near([x, z], p) > 2, `${r} passes ${p}`); }
+});
+
+test("held straight at a bench or a flower bed she walks around it, and a wall still stops her", () => {
+  const push = (x: number, z: number, way: XZ, secs: number) => { const w = { x, z, heading: 0, path: [], keys: new Set() } as unknown as Walker; for (let t = 0; t < secs; t += 1 / 60) { stride(w, way, 1 / 60, walkable); assert.ok(walkable(w.x, w.z), `${w.x}, ${w.z}`); } return w; };
+  let tried = 0;
+  for (const [x, z, r] of [...BEDS, ...BENCHES.map(({ at }): [number, number, number] => [...at, 0.8])]) for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, way: XZ = [Math.sin(a), Math.cos(a)], from: XZ = [x - way[0] * (r + 1.5), z - way[1] * (r + 1.5)], past: XZ = [x + way[0] * (r + 1.5), z + way[1] * (r + 1.5)]; if (!walkable(...from) || !walkable(...past)) continue;
+    const w = push(...from, way, 2.6), on = (w.x - x) * way[0] + (w.z - z) * way[1]; tried++; assert.ok(on > r, `stuck at the round thing at ${x}, ${z}, walking ${a.toFixed(2)}: ${on.toFixed(2)}`);
+  }
+  assert.ok(tried > 90, `${tried}`); const w = push(-28, 0, [1, 0], 0); assert.ok(w.x === -28);
+  const wall = push(14, 26, [0, 1], 3); assert.ok(near([wall.x, wall.z], [14, 26]) < 9 && beyond(wall.x, wall.z) < 0, `${wall.x}, ${wall.z}`);
+});

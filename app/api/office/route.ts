@@ -15,7 +15,7 @@ import { pickOfficeModel } from "@/lib/office/local-model";
 //   POST /api/office {action:"model", topicId, model?, effort?}        이 주제의 모델 · effort 를 바꾼다 (다음 ▶ 부터). 목록(spec)에 있는 것만,
 //                                                                      그리고 로컬 모델 jayi 는 이 서버에 있을 때만 (2026-12-18, Cloud Run 에는 없다).
 //   POST /api/office {action:"next", topicId, after, resume?}          맨 끝의 ▶ — 다음 차례 한 명의 의견. resume 이면 멈춘 주제를 먼저 다시 시작한다
-//                                                                      (J-Town 의 방에는 Start 가 없다. 다른 주제는 멈춘다).
+//                                                                      (제이스퀘어의 방에는 Start 가 없다. 다른 주제는 멈춘다).
 //   POST /api/office {action:"translate", topicId, seq?, to}           그 말(seq 가 없으면 제목)을 to(ko|en) 로. 답은 { text, reason }.
 //   POST /api/office {action:"say", topicId, text, after}              Jay 의 말 한 줄을 대화에. 모델을 부르지 않는다.
 // POST 는 모두 오너만 (jay, 2026-12-15: 방문자는 지난 대화 보기만 — 토큰비 때문에. ALLOWED_EMAILS 가 비면 아무도 못 한다). 답은 그 주제의 GET 과 같은 스냅숏 + { result }.

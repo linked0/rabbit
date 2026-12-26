@@ -3,7 +3,7 @@ import { MODELS, VILLAGE, WALL as CREAM, shellOf } from "./village";
 import type { V3 } from "./art";
 import type { Put, Slot, Tint } from "./pieces";
 
-// J-Town 의 집 짓기. 벽 한 칸, 창문, 덧문, 지붕을 부품 상자(pieces.ts)에서 꺼내 층층이 쌓는다. 모든 집은 문이 +z 를 보고, 가운데가 (0, 0) 이다.
+// 제이스퀘어의 집 짓기. 벽 한 칸, 창문, 덧문, 지붕을 부품 상자(pieces.ts)에서 꺼내 층층이 쌓는다. 모든 집은 문이 +z 를 보고, 가운데가 (0, 0) 이다.
 // 집마다 벽(plaster) · 기와(tiles) · 덧문과 문(paint)의 색이 다르다. 색은 places.ts 에 있다.
 
 export type Look = { wall: string; roof: string; trim: string; accent?: string };
@@ -56,7 +56,7 @@ const vines = (out: Put[], ...at: [p: string, x: number, y: number, z: number, r
 const mix = (a: string, b: string, k: number) => { const n = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), [p, q] = [n(a), n(b)]; return `#${p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, "0")).join("")}`; };
 export const tintOf = (l: Look): Tint => ({ plaster: mix(l.wall, "#ffffff", 0.12), tiles: l.roof, paint: l.trim, stones: mix(l.wall, "#f3ebe0", 0.55), brick: mix(l.wall, "#efe6da", 0.5) });
 
-/** A house with a shop on the ground floor and a room above it that leans out over the street. `flip` sets the ridge along the street. */
+/** A house with a shop on the ground floor and a room above it that leans out over its front. `flip` sets the ridge along the front. */
 export function house(W: number, D: number, look: Look, { flip = false, upper = 2.9, rise = 4.1, out: lean = 0.5, walls = "stones" as Walls, chimney = 1 } = {}): Put[] {
   const o: Put[] = [], t = tintOf(look), f = DOOR.floor, D2 = D + lean, z = lean / 2, wide = (W - DOOR.cell) / 2 > 1.9;
   storey(o, { W, D, y: 0, h: f, walls, front: wide ? ["wide", "door", "wide"] : ["thin", "door", "thin"], side: D > 6.6 ? ["thin", "plain", "thin"] : ["thin", "thin"] }, t);
@@ -72,22 +72,6 @@ export function house(W: number, D: number, look: Look, { flip = false, upper = 
 export const doorLeaf = (color: string, at: V3 = [0, 0, 0]): Put => ({ p: "Door_1_Round", at, s: [DOOR.w / 1.08, DOOR.h / 2.34, 1.4], as: { wood: "paint" }, tint: { wood: color } });
 /** A house without a sign, 7.4 by 6 m. */
 export const cottage = (look: Look, i: number): Put[] => [...house(7.4, 6, look, { flip: i % 3 === 1, walls: i % 4 === 2 ? "plaster" : "stones", chimney: i % 2 ? 1 : -1 }), doorLeaf(look.trim, [-DOOR.w / 2, 0, 2.94])];
-
-/** The gate between the square and Verex Street: two towers with a covered bridge between them. Its middle is at (0, 0). */
-export function gatehouse(look: Look): Put[] {
-  const o: Put[] = [], t = tintOf(look);
-  for (const x of [-6.15, 6.15]) {
-    storey(o, { W: 2.5, D: 2.5, y: 0, h: 3.5, walls: "stones", front: ["plain"], side: ["plain"], x }, t);
-    storey(o, { W: 2.5, D: 2.5, y: 3.5, h: 3, walls: "plaster", front: ["thin"], side: ["plain"], x }, t);
-    spire(o, 2.9, 6.5, t, x);
-    vines(o, ["Vine1", x - 0.3, 5, 1.35], ["Vine2", x + 0.2, 4.4, -1.35, Math.PI]);
-  }
-  o.push({ p: "Floor_WoodDark", at: [0, 6.02, 0], s: [5, 1, 0.95], r: [Math.PI, 0, 0] });
-  for (const x of [-4.7, 4.7]) o.push({ p: "Roof_Support2", at: [x, 6, 0], r: x < 0 ? Math.PI / 2 : -Math.PI / 2, s: [2, 1.7, 1.7] });
-  storey(o, { W: 9.8, D: 1.8, y: 6, h: 2, walls: "plaster", front: ["left", "plain", "plain", "right"], side: [], x: 0 }, t);
-  roof(o, { W: 10, D: 2, y: 8, rise: 1.7, ridge: "x" }, t);
-  return o;
-}
 
 /* ── the shops ── */
 
@@ -195,7 +179,7 @@ export function shopOf(p: Place): Put[] {
   return o;
 }
 
-/** What each shop puts outside its door, so you can tell from the street what it does. */
+/** What each shop puts outside its door, so you can tell from the square what it does. */
 type At = { W: number; D: number; f: number; F: number };
 const DRESS: Record<string, (a: At) => Put[]> = {
   verex: ({ W, f, F }) => { const o: Put[] = []; flags(o, "banner_patternA_blue", [-W * 0.3, W * 0.3], F + 3.1, f + 0.15, 0.9); o.push({ p: "bench", at: [-5.4, 0, f + 0.75], s: 1.2 }, { p: "bench", at: [5.4, 0, f + 0.75], s: 1.2 }, { p: "potted", at: [-2, 0, f + 0.6], s: 4 }, { p: "potted", at: [2, 0, f + 0.6], s: 4 }); vines(o, ["Vine1", -W / 2 + 1, 6.6, f + 0.2], ["Vine4", W / 2 - 1, 5.6, f + 0.2]); return o; },
@@ -213,7 +197,7 @@ const DRESS: Record<string, (a: At) => Put[]> = {
   wallet: ({ W, f }) => [{ p: "trunk_medium_A", at: [-W / 2 + 1.1, 0, f + 0.75], s: 1.1 }, { p: "chest", at: [W / 2 - 1.2, 0, f + 0.75], s: 0.8, tint: { flat: "#ffd9b8" } }, { p: "keyring_hanging", at: [-1.35, 3.1, f + 0.35], s: 0.9 }],
   chains: ({ W, f }) => [{ p: "bench", at: [-W / 2 + 2.6, 0, f - 1.4], s: 1.3 }, { p: "bench", at: [W / 2 - 2.6, 0, f - 1.4], s: 1.3 }, { p: "trunk_medium_A", at: [-W / 2 + 5, 0, f - 1.3], s: 0.9 }, { p: "box_stacked", at: [W / 2 - 5, 0, f - 1.8], s: 0.5 }],
   defi: ({ W, f }) => [{ p: "potted", at: [-2, 0, f + 0.6], s: 4 }, { p: "potted", at: [2, 0, f + 0.6], s: 4 }, { p: "crate_carrots", at: [-W / 2 + 1.4, 0, f + 0.9], s: 0.75 }, { p: "flower1", at: [W / 2 - 1.2, 0, f + 0.7], s: 0.8 }, { p: "flowers", at: [W / 2 - 2.2, 0, f + 0.7], s: 0.8 }],
-  // 거래소 거리 남쪽의 세 회사: 증권사는 주문을 받는 탁자, 수탁기관은 문 양옆의 쇠울타리, 발행사는 동전 더미
+  // 광장 남동쪽의 세 회사: 증권사는 주문을 받는 탁자, 수탁기관은 문 양옆의 쇠울타리, 발행사는 동전 더미
   jbroker: ({ W, f }) => [{ p: "table_medium_long", at: [-W / 2 + 1.5, 0, f + 0.75], s: [0.75, 0.9, 0.55] }, { p: "coin_stack_small", at: [-W / 2 + 1.2, 1.15, f + 0.75], s: 0.75 }, { p: "book_single", at: [-W / 2 + 1.9, 1.2, f + 0.75], s: 1 }, { p: "bench", at: [W / 2 - 1.5, 0, f + 0.75], s: 1 }],
   jcustody: ({ f }) => [-1.95, 1.95].map((x): Put => ({ p: "Prop_MetalFence_Ornament", at: [x, 0, f + 0.55], s: [0.42, 0.55, 1], tint: { metal: "#8b9cc9" } })),
   jbacked: ({ W, f }) => [{ p: "coin_stack_medium", at: [-W / 2 + 1.2, 0, f + 0.85], s: 0.85 }, { p: "coin_stack_small", at: [-W / 2 + 2.2, 0, f + 1], s: 0.8 }, { p: "potted", at: [W / 2 - 1.3, 0, f + 0.6], s: 3.8 }],

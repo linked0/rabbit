@@ -164,7 +164,7 @@ const onTopic = (q: string, hits: Hit[]) => NAMES.test(q) || hits.some((h) => h.
 /**
  * 질문에 맞는 Jayverse 글. Jayverse 이야기가 아니면 null — 일상 질문("프랑스 혁명은 언제?")에는 아무것도 붙지 않는다.
  * previous: 바로 앞의 질문. "그건 진짜예요?" 처럼 이름이 빠진 질문은 앞 질문과 합쳐서 찾는다.
- * topic: 무엇을 두고 묻는지 이미 아는 자리(J-Town 의 안내원)에서 넘기는 말. 그 이야기의 글이 언제나 붙는다.
+ * topic: 무엇을 두고 묻는지 이미 아는 자리(제이스퀘어의 안내원)에서 넘기는 말. 그 이야기의 글이 언제나 붙는다.
  */
 export function jayverseContext(question: string, previous?: string, topic?: string): string | null {
   const lang: Lang = isKorean(question) ? "ko" : "en";

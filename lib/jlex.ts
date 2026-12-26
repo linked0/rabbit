@@ -1,6 +1,6 @@
 import { bi, type Bi } from "./demo-scenarios";
 
-// JLex 규제연구소의 내용 (2026-12-23): 한국과 해외의 토큰증권 · 스테이블코인 법과 법안. /live/jlex 와 J-Town 의 같은 건물(rooms.tsx 의 Institute)이 읽는다.
+// JLex 규제연구소의 내용 (2026-12-23): 한국과 해외의 토큰증권 · 스테이블코인 법과 법안. /live/jlex 와 제이스퀘어의 같은 건물(rooms.tsx 의 Institute)이 읽는다.
 // 연구소는 지어냈지만 법과 날짜는 진짜다. 항목마다 출처와 그 출처의 날짜를 달고, 확인한 날을 AS_OF 에 적는다. 법이 바뀌면 여기만 고친다.
 
 /** How far a law has come: in force, passed but not yet in force, a bill before a legislature, a plan or consultation, or a pilot under a regulator. */
@@ -29,11 +29,11 @@ export type Law = {
 };
 export type Region = {
   key: string; flag: string; name: Bi;
-  /** A few words for the screen in the J-Town room, and its colour. */
+  /** A few words for the screen in the J-Square room, and its colour. */
   tag: Bi; tagColor?: string;
   /** The one-line takeaway at the top of the place's section. */
   gist: Bi;
-  /** What the desk in the J-Town room says: one or two short sentences. */
+  /** What the desk in the J-Square room says: one or two short sentences. */
   room: Bi;
   glance: { sto: Bi; stable: Bi };
   laws: Law[];

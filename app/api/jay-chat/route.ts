@@ -15,7 +15,7 @@ import { clientIp, foreignOrigin } from "@/lib/client-ip";
 // Jay Chat on the home page and the floating rabbit both call this and get the same answers: one system
 // prompt (lib/jay-chat-prompt.ts) with his résumé, the Jayverse docs and everyday questions (2026-12-20).
 // The client never supplies the system prompt. A `mode` field from a tab opened before that is ignored.
-// J-Town's characters ask here too (2026-12-26): `npc` names one of them, and the server adds who that is and what it knows
+// J-Square's characters ask here too (2026-12-26): `npc` names one of them, and the server adds who that is and what it knows
 // (lib/npc-scene.ts). Everything else, the limits and the budget included, is the same.
 export const dynamic = "force-dynamic";
 

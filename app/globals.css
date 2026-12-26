@@ -1870,8 +1870,8 @@ main.stack-main { max-width: none; }
 .doc-scn li strong { display: block; }
 .doc-next { margin-top: 28px; }
 
-/* /live/town — J-Town (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 거리 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 이 화면에는 상단바와 게임만 있고 넘길 것이 없다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없을 때만 게임 자리에 나온다. */
-/* J-Town 의 글꼴: Jua (The Jua Project Authors, SIL Open Font License 1.1 — public/live/town/jua-OFL.txt). 파일 하나라 마을이 다 올 때까지 기다릴 수 있다.
+/* /live/town — J-Square (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 있는 곳의 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 이 화면에는 상단바와 게임만 있고 넘길 것이 없다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없을 때만 게임 자리에 나온다. */
+/* 제이스퀘어의 글꼴: Jua (The Jua Project Authors, SIL Open Font License 1.1 — public/live/town/jua-OFL.txt). 파일 하나라 마을이 다 올 때까지 기다릴 수 있다.
    이미 굵은 글꼴이라 모든 굵기에 같은 파일을 쓰게 해서, 브라우저가 억지로 더 굵게 그리지 않는다 */
 @font-face { font-family: "JTown"; src: url("/live/town/jua.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 .live-shell:has(> .jt-main) { grid-template-rows: auto minmax(0, 1fr); min-height: 0; height: 100vh; height: 100dvh; }
@@ -2011,49 +2011,28 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-door .jt-go[data-kind="site"] { left: var(--x1, 100%); width: min(8.7em, 100% - var(--x1, 100%) - 8px); background: #fffaf0; color: #2b2430; }
 .jt-door .jt-go[data-kind="site"]:hover { background: #ffd84d; }
 .jt-door .jt-go[data-kind="site"] kbd { background: rgb(43 36 48 / .12); }
-/* 작은 지도: 길, 건물, 나. 북쪽이 위 */
-/* 작은 지도 (jay, 2026-12-23: "make the map more clean and neat"): 옅은 풀빛 바탕에 크림색 길, 건물은 흰 테두리의 둥근 칸, 거리마다 이름 */
-.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 100 / 112; container-type: inline-size; overflow: hidden; border: 2px solid #3b3340; border-radius: 16px; background: #cfe7b6; box-shadow: 0 6px 18px rgb(43 36 48 / .22), inset 0 0 0 3px rgb(255 255 255 / .55); cursor: zoom-in; transition: width .22s ease; }
+/* 작은 지도: 광장, 건물, 나. 북쪽이 위 (jay, 2026-12-23: "make the map more clean and neat"). 옅은 풀빛 바탕에 크림색 광장, 건물은 제가 선 방향대로 돌린 흰 테두리의 칸이고 이름은 광장 쪽에 쓴다 (hud.tsx) */
+.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 1; container-type: inline-size; overflow: hidden; border: 2px solid #3b3340; border-radius: 16px; background: #cfe7b6; box-shadow: 0 6px 18px rgb(43 36 48 / .22), inset 0 0 0 3px rgb(255 255 255 / .55); cursor: zoom-in; transition: width .22s ease; }
 /* 지도를 누르면 두 배로, 다시 누르면 처음 크기로. 화면을 넘지 않게 너비와 높이로 한 번 더 줄인다 */
-.jt-map[data-big] { z-index: 3; width: min(2 * clamp(260px, 21vw, 300px), 100% - 32px, (100dvh - var(--nav-h) - 28px) * 100 / 112); cursor: zoom-out; }
+.jt-map[data-big] { z-index: 3; width: min(2 * clamp(260px, 21vw, 300px), 100% - 32px, 100dvh - var(--nav-h) - 28px); cursor: zoom-out; }
 @media (prefers-reduced-motion: reduce) { .jt-map { transition: none; } }
-.jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; box-shadow: 0 0 0 1px rgb(59 51 64 / .13); cursor: pointer; } /* 길을 누르면 그 자리로 걸어간다 (hud.tsx) */
-.jt-map i:hover { background: #fff; box-shadow: 0 0 0 1.5px rgb(219 39 119 / .45); }
+.jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; cursor: pointer; } /* 광장을 누르면 그 자리로 걸어간다 (hud.tsx) */
 .jt-map button, .jt-map .jt-mark { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #fff; border-radius: 1.4cqw; color: #2b2430; font-size: 4.2cqw; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgb(43 36 48 / .35); }
-.jt-map b { position: absolute; left: 50%; top: calc(100% + 1px); width: max-content; max-width: 14cqw; transform: translateX(-50%); font-size: 3.1cqw; font-weight: 400; line-height: 1.05; text-align: center; white-space: normal; word-break: keep-all; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
-.jt-st { position: absolute; z-index: 1; transform: translateX(-50%); font-size: 2.7cqw; line-height: 1.1; letter-spacing: .03em; white-space: nowrap; color: #8a7254; pointer-events: none; }
-.jt-st[data-mid] { transform: translate(-50%, -50%); }
-.jt-st[data-up] { writing-mode: vertical-rl; }
-.jt-map [data-key="exchange"] b, .jt-map [data-key="agent"] b { transform: translateX(-58%); } /* 옆 가게 이름과 떨어지게 */
-.jt-map [data-key="office"] b { transform: translateX(-44%); }
-.jt-map [data-key="map"] b { top: 50%; left: calc(100% + 2px); transform: translateY(-50%); text-align: left; } /* 시청: 위아래가 도서관과 거래소라 오른쪽 빈 땅에 */
-/* 거래소 거리 남쪽 회사 셋은 붙어 있어 가운데 이름을 한 줄 아래로, 동쪽 끝 이름은 지도 안쪽으로 */
-.jt-map [data-key="jcustody"] b { top: calc(100% + 3.6cqw); }
-.jt-map [data-key="jbroker"] b { transform: translateX(-62%); }
-.jt-map [data-name="over"] b { top: auto; bottom: calc(100% + 1px); max-width: none; }
-.jt-map [data-name="over"][data-face="w"] b { left: 0; transform: none; }
-.jt-map [data-name="over"][data-face="e"] b { left: auto; right: 0; transform: none; }
-.jt-map [data-key="street"] b { max-width: none; }
-/* 광장 문: 노란 간판 아래 빨강과 하양 기둥 둘 */
-.jt-map [data-key="gate"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; background: #fff29a; font-size: 3cqw; }
-.jt-stage .jt-map [data-key="gate"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
-.jt-map [data-key="gate"]::before, .jt-map [data-key="gate"]::after { content: ""; position: absolute; top: 100%; left: 12%; width: 1.3cqw; height: 2.7cqw; border: 1px solid #3b3340; border-top: 0; background: repeating-linear-gradient(#ee5a72 0 .9cqw, #fff .9cqw 1.8cqw); }
-.jt-map [data-key="gate"]::after { left: auto; right: 12%; }
-/* 노천카페: 잔디 위의 크림색 자리에 찻잔 하나 */
-.jt-map [data-key="cafe"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-style: dashed; border-radius: 3cqw; background: #f8e3c4; font-size: 3cqw; }
-/* 광장 동쪽 잔디의 안내판: 누르면 글로 펼친다 (board.tsx) */
-.jt-map [data-key="board"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-radius: 1.4cqw; background: #fff1c9; font-size: 3cqw; }
-.jt-stage .jt-map [data-key="board"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
-.jt-stage .jt-map button[data-key="cafe"] b { position: static; transform: none; text-shadow: none; color: #2b2430; }
-.jt-map .jt-mark { pointer-events: none; } /* 입구 · 안내판은 표시만: 누르면 아래의 길이나 풀밭이 받는다 (hud.tsx) */
+.jt-map b, .jt-map em { font-size: 3cqw; font-style: normal; font-weight: 400; line-height: 1.05; white-space: nowrap; }
+.jt-map b { position: absolute; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; pointer-events: none; }
+/* 분수 */
+.jt-map .jt-mark[data-key="fountain"] { border-color: #e6dac6; border-radius: 50%; background: #8fd3ef; font-size: 6cqw; }
+/* 노천카페: 광장 위의 풀빛 자리에 찻잔 하나 */
+.jt-map [data-key="cafe"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-style: dashed; border-radius: 3cqw; background: #cbe5ae; font-size: 3.4cqw; }
+/* 광장 동쪽의 안내판 */
+.jt-map [data-key="board"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; background: #fff1c9; font-size: 3cqw; }
+.jt-map .jt-mark { pointer-events: none; } /* 분수 · 안내판은 표시만: 누르면 아래의 광장이나 풀밭이 받는다 (hud.tsx) */
 .jt-map button:hover, .jt-map button:focus-visible { z-index: 1; outline: 2px solid #fff; }
 .jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
 .jt-me { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; background: #db2777; box-shadow: 0 0 0 1.5px #3b3340; transform: rotate(var(--turn, 0deg)); pointer-events: none; }
 .jt-me::before { content: ""; position: absolute; left: 50%; top: -10px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 8px solid #db2777; }
 .jt-stage[data-time="night"] .jt-map { background: #3f6a4c; box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 3px rgb(255 255 255 / .12); }
 .jt-stage[data-time="night"] .jt-map i { background: #8d7f97; }
-.jt-stage[data-time="night"] .jt-map i:hover { background: #b3a6bd; }
-.jt-stage[data-time="night"] .jt-st { color: #f1e6d2; }
 .jt-stage[data-time="night"] .jt-map b { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
 .jt-stage[data-in=""] .jt-top { right: 332px; }
 /* 문을 드나들 때 잠깐 어두워진다 */
@@ -2109,13 +2088,13 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-places { max-width: 1180px; margin: 0 auto; padding: 26px 20px 120px; }
 .jt-places h2 { font-size: 18px; margin: 0; }
 .jt-places > .sub { margin-top: 6px; }
-.jt-streets { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px 24px; margin-top: 12px; }
-.jt-streets h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted, inherit); }
-.jt-streets ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.jt-streets a { display: flex; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 11px; text-decoration: none; color: inherit; }
-.jt-streets a:hover { border-color: #db2777; }
+.jt-sides { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px 24px; margin-top: 12px; }
+.jt-sides h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted, inherit); }
+.jt-sides ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.jt-sides a { display: flex; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 11px; text-decoration: none; color: inherit; }
+.jt-sides a:hover { border-color: #db2777; }
 .jt-i { font-size: 20px; line-height: 1.3; }
-.jt-streets b { display: block; font-size: 14px; }
+.jt-sides b { display: block; font-size: 14px; }
 .jt-b { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; opacity: .78; }
 /* 화면 아래 가운데에는 사이트의 토끼 채팅이 앉는다. 좁은 화면에서는 건물 카드를 위로 옮겨 겹치지 않게 한다. */
 @media (max-width: 700px) {
@@ -2134,8 +2113,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   /* 작을 때는 모양만. 누르면 커지고, 이름이 보이고, 건물을 고를 수 있다 */
   .jt-map:not([data-big]) :is(button, .jt-mark) { border-width: 1px; border-radius: 2px; pointer-events: none; }
   .jt-map:not([data-big]) i { pointer-events: none; }
-  .jt-map:not([data-big]) :is(button, .jt-mark) > * { display: none; }
-  .jt-map:not([data-big]) .jt-st { display: none; }
+  .jt-map:not([data-big]) :is(button, .jt-mark) > *, .jt-map:not([data-big]) b { display: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
   .jt-go[data-kind="text"] { display: inline-flex; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
@@ -2194,7 +2172,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jlex .jlex-glance td[data-h]::before { content: attr(data-h) " · "; font-weight: 700; color: var(--muted); }
 }
 
-/* J-Town 지니 토끼의 말풍선 (app/live/town/genie.tsx, 2026-12-26). 토끼 곁의 질문판과 겹치지 않게 왼쪽, 안내 글 아래에 둔다 (아래쪽은 대화 상자 자리) */
+/* 제이스퀘어 지니 토끼의 말풍선 (app/live/town/genie.tsx, 2026-12-26). 토끼 곁의 질문판과 겹치지 않게 왼쪽, 안내 글 아래에 둔다 (아래쪽은 대화 상자 자리) */
 .jt-genie { position: absolute; left: 14px; top: 232px; z-index: 6; width: min(330px, calc(100% - 28px)); padding: 14px 16px 12px; border-radius: 16px;
   background: #fffdf5; color: #2a2238; border: 2px solid #7c6cff; box-shadow: 0 10px 28px rgba(40, 20, 90, .28); font-size: 14px; line-height: 1.45;
   animation: jt-genie-pop .28s cubic-bezier(.2, 1.6, .4, 1); transform-origin: 30% 0%; }

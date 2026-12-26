@@ -6,11 +6,11 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { FONT, PLANE, Part, canvasTexture } from "./art";
 import { CAFE_NAME } from "./menu";
-import { BOARD, PLACES, STREETS, placeOf, type Place } from "./places";
+import { BOARD, PLACES, SIDES, SQUARE_NAME, placeOf, type Place, type Side } from "./places";
 
-// 입구 앞 광장 동쪽 잔디(입구를 보는 방문자의 오른쪽)의 큰 안내판 (jay, 2026-12-23: "Add a billboard on the grass in front of the gate, off to the right
+// 광장 동쪽(분수를 보는 방문자의 오른쪽)의 큰 안내판 (jay, 2026-12-23: "Add a billboard on the grass in front of the gate, off to the right
 // from the user's view. It should explain what each store does and how the stores are connected. Make it as big as it needs to be to fit them all").
-// 가게 열아홉 곳과 카페를 거리별로 한 줄씩, 오른쪽에는 가게들이 서로 이어지는 길 여섯 갈래를 적는다. 노점 위로 높이 세운 광고판이라 광장 어디서나
+// 가게 스무 곳과 카페를 광장의 네 면을 따라 한 줄씩, 오른쪽에는 가게들이 서로 이어지는 길을 적는다. 높이 세운 광고판이라 광장 어디서나
 // 보인다. 누르면 카메라가 판 정면으로 다가가 판이 화면의 8할쯤을 채운다(TownScene 의 boardEye)
 // (jay, 2026-12-23: "the dashboard are closed up, taking up 80% of the screen not showing the popup"). 가까이 본 판은 눌러도 아무 일도 없고,
 // 오른쪽 위의 ✕ 나 판 밖을 누르면 닫힌다 (jay, 2026-12-23: "Don't do anything when clicking on bloated guide instead add an close button right
@@ -18,7 +18,6 @@ import { BOARD, PLACES, STREETS, placeOf, type Place } from "./places";
 // 같은 내용을 글로 펼칠 수 있다(GuideCard, "글로 읽기").
 // 이름과 아이콘은 places.ts 에서 가져온다. 하는 일은 가게 설명(blurb)을 한 줄로 줄인 것이고, 이어지는 길은 시청 지도(app/live/stack/jayverse.ts 의 EDGES)와
 // 가게 설명에 있는 것만 적는다.
-
 
 /** What each store does, in one line. */
 const DOES: Record<string, Bi> = {
@@ -45,16 +44,13 @@ const DOES: Record<string, Bi> = {
   cafe: bi("Just for fun. Order, and the robot brings it.", "재미로 들르는 곳입니다. 주문하면 로봇이 가져다줍니다."),
 };
 
-/** The board's two columns of stores, street by street. "plaza" holds the café. */
-const COLUMNS: { street: string; keys: string[] }[][] = [
-  [{ street: "verex", keys: ["verex", "map", "docs", "jlex", "store", "universe", "street", "arcade"] }, { street: "agents", keys: ["office", "agent"] }, { street: "plaza", keys: ["cafe"] }],
-  [{ street: "exchange", keys: ["exchange", "jyse", "jkrw", "jbroker", "jcustody", "jbacked"] }, { street: "wallet", keys: ["wallet", "chains"] }, { street: "defi", keys: ["defi", "trader"] }],
-];
-const TINT: Record<string, string> = { verex: "#8d6aa6", agents: "#3f9d97", plaza: "#db2777", exchange: "#d97706", wallet: "#5a7db3", defi: "#6a9b4e" };
+/** The board's two columns of stores, side by side of the square, in the order you pass them. The café stands on the west side. */
+const COLUMNS: { side: Side; keys: string[] }[][] = (([["north", "west"], ["east", "south"]]) as Side[][]).map((col) => col.map((side) => ({ side, keys: [...PLACES.filter((p) => p.side === side).map((p) => p.key), ...(side === "west" ? ["cafe"] : [])] })));
+const TINT: Record<Side, string> = { north: "#8d6aa6", west: "#3f9d97", east: "#d97706", south: "#5a7db3" };
 
 /** How the stores connect. `arrow` draws the chain as steps, otherwise as a group. */
 const LINKS: { keys: string[]; arrow?: true; says: Bi }[] = [
-  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the town's dollar: it pays in the Store, swaps for JYVE in the Exchange, and settles bets on Verex.", "jUSD는 동네의 달러입니다. 스토어에서 내고, 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
+  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the dollar of J-Square: it pays in the Store, swaps for JYVE in the Exchange, and settles bets on Verex.", "jUSD는 제이스퀘어의 달러입니다. 스토어에서 내고, 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
   { keys: ["agent", "store"], arrow: true, says: bi("The shopping agent buys in the Store from your account, only inside the limit you gave it.", "쇼핑 에이전트는 내가 준 한도 안에서만 내 계정으로 스토어에서 삽니다.") },
   { keys: ["trader", "verex"], arrow: true, says: bi("The trading agent buys on Verex for you, up to a total and a deadline.", "트레이딩 에이전트는 정한 총액과 시각까지 베렉스에서 대신 삽니다.") },
   { keys: ["jyse", "jbroker", "jcustody", "jbacked"], arrow: true, says: bi("A share is bought, kept and reported to the chain. Then one jJAYX can be issued for it.", "주식을 사서 보관하고 체인에 알리면, 그만큼 jJAYX를 발행할 수 있습니다.") },
@@ -64,12 +60,12 @@ const LINKS: { keys: string[]; arrow?: true; says: Bi }[] = [
   { keys: ["map", "docs", "universe"], says: bi("For the whole picture: the map, the docs and the market map.", "전체 그림은 지도, 문서, 시장 지도에서 봅니다.") },
 ];
 
-const street = (k: string): Bi => STREETS.find((s) => s.key === k)!.name;
+const sideName = (k: Side): Bi => SIDES.find((s) => s.key === k)!.name;
 const iconOf = (k: string) => k === "cafe" ? "☕" : placeOf(k)?.icon ?? "";
 const nameOf = (k: string): Bi => k === "cafe" ? CAFE_NAME : placeOf(k)!.name;
 const signOf = (k: string): Bi => k === "cafe" ? CAFE_NAME : placeOf(k)!.sign;
 
-const TITLE = bi("J-Town guide", "제이타운 안내판"), SUB = bi("What each store does, and how they connect", "가게마다 하는 일과 서로 이어지는 길");
+const TITLE = bi(`${SQUARE_NAME.en} guide`, `${SQUARE_NAME.ko} 안내판`), SUB = bi("What each store does, and how they connect", "가게마다 하는 일과 서로 이어지는 길");
 const HOW = bi("How they connect", "서로 이어지는 길"), TAP = bi("Click the board to read it up close", "안내판을 누르면 가까이서 읽을 수 있어요");
 
 /* ── the face, drawn once per language ── */
@@ -81,18 +77,17 @@ function lines(g: CanvasRenderingContext2D, text: string, max: number) {
   if (line) out.push(line);
   return out;
 }
-/** Where a store's line sits on the board's face, in canvas pixels: a click there walks to that store. */
 /** Lays the board out at scale `k`, and draws it when `draw` is set. Returns whether everything fit. */
 function layout(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number, k: number, draw: boolean) {
   const t = (b: Bi) => pick(lang, b.ko, b.en), font = (size: number, weight = 700) => { g.font = `${weight} ${size * k}px ${FONT}`; };
   const text = (s: string, x: number, y: number, c: string) => { if (draw) { g.fillStyle = c; g.fillText(s, x, y); } };
   const top = 118, colW = 440, gap = 22, lx = 28 + 2 * (colW + gap) + 8, lw = W - lx - 30, foot = H - 30;
   let fits = true;
-  // 가게들: 두 줄, 거리마다 색 띠
+  // 가게들: 두 줄, 광장의 면마다 색 띠
   COLUMNS.forEach((groups, ci) => {
     const x = 28 + ci * (colW + gap); let y = top;
-    for (const { street: s, keys } of groups) {
-      font(23, 800); const label = t(street(s)), cw = g.measureText(label).width + 28 * k;
+    for (const { side: s, keys } of groups) {
+      font(23, 800); const label = t(sideName(s)), cw = g.measureText(label).width + 28 * k;
       if (draw) { g.fillStyle = TINT[s]; g.beginPath(); g.roundRect(x, y, cw, 34 * k, 17 * k); g.fill(); }
       text(label, x + 14 * k, y + 18 * k, "#ffffff");
       y += 46 * k;
@@ -136,18 +131,20 @@ function face(g: CanvasRenderingContext2D, lang: Lang, W: number, H: number) {
   layout(g, lang, W, H, k, true);
 }
 
-/** The board on its posts, high over the stalls on the grass. A click brings the camera up close (`close`). Up close a click on it does nothing,
+// 그림의 크기는 판의 크기와 따로 정한다. 판을 줄여도 글과 그림의 짜임은 그대로다. K 는 그 짜임을 처음 그린 판(너비 14.5 m)에 견준 크기
+const FACE = { w: 1450, h: 960 }, K = BOARD.w / 14.5;
+/** The board on its posts, high at the east side of the square. A click brings the camera up close (`close`). Up close a click on it does nothing,
  *  and the ✕ at its top right (`onClose`) or a click off it sends the camera back. */
 export function Billboard({ lang, close, onOpen, onClose }: { lang: Lang; close: boolean; onOpen: () => void; onClose: () => void }) {
-  const { w, h, low } = BOARD, mid = low + h / 2, top = low + h, W = w * 100, H = h * 100;
-  const map = useMemo(() => canvasTexture(W, H, (g) => face(g, lang, W, H)), [lang, W, H]);
+  const { w, h, low } = BOARD, mid = low + h / 2, top = low + h;
+  const map = useMemo(() => canvasTexture(FACE.w, FACE.h, (g) => face(g, lang, FACE.w, FACE.h)), [lang]);
   useEffect(() => () => map.dispose(), [map]);
   useEffect(() => { document.body.style.cursor = ""; }, [close]); // 가까이 가면 판은 누를 것이 아니므로 손가락을 거둔다
   const click = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); if (!close) onOpen(); }; // 가까이 본 판 위의 클릭은 여기서 멈춘다
   return (
     <group position={[BOARD.at[0], 0, BOARD.at[1]]} rotation={[0, BOARD.turn, 0]} onClick={click}
       onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = close ? "" : "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
-      {/* 양 끝 기둥 둘과 가로대: 판 아래 노점과 벤치를 비켜 선다 */}
+      {/* 양 끝 기둥 둘과 가로대 */}
       {[-1, 1].map((k) => <Part key={k} c="#6b4a30" at={[k * (w / 2 - 0.5), (top + 0.4) / 2, -0.42]} s={[0.5, top + 0.4, 0.5]} />)}
       <Part c="#6b4a30" at={[0, low - 0.2, -0.42]} s={[w - 0.8, 0.34, 0.4]} />
       {/* 판: 짙은 테두리, 밝은 테두리, 그림 */}
@@ -166,15 +163,15 @@ export function Billboard({ lang, close, onOpen, onClose }: { lang: Lang; close:
 
 // 닫기 ✕: 판의 오른쪽 위, 제목 띠 안. 판이 화면을 채우는 크기(boardEye 와 같은 셈)에서 지름이 화면의 몇 픽셀인지 보고, 좁은 폰에서는 조금 키우고
 // 누르는 자리는 손가락 크기(반지름 22 px)만큼 넓힌다
-const BAND = 0.92; // 제목 띠 높이 (판 단위, face 의 92 px)
+const BAND = 0.92 * K; // 제목 띠 높이 (m, face 의 92 px)
 /** The close button at the board's top right corner (`at`), inside the title band. */
 function Shut({ at: [x, y], onClose }: { at: [number, number]; onClose: () => void }) {
   const size = useThree((s) => s.size);
   const px = Math.min((0.86 * size.width) / (BOARD.w + 0.7), (0.85 * size.height) / (BOARD.h + 0.7)); // 판 한 단위가 화면에서 몇 px 인지
-  const r = Math.min(BAND / 2, Math.max(0.34, 12 / px)), hit = Math.max(r, 22 / px), arm = r * 1.05, bar = r * 0.2;
+  const r = Math.min(BAND / 2, Math.max(0.34 * K, 12 / px)), hit = Math.max(r, 22 / px), arm = r * 1.05, bar = r * 0.2;
   const shut = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); document.body.style.cursor = ""; onClose(); };
   return (
-    <group name="jt-board-x" userData={{ hit }} position={[x - 0.14 - r, y - BAND / 2, 0.06]} onClick={shut}
+    <group name="jt-board-x" userData={{ hit }} position={[x - 0.14 * K - r, y - BAND / 2, 0.06]} onClick={shut}
       onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
       <mesh><circleGeometry args={[hit, 32]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
       <mesh position={[0, 0, 0.005]}><circleGeometry args={[r, 40]} /><meshBasicMaterial color="#ffd84d" toneMapped={false} /></mesh>
@@ -196,9 +193,9 @@ export function GuideCard({ lang, onPick, onClose }: { lang: Lang; onPick: (p: P
         <button type="button" className="jt-guide-x" onClick={onClose} aria-label={pick(lang, "닫기", "Close")}>✕ <kbd>Esc</kbd></button>
       </div>
       <div className="jt-guide-body" data-scroll>
-        {COLUMNS.flat().map(({ street: s, keys }) => (
+        {COLUMNS.flat().map(({ side: s, keys }) => (
           <section key={s}>
-            <h3 style={{ background: TINT[s] }}>{t(street(s))}</h3>
+            <h3 style={{ background: TINT[s] }}>{t(sideName(s))}</h3>
             <ul>
               {keys.map((k) => (
                 <li key={k}>

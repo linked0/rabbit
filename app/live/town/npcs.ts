@@ -139,20 +139,20 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   arcade: {
     lines: [
-      bi("Welcome to the Arcade! Before J-Town there was one street, and you can still play it.", "오락실에 오신 걸 환영해요! 제이타운이 생기기 전에는 거리가 하나뿐이었어요. 지금도 해 볼 수 있어요."),
+      bi("Welcome to the Arcade! Before J-Square there was one street, and you can still play it.", "오락실에 오신 걸 환영해요! 제이스퀘어가 생기기 전에는 거리가 하나뿐이었어요. 지금도 해 볼 수 있어요."),
       bi("The left machine is the Unity version. The right one is the first 3D street.", "왼쪽은 Unity로 만든 것이고, 오른쪽은 처음 만든 3D 거리예요."),
     ],
     asks: [
       bi("What is Rabbit Hole?", "토끼굴은 어떤 게임이에요?"),
       bi("How are the two machines different?", "두 오락기는 뭐가 달라요?"),
-      bi("How did J-Town start?", "제이타운은 어떻게 시작됐어요?"),
+      bi("How did J-Square start?", "제이스퀘어는 어떻게 시작됐어요?"),
       bi("Who made the houses and trees here?", "여기 집과 나무는 누가 만들었어요?"),
     ],
     topic: bi("What are the street game and Rabbit Hole?", "거리 게임과 Rabbit Hole이 뭐예요?"),
     facts: [
       "The left machine is Rabbit Hole, one street rebuilt in Unity (/live/hole). The right one is the first 3D street (/live/street). In both, a payment agent walks from price board to price board; it replays a saved, made-up sample.",
-      "J-Town grew out of that one street. It opened in December 2026 with a building for every Jayverse service.",
-      "The village's houses, trees and lanterns are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the town together.",
+      "That one street grew into a small town of five streets, J-Town, which opened in December 2026 with a building for every Jayverse service. At the end of that month it was rebuilt as one round square with a fountain in the middle, and got the name J-Square.",
+      "The village's houses, trees and lanterns are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
     ],
   },
   street: {
@@ -352,21 +352,21 @@ const JAY_ASKS = [
   bi("How can I contact you?", "어떻게 연락하면 돼요?"),
 ];
 
-/** Everybody out on the streets. The robots are named for what they know, and each walks the street of it (two share Verex Street). */
+/** Everybody out on the square. The robots are named for what they know, and each walks back and forth in front of its shops. */
 const OUTSIDE: Npc[] = [
   { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS },
   { key: "rabbit", icon: "🐇", name: bi("The dancing rabbit", "춤추는 토끼"), color: "#f472b6",
-    asks: [bi("What can I do in J-Town?", "제이타운에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
+    asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
-      "The visitor is Alice, and J-Town is her Wonderland: Jayverse seen as a storybook town, with rabbits as guides. The rabbit in the square dances because it is happy to have visitors.",
-      "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the town from above.",
+      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle. The rabbit by the fountain dances because it is happy to have visitors.",
+      "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay, a robot or a guide, and ask them a question.",
-      "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the grass west of the square, where a robot serves drinks and cakes for free.",
+      "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves drinks and cakes for free.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("How do I order?", "주문은 어떻게 해요?")],
     facts: [
-      "This is the open-air Rabbit Hole Café on the grass west of the square. Everything is free; the café is just for fun, and the drinks are only pictures in a game.",
+      "This is the open-air Rabbit Hole Café on the west side of the square. Everything is free; the café is just for fun, and the drinks are only pictures in a game.",
       "To order, Alice clicks a drink or a cake on the menu below. She sits down at a table, and the robot makes it and carries it over on a tray.",
     ] },
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
@@ -374,9 +374,9 @@ const OUTSIDE: Npc[] = [
   { key: "bot-agent", icon: "🤖", name: bi("The agent robot", "에이전트 로봇"), color: "#f8b62d", topic: bi("What do the autonomous agents in Jayverse do?", "Jayverse의 자율 에이전트가 뭐예요?"),
     asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("What is an x402 payment?", "x402 결제가 뭐예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")] },
   { key: "bot-exchange", icon: "🤖", name: bi("The exchange robot", "거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
-    asks: [bi("What is on Exchange Street?", "거래소 거리에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
+    asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
     facts: [
-      "On the north side of Exchange Street are the Exchange (JYVE and jUSD), the jKRW Bank and JYSE, the make-believe stock exchange. On the south side are three made-up companies: JBroker, JCustody and JBacked.",
+      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange (JYVE and jUSD), the big guide board, JYSE, the make-believe stock exchange, and then three made-up companies: JBroker, JCustody and JBacked.",
       "A share becomes a token in that order: JBroker buys the JAYX share on JYSE, JCustody keeps it and reports the number of shares to the chain, and JBacked issues one jJAYX for each share.",
     ] },
   { key: "bot-defi", icon: "🤖", name: bi("The DeFi robot", "디파이 로봇"), color: "#22c55e", topic: bi("What is jeETH in the DeFi app?", "DeFi, jeETH가 뭐예요?"),

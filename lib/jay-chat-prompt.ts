@@ -53,7 +53,7 @@ const RULES =
 
 /**
  * question: 방금 한 질문. previous: 그 앞의 질문 — "그건 진짜예요?" 처럼 이름이 빠진 물음에 쓴다.
- * npc: J-Town 에서 누구에게 묻는지 (lib/npc-scene.ts). 장면은 글감 뒤에 붙으므로 앞의 규칙은 그대로이고 캐시도 함께 쓴다.
+ * npc: 제이스퀘어에서 누구에게 묻는지 (lib/npc-scene.ts). 장면은 글감 뒤에 붙으므로 앞의 규칙은 그대로이고 캐시도 함께 쓴다.
  */
 export function buildChatSystemMessage(question: string, previous?: string, npc?: string): ChatMessage {
   const korean = isKorean(question);

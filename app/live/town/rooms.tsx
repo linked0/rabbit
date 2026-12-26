@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState, type ComponentType, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import type * as THREE from "three";
+import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { STOCKS, officialAt, sessionAt, type Session } from "@/lib/jyse";
 import { tok } from "@/lib/jbacked-scenarios";
 import { AS_OF, REGIONS, type Region } from "@/lib/jlex";
 import { BALL, DOME, Part, Pill, TUBE, lit, type V3 } from "./art";
-import { TURN } from "./Buildings";
 import { shopOf } from "./houses";
 import { STANDS, STAND_X } from "./furnish";
 import type { Follow } from "./bubble";
@@ -17,7 +16,7 @@ import { Cabinet, Heard, Kit, Monitor, Screen, Tank, Train, Turning, Words, type
 import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
 import { Bot, Jay } from "./people";
 import { GUIDES } from "./npcs";
-import { PLACES, STREETS } from "./places";
+import { LANES, PLACES, POOL, SQUARE } from "./places";
 import { Trade, type Play } from "./trade";
 import type { Talk } from "./talk";
 import type { Floor } from "./walk";
@@ -114,17 +113,21 @@ function TownHall({ lang, facts }: Ctx) {
   </>);
 }
 
-/** The town itself, small enough for a table: the same buildings, streets and trees. */
+/** The square itself, small enough for a table: the same buildings round the same fountain. */
 const Model = () => (
   <group position={[0, 1.03, -0.6]} scale={0.053}>
     <Part c="#8fce63" at={[0, -0.1, 0]} s={[104, 0.8, 104]} />
-    <group position={[0, 0.35, 9]}>
-      {STREETS.map(({ key, rect: [x0, z0, x1, z1] }, i) => <Part key={key} c="#f1cbb0" at={[(x0 + x1) / 2, i * 0.02, (z0 + z1) / 2]} s={[x1 - x0, 0.3, z1 - z0]} cast={false} />)}
-      {PLACES.map((p) => <group key={p.key} position={[p.at[0], 0, p.at[1]]} rotation={[0, TURN[p.face], 0]}><Kit id={p.key} puts={() => shopOf(p)} cast={false} /></group>)}
-      <Kit id="model trees" cast={false} puts={() => [[-30, 24], [-22, 34], [24, 32], [34, 20], [-40, -8], [-44, 14], [44, -16], [-18, -52], [20, -54], [32, -52], [-34, -52], [22, -18], [-26, -16], [-26, 22], [40, 30]].map(([x, z], i) => ({ p: i % 2 ? "pine1" : "tree1", at: [x, 0, z], r: i, s: 1.1, tint: i % 2 ? { needles: "#4f9e5c" } : { leaf: "#7cc653" } }))} />
+    <group position={[0, 0.35, 0]}>
+      {LANES.map(([x0, z0, x1, z1]) => <Part key={z0} c="#f1dcc0" at={[(x0 + x1) / 2, 0, (z0 + z1) / 2]} s={[x1 - x0 + 2, 0.3, z1 - z0]} cast={false} />)}
+      <Part g={PLAZA} c="#f1dcc0" at={[0, -0.15, 0]} s={[1, 1, 1]} cast={false} />
+      <Part g={TUBE} c="#e6dac6" at={[0, 0.5, 0]} s={[POOL.a, 0.9, POOL.b]} /><Part g={TUBE} c="#62bfe6" at={[0, 0.7, 0]} s={[POOL.a - 1, 0.9, POOL.b - 1]} /><Part c="#b5532f" at={[0, 1.8, 0]} s={[11, 1.6, 3.4]} />
+      {PLACES.map((p) => <group key={p.key} position={[p.at[0], 0, p.at[1]]} rotation={[0, p.turn, 0]}><Kit id={p.key} puts={() => shopOf(p)} cast={false} /></group>)}
+      <Kit id="model trees" cast={false} puts={() => [[-46, -10], [-46, 26], [46, 24], [47, -14], [-42, -40], [43, -38], [-44, 42], [40, 42], [-18, 46], [20, 46], [-8, -47], [9, -47], [-46, 4], [47, 6]].map(([x, z], i) => ({ p: i % 2 ? "pine1" : "tree1", at: [x, 0, z], r: i, s: 1.1, tint: i % 2 ? { needles: "#4f9e5c" } : { leaf: "#7cc653" } }))} />
     </group>
   </group>
 );
+/** The square's paving with its round corners, 0.35 m thick. */
+const PLAZA = (() => { const h = SQUARE.half + 1, r = SQUARE.round + 1, s = new THREE.Shape(); s.moveTo(-h + r, -h); s.lineTo(h - r, -h); s.absarc(h - r, -h + r, r, -Math.PI / 2, 0, false); s.lineTo(h, h - r); s.absarc(h - r, h - r, r, 0, Math.PI / 2, false); s.lineTo(-h + r, h); s.absarc(-h + r, h - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-h, -h + r); s.absarc(-h + r, -h + r, r, Math.PI, Math.PI * 1.5, false); return new THREE.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: false }).rotateX(-Math.PI / 2); })();
 
 /** The books of the docs, in the order of the docs pages (lib/jayverse-docs.ts). The room has a stand for each. */
 const BOOKS: { icon: string; c: string; name: Bi; text: Bi }[] = [
@@ -206,7 +209,7 @@ function Observatory({ lang, calm, facts }: Ctx) {
 
 function Arcade({ lang }: Ctx) {
   return (<>
-    <Words text={pick(lang, "제이타운이 자라난 게임들", "The games J-Town grew from")} at={[0, 5.3, -5.75]} w={9} h={0.95} bg="#e8506e" />
+    <Words text={pick(lang, "제이스퀘어가 자라난 게임들", "The games J-Square grew from")} at={[0, 5.3, -5.75]} w={9} h={0.95} bg="#e8506e" />
     <Cabinet at={[-2.4, 0, -3.6]} c="#a99be3" screen="#7df3e6" /><Cabinet at={[2.4, 0, -3.6]} c="#5b9fe3" screen="#ffd97a" />
     <Pill text={pick(lang, "토끼굴 (Unity)", "Rabbit Hole (Unity)")} at={[-2.4, 4.3, -3.4]} h={0.6} /><Pill text={pick(lang, "3D 거리", "3D street")} at={[2.4, 4.3, -3.4]} h={0.6} />
     {[-6.6, 6.6].map((x, i) => <Cabinet key={x} at={[x, 0, -3.2]} turn={x < 0 ? 0.5 : -0.5} c={i ? "#6fcb84" : "#f07059"} screen="#33405e" />)}

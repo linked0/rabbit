@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
-// J-Town 의 기본 도구 (jay, 2026-12-21: "make the town colorful like this"): 간단한 도형과 물감, 캔버스에 그리는 글씨.
+// 제이스퀘어의 기본 도구 (jay, 2026-12-21: "make the town colorful like this"): 간단한 도형과 물감, 캔버스에 그리는 글씨.
 // 집 · 가구 · 나무는 받아 온 모델이다(pieces.ts). 여기 있는 도형은 부품 상자에 없는 것, 곧 화면 · 기차 · 오락기 · 유리통 같은 것에만 쓴다.
 
 export type V3 = [number, number, number];
@@ -43,7 +43,7 @@ export function Part({ g = BOX, c, mat, at, s, r, cast = true }: { g?: THREE.Buf
 
 // 글꼴은 Jua(SIL OFL 1.1, public/live/town/jua-OFL.txt)다 (jay, 2026-12-23: "the Font is so dull . can you change it to stylish"). 둥글고 굵어서
 // 간판과 말풍선이 장난감 마을처럼 보인다. globals.css 가 파일 하나로 싣고, pieces.ts 가 다 올 때까지 마을 짓기를 기다린다
-/** J-Town's own font family (globals.css). */
+/** J-Square's own font family (globals.css). */
 export const TOWN_FONT = `"JTown"`;
 export const FONT = `${TOWN_FONT}, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 const INK = "#3b3340";

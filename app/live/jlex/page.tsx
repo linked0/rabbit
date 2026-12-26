@@ -7,7 +7,7 @@ import { AS_OF, REGIONS, STATE, TOPIC, type Law } from "@/lib/jlex";
 
 // JLex 규제연구소 (/live/jlex, 2026-12-23, jay: "Gate 근처에 법률 사무소 하나 만들어서 들어가면 한국이나 외국의 토큰증권, 스테이블코인 등에 대한
 // 법률안이나 논의되는 법안들에 대해서 좀 알려줘" → "탑메뉴에도 넣어주고"). 연구소는 지어냈지만 법과 날짜는 진짜라서, 항목마다 출처와 그 날짜를 단다.
-// 내용은 lib/jlex.ts 하나에 있고 J-Town 의 같은 건물(app/live/town/rooms.tsx 의 Institute)도 그것을 읽는다. 법이 바뀌면 그 파일과 AS_OF 를 고친다.
+// 내용은 lib/jlex.ts 하나에 있고 제이스퀘어의 같은 건물(app/live/town/rooms.tsx 의 Institute)도 그것을 읽는다. 법이 바뀌면 그 파일과 AS_OF 를 고친다.
 // 검색에는 내보내지 않는다: 날짜가 지나면 틀린 요약이 될 수 있다.
 export const metadata = {
   title: "JLex Policy Institute",
@@ -24,12 +24,12 @@ export default function JLexPage() {
     <>
       <Nav />
       <main className="stack-main jlex" style={{ maxWidth: 1180 }}>
-        <BackLink lang={lang} href="/live/town" ko="제이타운" en="J-Town" />
+        <BackLink lang={lang} href="/live/town" ko="제이스퀘어" en="J-Square" />
         <h1>⚖️ {t("제이렉스 규제연구소", "JLex Policy Institute")}</h1>
         <p className="sub">
           {t(
-            `J-Town 입구 곁에 있는 지어낸 연구소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안이 지금 어디까지 왔는지 정리합니다. ${AS_OF}에 확인했습니다. 공부를 돕는 요약일 뿐 법률 조언이 아닙니다. 법과 날짜는 바뀌니 출처를 꼭 확인하세요.`,
-            `A made-up institute beside the J-Town gate. It sums up where the laws and bills on token securities and stablecoins stand, in Korea and abroad. Checked on ${AS_OF}. It is a summary for learning, not legal advice. Laws and dates change, so follow the sources.`,
+            `제이스퀘어에 있는 지어낸 연구소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안이 지금 어디까지 왔는지 정리합니다. ${AS_OF}에 확인했습니다. 공부를 돕는 요약일 뿐 법률 조언이 아닙니다. 법과 날짜는 바뀌니 출처를 꼭 확인하세요.`,
+            `A made-up institute on J-Square. It sums up where the laws and bills on token securities and stablecoins stand, in Korea and abroad. Checked on ${AS_OF}. It is a summary for learning, not legal advice. Laws and dates change, so follow the sources.`,
           )}
         </p>
 
@@ -76,8 +76,8 @@ export default function JLexPage() {
           <h2>{t("이 페이지에 대해", "About this page")}</h2>
           <p style={{ fontSize: 14, lineHeight: 1.7, margin: 0 }}>
             {t(
-              `연구소와 J-Town의 회사들(JBroker, JCustody, JBacked, jKRW)은 지어낸 것이지만, 여기 적은 법과 법안, 날짜는 진짜이고 항목마다 출처를 달았습니다. 마지막 확인일은 ${AS_OF}입니다. 상태가 "법안"이나 "계획"인 것은 내용이 바뀔 수 있습니다.`,
-              `The institute and the companies in J-Town (JBroker, JCustody, JBacked, jKRW) are made up. The laws, bills and dates here are real, and each one has its sources. Last checked on ${AS_OF}. Anything marked "bill" or "plan" may still change.`,
+              `연구소와 제이스퀘어의 회사들(JBroker, JCustody, JBacked, jKRW)은 지어낸 것이지만, 여기 적은 법과 법안, 날짜는 진짜이고 항목마다 출처를 달았습니다. 마지막 확인일은 ${AS_OF}입니다. 상태가 "법안"이나 "계획"인 것은 내용이 바뀔 수 있습니다.`,
+              `The institute and the companies on J-Square (JBroker, JCustody, JBacked, jKRW) are made up. The laws, bills and dates here are real, and each one has its sources. Last checked on ${AS_OF}. Anything marked "bill" or "plan" may still change.`,
             )}
           </p>
         </div>
