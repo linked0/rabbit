@@ -13,7 +13,7 @@ import { Building, TURN } from "./Buildings";
 import { CROWNS, Land, Signs } from "./land";
 import { setNightGlass, useKit } from "./pieces";
 import { VILLAGE } from "./village";
-import { BOARD, CAFE, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
+import { ARCH, BOARD, CAFE, JAY, PLACES, RABBIT, START, STREETS, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, streetAt, toStreet, walkable, type Place, type StreetKey } from "./places";
 import { Billboard, GuideCard } from "./board";
 import { Cafe, CafeSay, type CafeAt, type Order } from "./cafe";
 import { CAFE_NAME } from "./menu";
@@ -446,6 +446,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const closeAsk = useCallback(() => { setAsking(""); stage.current?.focus({ preventScroll: true }); }, []);
   /** The rabbit's board button: the board closes, and the rabbit poofs onto Alice's shoulder and pops out once to say hello. */
   const joinRabbit = useCallback(() => { closeAsk(); localStorage.setItem(WITH_KEY, "1"); setWithRabbit(true); setGatePoof((n) => n + 1); setHello(true); setGenie(true); }, [closeAsk]);
+  // 앨리스가 게이트(ARCH)를 지나 베렉스 거리로 들어서는 순간 게이트의 토끼가 저절로 뿅 하고 픽셀 토끼가 되어 어깨에 탄다
+  // (jay, 2026-12-26: "앨리스가 게이트를 통과하는 순간 게이트 토끼가 자동으로 이 이모지로 바뀌도록"). 한 번 탄 뒤로는 이 브라우저가 기억한다
+  useEffect(() => {
+    if (withRabbit || inside) return;
+    const id = setInterval(() => { const w = walker.current; if (w.z < ARCH[1] - 0.5 && Math.abs(w.x - ARCH[0]) < 6) joinRabbit(); }, 200);
+    return () => clearInterval(id);
+  }, [withRabbit, inside, joinRabbit]);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
   const closeBoard = useCallback(() => toBoard(false), [toBoard]);
   /** A store's name in the board's text version (narrow screens): walk to its door. */
