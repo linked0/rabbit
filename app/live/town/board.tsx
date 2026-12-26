@@ -5,7 +5,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { FONT, PLANE, Part, canvasTexture } from "./art";
-import { CAFE_NAME } from "./cafe";
+import { CAFE_NAME } from "./menu";
 import { BOARD, PLACES, STREETS, placeOf, type Place } from "./places";
 
 // 입구 앞 광장 동쪽 잔디(입구를 보는 방문자의 오른쪽)의 큰 안내판 (jay, 2026-12-23: "Add a billboard on the grass in front of the gate, off to the right
@@ -221,7 +221,7 @@ export function GuideCard({ lang, onPick, onClose }: { lang: Lang; onPick: (p: P
           </ul>
         </section>
       </div>
-      <p className="jt-guide-foot">{pick(lang, "가게 이름을 누르면 그 문 앞으로 걸어가요.", "Click a store's name to walk to its door.")}</p>
+      <p className="jt-guide-foot">{pick(lang, "가게 이름을 누르면 그 문 앞으로 걸어가요. 마을의 집 · 나무 · 등은 Midnight Misfit Studio 의 모델이고, 나머지는 Quaternius 와 Kay Lousberg 의 자유 이용(CC0) 모델이에요.", "Click a store's name to walk to its door. The village's houses, trees and lanterns are models by Midnight Misfit Studio, and the rest are free (CC0) models by Quaternius and Kay Lousberg.")}</p>
     </div>
   );
 }

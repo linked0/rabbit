@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { BOX, FONT, PLANE, Part, Pill, canvasTexture, lit, type V3 } from "./art";
 import { Kit } from "./kit";
-import { Bot } from "./people";
+import { Bot, Handle, lookAt } from "./people";
 import { BOARDS_AT, MARKETS, REASONS, RUN, marketOf, quotesAt, standAt, type Quote } from "./run";
 
 // 베렉스 홀 안의 가격판과 그 앞을 도는 결제 에이전트. 예전 3D 거리의 놀이를 그대로 옮겼다 (jayverse-game 의 Board.tsx · Agent.tsx):
@@ -54,18 +54,22 @@ function Board({ id, quote, active, lang }: { id: string; quote: Quote; active: 
   );
 }
 
-export function Trade({ play, spot, lang, calm, onThere, onNext }: {
-  play: Play; spot: MutableRefObject<{ x: number; z: number }>; lang: Lang; calm: boolean; onThere: () => void; onNext: () => void;
+/** `asked` is set while Alice asks the agent something, or walks up to it to (`alice.ask`): it stands still and looks at her, and the replay waits. */
+export function Trade({ play, spot, lang, calm, asked, alice, onPick, onThere, onNext }: {
+  play: Play; spot: MutableRefObject<{ x: number; z: number }>; lang: Lang; calm: boolean; asked: boolean; alice: MutableRefObject<{ x: number; z: number; ask?: string }>;
+  onPick: () => void; onThere: () => void; onNext: () => void;
 }) {
   const { tick, there } = play, act = actOf(tick), t = RUN[tick];
   const body = useRef<THREE.Group>(null), ring = useRef<THREE.Mesh>(null), bar = useRef<THREE.Group>(null);
   const me = useRef({ tick: -1, wait: 0, step: 0 });
   const quotes = useMemo(() => quotesAt(there ? tick : tick - 1), [tick, there]);
+  const waits = () => asked || alice.current.ask === "payer";
 
   useFrame(({ clock }, raw) => {
     const g = body.current, s = me.current, p = spot.current, dt = Math.min(raw, 0.1);
     if (!g) return;
     if (s.tick !== tick) { s.tick = tick; s.wait = 0; }
+    if (waits()) { g.position.set(p.x, 0, p.z); lookAt(g, alice.current, Math.PI, dt); return; }
     const [tx, tz] = standAt(t.market), dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     let face = Math.PI; // 판을 본다
     if (d > 0.05) {
@@ -88,7 +92,8 @@ export function Trade({ play, spot, lang, calm, onThere, onNext }: {
     <group>
       {MARKETS.map((x) => <Board key={x.id} id={x.id} quote={quotes[x.id]} active={x.id === t.market} lang={lang} />)}
       <group ref={body} position={[spot.current.x, 0, spot.current.z]}>
-        <group scale={1.1}><Bot color="#2f8fe8" moving={() => { const [x, z] = standAt(t.market); return Math.hypot(x - spot.current.x, z - spot.current.z) > 0.05; }} /></group>
+        <group scale={1.1}><Bot color="#2f8fe8" moving={() => { const [x, z] = standAt(t.market); return !waits() && Math.hypot(x - spot.current.x, z - spot.current.z) > 0.05; }} /></group>
+        <Handle onPick={onPick} w={1.4} h={2.7} />
         <Pill key={`${tick} ${there}`} text={there ? `${act === "buy" ? "💰" : act === "refused" ? "🛑" : "👀"} ${actText(tick, lang)}` : `🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`}
           at={[0, 3.2, 0]} h={0.78} bg={!there || act === "none" ? "#ffffff" : act === "buy" ? "#8af0b4" : "#ffb3b8"} />
       </group>

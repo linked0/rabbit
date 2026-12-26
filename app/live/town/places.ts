@@ -2,7 +2,7 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import { shellFront, shellOf } from "./village";
 
 // J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town", "I want the town of streets including verex, agent office, DeFi"):
-// 제이버스 서비스마다 건물이 하나씩 있는 동네. 3D 화면(TownScene)과 그 아래 건물 목록(page)이 이 한 벌을 같이 읽는다.
+// 제이버스 서비스마다 건물이 하나씩 있는 동네. 3D 화면(TownScene)과, 3D 를 그릴 수 없을 때 나오는 건물 목록(page)이 이 한 벌을 같이 읽는다.
 // 좌표는 (x, z) — x 는 동쪽, z 는 남쪽으로 커진다. 1 은 약 1m. 갈라지는 거리의 서비스 건물은 길 북쪽에 있고 문이 남쪽으로 난다.
 // 길 남쪽은 서비스가 없는 집들이다(land.tsx 의 COTTAGES). 거래소 거리 남쪽만 예외로, JYSE 의 주식이 토큰이 되는 회사 셋이 북쪽을 보고 선다.
 

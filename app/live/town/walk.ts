@@ -4,6 +4,8 @@ import type { Rect } from "./places";
 // 거리(TownScene)와 건물 안(Inside)이 같이 쓰는 걸음. 방향키 · WASD 는 한글 자판에서도 되게 e.code 로 읽는다.
 
 export const SPEED = 9;
+/** How near Alice has to stop for somebody's questions to open by themselves (m). */
+export const ASK_NEAR = 2.8;
 /** How high the café chairs' seats are (m). Sitting Alice comes down to it. */
 export const SEAT = 0.8;
 export const MOVES: Record<string, [number, number]> = {
@@ -13,9 +15,10 @@ export const MOVES: Record<string, [number, number]> = {
 /** `face` is the way the camera looks at the end of the path, and `turn` the way the visitor looks there when it isn't the same (at a café table).
  *  `into` is the building to enter at the end of the path. `busy` is set while the door opens and the visitor walks in: keys wait. */
 /** `meet` is where the one Alice was sent to stands, set while she walks up to them: when she gets there the camera frames the two of them face to face instead of turning to a door. */
+/** `ask` is the one she walks up to in order to ask them something (a key of npcs.ts): their questions open when she gets there. */
 /** `chair` is where she sits down when she reaches the end of her path, and `seat` where she sits now: she is drawn there, while x and z stay
  *  beside it on open ground, so walking off from the chair never starts inside the table. A walk, a key or a click on her gets her up. */
-export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; chair?: Seat; seat?: Seat; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
+export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; ask?: string; chair?: Seat; seat?: Seat; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
 /** A chair: where she sits and the way she looks from it. */
 export type Seat = { x: number; z: number; heading: number };
 /** How she takes what she holds at a café table: through a straw, or to her lips (a cup's rim, a bite). Empty while her hands are free. */

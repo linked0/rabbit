@@ -7,9 +7,11 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { BALL, BOX, DOME, PLANE, Part, Pill, TUBE, solid, type V3 } from "./art";
 import { Sign } from "./Buildings";
+import type { Folk } from "./ask";
 import { Say } from "./hud";
 import { Kit } from "./kit";
 import { paved } from "./land";
+import { CAFE_NAME, CAKES, DRINKS, type Treat } from "./menu";
 import type { Put } from "./pieces";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
 import { Bot, Handle } from "./people";
@@ -28,29 +30,8 @@ import { held, type Walker } from "./walk";
 
 /* ── the menu ── */
 
-type Kind = "drink" | "cake" | "croissant" | "cookies" | "muffin";
-export type Treat = { key: string; icon: string; name: Bi; kind: Kind; color?: string; top?: string };
-const DRINKS: Treat[] = [
-  { key: "americano", icon: "☕", name: bi("Americano", "아메리카노"), kind: "drink" },
-  { key: "latte", icon: "☕", name: bi("Caffè Latte", "카페라테"), kind: "drink" },
-  { key: "caramel", icon: "🧋", name: bi("Iced Caramel Macchiato", "아이스 카라멜 마키아토"), kind: "drink" },
-  { key: "coldbrew", icon: "🧊", name: bi("Cold Brew", "콜드브루"), kind: "drink" },
-  { key: "matcha", icon: "🍵", name: bi("Green Tea Latte", "그린티 라테"), kind: "drink" },
-  { key: "cocoa", icon: "🍫", name: bi("Hot Chocolate", "핫초콜릿"), kind: "drink" },
-  { key: "berry", icon: "🍓", name: bi("Strawberry Smoothie", "딸기 스무디"), kind: "drink" },
-  { key: "frappe", icon: "🥤", name: bi("Mocha Cream Frappé", "모카 크림 프라페"), kind: "drink" },
-];
-const CAKES: Treat[] = [
-  { key: "shortcake", icon: "🍰", name: bi("Strawberry Shortcake", "딸기 쇼트케이크"), kind: "cake", color: "#fff1d6", top: "#e8394a" },
-  { key: "cheesecake", icon: "🍰", name: bi("New York Cheesecake", "뉴욕 치즈케이크"), kind: "cake", color: "#f6df9c", top: "#c98a4a" },
-  { key: "chocolate", icon: "🍫", name: bi("Chocolate Cake", "초콜릿 케이크"), kind: "cake", color: "#6b3c22", top: "#3b2012" },
-  { key: "croissant", icon: "🥐", name: bi("Butter Croissant", "버터 크루아상"), kind: "croissant" },
-  { key: "cookies", icon: "🍪", name: bi("Chocolate Chip Cookies", "초코칩 쿠키"), kind: "cookies" },
-  { key: "muffin", icon: "🧁", name: bi("Blueberry Muffin", "블루베리 머핀"), kind: "muffin" },
-];
 const MENU = [...DRINKS, ...CAKES];
 const treatOf = (key: string) => MENU.find((t) => t.key === key) ?? MENU[0];
-export const CAFE_NAME = bi("Rabbit Hole Café", "토끼굴 카페");
 
 /** One order, from the menu to an empty plate: the robot makes it, brings it to the table, Alice eats it, and then it's done. */
 export type Order = { item: string; table: number; stage: "making" | "bringing" | "served" | "done" };
@@ -324,9 +305,10 @@ const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로�
 
 /** The barista robot, with a tray on its head while it carries an order. */
 type Barista = { x: number; z: number; heading: number; path: [number, number][]; moving: boolean };
+const HERE = { x: CAFE.home[0], z: CAFE.home[1], h: 2, w: 0.45 };
 
-export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }: {
-  lang: Lang; walker: MutableRefObject<Walker>; order: Order | null; still: boolean;
+export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere, onBarista }: {
+  lang: Lang; walker: MutableRefObject<Walker>; order: Order | null; still: boolean; asked: boolean; folk: MutableRefObject<Folk>;
   onStage: (stage: Order["stage"]) => void; onWhere: (at: CafeAt) => void; onBarista: () => void;
 }) {
   const jp = VILLAGE.on;
@@ -406,6 +388,10 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
         if (!c.path.length && px === home[0] && pz === home[1] && stage !== "making") c.heading = CAFE.look; // 제자리에 오면 광장을 본다
       } else { c.x += ((px - c.x) / d) * step; c.z += ((pz - c.z) / d) * step; c.moving = true; }
     }
+    // 제자리에서 쉬고 있을 때만 말을 걸 수 있다 (물음판은 TownScene 이 띄운다)
+    const free = !c.path.length && (!stage || stage === "done") && Math.hypot(c.x - home[0], c.z - home[1]) < 0.1;
+    folk.current.barista = free ? HERE : undefined;
+    if (free) c.heading = asked ? Math.atan2(w.x - c.x, w.z - c.z) : CAFE.look;
     if (body.current) { body.current.position.set(c.x, 0, c.z); body.current.rotation.y += Math.atan2(Math.sin(c.heading - body.current.rotation.y), Math.cos(c.heading - body.current.rotation.y)) * Math.min(1, dt * 10); }
     if (tray.current) tray.current.visible = stage === "bringing";
     if (plate.current) plate.current.visible = stage === "served";
@@ -448,8 +434,8 @@ export function Cafe({ lang, walker, order, still, onStage, onWhere, onBarista }
 
 const WHO = bi("🤖 The robot barista", "🤖 로봇 바리스타");
 
-/** What the barista says: the menu at the counter, then how the order is coming along. */
-export function CafeSay({ at, order, lang, calm, onOrder }: { at: CafeAt; order: Order | null; lang: Lang; calm: boolean; onOrder: (key: string) => void }) {
+/** What the barista says: the menu at the counter, then how the order is coming along. `onAsk` opens the questions, when they aren't open already. */
+export function CafeSay({ at, order, lang, calm, onOrder, onAsk }: { at: CafeAt; order: Order | null; lang: Lang; calm: boolean; onOrder: (key: string) => void; onAsk?: () => void }) {
   const [tab, setTab] = useState<"drinks" | "cakes">("drinks");
   const tx = (b: Bi) => pick(lang, b.ko, b.en), who = tx(WHO), color = "#c58bf0";
   const list = useMemo(() => (tab === "drinks" ? DRINKS : CAKES), [tab]);
@@ -469,6 +455,7 @@ export function CafeSay({ at, order, lang, calm, onOrder }: { at: CafeAt; order:
       <div className="jt-menu">
         <div className="jt-menu-tabs" role="tablist" aria-label={pick(lang, "메뉴", "Menu")}>
           {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}</button>)}
+          {onAsk && <button type="button" className="jt-menu-ask" onClick={onAsk}>💬 {pick(lang, "물어보기", "Ask")}</button>}
         </div>
         <div className="jt-menu-list" role="tabpanel">
           {list.map((m) => <button key={m.key} type="button" className="jt-menu-item" onClick={() => onOrder(m.key)}><span aria-hidden>{m.icon}</span>{tx(m.name)}</button>)}

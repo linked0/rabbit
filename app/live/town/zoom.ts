@@ -27,19 +27,14 @@ export function aim(camera: Camera, eye: { x: number; z: number; y: number; back
   camera.rotation.set((-tilt * Math.PI) / 180, yaw, 0, "YXZ");
 }
 
-/** Listen to the wheel over the game. The page below the game scrolls with the same wheel, so it takes over when the view is as far out as it
- *  goes and the wheel has rested, and it comes all the way back up before the wheel zooms again. Returns the way to stop listening. */
+/** Listen to the wheel over the game. Returns the way to stop listening. */
 export function onWheel(el: HTMLElement, view: { current: { zoom: number; board?: boolean } }, far: () => number) {
-  let zoomedAt = 0, scrolledAt = 0;
   const wheel = (e: WheelEvent) => {
     if (e.target instanceof Element && e.target.closest("[data-scroll]")) return; // 글이 넘치는 판(안내판 글) 위에서는 그 판이 넘어간다
-    const now = e.timeStamp, pinch = e.ctrlKey, d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); // 터치패드로 벌리고 오므리면 ctrl 이 눌린 휠로 온다
-    if (!d) return;
-    if (view.current.board) { e.preventDefault(); return; } // 안내판을 가까이서 읽는 동안에는 휠이 아무것도 하지 않는다
-    if (!pinch && (window.scrollY > 0 || now - scrolledAt < 250)) { scrolledAt = now; if (window.scrollY <= 0) e.preventDefault(); return; }
-    const v = view.current, most = far(), to = Math.min(1, Math.max(most, v.zoom - d * (pinch ? 0.01 : 0.0015)));
-    if (to === v.zoom && to === most && !pinch && now - zoomedAt > 300) { scrolledAt = now; return; } // 이제 페이지가 넘어간다
-    e.preventDefault(); v.zoom = to; zoomedAt = now;
+    const pinch = e.ctrlKey, d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); // 터치패드로 벌리고 오므리면 ctrl 이 눌린 휠로 온다
+    e.preventDefault();
+    if (view.current.board) return; // 안내판을 가까이서 읽는 동안에는 휠이 아무것도 하지 않는다
+    const v = view.current; v.zoom = Math.min(1, Math.max(far(), v.zoom - d * (pinch ? 0.01 : 0.0015)));
   };
   el.addEventListener("wheel", wheel, { passive: false });
   return () => el.removeEventListener("wheel", wheel);
