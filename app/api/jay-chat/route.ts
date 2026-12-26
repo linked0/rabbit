@@ -8,12 +8,15 @@ import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-t
 import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
 import { autoJayi, type FallbackReason } from "@/lib/jayi-auto";
 import { auth } from "@/auth";
+import { npcOf } from "@/app/live/town/npcs";
 import { clientIp, foreignOrigin } from "@/lib/client-ip";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
 // Jay Chat on the home page and the floating rabbit both call this and get the same answers: one system
 // prompt (lib/jay-chat-prompt.ts) with his résumé, the Jayverse docs and everyday questions (2026-12-20).
 // The client never supplies the system prompt. A `mode` field from a tab opened before that is ignored.
+// J-Town's characters ask here too (2026-12-26): `npc` names one of them, and the server adds who that is and what it knows
+// (lib/npc-scene.ts). Everything else, the limits and the budget included, is the same.
 export const dynamic = "force-dynamic";
 
 // Each question adds 2 entries (question + answer), so N questions ⇒ 2N-1 messages. The old
@@ -47,10 +50,12 @@ export async function POST(req: Request) {
   // 뭉뚱그려서, 길이 위반이 구조 오류로 위장해 디버깅을 막았다 (2026-08-12).
   let messages: ChatMessage[];
   let requestedModel: unknown;
+  let npc: unknown;
   try {
     const body = await req.json();
     messages = body?.messages;
     requestedModel = body?.model;
+    npc = body?.npc;
   } catch {
     messages = undefined as never;
   }
@@ -58,6 +63,7 @@ export async function POST(req: Request) {
   // `jayi` 는 여기서 거절한다 — 라디오 버튼이 없어도 손으로 보낼 수는 있기 때문이다.
   const choice = pickChatModel(requestedModel);
   if (!choice.ok) return Response.json({ error: choice.error }, { status: 400 });
+  if (npc !== undefined && !npcOf(npc)) return Response.json({ error: "npc 이름이 올바르지 않습니다." }, { status: 400 });
   if (!Array.isArray(messages) || messages.length === 0) {
     return Response.json({ error: "messages 배열이 필요합니다." }, { status: 400 });
   }
@@ -104,7 +110,7 @@ export async function POST(req: Request) {
     bounded.unshift(recent[i]);
     total += len;
   }
-  const system = buildChatSystemMessage(question ?? "", previous);
+  const system = buildChatSystemMessage(question ?? "", previous, npcOf(npc)?.key);
   const outgoing = [system, ...bounded];
 
   // ── 입장 판정 (T1 §1.9, §1.10) ────────────────────────────────────────

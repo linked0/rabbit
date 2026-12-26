@@ -14,6 +14,7 @@ import type { Player, Talk } from "./talk";
 export const JAY_LINES: { mood: string; text: Bi }[] = [
   { mood: "👋", text: bi("Hi, I'm Jay. Welcome to J-Town! I'm glad you're here.", "안녕하세요, Jay예요. 제이타운에 어서 오세요! 와 주셔서 반가워요.") },
   { mood: "🐇", text: bi("Today you're Alice, and this is your Wonderland. The rabbit is your guide. It's waiting inside every building.", "오늘은 당신이 앨리스예요. 여기가 이상한 나라고요. 안내는 토끼가 맡았어요. 건물마다 안에서 기다리고 있어요.") },
+  { mood: "💬", text: bi("Come closer, and you can ask me anything. The rabbits and the robots answer questions too.", "가까이 오면 저한테 뭐든 물어볼 수 있어요. 토끼와 로봇들도 물어보면 대답해 줘요.") },
   { mood: "👉", text: bi("Walk up the street. Every building with a sign over its door is one of my services.", "길을 따라 걸어 보세요. 문 위에 간판이 달린 건물은 모두 제가 만든 서비스예요.") },
   { mood: "🚪", text: bi("Stop at a door and pick one: go inside and look around, or open the real site.", "문 앞에 멈추면 고를 수 있어요. 안에 들어가 둘러보거나, 실제 사이트를 열거나.") },
   { mood: "📈", text: bi("In the Verex hall, my payment agent walks from board to board and trades on evidence.", "베렉스 홀에서는 제 결제 에이전트가 가격판을 돌며 근거가 있을 때만 사요.") },
@@ -82,7 +83,7 @@ const STREET_NAME: Record<StreetKey, [x: number, z: number, mid?: true]> = {
  *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). On a phone
  *  it is a small picture, and a tap opens it. */
 export function MiniMap({ me, near, lang, onPick, onCafe, onWalk, cafe }: { me: RefObject<HTMLDivElement>; near: string; lang: Lang; onPick: (p: Place) => void; onCafe: () => void; onWalk: (x: number, z: number) => void; cafe: boolean }) {
-  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); go(); },
+  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); if (matchMedia("(max-width: 700px)").matches) setBig(false); go(); }, // 폰에서는 커진 지도가 화면을 다 가리니, 고르면 접는다
     // 길 위를 누른 자리를 땅의 좌표로 바꾼다. 지도는 LAND 를 그대로 늘려 그렸다
     walk = (e: MouseEvent<HTMLElement>) => { // 테두리 안쪽이 땅이다
       const m = e.currentTarget.parentElement!, r = m.getBoundingClientRect(); e.stopPropagation();

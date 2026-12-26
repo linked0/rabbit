@@ -1,6 +1,7 @@
 import { PROFILE } from "./home-content";
 import { ownerNotes } from "./about-me";
 import { isKorean, jayverseContext } from "./jayverse-rag";
+import { sceneOf } from "./npc-scene";
 import type { ChatMessage } from "./jay-chat";
 
 // 채팅의 시스템 메시지 — 하나뿐이다 (2026-12-20, jay: "사실 JayChat이나 RabbitChat이나 똑같은 기능이야").
@@ -50,19 +51,26 @@ const RULES =
   "- Plain text. **Bold** is the one formatting the chat window shows: no headings, no tables.\n" +
   "- Korean answers are in Hangul, without Chinese characters (Hanja) or Chinese words.\n\n";
 
-/** question: 방금 한 질문. previous: 그 앞의 질문 — "그건 진짜예요?" 처럼 이름이 빠진 물음에 쓴다. */
-export function buildChatSystemMessage(question: string, previous?: string): ChatMessage {
-  const jayverse = jayverseContext(question, previous);
-  // Jayverse 질문에는 이력 조각을 반만 — 관계없는 데모 카드가 자리를 차지하지 않게
-  const owner = ownerNotes(question, previous, jayverse ? 2 : 4);
+/**
+ * question: 방금 한 질문. previous: 그 앞의 질문 — "그건 진짜예요?" 처럼 이름이 빠진 물음에 쓴다.
+ * npc: J-Town 에서 누구에게 묻는지 (lib/npc-scene.ts). 장면은 글감 뒤에 붙으므로 앞의 규칙은 그대로이고 캐시도 함께 쓴다.
+ */
+export function buildChatSystemMessage(question: string, previous?: string, npc?: string): ChatMessage {
+  const korean = isKorean(question);
+  const scene = npc === undefined ? null : sceneOf(npc, korean ? "ko" : "en");
+  // topic 이 없는 이(카페, 규제연구소 등)는 아는 것이 장면에 다 있다: 우연히 낱말이 겹친 문서를 붙이지 않는다
+  const jayverse = scene && !scene.jay && !scene.topic ? null : jayverseContext(question, previous, scene?.topic);
+  // Jayverse 질문에는 이력 조각을 반만 — 관계없는 데모 카드가 자리를 차지하지 않게. 동네의 다른 이들은 이력에 대해 말하지 않는다
+  const owner = scene && !scene.jay ? "" : ownerNotes(question, previous, jayverse ? 2 : 4);
   // 글감이 두 언어라 "질문의 언어로 답하라"만으로는 흔들렸다 (2026-08-02). 코드로 정해서 마지막 줄에 적는다.
-  const language = isKorean(question) ? "KOREAN" : "ENGLISH";
+  const language = korean ? "KOREAN" : "ENGLISH";
   return {
     role: "system",
     content:
       RULES +
-      `${NOTES_MARK} ${PROFILE.name}]\n${owner}\n\n` +
+      (owner && `${NOTES_MARK} ${PROFILE.name}]\n${owner}\n\n`) +
       (jayverse ? `${NOTES_MARK} Jayverse]\n${jayverse}\n\n` : "") +
+      (scene ? `${NOTES_MARK} ${scene.text}\n\n` : "") +
       `MANDATORY: the visitor asked in ${language}. Write the entire answer in ${language}, whatever the language of the context above` +
       (language === "ENGLISH" ? " (another language only if the visitor's question is written in it or asks for it)." : "."),
   };
