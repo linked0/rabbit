@@ -66,7 +66,7 @@ def paint(bm, who, outline):
 
 # ---- head: quartered fur, a cream face opening on the front ----
 HC = Vector((0, 0, 1.52))
-FC, FR = Vector((0, -0.37, 1.46)), (0.74, 0.6, 0.6)
+FC, FR = Vector((0, -0.38, 1.45)), (0.8, 0.62, 0.66)
 head, _ = sphere(HC, (1.06, 0.92, 0.9))
 cut(head, HC, (1, 0, 0)); cut(head, HC, (0, 0, 1))
 def head_tone(p, f):
