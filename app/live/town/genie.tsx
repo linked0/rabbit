@@ -9,6 +9,8 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import type { Purse } from "@/lib/town-wallet";
 import { withBold } from "../../JayChatClient";
 import { useAsk } from "./ask";
+import { useBeside } from "./beside";
+import type { BubbleFollow } from "./cafe";
 import type { Nearby, Todo } from "./nearby";
 import { rabbitGeometry } from "./pixel";
 import { talkLine, useTalk } from "./voice";
@@ -19,14 +21,14 @@ import type { Walker } from "./walk";
 // 사이트에 떠 있는 픽셀 토끼(/jayi/rabbit-*.png)로 바뀌어 앨리스의 오른쪽 어깨에 올라탄다. 처음 올라탈 때만 머리 옆에 나타나 인사한다.
 // 어깨의 토끼는 언제 눌러도 그 자리에 그대로 있고, 카드가 뜬다 (jay, 2026-12-27: "토끼를 원래대로 그대로 두고. 클릭해도 그대로 두고 다만 누르면 지갑정보등이 나타나고,
 // 주변 상황에 맞는 관련 정보가 뜨도록 해줘", "다음에 할만한 일 목록도 넣어주고", "대화할 수 있는 스피커 이모지도 넣어주고"). 카드에는 지금 있는 곳의 이야기와
-// 다음에 할 만한 일(nearby.ts), 말로 하는 대화(voice.ts), 지갑과 JYVE 받기가 있다. 함께 다니는지는 이 브라우저에 기억한다.
+// 다음에 할 만한 일(nearby.ts), 말로 하는 대화(voice.ts), 지갑과 JYVE 받기가 있고, 토끼 바로 옆에 뜬다(beside.ts). 함께 다니는지는 이 브라우저에 기억한다.
 
 export const WITH_KEY = "jtown.rabbit.v1";
 // 토끼는 앨리스의 어깨 높이에서 머리 옆에 뜬다 (jay, 2026-12-27: "the rabbit is too big it should be place next to Alice's head with smaller image … a smaller size like alice's
 // head", "I want the rabbit to be smaller", 그리고 "너무 붙어 있는 것 같고, 토끼 얼굴의 방향이 앨리스와 같도록 해주"). 어느 쪽에서 보아도 머리카락과 떨어져 있게, 화면에서 본 그녀의
 // 옆에 둔다: 앞이나 뒤에서 보면 오른쪽 어깨 쪽, 옆에서 보면 등 뒤쪽. 얼굴은 늘 앨리스가 보는 쪽을 본다 (pixel.ts).
 const ASIDE = 0.48, HIGH = 2.36, FRONT = 0.1; // 머리 가운데에서 옆으로, 높이, 카메라 쪽으로 나오는 만큼 (m). 머리카락의 반지름은 약 0.28
-const BESIDE = 0.54, UP = 2.5; // 처음 나타났을 때는 화면에서 본 그녀의 머리 오른쪽에 뜬다(m). 왼쪽에는 카드가 있어서, 어느 쪽을 보고 서든 가리지 않는다
+const BESIDE = 0.54, UP = 2.5; // 처음 나타났을 때는 어느 쪽을 보고 서든 화면에서 본 그녀의 머리 오른쪽에 뜬다(m). 카드는 그 오른쪽에 붙는다
 const ON_HEAD = new THREE.Vector3(0, 2.9, -0.04); // 누군가와 말할 때는 양옆에 물음판과 상대가 있다. 얼굴을 가리지 않게 머리 위에 뜬다
 const SMALL = 0.28, BIG = 0.37; // 픽셀 토끼의 높이(m). 앨리스의 머리(머리카락까지 약 0.56)보다 작다: 어깨에서는 절반이고, 나타났을 때는 3분의 2쯤이다
 const SIT = 0.55; // 카페 의자에 앉으면 그녀의 어깨와 머리가 이만큼(m) 내려온다 (vivi.tsx 의 drop)
@@ -160,14 +162,20 @@ function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoic
   );
 }
 
-/** The rabbit's card: a word from it, a talk with it, what is around Alice now, what to do next, and her wallet. `hello` is the first time it hops onto her shoulder. */
-export function GeniePanel({ lang, models, hello, here, purse, onTodo, onGift, onClose }: {
-  lang: Lang; models: ChatModelChoice[]; hello: boolean; here: Nearby; purse: Purse; onTodo: (t: Todo) => void; onGift: () => void; onClose: () => void;
+/** The rabbit's card, right beside it: a word from it, a talk with it, what is around Alice now, what to do next, and her wallet. `hello` is the first time it hops onto her shoulder.
+ *  `spot` is where the rabbit is, and `follow` is called once a frame to keep the card there. */
+export function GeniePanel({ lang, models, hello, here, purse, spot, walker, calm, follow, onTodo, onGift, onClose }: {
+  lang: Lang; models: ChatModelChoice[]; hello: boolean; here: Nearby; purse: Purse; spot: THREE.Vector3; walker: MutableRefObject<Walker>; calm: boolean; follow: MutableRefObject<BubbleFollow | null>;
+  onTodo: (t: Todo) => void; onGift: () => void; onClose: () => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useBeside(box, follow, spot, walker, calm);
   const t = (ko: string, en: string) => pick(lang, ko, en), tx = (b: Bi) => pick(lang, b.ko, b.en);
   return (
-    <div className="jt-genie" data-scroll role="dialog" aria-label={t("지니 토끼", "Genie rabbit")} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } e.stopPropagation(); }}>
+    <div ref={box} className="jt-genie" style={{ visibility: "hidden" }} data-scroll role="dialog" aria-label={t("지니 토끼", "Genie rabbit")} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } e.stopPropagation(); }}>
+     <div className="jt-genie-box">
       <button type="button" className="jt-genie-x" aria-label={t("닫기", "Close")} onClick={onClose}>×</button>
+      <div className="jt-genie-in">
       <p className="jt-genie-say">🐇 {hello ? t("뿅! 이제 어깨 위에서 따라다닐게요. 저를 누르면 언제든 도와드려요.", "Poof! I'll ride on your shoulder now. Tap me any time you need a hand.") : t("부르셨어요? 무엇을 도와드릴까요?", "You called? How can I help?")}</p>
       <TalkBlock lang={lang} models={models} aside={t(`앨리스가 지금 있는 곳: ${here.title.ko}. ${here.lines.map((l) => l.ko).join(" ")}`, `Where Alice is now: ${here.title.en}. ${here.lines.map((l) => l.en).join(" ")}`)} />
       <section className="jt-here" data-here={here.key}>
@@ -183,6 +191,8 @@ export function GeniePanel({ lang, models, hello, here, purse, onTodo, onGift, o
         <h3>{t("내 지갑", "My wallet")}</h3>
         <PurseBlock lang={lang} purse={purse} onGift={onGift} />
       </section>
+      </div>
+     </div>
     </div>
   );
 }
