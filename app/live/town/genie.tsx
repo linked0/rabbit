@@ -137,7 +137,7 @@ function PurseBlock({ lang, purse: { wallet, money, off, fund }, onGift }: { lan
   </>);
 }
 
-/** Talking with the rabbit. 🔊 listens, asks what it heard, reads the answer aloud and listens again, until nothing more is said or it is pressed again.
+/** Talking with the rabbit. 🎙️ listens, asks what it heard, reads the answer aloud and listens again, until nothing more is said or it is pressed again.
  *  A typed question is answered in writing. `aside` tells the model where Alice is. */
 function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoice[]; aside: string }) {
   const t = (ko: string, en: string) => pick(lang, ko, en);
@@ -147,7 +147,7 @@ function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoic
   const send = (e: FormEvent) => { e.preventDefault(); const q = own.trim(); if (!q) return; setOwn(""); talk.stop(); put(q); };
   return (
     <div className="jt-chat" data-on={talk.state || (busy ? "think" : undefined)}>
-      <button type="button" className="jt-chat-go" aria-pressed={talk.on} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? <>⏹ {t("그만하기", "Stop")}</> : <>🔊 {t("말로 이야기하기", "Talk with me")}</>}</button>
+      <button type="button" className="jt-chat-go" aria-pressed={talk.on} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? <>⏹ {t("그만하기", "Stop")}</> : <>🎙️ {t("말로 이야기하기", "Talk with me")}</>}</button>
       {(turns.length > 0 || talk.words) && <div ref={box} className="jt-chat-log" data-scroll aria-live="polite">
         {turns.map((x) => <div key={x.q}><p className="jt-chat-q">{x.q}</p><p className="jt-chat-a">{x.state === "wait" ? t("생각하는 중…", "Thinking…") : x.state === "fail" ? x.why : withBold(x.a)}{x.by && x.state === "done" && <small>{x.by}</small>}</p></div>)}
         {talk.words && <p className="jt-chat-q" data-now>{talk.words}…</p>}

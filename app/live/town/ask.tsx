@@ -13,7 +13,7 @@ import { talkLine, useTalk } from "./voice";
 // NPC because that questions are going out from Alice", "answer box should be displayed when NPC is answering").
 // 답은 Jay Chat 과 같은 곳(/api/jay-chat)에서 온다: 있으면 jayi, 아니면 Claude. 브라우저는 물음과 누구인지(npc)만 보낸다.
 // 한 번에 한 명만 답한다. 다른 물음을 고르면 먼저 것은 그만둔다. 끝까지 들은 답은 이 방문 동안 간직해서, 다시 물으면 모델을 또 부르지 않는다.
-// Jay 에게는 직접 써서 물을 수도 있고, 앞에 나눈 말을 이어서 물을 수 있다. 여기가 Jay Chat 이다. 그 줄의 🔊 를 누르면 말로 묻고 답을 소리로 듣는다
+// Jay 에게는 직접 써서 물을 수도 있고, 앞에 나눈 말을 이어서 물을 수 있다. 여기가 Jay Chat 이다. 그 줄의 🎙️ 를 누르면 말로 묻고 답을 소리로 듣는다
 // (jay, 2026-12-27: "여기 스피커 버튼이 있으면 좋을 듯").
 
 /** Where somebody Alice can talk to stands now, how high their head is, and how far their body reaches to the side (m). */
@@ -157,7 +157,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
   const look = { borderColor: npc.color, visibility: phone ? undefined : "hidden" } as const, state = now?.state ?? "ask", x = (label: string, does: () => void) => <button type="button" className="jt-ask-x" aria-label={label} onClick={does}>✕</button>;
   const hearing = talk.state === "listen", line = talkLine(talk, lang);
   const type = free && <><form className="jt-ask-free" onSubmit={send}>
-    <button type="button" className="jt-ask-ear" data-on={talk.state || undefined} aria-pressed={talk.on} aria-label={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} title={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? "⏹" : "🔊"}</button>
+    <button type="button" className="jt-ask-ear" data-on={talk.state || undefined} aria-pressed={talk.on} aria-label={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} title={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? "⏹" : "🎙️"}</button>
     <input type="text" value={hearing ? talk.words : own} readOnly={hearing} maxLength={500} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onChange={(e) => setOwn(e.target.value)} />
     <button type="submit" disabled={hearing || !own.trim()}>{pick(lang, "묻기", "Ask")}</button>
   </form><p className="jt-ask-s" role="status">{line}</p></>;
@@ -171,7 +171,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
       {extra}
       {offer && !both && <><p className="jt-ask-o">{offer.text}</p>{offer.body}</>}
       {type}
-      <small className="jt-ask-n">{free ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요. 🔊로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong. With 🔊 your browser turns your voice into text; Chrome sends it to Google for that.`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
+      <small className="jt-ask-n">{free ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요. 🎙️로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong. With 🎙️ your browser turns your voice into text; Chrome sends it to Google for that.`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
     </div>}
     {(now || (offer && both)) && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={now ? pick(lang, `${name}의 답`, `${name}: the answer`) : name}>
       <div className="jt-ask-h"><b>{npc.icon} {name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
