@@ -72,10 +72,12 @@ export function enjoy(turn: Turn, now: number, t: number, how: "straw" | "lip", 
   turn("head", (how === "straw" ? 0.1 : -0.08) * e + Math.sin(now * 0.9) * 0.03 * (1 - e), Math.sin(now * 0.55) * 0.2 * (1 - e)); // 빨대는 고개를 숙여, 잔은 살짝 젖혀 마신다
 }
 
-/** Standing with the right hand up, waving. */
+/** Standing with the right hand up, waving, the palm to whoever is in front. The arm turns at the shoulder first, so the elbow bends up the way an elbow
+ *  bends and not backwards (jay, 2026-12-27: "흔드는 손이 반대로 꺾여있어"): then the forearm swings from the elbow, and the hand follows a little late. */
 export function wave(turn: Turn, now: number, hang = HANG) {
   walk(turn, 0, 0, now, hang);
-  turn("rightUpperArm", 0.2, 0, hang - HANG + 0.12); turn("rightLowerArm", 0, 0, 1.25 + Math.sin(now * 6.5) * 0.32); turn("rightHand", 0, 0, Math.sin(now * 6.5 - 0.6) * 0.2);
-  for (const f of ["Index", "Middle", "Ring", "Little"]) { turn(`right${f}Proximal`, 0); turn(`right${f}Intermediate`, 0); }
+  const s = Math.sin(now * 6.5), late = Math.sin(now * 6.5 - 0.6);
+  turn("rightUpperArm", 0.85, 0, hang - HANG - 0.42); turn("rightLowerArm", 0.55, 1.72 + s * 0.24); turn("rightHand", 0, late * 0.2, 0.08); // 어깨와 팔꿈치가 반씩 돌아, 옷이 한곳에서 비틀리지 않는다
+  ["Index", "Middle", "Ring", "Little"].forEach((f, i) => { turn(`right${f}Proximal`, 0, (i - 1.4) * 0.07, -0.06 - i * 0.03); turn(`right${f}Intermediate`, 0, 0, -0.1); turn(`right${f}Distal`, 0, 0, -0.06); }); // 손가락은 살짝 벌려 편다
   turn("head", 0, 0, -0.07 + Math.sin(now * 1.3) * 0.03);
 }

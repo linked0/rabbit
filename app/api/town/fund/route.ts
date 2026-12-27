@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createWalletClient, defineChain, erc20Abi, formatEther, getAddress, http, isAddress, parseEther, type Address } from "viem";
+import { createWalletClient, erc20Abi, formatEther, getAddress, http, isAddress, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { clientIp, ipPrefix } from "@/lib/client-ip";
-import { DEVNET_CHAIN_ID, DEVNET_RPC, devnetRead, fetchRegistry, fetchStatus } from "@/lib/devnet";
+import { DEVNET_CHAIN_ID, DEVNET_RPC, devnetRead } from "@/lib/devnet";
+import { balances, funderKey, jyveAddress, shown, townChain } from "@/lib/town-money";
 
 export const dynamic = "force-dynamic";
 
@@ -22,32 +23,6 @@ const PER_IP_HOUR = 6, ADDRESS_GAP_MS = 5 * 60_000;
 
 const byIp = new Map<string, number[]>();
 const byAddress = new Map<string, number>();
-
-const devnet = defineChain({
-  id: DEVNET_CHAIN_ID,
-  name: "Jayverse Devnet",
-  nativeCurrency: { name: "Test Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: [DEVNET_RPC] } },
-});
-
-/** The JYVE contract on the devnet, from its Registry: the address changes when the devnet is reset. */
-async function jyveAddress(): Promise<Address | null> {
-  const status = await fetchStatus();
-  const registry = status.registry?.registry;
-  if (!registry || !isAddress(registry)) return null;
-  const { book } = await fetchRegistry(registry as Address, ["JYVE"]);
-  return book.JYVE ?? null;
-}
-
-async function balances(who: Address, jyve: Address) {
-  const [eth, tokens] = await Promise.all([
-    devnetRead.getBalance({ address: who }),
-    devnetRead.readContract({ address: jyve, abi: erc20Abi, functionName: "balanceOf", args: [who] }),
-  ]);
-  return { eth, jyve: tokens };
-}
-
-const shown = (b: { eth: bigint; jyve: bigint }) => ({ eth: formatEther(b.eth), jyve: formatEther(b.jyve) });
 
 export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get("address") ?? "";
@@ -71,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (recent.length >= PER_IP_HOUR) return NextResponse.json({ error: "too_often" }, { status: 429 });
   if (now - (byAddress.get(to) ?? 0) < ADDRESS_GAP_MS) return NextResponse.json({ error: "too_soon" }, { status: 429 });
 
-  const key = (process.env.TOWN_FUNDER_KEY ?? process.env.ANVIL_FIRST_PRIVATE_KEY)?.trim();
+  const key = funderKey();
   if (!key) return NextResponse.json({ error: "no_funder" }, { status: 503 });
 
   try {
@@ -81,8 +56,7 @@ export async function POST(req: NextRequest) {
     if (before.jyve >= ENOUGH) return NextResponse.json({ error: "enough", ...shown(before) }, { status: 409 });
 
     recent.push(now); byIp.set(ip, recent); byAddress.set(to, now);
-    const funder = privateKeyToAccount((key.startsWith("0x") ? key : `0x${key}`) as `0x${string}`);
-    const wallet = createWalletClient({ account: funder, chain: devnet, transport: http(DEVNET_RPC, { timeout: 15_000 }) });
+    const wallet = createWalletClient({ account: privateKeyToAccount(key), chain: townChain, transport: http(DEVNET_RPC, { timeout: 15_000 }) });
     const hashes: `0x${string}`[] = [];
     if (before.eth < LOW_GAS) hashes.push(await wallet.sendTransaction({ to, value: GAS }));
     hashes.push(await wallet.writeContract({ address: jyve, abi: erc20Abi, functionName: "transfer", args: [to, GIFT] }));
