@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import { bi, type Bi } from "@/lib/demo-scenarios";
@@ -37,6 +39,22 @@ const FINGER = 40; // 눌리는 자리는 화면에서 적어도 이만큼(px). 
 
 let shape: THREE.BufferGeometry | null = null;
 const rabbit = () => (shape ??= rabbitGeometry());
+// 더 매끈하고 촘촘한 토끼 (jay, 2026-12-27: "can you make this more stylish and more dense with blender or something"). 같은 캐릭터를 Blender 로 다시 빚었다
+// (scripts/town-genie.py → scripts/town-genie-pack.mjs → public/live/town/rabbit-genie.glb). 빛은 세 단계로 색에 구워 두었고 파란 테두리가 둘러서, 상자 토끼처럼
+// MeshBasicMaterial 하나로 그린다. 1 m 높이, 가운데가 원점, +z 를 본다. 다 받기 전에는, 또는 받지 못하면 상자 토끼(pixel.ts)가 대신 선다.
+let smooth: Promise<THREE.BufferGeometry | null> | null = null;
+const smoothRabbit = () => (smooth ??= (() => {
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader.loadAsync("/live/town/rabbit-genie.glb").then(({ scene }) => {
+    scene.updateMatrixWorld(true);
+    let mesh: THREE.Mesh | null = null; scene.traverse((o) => { if (!mesh && o instanceof THREE.Mesh) mesh = o; });
+    if (!mesh) return null;
+    const m = mesh as THREE.Mesh, src = m.geometry, pos = src.getAttribute("position"), p = new Float32Array(pos.count * 3), v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); p.set([v.x, v.y, v.z], i * 3); } // 압축된 자리값을 풀어 m 단위로
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("color", src.getAttribute("color")); g.setIndex(src.getIndex());
+    return g;
+  }).catch(() => null);
+})());
 
 /** A puff of white balls that spreads and fades: the "뿅". `at` is world space; a new `id` starts a new puff. */
 export function Poof({ at, id }: { at: THREE.Vector3; id: number }) {
@@ -60,7 +78,8 @@ export function Poof({ at, id }: { at: THREE.Vector3; id: number }) {
  *  `spot` always says where it is, and `onOver` hears whether the pointer is on it. */
 export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, onPick }: { walker: MutableRefObject<Walker>; out: boolean; talking: boolean; calm: boolean; spot: THREE.Vector3; onOver: (on: boolean) => void; onPick: () => void }) {
   const g = useRef<THREE.Mesh>(null), near = useRef<THREE.Sprite>(null), k = useRef(0), grow = useRef(0), over = useRef(false), puff = useRef(new THREE.Vector3()), [poof, setPoof] = useState(0), first = useRef(true);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true }), []), [body, setBody] = useState(rabbit);
+  useEffect(() => { let on = true; smoothRabbit().then((g) => { if (on && g) setBody(g); }); return () => { on = false; }; }, []);
   const air = useMemo(() => new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }), []); // 작아서 누르기 어려우니, 눌리는 자리는 그림보다 넓다
   const spot = useMemo(() => new THREE.Vector3(), []), side = useMemo(() => new THREE.Vector3(), []), want = useMemo(() => new THREE.Vector3(), []), turn = useMemo(() => new THREE.Euler(), []), placed = useRef(false);
   const point = (on: boolean) => { over.current = on; onOver(on); document.body.style.cursor = on ? "pointer" : ""; };
@@ -87,7 +106,7 @@ export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, on
   });
   const hit = (e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onPick(); };
   return (<>
-    <mesh ref={g} geometry={rabbit()} material={mat} raycast={() => null}>
+    <mesh ref={g} geometry={body} material={mat} raycast={() => null}>
       <sprite ref={near} material={air} raycast={nearest} onClick={hit} onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
     </mesh>
     <Poof at={puff.current} id={poof} />
