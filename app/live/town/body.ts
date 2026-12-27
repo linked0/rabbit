@@ -55,21 +55,48 @@ const CUPS: Record<string, { rest: number[]; sip: number[] }> = {
 /** Where her grip is on the left hand's bone (raw model units, the bone's own frame: fingers along -x, palm toward -y, thumb toward -z): the axis
  *  of what she holds. For a cup of radius `r` (m, in the world; 0 for food) it is that far beyond her palm, so the cup's wall touches her palm. */
 export const gripAt = (r: number, scale: number): [number, number, number] => [-0.046, r ? -(0.012 + r / scale) : -0.05, 0.002];
-/** How far into a sip she is (0 to 1), `t` seconds after she took her order: the first comes after 1.5 s, then one every 5.5 s. */
-export const sipOf = (t: number) => {
-  const p = t < 1.5 ? -1 : (t - 1.5) % 5.5, a = p < 0 ? 0 : p < 0.6 ? p / 0.6 : p < 2 ? 1 : p < 2.6 ? 1 - (p - 2) / 0.6 : 0;
-  return a * a * (3 - 2 * a);
+// 오른팔로 포크를 쓰는 자세 (jay, 2026-12-27: "케익은 포크로 먹어야할 것 같구"). 왼팔처럼 Vivi 의 뼈 길이로 풀었다: 쉴 때(rest)는 포크 끝이 접시 가장자리에 놓이고, stab 에서 케이크에
+// 꽂히고, mouth 에서 입에 닿는다. dip · lift · back 은 그 사이를 잇는 곡선의 가운데 점이라, 포크가 케이크 위로 들렸다가 내려가고 잔과 빨대를 비켜 간다.
+const FORK = {
+  rest: [0.678, 0.136, -0.798, -0.039, 0.751, -0.309, 0.294, -0.287], stab: [0.892, 0.239, -0.749, -0.29, 1.131, -0.702, 0.015, -0.414], mouth: [0.516, 0.094, -1.254, 0.159, 1.969, 0.256, 0.391, -0.095],
+  dip: [0.896, 0.027, -0.727, 0.196, 1.52, -0.864, 0.327, -0.372], lift: [0.496, -0.334, -1.048, 0.499, 1.388, 0.211, 0.585, -0.258], back: [0.429, -0.38, -0.787, 0.526, 1.303, 0.043, 0.795, -0.507],
 };
-/** Alice holding her order in her left hand, the right one on her lap. It rests on the table, and every few seconds she lifts it to her
- *  mouth: a straw (`straw`), or a cup's rim or a bite (`lip`), then puts it back. `t` is how long she has held it (below 0: only holding). */
-export function enjoy(turn: Turn, now: number, t: number, how: "straw" | "lip", cup = "", width = 0) {
+/** Where the fork sits in her right hand (the bone's own frame: fingers along +x, palm toward -y, thumb toward -z): the point she grips, the way its
+ *  tines point from there, and the side they curve up to. Its tip is `reach` m from her grip, in the world. The FORK angles were solved for these numbers. */
+export const FORK_GRIP = { at: [0.052, -0.043, -0.012], out: [0.495, -0.495, -0.715], up: [0.446, 0.85, -0.28], reach: 0.24 } as const;
+/** She takes a sip and a bite in turn, one of each every `ROUND` s: the first sip after 1.5 s, the first bite after 5 s. */
+const ROUND = 8, BITE_AT = 5;
+const soft = (a: number) => { const x = Math.min(1, Math.max(0, a)); return x * x * (3 - 2 * x); };
+/** How far into a sip she is (0 to 1), `t` seconds after she took her order. */
+export const sipOf = (t: number) => { const p = t < 1.5 ? -1 : (t - 1.5) % ROUND; return p < 0 ? 0 : p < 2 ? soft(p / 0.6) : 1 - soft((p - 2) / 0.6); };
+/** Where she is in a bite: `s` seconds into it (-1 between bites), how near her mouth (`e`, 0 to 1), and whether there is a piece on her fork (`full`). */
+export const biteOf = (t: number) => {
+  const p = t < BITE_AT ? -1 : (t - BITE_AT) % ROUND, s = p > 3.6 ? -1 : p;
+  return { s, e: s < 0 ? 0 : soft((s - 1.1) / 0.8) - soft((s - 2.7) / 0.9), full: s > 0.9 && s < 2.3 };
+};
+/** Alice with her order in her hands: the drink in her left, and in her right a fork (`food` "fork") or what she eats with her fingers ("hand"). The cup and
+ *  the fork rest on the table. In turn she lifts the drink to her mouth, a straw (`straw`) or a cup's rim (`lip`), and takes a bite. `t` is how long she
+ *  has held them (below 0: only holding). */
+export function enjoy(turn: Turn, now: number, t: number, how: "straw" | "lip", cup = "", width = 0, food: "" | "fork" | "hand" = "") {
   lap(turn, now);
   const c = CUPS[cup], e = t < 0 ? 0 : sipOf(t), r = c?.rest ?? HOLD.rest, s = c?.sip ?? HOLD[how], v = r.map((x, i) => x + (s[i] - x) * e);
   turn("leftUpperArm", v[0], v[1], v[2]); turn("leftLowerArm", v[3], v[4]); turn("leftHand", v[5], v[6], v[7]);
   const k = width ? Math.min(1.2, Math.max(0.8, 0.075 / width)) : 1; // 좁은 잔은 더 오므리고 넓은 잔은 덜 오므려 손가락이 잔에 닿는다
   for (const f of ["Index", "Middle", "Ring", "Little"]) { turn(`left${f}Proximal`, 0, 0, 0.8 * k); turn(`left${f}Intermediate`, 0, 0, 0.9 * k); turn(`left${f}Distal`, 0, 0, 0.6 * k); } // 손가락으로 감싸 쥔다
   turn("leftThumbMetacarpal", -0.45, 0.25); turn("leftThumbProximal", -0.3, 0.2); turn("leftThumbDistal", -0.2, 0.1); // 엄지는 위로 세우지 않고 잔의 앞쪽을 감싼다
-  turn("head", (how === "straw" ? 0.1 : -0.08) * e + Math.sin(now * 0.9) * 0.03 * (1 - e), Math.sin(now * 0.55) * 0.2 * (1 - e)); // 빨대는 고개를 숙여, 잔은 살짝 젖혀 마신다
+  const b = t < 0 || !food ? biteOf(-1) : biteOf(t), at = Math.max(e, b.e);
+  if (food) {
+    const m = food === "fork" ? forkArm(b.s) : HOLD.rest.map((x, i) => (x + (HOLD.lip[i] - x) * b.e) * (i === 0 || i === 3 || i === 5 ? 1 : -1)); // 손으로 먹는 것은 왼팔의 자세를 뒤집어 쓴다
+    turn("rightUpperArm", m[0], m[1], m[2]); turn("rightLowerArm", m[3], m[4]); turn("rightHand", m[5], m[6], m[7]);
+    ["Index", "Middle", "Ring", "Little"].forEach((f, i) => { const curl = food === "fork" ? [0.55, 0.85, 1.05, 1.15][i] : 0.8; turn(`right${f}Proximal`, 0, 0, -curl); turn(`right${f}Intermediate`, 0, 0, food === "fork" ? -0.75 - i * 0.12 : -0.9); turn(`right${f}Distal`, 0, 0, -0.5); }); // 포크는 집게손가락을 덜 굽혀 얹는다
+    turn("rightThumbMetacarpal", -0.45, -0.25); turn("rightThumbProximal", -0.3, -0.2); turn("rightThumbDistal", -0.2, -0.1);
+  }
+  turn("head", (how === "straw" ? 0.1 : -0.08) * e + 0.05 * b.e + Math.sin(now * 0.9) * 0.03 * (1 - at), Math.sin(now * 0.55) * 0.2 * (1 - at)); // 빨대는 고개를 숙여, 잔은 살짝 젖혀 마신다
+}
+/** Her fork arm `s` seconds into a bite: up and into the cake, to her mouth, and back to the edge of the plate. */
+function forkArm(s: number) {
+  const { rest, stab, mouth, dip, lift, back } = FORK, [a, via, b, k] = s < 0 ? [rest, dip, stab, 0] : s < 1.1 ? [rest, dip, stab, soft(s / 0.85)] : s < 2.7 ? [stab, lift, mouth, soft((s - 1.1) / 0.8)] : [mouth, back, rest, soft((s - 2.7) / 0.9)];
+  return a.map((x, i) => (1 - k) ** 2 * x + 2 * k * (1 - k) * via[i] + k * k * b[i]);
 }
 
 /** Standing with the right hand up, waving, the palm to whoever is in front. The arm turns at the shoulder first, so the elbow bends up the way an elbow

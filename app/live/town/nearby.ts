@@ -1,5 +1,5 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
-import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, treatOf, type OrderStage, type Treat } from "./menu";
+import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, mealOf, treatOf, type OrderStage, type Treat } from "./menu";
 import { GUIDES, npcOf } from "./npcs";
 import { CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, doorOf, inCafe, nearest, placeOf, type Place } from "./places";
 import { ASK_NEAR } from "./walk";
@@ -24,7 +24,7 @@ const TIP: Record<string, number> = { verex: 1, office: 1, jlex: 1, store: 1, ex
 const THEN: Record<string, string> = { verex: "trader", trader: "verex", office: "agent", agent: "store", store: "agent", map: "docs", docs: "jlex", jlex: "jbacked", universe: "verex", arcade: "street", street: "arcade", exchange: "jkrw", jkrw: "exchange", jyse: "jbroker", jbroker: "jcustody", jcustody: "jbacked", jbacked: "jyse", wallet: "chains", chains: "wallet", defi: "exchange" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
-  ["order", "☕", bi("Order something at the café", "카페에서 한 잔 시켜 보기"), "cafe"],
+  ["order", "☕", bi("Order a drink and a cake at the café", "카페에서 음료랑 케이크 시켜 보기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
   ["enter:map", "🗺️", bi("See all of Jayverse on one map at Town Hall", "시청에서 제이버스 전체를 한눈에 보기"), "enter", "map"],
@@ -48,7 +48,7 @@ function todos(from: Todo[], done: ReadonlySet<string>, skip = ""): Todo[] {
 export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, done: ReadonlySet<string>): Nearby {
   const counter = Math.hypot(at.x - CAFE.order[0], at.z - CAFE.order[1]) < ORDER_NEAR, ask = (k: string, text: Bi): Todo => ({ id: `now:${k}`, icon: "💬", text, act: "ask", key: k });
   if (counter || inCafe(at.x, at.z)) {
-    const t = order && order.stage !== "done" ? treat(order.item) : null, [a, b] = PAIRS[0].map(treat);
+    const t = (order && order.stage !== "done" && mealOf(order.item)) || null, [a, b] = PAIRS[0].map(treat);
     const status = t && both((l) => l === "ko" ? `${t.name.ko} · ${priced(t.price)}. ${{ checking: "값을 내는 중이에요.", gift: "JYVE가 모자라서 제가 조금 드리고 있어요.", paying: "값을 내는 중이에요.", making: "로봇이 만들고 있어요.", bringing: "로봇이 가져오고 있어요.", served: "나왔어요. 천천히 즐기세요!", done: "" }[order!.stage]}`
       : `${t.name.en} · ${priced(t.price)}. ${{ checking: "Paying now.", gift: "You're short of JYVE, so I'm giving you some.", paying: "Paying now.", making: "The robot is making it.", bringing: "The robot is bringing it.", served: "It's here. Enjoy!", done: "" }[order!.stage]}`);
     return { key: `cafe:${t ? `${t.key}:${order!.stage}` : counter ? "counter" : "in"}`, icon: "☕", title: CAFE_NAME,

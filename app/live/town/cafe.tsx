@@ -12,7 +12,8 @@ import type { Folk } from "./ask";
 import { Kit } from "./kit";
 import { paved } from "./land";
 import { Coins, type CoinRun } from "./coins";
-import { CAFE_NAME, CAKES, DRINKS, priced, treatOf as find, type OrderStage, type Treat } from "./menu";
+import { biteOf } from "./body";
+import { CAFE_NAME, CAKES, DRINKS, mealKey, mealOf, priced, type OrderStage, type Treat } from "./menu";
 import type { Put } from "./pieces";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
 import { Bot, Handle } from "./people";
@@ -29,14 +30,13 @@ import { held, type Walker } from "./walk";
 // 동전이 다 들어가고 지불도 끝나면 만들기 시작하고 앨리스는 자리로 간다. 지불의 순서는 TownScene 의 onOrder, 길은 lib/town-wallet.ts 와 /api/town/pay.
 // 앨리스는 의자에 앉아서 기다리고, 받은 것을 조금씩 즐기며 사용자가 다른 곳을 누르거나 방향키를 누를 때까지 앉아 있는다 (jay, 2026-12-23: "If click
 // the beverage, alice sit down on the chair and enjoy it before a user click something"). 일어서면 로봇이 상을 치운다.
-// 마시는 것은 나온 뒤에야 손에 들고 시작한다 (jay, 2026-12-23: "컵을 들고 마셔야하는데", "나오기도 전에 마시는 시늉을 하네"). 음료는 컵째 들고,
-// 크루아상 · 머핀 · 쿠키는 하나를 집고, 케이크는 포크로 먹는다. 접시는 탁자에 남는다. 손에 든 것의 꼭대기(빨대 끝, 잔의 테두리, 한 입)가 입에 닿는다.
+// 마시는 것은 나온 뒤에야 손에 들고 시작한다 (jay, 2026-12-23: "컵을 들고 마셔야하는데", "나오기도 전에 마시는 시늉을 하네"). 음료와 먹을 것은 늘 같이 시킨다
+// (jay, 2026-12-27: "케익은 포크로 먹어야할 것 같구.음료랑 케익은 같이 시키는 걸로"). 음료는 왼손에 컵째 들고, 오른손으로는 케이크를 포크로 떠먹거나 크루아상 · 머핀 · 쿠키를
+// 집어 먹으며, 한 모금과 한 입을 번갈아 한다. 접시는 탁자에 남는다. 손에 든 것의 끝(빨대 끝, 잔의 테두리, 포크 끝, 한 입)이 입에 닿는다.
 
 /* ── the menu ── */
 
-const treatOf = (key: string) => find(key) ?? DRINKS[0];
-
-/** One order, from the menu to an empty plate. `landed`: all her coins are in the robot. `hash`: her payment, once it is in a block. `free`: nobody could take
+/** One order, a drink and a cake (`item`: menu.ts mealKey), from the menu to an empty plate. `landed`: all her coins are in the robot. `hash`: her payment, once it is in a block. `free`: nobody could take
  *  her money (the devnet isn't answering), so she gets it for nothing. */
 export type Order = { id: number; item: string; table: number; stage: OrderStage; landed?: boolean; hash?: string; free?: boolean };
 /** Is it still about the money? Until then the robot stands at the counter and looks at her. */
@@ -47,7 +47,7 @@ export type CafeAt = "" | "cafe" | "counter";
 const MAKE = 2.6, EAT = 11, SIP = 48, LAST = 0.15, PACE = 3.2, TOP = 1.2; // 만드는 데 걸리는 초, 서서 먹을 때와 앉아서 즐길 때 걸리는 초, 끝까지 남는 몫, 로봇의 걸음, 탁자 윗면의 높이
 /** Served, an order is drawn at 0.6 of its size on the tray: about a real cup in her hand. She picks it up `GRAB` s after it is in front of her. */
 const K = 0.6, GRAB = 0.7;
-/** How far above her grip the bite of a croissant, muffin, cookie or forkful is (m), so it meets her mouth: matched to the "lip" arm angles in body.ts. */
+/** How far above her grip the bite of a croissant, muffin or cookie is (m), so it meets her mouth: matched to the "lip" arm angles in body.ts. */
 const BITE = 0.09;
 /** How she holds each drink (jay, 2026-12-23: "컵과 손이 따로놀아. 각각의 잔에 맞게 맞춰줘"): through a straw or at the rim, the height her hand
  *  wraps the cup at (`grip`, in the cup's own units, from its bottom), the cup's radius there (`r`), and the height of what meets her mouth (`top`:
@@ -63,8 +63,9 @@ const CUP: Record<string, { how: "straw" | "lip"; grip: number; r: number; top: 
   berry: { how: "straw", grip: 0.2, r: 0.14, top: 0.8 },
   frappe: { how: "straw", grip: 0.2, r: 0.13, top: 0.82 },
 };
-/** Where the order is put down, from her chair (forward, to her left): drinks under her left hand as it rests, plates further in. */
-const SPOT = { drink: [0.682, 0.136], plate: [0.8, 0.05] };
+/** Where the order is put down, from her chair (forward, to her left): the drink under her left hand as it rests, the plate in front of her right.
+ *  Her fork's poses (body.ts FORK) were solved for this plate: moving it means solving them again. */
+const SPOT = { drink: [0.682, 0.136], plate: [0.83, -0.2] };
 
 const box = new THREE.Box3(), piece = new THREE.Box3(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 /** The box around every mesh under `root`, in root's own frame (the bought models' sizes are only known once they are drawn). */
@@ -83,11 +84,12 @@ const geo = {
 let plastic: THREE.Material | null = null;
 const clear = () => (plastic ??= new THREE.MeshLambertMaterial({ color: "#eef8ff", transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
 const Plate = () => <mesh geometry={geo.plate} material={solid("#fbf7ef")} position={[0, 0.018, 0]} castShadow receiveShadow />;
-/** A slice of cake: two layers with cream between and on top, pointing at whoever eats it. */
+/** A slice of cake: two layers with cream between and on top, pointing at whoever eats it (toward -z). Its point is at the origin, so while it gets smaller it stays under her fork. */
+const POINT: V3 = [0, 0.035, -0.183];
 function Slice({ t }: { t: Treat }) {
   const sponge = solid(t.color!), cream = solid("#fffaf2"), H = 0.24;
   return (
-    <group position={[-0.13, 0.035, 0.075]} rotation={[0, -Math.PI / 6, 0]}>
+    <group rotation={[0, -Math.PI / 6, 0]}>
       <mesh geometry={geo.wedge} material={sponge} position={[0, H * 0.22, 0]} scale={[1, H * 0.44, 1]} castShadow />
       <mesh geometry={geo.wedge} material={cream} position={[0, H * 0.5, 0]} scale={[0.99, H * 0.12, 0.99]} />
       <mesh geometry={geo.wedge} material={sponge} position={[0, H * 0.78, 0]} scale={[1, H * 0.44, 1]} castShadow />
@@ -98,14 +100,30 @@ function Slice({ t }: { t: Treat }) {
     </group>
   );
 }
-/** The fork she eats cake with, a bite on its tines, the tip at the top. */
-function Fork({ t }: { t: Treat }) {
-  const steel = solid("#d9dee4");
+/** A cake fork, cut from one flat piece and bent: her grip at the origin, the end of its handle at y = -0.17 and the tips of its four tines at 0.4 (body.ts
+ *  FORK_GRIP.reach at the size it is drawn), curving up toward +z. */
+const fork = (() => {
+  const side: [number, number][] = [[0.004, -0.17], [0.02, -0.163], [0.026, -0.145], [0.026, -0.11], [0.021, -0.04], [0.015, 0.05], [0.012, 0.13], [0.013, 0.17], [0.022, 0.2], [0.04, 0.225], [0.049, 0.25], [0.051, 0.28], [0.05, 0.32], [0.048, 0.36], [0.046, 0.4]];
+  const s = new THREE.Shape(), tine = 0.0145, gap = (0.092 - 4 * tine) / 3;
+  side.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  for (let i = 0; i < 3; i++) { const a = 0.046 - tine - i * (tine + gap), b = a - gap; for (const [x, y] of [[a, 0.4], [a, 0.36], [a, 0.32], [a, 0.285], [b, 0.285], [b, 0.32], [b, 0.36], [b, 0.4]]) s.lineTo(x, y); }
+  for (const [x, y] of [...side].reverse()) s.lineTo(-x, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false }).translate(0, 0, -0.006), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.min(1, Math.max(0, (y - 0.1) / 0.3)); p.setZ(i, p.getZ(i) - 0.045 * Math.sin(Math.PI * k ** 1.3)); } // 목에서 내려갔다가 갈래 끝에서 다시 올라온다
+  g.computeVertexNormals(); return g;
+})();
+const Fork = () => <mesh geometry={fork} material={solid("#9aa6b4")} castShadow />;
+/** What she eats cake with, and the piece on its tines while there is one. */
+function Forkful({ t, full }: { t: Treat; full?: MutableRefObject<boolean> }) {
+  const piece = useRef<THREE.Group>(null);
+  useFrame(() => { if (piece.current) piece.current.visible = !!full?.current; });
   return (
     <group>
-      <mesh geometry={TUBE} material={steel} position={[0, 0.15, 0]} scale={[0.016, 0.3, 0.016]} />
-      {[-0.02, 0, 0.02].map((x) => <mesh key={x} geometry={TUBE} material={steel} position={[x, 0.35, 0]} scale={[0.006, 0.1, 0.006]} />)}
-      <mesh geometry={BALL} material={solid(t.color!)} position={[0, 0.37, 0.012]} scale={[0.045, 0.035, 0.03]} />
+      <Fork />
+      <group ref={piece} visible={false} position={[0, 0.372, 0.012]} rotation={[0.12, 0.2, 0]}>
+        <mesh geometry={BOX} material={solid(t.color!)} scale={[0.085, 0.075, 0.05]} castShadow />
+        <mesh geometry={BOX} material={solid(t.key === "chocolate" ? t.top! : t.key === "cheesecake" ? "#fbeec7" : "#fffaf2")} position={[0, 0, 0.034]} scale={[0.088, 0.078, 0.02]} />
+      </group>
     </group>
   );
 }
@@ -274,12 +292,14 @@ function Drink({ t, left, part }: { t: Treat; left?: MutableRefObject<number>; p
 /** Which part of an order to draw: all of it, what stays on the table while she holds the rest, or what she holds. */
 type Piece = "all" | "table" | "hand";
 /** The treat itself, about knee-high to Alice on the tray so it can be seen from the walking camera. `left` (1 → 0) is how much of it is still there. */
-function TreatModel({ t, left, part = "all" }: { t: Treat; left?: MutableRefObject<number>; part?: Piece }) {
-  const jp = VILLAGE.on, food = useRef<THREE.Group>(null), hand = part === "hand", table = part === "table";
-  useFrame(() => { if (food.current) food.current.scale.setScalar(Math.max(0.12, left?.current ?? 1)); }); // 한 입씩 줄어든다
+function TreatModel({ t, left, part = "all", full }: { t: Treat; left?: MutableRefObject<number>; part?: Piece; full?: MutableRefObject<boolean> }) {
+  const jp = VILLAGE.on, food = useRef<THREE.Group>(null), hand = part === "hand", table = part === "table", cake = t.kind === "cake";
+  useFrame(() => { if (!food.current) return; const k = Math.max(cake ? 0.35 : 0.12, left?.current ?? 1); food.current.scale.set(k, cake ? 0.62 + 0.38 * k : k, k); }); // 한 입씩 줄어든다. 케이크는 낮아지지 않고 작아진다
   switch (t.kind) {
     case "drink": return <Drink t={t} left={left} part={part} />;
-    case "cake": return hand ? <Fork t={t} /> : <group><Plate /><group ref={food}><Slice t={t} /></group></group>;
+    case "cake": return hand ? <Forkful t={t} full={full} /> : (
+      <group><Plate /><group ref={food} position={POINT}><Slice t={t} /></group>{!table && <group position={[-0.225, 0.062, -0.1]} rotation={[Math.PI / 2, Math.PI, 0]}><Fork /></group>}</group> // 집어 들기 전의 포크는 접시 오른쪽에 놓여 있다
+    );
     case "croissant": return <group>{!hand && <Plate />}{!table && <group ref={food}><mesh geometry={geo.horn} material={solid("#d9963f")} position={[0.03, 0.08, -0.06]} rotation={[-Math.PI / 2, 0, -0.5]} scale={[1, 1, 0.75]} castShadow /></group>}</group>;
     case "cookies": if (hand) return <mesh geometry={TUBE} material={solid("#d6a35c")} position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.1, 0.03, 0.1]} castShadow />; return jp ? <group ref={food}><Kit id="treat cookies" puts={() => [{ p: "jp:cookies", s: 2.2 }]} /></group> : (
       <group><Plate /><group ref={food}>{[[-0.08, 0], [0.09, 0.04], [0, -0.1]].map(([x, z], i) => <mesh key={i} geometry={TUBE} material={solid("#d6a35c")} position={[x, 0.05 + i * 0.02, z]} scale={[0.1, 0.03, 0.1]} castShadow />)}</group></group>
@@ -339,16 +359,16 @@ export function Cafe({ lang, walker, order, still, asked, folk, robot, onStage, 
   const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false, hold: false, pop: 0, full: 0, fat: 0 }); // full: 배에 들어간 동전의 몫(0~1), fat: 그만큼 불룩해진 배
   const [run, setRun] = useState<CoinRun | null>(null), purse = useMemo(() => ({ from: new THREE.Vector3(), to: new THREE.Vector3() }), []); // 날아가는 동전과 그 두 끝
   const left = useRef(1), belly = useRef<THREE.Mesh>(null), glow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd84d", transparent: true, opacity: 0, depthWrite: false }), []);
-  const hand = useRef<THREE.Group>(null), inner = useRef<THREE.Group>(null), fit = useRef(""); // 앨리스 손에 든 것, 그 꼭대기를 손에서 얼마나 띄울지 잰 메뉴
-  const [holding, setHolding] = useState(false);
-  useEffect(() => () => { held.how = ""; }, []);
+  const hand = useRef<THREE.Group>(null), inner = useRef<THREE.Group>(null); // 앨리스의 왼손에 든 음료
+  const right = useRef<THREE.Group>(null), bite = useRef<THREE.Group>(null), fit = useRef(""), full = useRef(false); // 오른손의 포크나 빵, 그 꼭대기를 손에서 얼마나 띄울지 잰 메뉴, 포크에 한 입이 올라 있는지
+  const [holding, setHolding] = useState(false), [eating, setEating] = useState(false); // 음료를 들고 있는지, 먹을 것도 들고 있는지
+  useEffect(() => () => { held.how = held.food = ""; }, []);
   const says = (short: string) => { robot.current.tag = short; }; // 말풍선 위쪽의 짧은 말
   const [mood, setMood] = useState(""); // 먹는 앨리스 머리 위
-  const t = order ? treatOf(order.item) : null, seat = order ? seatAt(order.table) : null;
+  const t = (order && mealOf(order.item)) || null, seat = order ? seatAt(order.table) : null;
   const [tx, tz] = order ? CAFE.tables[order.table] : [0, 0];
   const serve: [number, number] = [tx + 1.15, tz + (tz < MID ? 1.15 : -1.15)]; // 앨리스 곁, 돌길 쪽에서 내려놓는다
-  const [fwd, side] = t?.kind === "drink" ? SPOT.drink : SPOT.plate, h0 = seat?.chair.heading ?? 0;
-  const spot: [number, number] = seat ? [seat.chair.x + Math.sin(h0) * fwd + Math.cos(h0) * side, seat.chair.z + Math.cos(h0) * fwd - Math.sin(h0) * side] : [tx, tz];
+  const h0 = seat?.chair.heading ?? 0, spot = ([fwd, side]: number[]): V3 => (seat ? [seat.chair.x + Math.sin(h0) * fwd + Math.cos(h0) * side, TOP, seat.chair.z + Math.cos(h0) * fwd - Math.sin(h0) * side] : [tx, TOP, tz]);
   const back = (c: Barista): [number, number][] => [[c.x, MID], home];
 
   /** Where the coins leave her, and where on the robot they go in. */
@@ -391,19 +411,20 @@ export function Cafe({ lang, walker, order, still, asked, folk, robot, onStage, 
     // 나온 것은 앉은 앨리스가 잠깐 뒤에 집어 든다. 일어서면 내려놓는다
     const hold = !!(t && stage === "served" && sitting && s.ate > GRAB);
     if (hold !== s.hold) {
-      const c = hold && t ? CUP[t.key] : undefined;
-      s.hold = hold; held.how = hold ? c?.how ?? "lip" : ""; held.cup = c ? t!.key : ""; held.r = c ? c.r * K : 0; held.since = clock.elapsedTime; setHolding(hold);
+      const c = CUP[t?.drink.key ?? ""];
+      s.hold = hold; held.how = hold ? c.how : ""; held.cup = hold ? t!.drink.key : ""; held.r = hold ? c.r * K : 0; held.food = hold ? (t!.cake.kind === "cake" ? "fork" : "hand") : ""; held.since = clock.elapsedTime; setHolding(hold);
     }
-    const hh = hand.current, inn = inner.current, grip = held.grip;
-    if (hh) hh.visible = false;
-    if (hold && t && hh && inn && grip) {
-      const c = CUP[t.key];
-      if (fit.current !== t.key && c) { inn.position.set(0, -c.grip * K, 0); fit.current = t.key; } // 컵의 축이 손 안의 grip 을, 감싸 쥐는 높이가 손바닥을 지난다
-      else if (fit.current !== t.key) { const b = localBox(inn); if (!b.isEmpty()) { b.getCenter(v); inn.position.set(-v.x * K, BITE - b.max.y * K, -v.z * K); fit.current = t.key; } }
-      if (fit.current === t.key) {
-        grip.getWorldPosition(v); grip.getWorldQuaternion(q); hh.parent!.updateWorldMatrix(true, false);
-        hh.position.copy(hh.parent!.worldToLocal(v)); hh.quaternion.copy(hh.parent!.getWorldQuaternion(q2).invert().multiply(q)); hh.visible = true;
-      }
+    if (hand.current) hand.current.visible = false;
+    if (right.current) right.current.visible = false;
+    /** Draws `g` where `grip` is in her hand. */
+    const put = (g: THREE.Group, grip: THREE.Object3D) => { grip.getWorldPosition(v); grip.getWorldQuaternion(q); g.parent!.updateWorldMatrix(true, false); g.position.copy(g.parent!.worldToLocal(v)); g.quaternion.copy(g.parent!.getWorldQuaternion(q2).invert().multiply(q)); g.visible = true; };
+    if (hold && t && hand.current && inner.current && held.grip) { inner.current.position.set(0, -CUP[t.drink.key].grip * K, 0); put(hand.current, held.grip); } // 컵의 축이 손 안의 grip 을, 감싸 쥐는 높이가 손바닥을 지난다
+    const eats = !!(hold && held.right); if (eats !== eating) setEating(eats);
+    full.current = eats && !still && biteOf(clock.elapsedTime - held.since).full;
+    if (eats && t && right.current && bite.current) {
+      if (t.cake.kind === "cake") { bite.current.position.set(0, 0, 0); fit.current = ""; } // 포크는 쥐는 데가 원점이다
+      else if (fit.current !== t.cake.key) { const b = localBox(bite.current); if (!b.isEmpty()) { b.getCenter(v); bite.current.position.set(-v.x * K, BITE - b.max.y * K, -v.z * K); fit.current = t.cake.key; } }
+      put(right.current, held.right!);
     }
 
     // 로봇의 걸음
@@ -452,15 +473,19 @@ export function Cafe({ lang, walker, order, still, asked, folk, robot, onStage, 
         <Handle onPick={onBarista} w={1.3} h={2.5} />
         <mesh ref={belly} geometry={BALL} material={glow} position={[0, BELLY.y, BELLY.out]} visible={false} raycast={() => null} />
         <group ref={tray} visible={false} position={[0, 2.42, 0]}>
-          <mesh geometry={TUBE} material={solid("#c98a55")} scale={[0.34, 0.035, 0.34]} castShadow />
-          {t && <group position={[0, 0.02, 0]} scale={0.7}><TreatModel t={t} /></group>}
+          <mesh geometry={TUBE} material={solid("#c98a55")} scale={[0.44, 0.035, 0.44]} castShadow />
+          {t && <><group position={[-0.24, 0.02, 0.02]} scale={0.6}><TreatModel t={t.drink} /></group><group position={[0.16, 0.02, 0]} scale={0.6}><TreatModel t={t.cake} /></group></>}
         </group>
       </group>
       <Coins run={run} calm={still} onLand={landed} onDone={onLanded} />
 
       {t && seat && <>
-        <group ref={plate} visible={false} position={[spot[0], TOP, spot[1]]} rotation={[0, Math.PI / 2, 0]} scale={K}><TreatModel t={t} left={left} part={holding ? "table" : "all"} /></group>
-        <group ref={hand} visible={false}><group ref={inner} scale={K}><TreatModel t={t} left={left} part="hand" /></group></group>
+        <group ref={plate} visible={false}>
+          <group position={spot(SPOT.drink)} rotation={[0, Math.PI / 2, 0]} scale={K}><TreatModel t={t.drink} left={left} part={holding ? "table" : "all"} /></group>
+          <group position={spot(SPOT.plate)} rotation={[0, h0 + (t.cake.kind === "cake" ? 0 : Math.PI / 2), 0]} scale={K}><TreatModel t={t.cake} left={left} part={eating ? "table" : "all"} /></group>
+        </group>
+        <group ref={hand} visible={false}><group ref={inner} scale={K}><TreatModel t={t.drink} left={left} part="hand" /></group></group>
+        <group ref={right} visible={false}><group ref={bite} scale={K}><TreatModel key={t.cake.key} t={t.cake} left={left} part="hand" full={full} /></group></group>
         <group ref={yum} position={[seat.chair.x, 3.45, seat.chair.z]}>{mood && <Pill text={mood} at={[0, 0, 0]} h={0.55} bg="#fff29a" near={4} />}</group>
       </>}
     </group>
@@ -508,12 +533,12 @@ export function CafeBubble({ at, order, trouble, robot, follow, walker, quiet, o
     return () => { follow.current = null; };
   }, [shown, follow, robot, walker]);
   if (!shown) return null;
-  const t = live && treatOf(live.item), name = t ? tx(t.name) : "", cost = t ? priced(t.price).replace(" ", "\u00a0") : "";
+  const t = live && mealOf(live.item), name = t ? tx(t.name) : "", cost = t ? priced(t.price).replace(" ", "\u00a0") : "";
   const text = !live ? trouble || at === "counter" ? cafeHello(lang, !!order, trouble)
       : order ? pick(lang, "맛있으셨어요? 더 드시고 싶으면 언제든 카운터로 오세요.", "Did you like it? Come back to the counter any time for more.") : pick(lang, "어서 오세요! 카운터로 오시면 주문을 받을게요.", "Welcome! Come up to the counter, and I'll take your order.")
-    : live.stage === "checking" ? pick(lang, `${name} 하나, ${cost}예요. 지갑을 볼게요…`, `One ${name}, that's ${cost}. Let me look at your wallet…`)
+    : live.stage === "checking" ? pick(lang, `${name}, 합쳐서 ${cost}예요. 지갑을 볼게요…`, `${name}, that's ${cost}. Let me look at your wallet…`)
     : live.stage === "gift" ? pick(lang, "JYVE가 조금 모자라네요. 어깨의 토끼가 챙겨 준대요!", "You're a little short of JYVE. The rabbit on your shoulder is giving you some!")
-    : live.stage === "paying" ? live.landed ? pick(lang, "동전은 다 들어왔어요. 지불을 확인하고 있어요…", "I've got all the coins. Just checking the payment…") : pick(lang, `${name} 하나, ${cost}예요. 고맙습니다!`, `One ${name}, that's ${cost}. Thank you!`)
+    : live.stage === "paying" ? live.landed ? pick(lang, "동전은 다 들어왔어요. 지불을 확인하고 있어요…", "I've got all the coins. Just checking the payment…") : pick(lang, `${name}, 합쳐서 ${cost}예요. 고맙습니다!`, `${name}, that's ${cost}. Thank you!`)
     : live.stage === "making" ? live.free ? pick(lang, "데브넷이 지금 답하지 않아서 값을 받을 수가 없네요. 오늘은 그냥 드릴게요!", "The devnet isn't answering, so I can't take your money. This one's on the house!") : pick(lang, `${cost} 잘 받았어요! 앉아 계시면 갖다 드릴게요.`, `Got your ${cost}! Have a seat, and I'll bring it over.`)
     : live.stage === "bringing" ? pick(lang, `${name} 가지고 가요. 조심조심…`, `Here comes your ${name}. Careful, careful…`)
     : pick(lang, `${name} 나왔습니다. 천천히 즐기세요! 다 드시면 아무 데나 누르세요.`, `Here's your ${name}. Enjoy! Click anywhere when you're done.`);
@@ -534,18 +559,28 @@ export const cafeHello = (lang: Lang, again: boolean, trouble: Bi | null) => tro
 /** The menu, in the robot's own box, under its greeting or its answer (jay, 2026-12-27: "하단의 대화 박스는 필요없고. 그 내용을 원래 npc의 대화상자에 넣으면 될 듯").
  *  `has` is how much JYVE her wallet holds. */
 export function CafeMenu({ has, lang, onOrder }: { has?: string; lang: Lang; onOrder: (key: string) => void }) {
-  const [tab, setTab] = useState<"drinks" | "cakes">("drinks");
-  const tx = (b: Bi) => pick(lang, b.ko, b.en), list = tab === "drinks" ? DRINKS : CAKES;
+  const [tab, setTab] = useState<"drinks" | "cakes">("drinks"), [got, setGot] = useState<{ drinks?: Treat; cakes?: Treat }>({}); // got: 고른 음료와 고른 케이크
+  const list = useRef<HTMLDivElement>(null), at = useRef(0), first = got.drinks ?? got.cakes, tx = (b: Bi) => pick(lang, b.ko, b.en);
+  // 하나를 고르면 남은 쪽의 목록이 나오고, 둘째를 고르는 순간 둘 값을 같이 낸다. 두 번 빠르게 누른 것이 새로 나온 목록까지 고르지 않게 잠깐 받지 않는다
+  const choose = (m: Treat, now: number) => {
+    if (now - at.current < 400) return;
+    const all = { ...got, [tab]: m }; at.current = now;
+    if (all.drinks && all.cakes) onOrder(mealKey(all.drinks.key, all.cakes.key)); else { setGot(all); setTab(tab === "drinks" ? "cakes" : "drinks"); }
+  };
+  useEffect(() => { if (first) list.current?.querySelector("button")?.focus({ preventScroll: true }); }, [first]); // 누른 단추가 사라지므로 새 목록으로 옮긴다
   return (
     <div className="jt-menu" data-scroll role="group" aria-label={pick(lang, "카페 메뉴", "Café menu")}>
       <div className="jt-menu-tabs" role="tablist" aria-label={pick(lang, "메뉴", "Menu")}>
-        {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}</button>)}
+        {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}{got[k] && " ✓"}</button>)}
         {has !== undefined && <b>👛 {Number(has).toLocaleString(undefined, { maximumFractionDigits: 2 })} JYVE</b>}
       </div>
-      <div className="jt-menu-list" role="tabpanel">
-        {list.map((m) => <button key={m.key} type="button" className="jt-menu-item" onClick={() => onOrder(m.key)}><span aria-hidden>{m.icon}</span><b>{tx(m.name)}</b><i>{priced(m.price)}</i></button>)}
+      <p className="jt-menu-step" aria-live="polite">{!first ? pick(lang, "음료 하나와 케이크나 빵 하나를 같이 드려요. 먼저 하나 골라 보세요.", "You get a drink and a cake or bake together. Pick the first one.")
+        : got.drinks ? pick(lang, `✓ ${tx(first.name)}, ${priced(first.price)}. 같이 드실 케이크나 빵도 골라 주세요.`, `✓ ${tx(first.name)}, ${priced(first.price)}. Now pick a cake or bake to go with it.`)
+        : pick(lang, `✓ ${tx(first.name)}, ${priced(first.price)}. 같이 드실 음료도 골라 주세요.`, `✓ ${tx(first.name)}, ${priced(first.price)}. Now pick a drink to go with it.`)}</p>
+      <div className="jt-menu-list" role="tabpanel" ref={list}>
+        {(tab === "drinks" ? DRINKS : CAKES).map((m) => <button key={m.key} type="button" className="jt-menu-item" aria-pressed={got[tab]?.key === m.key} onClick={(e) => choose(m, e.timeStamp)}><span aria-hidden>{m.icon}</span><b>{tx(m.name)}</b><i>{priced(m.price)}</i></button>)}
       </div>
-      <small className="jt-menu-n">{pick(lang, "고르면 지갑에서 바로 나가요. 시험용 토큰이라 진짜 돈은 아니에요.", "It leaves your wallet as soon as you choose. These are test tokens, not real money.")}</small>
+      <small className="jt-menu-n">{pick(lang, "둘 다 고르면 두 값이 지갑에서 바로 나가요. 시험용 토큰이라 진짜 돈은 아니에요.", "Both prices leave your wallet as soon as you've picked the two. These are test tokens, not real money.")}</small>
     </div>
   );
 }
