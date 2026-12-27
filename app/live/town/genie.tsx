@@ -11,9 +11,10 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import type { Purse } from "@/lib/town-wallet";
 import { withBold } from "../../JayChatClient";
 import { useAsk } from "./ask";
-import { useBeside } from "./beside";
+import { LINE, useBeside } from "./beside";
 import type { BubbleFollow } from "./cafe";
 import type { Nearby, Todo } from "./nearby";
+import { npcOf } from "./npcs";
 import { rabbitGeometry } from "./pixel";
 import { talkLine, useTalk } from "./voice";
 import type { Walker } from "./walk";
@@ -156,11 +157,11 @@ function PurseBlock({ lang, purse: { wallet, money, off, fund }, onGift }: { lan
 }
 
 /** Talking with the rabbit. 🎙️ listens, asks what it heard, reads the answer aloud and listens again, until nothing more is said or it is pressed again.
- *  A typed question is answered in writing. `aside` tells the model where Alice is. */
-function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoice[]; aside: string }) {
+ *  A typed question is answered in writing. `aside` tells the model where Alice is. In a building the rabbit knows that building (`room`, its key in npcs.ts), and has four questions ready. */
+function TalkBlock({ lang, models, aside, room }: { lang: Lang; models: ChatModelChoice[]; aside: string; room?: string }) {
   const t = (ko: string, en: string) => pick(lang, ko, en);
-  const { turns, now, busy, ask } = useAsk("rabbit", lang, models, true);
-  const [own, setOwn] = useState(""), box = useRef<HTMLDivElement>(null), put = (q: string) => ask(q, undefined, aside), talk = useTalk(lang, now, put);
+  const { turns, now, busy, ask } = useAsk(room ?? "rabbit", lang, models, true), asks = (room && npcOf(room)?.asks) || [];
+  const [own, setOwn] = useState(""), box = useRef<HTMLDivElement>(null), put = (q: string) => ask(q, undefined, room ? undefined : aside), talk = useTalk(lang, now, put);
   useEffect(() => { const b = box.current; if (b) b.scrollTop = b.scrollHeight; }, [turns, talk.words]);
   const send = (e: FormEvent) => { e.preventDefault(); const q = own.trim(); if (!q) return; setOwn(""); talk.stop(); put(q); };
   return (
@@ -171,6 +172,7 @@ function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoic
         {talk.words && <p className="jt-chat-q" data-now>{talk.words}…</p>}
       </div>}
       <p className="jt-chat-s" role="status">{talkLine(talk, lang)}</p>
+      {asks.length > 0 && <ul className="jt-asks">{asks.map((q) => { const s = pick(lang, q.ko, q.en); return <li key={s}><button type="button" onClick={() => { talk.stop(); put(s); }}>💬 {s}</button></li>; })}</ul>}
       <form className="jt-ask-free" onSubmit={send}>
         <input type="text" value={own} maxLength={500} placeholder={t("글로 물어봐도 돼요", "Or type a question")} aria-label={t("토끼에게 글로 물어보기", "Type a question for the rabbit")} onChange={(e) => setOwn(e.target.value)} />
         <button type="submit" disabled={!own.trim()}>{t("묻기", "Ask")}</button>
@@ -180,10 +182,30 @@ function TalkBlock({ lang, models, aside }: { lang: Lang; models: ChatModelChoic
   );
 }
 
+/** What the rabbit says about the building they have just come into, a line at a time, in a small bubble beside it. */
+export function GuideBubble({ lang, text, spot, walker, calm, follow, onNext, onAsk }: {
+  lang: Lang; text: Bi; spot: THREE.Vector3; walker: MutableRefObject<Walker>; calm: boolean; follow: MutableRefObject<BubbleFollow | null>; onNext: () => void; onAsk: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useBeside(box, follow, spot, walker, calm, LINE);
+  return (
+    <div ref={box} className="jt-tell" style={{ visibility: "hidden" }} data-scroll role="status" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="jt-genie-box">
+        <b>🐇 {pick(lang, "토끼 가이드", "The rabbit guide")}</b>
+        <p>{pick(lang, text.ko, text.en)}</p>
+        <div>
+          <button type="button" className="jt-go" data-kind="ask" onClick={onAsk}>💬 {pick(lang, "물어보기", "Ask a question")}</button>
+          <button type="button" className="jt-tell-next" onClick={onNext}>{pick(lang, "다음", "Next")} <kbd>{pick(lang, "스페이스", "Space")}</kbd></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The rabbit's card, right beside it: a word from it, a talk with it, what is around Alice now, what to do next, and her wallet. `hello` is the first time it hops onto her shoulder.
- *  `spot` is where the rabbit is, and `follow` is called once a frame to keep the card there. */
-export function GeniePanel({ lang, models, hello, here, purse, spot, walker, calm, follow, onTodo, onGift, onClose }: {
-  lang: Lang; models: ChatModelChoice[]; hello: boolean; here: Nearby; purse: Purse; spot: THREE.Vector3; walker: MutableRefObject<Walker>; calm: boolean; follow: MutableRefObject<BubbleFollow | null>;
+ *  `room` is set inside a building (npcs.ts guideKey). `spot` is where the rabbit is, and `follow` is called once a frame to keep the card there. */
+export function GeniePanel({ lang, models, hello, room, here, purse, spot, walker, calm, follow, onTodo, onGift, onClose }: {
+  lang: Lang; models: ChatModelChoice[]; hello: boolean; room?: string; here: Nearby; purse: Purse; spot: THREE.Vector3; walker: MutableRefObject<Walker>; calm: boolean; follow: MutableRefObject<BubbleFollow | null>;
   onTodo: (t: Todo) => void; onGift: () => void; onClose: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -195,7 +217,7 @@ export function GeniePanel({ lang, models, hello, here, purse, spot, walker, cal
       <button type="button" className="jt-genie-x" aria-label={t("닫기", "Close")} onClick={onClose}>×</button>
       <div className="jt-genie-in">
       <p className="jt-genie-say">🐇 {hello ? t("뿅! 이제 어깨 위에서 따라다닐게요. 저를 누르면 언제든 도와드려요.", "Poof! I'll ride on your shoulder now. Tap me any time you need a hand.") : t("부르셨어요? 무엇을 도와드릴까요?", "You called? How can I help?")}</p>
-      <TalkBlock lang={lang} models={models} aside={t(`앨리스가 지금 있는 곳: ${here.title.ko}. ${here.lines.map((l) => l.ko).join(" ")}`, `Where Alice is now: ${here.title.en}. ${here.lines.map((l) => l.en).join(" ")}`)} />
+      <TalkBlock key={room} lang={lang} models={models} room={room} aside={t(`앨리스가 지금 있는 곳: ${here.title.ko}. ${here.lines.map((l) => l.ko).join(" ")}`, `Where Alice is now: ${here.title.en}. ${here.lines.map((l) => l.en).join(" ")}`)} />
       <section className="jt-here" data-here={here.key}>
         <h3>{t("지금 여기", "Where you are")}</h3>
         <p><b>{here.icon} {tx(here.title)}</b></p>

@@ -15,14 +15,13 @@ import type { Follow } from "./bubble";
 import { Cabinet, Heard, Kit, Monitor, Screen, Tank, Train, Turning, Words, type Row } from "./kit";
 import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
 import { Bot, Jay } from "./people";
-import { GUIDES } from "./npcs";
 import { LANES, PLACES, POOL, SQUARE } from "./places";
 import { Trade, type Play } from "./trade";
 import type { Talk } from "./talk";
 import type { Floor } from "./walk";
 
 // 건물 안 (jay, 2026-12-21: "for the rabbit to enter the house and see the space where what the venue provides like prediction market or
-// agents talking"). 벽과 가구는 furnish.ts 가 놓고, 여기서는 방마다 화면 · 글 · 움직이는 것을 더해 그 서비스가 무엇을 하는지 보여 주고, 안내원 하나가 말로 설명한다.
+// agents talking"). 벽과 가구는 furnish.ts 가 놓고, 여기서는 방마다 화면 · 글 · 움직이는 것을 더해 그 서비스가 무엇을 하는지 보여 준다. 말로 하는 설명은 앨리스의 어깨에 탄 토끼가 맡는다(npcs.ts 의 GUIDES).
 // 화면의 숫자는 그 서비스에서 읽어 온 진짜 값이거나(live.ts), 지어낸 것이면 지어냈다고 적는다.
 // 좌표는 방 가운데가 (0, 0), 안쪽 벽이 -z, 들어오는 문이 +z 다.
 
@@ -41,14 +40,13 @@ export type Ctx = {
 };
 /** A place to stand and read. `href` opens something other than the building's own page. */
 export type Spot = { key: string; at: [number, number]; r?: number; who: Bi; text: Bi; href?: string; go?: Bi };
-export type Room = Floor & { floor: "wood" | "tile"; tint: string; glass?: boolean; host: { at: [number, number]; lines: Bi[] }; spots: Spot[]; Stuff: ComponentType<Ctx> };
+export type Room = Floor & { floor: "wood" | "tile"; tint: string; glass?: boolean; spots: Spot[]; Stuff: ComponentType<Ctx> };
 
 const QUIET = bi("No answer right now.", "지금은 답이 없습니다.");
 const tx = (lang: Lang) => (b: Bi) => pick(lang, b.ko, b.en);
 /** Rows from a live value, keeping "still loading" and "no answer" as they are. */
 const rowsOf = <T,>(v: Live<T>, f: (x: T) => Row[]): Row[] | "off" | null => (v === null ? null : v === "off" ? "off" : f(v as T));
 const RIGHT = -Math.PI / 2; // 오른쪽 벽에 등을 대고
-const HOST: [number, number] = [-3.6, 3.1]; // 문으로 들어오면 바로 왼쪽
 
 /* ── the rooms with something of their own to say ─────────────────────────── */
 
@@ -457,49 +455,41 @@ export const ROOMS: Record<string, Room> = {
   verex: {
     size: [29, 14, 9.6], floor: "tile", tint: "#d9d2f0", Stuff: Verex,
     blocks: [[-14, -7, 14, -5.4], [7.3, -1.2, 11.5, 1.9], ...STANDS.verex],
-    host: { at: [-3.8, 4], lines: GUIDES.verex.lines },
     spots: [{ key: "maker", at: [9.4, 3.2], who: bi("🤖 Market maker", "🤖 마켓메이커"), text: bi("I always have a price ready, so you never wait for someone to trade with. After every trade I set new prices.", "저는 늘 가격을 내놓고 있어요. 그래서 거래할 상대를 기다리지 않아도 돼요. 거래가 끝날 때마다 가격을 새로 내요.") }],
   },
   office: {
     size: [21, 13, 9.4], floor: "wood", tint: "#b9cbe8", Stuff: Office, // 판과 말풍선이 들어가게 천장이 높다
     blocks: [[-4.8, -3.7, 2.4, 0.5], [-6.7, -1.6, -5.5, -0.2], [3.1, -1.6, 4.3, -0.2], [5.9, -5, 8.8, 1.4], [-9.8, -5.2, -8.6, -4], ...STANDS.office],
-    host: { at: [-3.8, 4], lines: GUIDES.office.lines },
     spots: [{ key: "table", at: [-1.2, 1.8], r: 2, who: bi("The meeting", "회의"), text: bi("The agents are getting ready.", "에이전트들이 준비하고 있어요.") }],
   },
   map: {
     size: [19, 12, 7.2], floor: "wood", tint: "#f0c08c", Stuff: TownHall,
     blocks: [[-2.9, -3.5, 2.9, 2.3], ...STANDS.map],
-    host: { at: [-4, 3.6], lines: GUIDES.map.lines },
     spots: [{ key: "model", at: [4.1, 0.4], r: 2, who: bi("🗺️ The model town", "🗺️ 동네 모형"), text: bi("On the real map you can click a service and see what it calls and what calls it.", "실제 지도에서는 서비스를 누르면 무엇을 부르고 무엇이 그것을 부르는지 볼 수 있어요.") }],
   },
   docs: {
     size: [19, 12, 7], floor: "wood", tint: "#e9b48a", Stuff: Library,
     blocks: [[-9, -6, 9, -4.8], [-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.docs],
-    host: { at: HOST, lines: GUIDES.docs.lines },
     spots: BOOKS.map((d, i) => ({ key: `book${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `docs:${i}`, go: bi("Read it", "읽기"), who: bi(`${d.icon} ${d.name.en}`, `${d.icon} ${d.name.ko}`), text: d.text })),
   },
   jlex: {
     size: [19, 12, 7.2], floor: "wood", tint: "#d9c9a3", Stuff: Institute,
     blocks: [[-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.jlex],
-    host: { at: HOST, lines: GUIDES.jlex.lines },
     spots: DESKS.map((d, i) => ({ key: `desk${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `/live/jlex#${d[0].key}`, go: bi("Read more", "자세히"), who: deskName(d), text: deskText(d) })),
   },
   store: {
     size: [18, 12, 7], floor: "tile", tint: "#f6d9c4", Stuff: Shop,
     blocks: [[-1.1, -2.5, 1.1, -0.3], [5.5, -1.7, 7.9, 2.9], [-7.8, -5.3, -4.4, -3.9], ...STANDS.store],
-    host: { at: HOST, lines: GUIDES.store.lines },
     spots: [{ key: "carrot", at: [0, 0.9], who: bi("🥕 Golden Carrot", "🥕 황금 당근"), text: bi("A collectible in limited supply. The price drops when the Store runs a sale.", "수량이 정해진 수집품이에요. 스토어가 할인하면 가격이 내려가요.") }],
   },
   universe: {
     size: [18, 12, 7.2], floor: "wood", tint: "#8fa7e0", Stuff: Observatory,
     blocks: [[-3.8, -2.4, -1, 0.4], [4.8, -2.8, 6.8, -0.6], ...STANDS.universe],
-    host: { at: HOST, lines: GUIDES.universe.lines },
     spots: [{ key: "scope", at: [5.4, 0.6], who: bi("🔭 The telescope", "🔭 망원경"), text: bi("Every arrow on the market map also says when it does not hold. It is a study aid, not advice.", "시장 지도의 화살표마다 맞지 않는 때도 적혀 있어요. 공부하려고 만든 것이지 투자 조언은 아니에요.") }],
   },
   arcade: {
     size: [18, 12, 6.8], floor: "wood", tint: "#7a6bb8", Stuff: Arcade,
     blocks: [[-3.5, -4.4, -1.3, -2.4], [1.3, -4.4, 3.5, -2.4], [-7.8, -4.4, -5.4, -2], [5.4, -4.4, 7.8, -2], [4, 0.4, 6.4, 2.8], ...STANDS.arcade],
-    host: { at: HOST, lines: GUIDES.arcade.lines },
     spots: [
       { key: "hole", at: [-2.4, -1.4], r: 1.9, href: "/live/hole", go: bi("Play", "해 보기"), who: bi("🐇 Rabbit Hole", "🐇 토끼굴"), text: bi("Verex Street rebuilt in Unity.", "베렉스 거리를 Unity로 다시 만든 것이에요.") },
       { key: "old", at: [2.4, -1.4], r: 1.9, href: "/live/street", go: bi("Play", "해 보기"), who: bi("🕹️ 3D street", "🕹️ 3D 거리"), text: bi("The first street, where the payment agent walked from board to board.", "결제 에이전트가 가격판 사이를 걸어 다니던 첫 거리예요.") },
@@ -508,7 +498,6 @@ export const ROOMS: Record<string, Room> = {
   street: {
     size: [22, 12, 7.2], floor: "tile", tint: "#f5e3a4", Stuff: Settlement,
     blocks: [...[-8, -4, 0, 4, 8].map((x): [number, number, number, number] => [x - 0.95, -2.75, x + 0.95, -0.85]), ...STANDS.street],
-    host: { at: HOST, lines: GUIDES.street.lines },
     spots: STOPS.map((s, i) => ({
       key: `stop${i}`, at: [s.x, 0.4], r: 1.8, who: s.name,
       text: [
@@ -523,55 +512,46 @@ export const ROOMS: Record<string, Room> = {
   exchange: {
     size: [18, 12, 7.2], floor: "tile", tint: "#cdeedd", Stuff: ExchangeHall,
     blocks: [[-5, -4, -1.8, -0.8], [1.8, -4, 5, -0.8], [-1.8, -2.8, 1.8, -2], ...STANDS.exchange],
-    host: { at: HOST, lines: GUIDES.exchange.lines },
     spots: [{ key: "pool", at: [0, 0.4], who: bi("🔄 The two tanks", "🔄 두 개의 통"), text: bi("Measured in money, both sides are always worth the same, so they stand level.", "돈으로 치면 양쪽의 값은 늘 같아요. 그래서 높이도 같아요.") }],
   },
   jyse: {
     size: [19, 12, 7.4], floor: "tile", tint: "#f4cdd2", Stuff: StockFloor,
     blocks: [[-6.4, -3.7, -3.2, -0.9], [-1.6, -3.7, 1.6, -0.9], [3.2, -3.7, 6.4, -0.9], [6, 1.8, 6.8, 2.6], ...STANDS.jyse],
-    host: { at: HOST, lines: GUIDES.jyse.lines },
     spots: [{ key: "bell", at: [6.4, 3.7], who: bi("🔔 The bell", "🔔 종"), text: bi("Other demos ask this exchange for a stock's official price. Nothing can be bought here.", "다른 데모들이 주식의 공식 가격을 여기에 물어봐요. 여기서 살 수 있는 것은 없어요.") }],
   },
   jkrw: {
     size: [18, 12, 7.2], floor: "tile", tint: "#f3e6b0", Stuff: Bank,
     blocks: [[-3.7, -2.5, 2.5, -0.4], [3.2, -5, 5.5, -3.4], ...STANDS.jkrw],
-    host: { at: HOST, lines: GUIDES.jkrw.lines },
     spots: [{ key: "scale", at: [-0.6, 0.8], who: bi("⚖️ The scale", "⚖️ 저울"), text: bi("Left is what the bank signed for. Right is how much jKRW exists. Level means every coin is backed.", "왼쪽은 은행이 서명한 금액, 오른쪽은 발행된 jKRW예요. 수평이면 모든 코인이 뒷받침된다는 뜻이에요.") }],
   },
   jbroker: {
     size: [18, 12, 7.2], floor: "tile", tint: "#cfdcf2", Stuff: BrokerDesk,
     blocks: [[-3.8, -2.1, 3.8, -1.1], [-0.6, -3.7, 0.6, -2.5], ...STANDS.jbroker],
-    host: { at: HOST, lines: GUIDES.jbroker.lines },
     spots: [{ key: "window", at: [0, 0.2], who: bi("💼 The order window", "💼 주문 창구"), text: bi("JBacked's orders come in here, and each one is filled at JYSE's official price.", "JBacked의 주문이 여기로 들어오고, 하나하나 JYSE의 공식 가격에 체결돼요.") }],
   },
   jcustody: {
     size: [18, 12, 7.2], floor: "tile", tint: "#d9d2f0", Stuff: Vault,
     blocks: [[-0.7, -1.6, 0.7, -0.2], ...STANDS.jcustody],
-    host: { at: HOST, lines: GUIDES.jcustody.lines },
     spots: [{ key: "vault", at: [3.2, -2.2], who: bi("🔐 The vault", "🔐 금고"), text: bi("Shares come in only with a JBroker fill we haven't seen before, so one purchase can't be counted twice.", "처음 보는 증권사 체결이 있어야만 주식을 받아요. 그래서 한 번 산 것을 두 번 셀 수 없어요.") }],
   },
   jbacked: {
     size: [18, 12, 7.2], floor: "wood", tint: "#f0c9a0", Stuff: IssueDesk,
     blocks: [[-2.6, -2.3, 2.6, -1.3], [-0.6, -3.8, 0.6, -2.6], ...STANDS.jbacked],
-    host: { at: HOST, lines: GUIDES.jbacked.lines },
     spots: [{ key: "desk", at: [0, -0.4], who: bi("🪙 The issue desk", "🪙 발행 창구"), text: bi("On the chain this desk is a contract called IssueDesk. It takes jUSD and hands out jJAYX.", "체인 위에서 이 창구는 IssueDesk라는 컨트랙트예요. jUSD를 받고 jJAYX를 내줘요.") }],
   },
   agent: {
     size: [18, 12, 7], floor: "wood", tint: "#e0b070", Stuff: Workshop,
     blocks: [[-1.9, -3, 4.3, -1], [5.3, -1.2, 6.5, 0], [-7.9, -5.3, -5.2, -3.9], ...STANDS.agent],
-    host: { at: HOST, lines: GUIDES.agent.lines },
     spots: [{ key: "bench", at: [1.2, 0.2], who: bi("🔧 The workbench", "🔧 작업대"), text: bi("It checks the Store's price again and again, and buys once the price drops to your limit.", "스토어의 가격을 거듭 확인하다가, 내가 정한 값까지 내려오면 사요.") }],
   },
   wallet: {
     size: [18, 12, 7.2], floor: "wood", tint: "#f0c9a0", Stuff: WalletShop,
     blocks: [[-1.9, -2, 3.5, -0.4], [3.4, -5.4, 6.6, -3.3], ...STANDS.wallet],
-    host: { at: HOST, lines: GUIDES.wallet.lines },
     spots: [{ key: "counter", at: [0.8, 0.8], who: bi("👛 The counter", "👛 진열대"), text: bi("One wallet lives inside the page, and one is a browser extension.", "하나는 페이지 안에 있는 지갑이고, 하나는 브라우저 확장이에요.") }],
   },
   chains: {
     size: [21, 12, 7], floor: "tile", tint: "#cfdcf2", Stuff: Station,
     blocks: [[-7.8, -5.2, -5, -0.3], [-1.4, -5.2, 1.4, -0.3], [5, -5.2, 7.8, -0.3], [-3.7, -3.1, -2.7, -0.1], [2.7, -3.1, 3.7, -0.1], ...STANDS.chains],
-    host: { at: HOST, lines: GUIDES.chains.lines },
     spots: [
       { key: "devnet", at: [-6.4, 1], r: 2, who: bi("🚆 Jayverse devnet", "🚆 제이버스 데브넷"), text: bi("Our own chain, a copy of Sepolia from one fixed block. Verex settles its trades here.", "Sepolia를 한 블록에서 본떠 만든 우리 체인이에요. 베렉스가 여기서 거래를 정산해요.") },
       { key: "sepolia", at: [0, 1], r: 2, who: bi("🚆 Sepolia", "🚆 Sepolia"), text: bi("Ethereum's public testnet. The Exchange and the DeFi app live here. The block number is live.", "이더리움의 공개 테스트넷이에요. 거래소와 디파이가 여기 있어요. 블록 번호는 지금 값이에요.") },
@@ -581,13 +561,11 @@ export const ROOMS: Record<string, Room> = {
   defi: {
     size: [18, 12, 7.4], floor: "wood", tint: "#c9e4a8", glass: true, Stuff: Greenhouse,
     blocks: [[-1.7, -3.6, 1.7, -0.2], [-7.6, -4.6, -5.6, 1], [5.6, -4.6, 7.6, 1], ...STANDS.defi],
-    host: { at: HOST, lines: GUIDES.defi.lines },
     spots: [{ key: "tree", at: [0, 1], who: bi("🌳 The staking tree", "🌳 스테이킹 나무"), text: bi("A reward makes each share worth more. A loss makes it worth less. A new deposit changes nothing for the others.", "보상이 오면 지분 하나의 값이 오르고, 손실이 나면 내려요. 새로 맡기는 사람이 있어도 다른 사람의 값은 그대로예요.") }],
   },
   trader: {
     size: [18, 12, 7], floor: "wood", tint: "#d8b8dc", Stuff: TraderDesk,
     blocks: [[-2.3, -3.9, 3.5, -0.7], ...STANDS.trader],
-    host: { at: HOST, lines: GUIDES.trader.lines },
     spots: [{ key: "desk", at: [0.6, 0.6], who: bi("💹 Trading Agent", "💹 트레이딩 에이전트"), text: bi("I only sign orders. The tokens land in my owner's account, and the money never passes through me.", "저는 주문에 서명만 해요. 산 토큰은 주인의 계정으로 들어가고, 돈은 저를 거치지 않아요.") }],
   },
 };

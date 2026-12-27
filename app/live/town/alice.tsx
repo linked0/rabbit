@@ -5,9 +5,10 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
+import { MiniBag } from "./bag";
 import { sipOf } from "./body";
 import { Vivi } from "./vivi";
-import { SEAT, held } from "./walk";
+import { SEAT, bag, held } from "./walk";
 
 // 방문자 앨리스. 보통은 vivi.tsx 의 모델이 나오고, 그 파일을 받지 못하면 아래에서 코드로 빚은 앨리스가 대신 나온다.
 // 코드로 빚은 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
@@ -166,6 +167,7 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
   return (
     <group ref={body}>
       {failed ? <Alice calm={calm} /> : <Vivi calm={calm} onFail={onFail} />}
+      <MiniBag calm={calm} />
       <mesh geometry={failed ? OUTLINE.coded : OUTLINE.model} material={UNSEEN}
         onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onTurn(); }}
         onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
@@ -176,8 +178,8 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
 function Alice({ calm }: { calm: boolean }) {
   const a = useMemo(() => (made ??= sculpt()), []);
   const g = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null), skirt = useRef<THREE.Group>(null), face = useRef<THREE.Mesh>(null), joints = useRef<Record<string, THREE.Group | null>>({}), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
-  const grip = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리
-  useEffect(() => { const o = grip.current; held.grip = o; return () => { if (held.grip === o) held.grip = null; }; }, []);
+  const grip = useRef<THREE.Group>(null), strap = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리, 오른손에 미니백의 손잡이가 걸리는 자리
+  useEffect(() => { const o = grip.current, b = strap.current; held.grip = o; bag.hand = b; return () => { if (held.grip === o) held.grip = null; if (bag.hand === b) bag.hand = null; }; }, []);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
     if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
@@ -189,6 +191,7 @@ function Alice({ calm }: { calm: boolean }) {
       j[`arm${k}`]!.rotation.x = k * s * 0.6 * go + 0.02 * rest; j[`elbow${k}`]!.rotation.x = -0.22 - 0.5 * go;
       if (seated) { j[`hip${k}`]!.rotation.x = -1.5; j[`knee${k}`]!.rotation.x = 1.5; j[`arm${k}`]!.rotation.x = -0.3; j[`elbow${k}`]!.rotation.x = -0.6; } // 카페 의자에 앉아 손을 무릎에
     });
+    if (!seated) { j["arm-1"]!.rotation.x -= 0.4 * bag.lift; j["elbow-1"]!.rotation.x -= 0.85 * bag.lift; } // 돈이 오갈 때 미니백을 앞으로 든다
     // 주문한 것이 손에 오면 왼손으로 들고, 가끔 입으로 가져간다. 든 것은 아래팔이 드는 만큼 거꾸로 돌려 똑바로 서 있게 하고, 마실 때만 입 쪽으로 기울인다
     const e = seated && held.how && !calm ? sipOf(now - held.since) : 0;
     if (seated && held.how) { j.arm1!.rotation.x = -0.45 - 0.55 * e; j.elbow1!.rotation.x = -0.9 - 1.5 * e; }
@@ -221,7 +224,7 @@ function Alice({ calm }: { calm: boolean }) {
         <group key={k} position={[k * 0.215, 1.585, 0]} rotation={[0, 0, k * 0.26]}>
           <group ref={joint(`arm${k}`)}>
             <Bit s={a.upper} c={SKIN} at={[0, -0.08, 0]} />
-            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} />{k > 0 && <group ref={grip} position={[-0.06, -0.29, 0]} />}</group>
+            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} /><group ref={k > 0 ? grip : strap} position={k > 0 ? [-0.06, -0.29, 0] : [0, -0.3, 0]} /></group>
             <Bit s={a.cuff} c={WHITE} /><Bit s={a.puff} c={DRESS} />
           </group>
           {/* 어깨의 앞치마 프릴 */}

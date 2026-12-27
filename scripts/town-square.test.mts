@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, RABBIT, SIDES, SQUARE, STALLS, START, around, beyond, doorOf, edgeAt, halfEdge, inCafe, inPlace, nearest, route, seatAt, toGround, walkable } from "../app/live/town/places.ts";
+import { BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, STALLS, START, around, beyond, doorOf, edgeAt, halfEdge, inCafe, inPlace, nearest, route, seatAt, toGround, walkable } from "../app/live/town/places.ts";
 import { stride, type Walker } from "../app/live/town/walk.ts";
 
 type XZ = [number, number];
@@ -43,7 +43,7 @@ test("a building's door looks at the square, or into a short lane", () => {
 });
 
 test("Alice can walk from the start to every door, and between any two doors, without stepping on anything", () => {
-  const spots: [string, XZ][] = [["start", START], ["Jay", toGround(JAY[0], JAY[1] + 1.7)], ["the rabbit", toGround(RABBIT[0], RABBIT[1] + 1.7)], ["the counter", CAFE.order], ...CAFE.tables.map((_, i): [string, XZ] => [`table ${i + 1}`, seatAt(i).at]), ...PLACES.map((p): [string, XZ] => [p.key, doorOf(p)])];
+  const spots: [string, XZ][] = [["start", START], ["Jay", toGround(JAY[0], JAY[1] + 1.7)], ["the counter", CAFE.order], ...CAFE.tables.map((_, i): [string, XZ] => [`table ${i + 1}`, seatAt(i).at]), ...PLACES.map((p): [string, XZ] => [p.key, doorOf(p)])];
   for (const [name, at] of spots) assert.ok(walkable(...at), name);
   for (const [a, from] of spots) for (const [b, to] of spots) if (a !== b) {
     const way = steps(from, to); assert.ok(near(way.at(-1)!, to) < 1e-6, `${a} → ${b} gets there`);
@@ -66,14 +66,14 @@ test("the square's edge runs all the way round and closes", () => {
   for (const grow of [0, 1, 17]) { const h = halfEdge(grow); for (let s = -h; s <= h; s += 1.7) { const { x, z, out } = edgeAt(s, grow); assert.ok(Math.abs(beyond(x, z) - grow) < 1e-6, `${s}`); assert.ok(beyond(x + Math.sin(out) * 0.5, z + Math.cos(out) * 0.5) > grow, `${s} looks out`); } const a = edgeAt(-h, grow), b = edgeAt(h, grow); assert.ok(near([a.x, a.z], [b.x, b.z]) < 1e-6); }
 });
 
-test("what Alice sees first is in front of her: Jay on the left, the rabbit on the right, the café west and the guide board east", () => {
-  assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b && RABBIT[1] > POOL.b); assert.ok(JAY[0] < 0 && RABBIT[0] > 0); assert.ok(CAFE.counter[0] < -SQUARE.half); assert.ok(BOARD.at[0] > SQUARE.half);
+test("what Alice sees first is in front of her: Jay on the left, the café west and the guide board east", () => {
+  assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b); assert.ok(JAY[0] < 0); assert.ok(CAFE.counter[0] < -SQUARE.half); assert.ok(BOARD.at[0] > SQUARE.half);
   assert.ok(inCafe(...CAFE.order)); assert.ok(LANES.every(([, z0, , z1]) => Math.abs(z1 - z0) <= 16), "the lanes are short");
 });
 
 test("the robots on the square walk their arcs without stepping on anything", () => {
   const arcs = [...readFileSync(new URL("../app/live/town/TownScene.tsx", import.meta.url), "utf8").matchAll(/arc[=:]\s*\{?\[(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\]/g)].map((m) => m.slice(1).map(Number)); assert.equal(arcs.length, 5);
-  for (const [r, a0, a1] of arcs) for (let i = 0; i <= 60; i++) { const a = a0 + ((a1 - a0) * i) / 60, x = Math.sin(a) * r, z = Math.cos(a) * r; assert.ok(walkable(x, z), `${r}: ${x.toFixed(1)}, ${z.toFixed(1)}`); for (const p of [JAY, RABBIT, START]) assert.ok(near([x, z], p) > 2, `${r} passes ${p}`); }
+  for (const [r, a0, a1] of arcs) for (let i = 0; i <= 60; i++) { const a = a0 + ((a1 - a0) * i) / 60, x = Math.sin(a) * r, z = Math.cos(a) * r; assert.ok(walkable(x, z), `${r}: ${x.toFixed(1)}, ${z.toFixed(1)}`); for (const p of [JAY, START]) assert.ok(near([x, z], p) > 2, `${r} passes ${p}`); }
 });
 
 test("held straight at a bench or a flower bed she walks around it, and a wall still stops her", () => {

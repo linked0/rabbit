@@ -23,16 +23,15 @@ function Typed({ text, calm }: { text: string; calm: boolean }) {
 }
 
 /** The game's talk box: who is speaking, what they say, and what you can do about it. */
-export function Say({ who, mood, color, text, calm, live, read, onNext, lang, children }: {
-  who: string; mood?: string; color?: string; text: string; calm: boolean; live?: boolean; read?: boolean; onNext?: () => void; lang: Lang; children?: ReactNode;
+export function Say({ who, color, text, calm, live, read, children }: {
+  who: string; color?: string; text: string; calm: boolean; live?: boolean; read?: boolean; children?: ReactNode;
 }) {
   return (
     <div className="jt-say" style={{ borderColor: color }} aria-live={live ? "polite" : undefined}>
-      <div className="jt-say-h" style={{ color }}><b>{who}</b>{mood && <span aria-hidden>{mood}</span>}</div>
+      <div className="jt-say-h" style={{ color }}><b>{who}</b></div>
       {/* read: 길 수 있는 글. 한 자씩 찍지 않고 다 보이며, 넘치면 상자 안에서 넘긴다 */}
       {read ? <p key={text} className="jt-read" data-scroll tabIndex={0}>{text}</p> : <p><Typed key={text} text={text} calm={calm} /></p>}
       {children}
-      {onNext && <button type="button" className="jt-next" onClick={onNext}>{pick(lang, "다음", "Next")} <kbd>{pick(lang, "스페이스", "Space")}</kbd></button>}
     </div>
   );
 }

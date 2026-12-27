@@ -1931,11 +1931,8 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-bottom > * { pointer-events: auto; }
 .jt-say { position: relative; padding: 13px 18px 14px; border: 2px solid #f472b6; border-radius: 14px; background: rgb(14 20 30 / .9); color: #f1f5f9; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 .jt-say-h { display: flex; align-items: center; gap: 8px; font-size: 15.5px; color: #f9a8d4; }
-.jt-say-h span { font-size: 20px; line-height: 1; }
 .jt-say p { margin: 6px 0 0; font-size: 17.5px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
 .jt-say kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
-.jt-next { position: absolute; right: 14px; top: 11px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; color: #cbd5e1; font-size: 13px; cursor: pointer; }
-.jt-next:hover { background: rgb(255 255 255 / .1); color: #fff; }
 .jt-talk { margin-top: 7px; font-size: 13px; line-height: 1.5; }
 .jt-talk span { display: block; opacity: .75; font-size: 12px; }
 /* 물음판과 답 (jay, 2026-12-26 손그림, 2026-12-27): 앨리스 곁에 네 칸, 답하는 이 곁에 답. 자리와 꼬리의 자리(--tail)는 ask.tsx 가 적는다 */
@@ -2146,7 +2143,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-go[data-kind="text"] { display: inline-flex; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
-  .jt-go kbd, .jt-say kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
   .jt-guide { top: 10px; max-height: calc(100% - 20px); }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
@@ -2201,17 +2198,26 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 }
 
 /* 제이스퀘어 지니 토끼의 카드 (app/live/town/genie.tsx). 작은 토끼 바로 옆에 뜨고 꼬리가 토끼를 가리킨다. 자리와 높이(--room), 꼬리의 자리(--tail)는 beside.ts 가 적는다. 넘치면 카드 안에서 굴린다 */
-.jt-genie { position: absolute; left: 0; top: 0; z-index: 6; width: min(340px, 100% - 28px); }
+.jt-genie, .jt-tell { position: absolute; left: 0; top: 0; z-index: 6; width: min(340px, 100% - 28px); }
+.jt-tell { z-index: 4; width: min(270px, 100% - 28px); } /* 건물에 들어섰을 때 토끼가 하는 한마디 (jay, 2026-12-27) */
+.jt-tell .jt-genie-box { padding: 10px 14px 11px; font-size: 15px; }
+.jt-tell b { font-size: 13px; color: #5b4ab8; }
+.jt-tell p { margin: 3px 0 9px; font-weight: 600; word-break: keep-all; }
+.jt-tell .jt-genie-box > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jt-tell .jt-go { padding: 5px 11px; font-size: 13.5px; }
+.jt-tell-next { padding: 5px 4px; border: 0; background: none; color: #6b6380; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.jt-tell-next:hover, .jt-tell-next:focus-visible { color: #5b4ab8; background: none; }
+.jt-tell-next kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: #ece7fb; }
 .jt-genie-box { position: relative; box-sizing: border-box; display: flex; flex-direction: column; max-height: var(--room, 70dvh); border: 2px solid #7c6cff; border-radius: 16px;
   background: #fffdf5; color: #2a2238; box-shadow: 0 10px 28px rgba(40, 20, 90, .28); font-size: 14px; line-height: 1.45; animation: jt-genie-pop .28s cubic-bezier(.2, 1.6, .4, 1); }
 .jt-genie-in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 12px; border-radius: 14px; }
 .jt-genie-box::before { content: ""; position: absolute; top: var(--tail, 50%); width: 14px; height: 14px; margin-top: -7px; border: solid #7c6cff; border-width: 0 0 2px 2px; background: #fffdf5; transform: rotate(45deg); display: none; }
-.jt-genie[data-tail="l"] .jt-genie-box { transform-origin: 0 var(--tail); }
-.jt-genie[data-tail="l"] .jt-genie-box::before { display: block; left: -9px; }
-.jt-genie[data-tail="r"] .jt-genie-box { transform-origin: 100% var(--tail); }
-.jt-genie[data-tail="r"] .jt-genie-box::before { display: block; right: -9px; border-width: 2px 2px 0 0; }
-.jt-genie[data-tail="b"] .jt-genie-box { transform-origin: var(--tail) 100%; }
-.jt-genie[data-tail="b"] .jt-genie-box::before { display: block; top: auto; bottom: -9px; left: var(--tail, 50%); margin: 0 0 0 -7px; border-width: 0 2px 2px 0; }
+[data-tail="l"] > .jt-genie-box { transform-origin: 0 var(--tail); }
+[data-tail="l"] > .jt-genie-box::before { display: block; left: -9px; }
+[data-tail="r"] > .jt-genie-box { transform-origin: 100% var(--tail); }
+[data-tail="r"] > .jt-genie-box::before { display: block; right: -9px; border-width: 2px 2px 0 0; }
+[data-tail="b"] > .jt-genie-box { transform-origin: var(--tail) 100%; }
+[data-tail="b"] > .jt-genie-box::before { display: block; top: auto; bottom: -9px; left: var(--tail, 50%); margin: 0 0 0 -7px; border-width: 0 2px 2px 0; }
 .jt-stage [data-under] { visibility: hidden; } /* 카드에 덮이는 것은 카드가 떠 있는 동안 물러난다 */
 @keyframes jt-genie-pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .jt-genie p { margin: 0 0 8px; }
@@ -2219,7 +2225,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-genie h3 { margin: 0 0 5px; font-size: 12.5px; font-weight: 700; color: #5b4ab8; }
 .jt-here p { margin: 0 0 4px; }
 .jt-todo ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
-.jt-todo button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid #ddd4f7; border-radius: 10px; background: #f7f4ff; color: #2a2238; font: inherit; line-height: 1.3; text-align: left; word-break: keep-all; cursor: pointer; }
+.jt-todo button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid #ddd4f7; border-radius: 10px; background: #f7f4ff; color: #2a2238; font: inherit; line-height: 1.3; text-align: left; white-space: normal; word-break: keep-all; cursor: pointer; }
 .jt-todo button:hover, .jt-todo button:focus-visible { background: #ffe89a; border-color: #e5b93c; }
 .jt-todo button span { flex: none; font-size: 16px; }
 .jt-chat-go { width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; background: #db2777; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
@@ -2234,6 +2240,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-genie .jt-chat-s { margin: 8px 0; color: #4b3fb8; font-weight: 600; }
 .jt-genie .jt-chat-s:empty { margin: 0 0 8px; }
 .jt-chat .jt-genie-fine { margin-top: 7px; }
+.jt-asks { margin: 0 0 9px; padding: 0; list-style: none; display: grid; gap: 5px; }
+.jt-asks button { display: block; width: 100%; padding: 6px 10px; border: 1px solid #f3c6dd; border-radius: 10px; background: #fff3f9; color: #2a2238; font: inherit; line-height: 1.3; text-align: left; white-space: normal; word-break: keep-all; cursor: pointer; }
+.jt-asks button:hover, .jt-asks button:focus-visible { background: #ffe89a; border-color: #e5b93c; }
 .jt-genie-x { position: absolute; z-index: 1; top: 6px; right: 8px; border: 0; border-radius: 50%; background: #fffdf5; font-size: 20px; line-height: 1; color: #6b6380; cursor: pointer; padding: 4px; }
 .jt-genie-say { font-weight: 700; padding-right: 18px; }
 .jt-genie-row code { font-size: 12.5px; background: #efeaff; padding: 1px 6px; border-radius: 6px; }

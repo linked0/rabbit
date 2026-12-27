@@ -13,15 +13,14 @@ import { sit, walk, wave, type Turn } from "./body";
 import { Kit } from "./kit";
 import { wrap } from "./walk";
 
-// 제이스퀘어에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 흰 토끼, 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
-// (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). 셋 다 자유 이용(CC0) 모델이다
+// 제이스퀘어에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 어깨의 작은 토끼(genie.tsx), 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
+// (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). Jay 와 로봇은 자유 이용(CC0) 모델이다
 // (jay, 2026-12-21: "can you find a good assets for other characters Jay, Rabbit, Agents"):
 //   Jay     VRoid 견본 HairSample_Male, 주황 후드로 물들였다            scripts/town-people.py
-//   토끼    Quaternius 의 Rabbit, 가발을 벗기고 조끼를 빨갛게            scripts/town-cast.mjs
 //   로봇    100Avatars 의 Polybot, 에이전트마다 색을 달리 칠한다        scripts/town-cast.mjs
-// 12/23 에 토끼와 에이전트를 산 모델(농장 토끼, 둥근 고양이)로 바꿨다가, 예전 것이 낫다고 해서 위의 둘로 되돌렸다
-// (jay, 2026-12-23: "For rabbit and agents in the Town, the previous version looks better so revert them").
-// Jay, 토끼, 에이전트를 누르면 앨리스가 그 앞으로 걸어가 마주 선다(TownScene 의 meet). 누르기 쉽게 몸을 덮는 보이지 않는 상자를 둔다.
+// 12/23 에 에이전트를 산 모델(둥근 고양이)로 바꿨다가, 예전 것이 낫다고 해서 되돌렸다
+// (jay, 2026-12-23: "For rabbit and agents in the Town, the previous version looks better so revert them"). 방마다 서 있던 큰 흰 토끼는 12/27 에 없앴다.
+// Jay 나 에이전트를 누르면 앨리스가 그 앞으로 걸어가 마주 선다(TownScene 의 meet). 누르기 쉽게 몸을 덮는 보이지 않는 상자를 둔다.
 // 물음판(ask.tsx)이 떠 있는 동안에는 하던 일을 멈추고 앨리스를 본다 (jay, 2026-12-26: "각 캐릭터 npc로 만들기").
 
 /* ── the files ── */
@@ -41,7 +40,6 @@ const jayFile = once(async () => {
   VRMUtils.rotateVRM0(vrm); shadows(vrm.scene); vrm.scene.scale.setScalar(2.95 / heightOf(vrm.scene));
   return vrm;
 });
-const rabbitFile = once(() => packed().loadAsync("/live/town/rabbit.glb"));
 const robotFile = once(async () => {
   const gltf = await packed().loadAsync("/live/town/robot.glb");
   gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) skin ??= (o.material as THREE.MeshStandardMaterial).map; });
@@ -93,31 +91,6 @@ export function Jay({ at, turn = 0, still, seated, chatter, asked, saying, alice
   );
 }
 const Seat = () => <Kit id="seat" puts={() => [{ p: "chair_A_wood", at: [0, 0, -0.1], s: 1.5 }]} />;
-
-/* ── the rabbit ── */
-
-/** The White Rabbit, who waits inside every building and dances in the square. It looks around, and waves now and then. */
-export function Rabbit({ tall = 2.55, dance = false }: { tall?: number; dance?: boolean }) {
-  const file = useFile<GLTF>(rabbitFile), [calm] = useState(calmly);
-  const own = useMemo(() => {
-    if (!file) return null;
-    const body = clone(file.scene), mixer = new THREE.AnimationMixer(body), play = (n: string) => mixer.clipAction(THREE.AnimationClip.findByName(file.animations, n)!).play();
-    shadows(body); const idle = play("Idle"), hello = play("Wave"), step = play("Walk");
-    hello.setEffectiveWeight(0); step.setEffectiveWeight(0); mixer.update(0); body.scale.setScalar(1); body.scale.setScalar(1 / heightOf(body));
-    return { body, mixer, idle, hello, step };
-  }, [file]);
-  useEffect(() => () => { own?.mixer.stopAllAction(); }, [own]);
-  const t = useRef(0);
-  useFrame((_, raw) => {
-    if (!own || calm) return;
-    const dt = Math.min(raw, 0.05), was = t.current % 8; t.current += dt;
-    const w = t.current % 8, k = dance ? 0.75 : Math.max(0, Math.min(1, w / 0.25, (3.3 - w) / 0.3)); // 8초마다 두 번 손을 흔든다
-    if (!dance && w < was) own.hello.time = 0;
-    own.hello.setEffectiveWeight(k); own.step.setEffectiveWeight(dance ? 0.6 : 0); own.idle.setEffectiveWeight(dance ? 0 : 1 - k);
-    own.mixer.update(dt * (dance ? 1.25 : 1));
-  });
-  return own && <group scale={tall}><primitive object={own.body} /></group>;
-}
 
 /* ── the agents ── */
 

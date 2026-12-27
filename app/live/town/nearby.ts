@@ -69,6 +69,13 @@ export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, d
   return { key: `square:${one.key}:${two.key}`, icon: "⛲", title: SQUARE_NAME, lines: [bi(`The nearest buildings are ${one.name.en} and ${two.name.en}.`, `가장 가까운 건물은 ${one.name.ko}, 그다음은 ${two.name.ko}예요.`)], todo: todos([], done) };
 }
 
+/** The same inside a building: the guide's lines about it, and where to go after it. The rabbit comes along into every one (jay, 2026-12-27: "래빗은 가이드로서 모든 스토어에도 같이
+ *  들어가야 하고"). Every line of the to-do list is out on the square, so she leaves first (TownScene onTodo). */
+export function within(p: Place, done: ReadonlySet<string>): Nearby {
+  const then = placeOf(THEN[p.key]);
+  return { key: `in:${p.key}`, icon: p.icon, title: p.name, lines: GUIDES[p.key].lines, todo: todos(then ? [enter(then)] : [], done, `enter:${p.key}`) };
+}
+
 /* ── what this browser has already done ── */
 
 export const DONE_KEY = "jtown.done.v1";

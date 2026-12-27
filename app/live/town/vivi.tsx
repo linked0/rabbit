@@ -5,8 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { FORK_GRIP, enjoy, gripAt, lap, walk } from "./body";
-import { SEAT, held } from "./walk";
+import { FORK_GRIP, carry, enjoy, gripAt, lap, walk } from "./body";
+import { SEAT, bag, held } from "./walk";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
 // 적혀 있다 (https://github.com/madjin/vrm-samples). 파란 원피스를 무릎까지 늘이고, 금발에 흰 스타킹으로 바꾸고, 쓰지 않는 표정을 빼고
@@ -22,6 +22,9 @@ const grip = new THREE.Object3D();
 grip.position.set(-0.046, -0.05, 0.002); grip.rotation.set(-Math.PI / 2, 0, 0);
 /** The same point in her right hand, for what she eats. A fork points out between her thumb and finger instead (body.ts FORK_GRIP). */
 const right = new THREE.Object3D(), forkWay = (() => { const y = new THREE.Vector3(...FORK_GRIP.out).normalize(), z = new THREE.Vector3(...FORK_GRIP.up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); })();
+/** Where the handle of her mini bag lies in that hand: under her curled fingers, along the way her thumb points. */
+const strap = new THREE.Object3D();
+strap.position.set(0.066, -0.034, 0); strap.rotation.y = Math.PI;
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
   const vrm = (await loader.loadAsync(FILE)).userData.vrm as VRM, box = new THREE.Box3();
@@ -32,7 +35,7 @@ const load = () => (loading ??= (async () => {
   vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.joints.forEach((x) => { x.center = vrm.scene; }); vrm.springBoneManager?.setInitState();
   const hips = vrm.humanoid.getNormalizedBoneNode("hips")?.getWorldPosition(new THREE.Vector3()).y;
   if (hips) drop = Math.max(0, hips - SEAT - 0.08);
-  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip); vrm.humanoid.getRawBoneNode("rightHand")?.add(right);
+  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip); vrm.humanoid.getRawBoneNode("rightHand")?.add(right, strap);
   return vrm;
 })().catch((e) => { loading = null; throw e; }));
 if (typeof window !== "undefined") load().catch(() => {});
@@ -52,7 +55,7 @@ function skirt(vrm: VRM, go: number, t: number, seated = false) {
  *  with her hands on her lap until her order is in her hand (`held`). `calm` holds it without lifting it. */
 function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false) {
   const turn = (b: string, x: number, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
-  if (!seated) walk(turn, go, t, now);
+  if (!seated) { walk(turn, go, t, now); carry(turn, go, t, bag.lift); }
   else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r, held.food);
     if (held.food === "fork") { right.position.set(...FORK_GRIP.at); right.quaternion.copy(forkWay); } else { right.position.set(0.046, -0.05, 0.002); right.rotation.set(-Math.PI / 2, 0, 0); } }
   else lap(turn, now);
@@ -63,7 +66,7 @@ function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm 
 export function Vivi({ calm, onFail }: { calm: boolean; onFail: () => void }) {
   const [vrm, setVrm] = useState<VRM | null>(null), g = useRef<THREE.Group>(null), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
   useEffect(() => { let on = true; load().then((v) => { if (on) { act(v, 0, 0, 0); v.update(0); v.springBoneManager?.reset(); setVrm(v); } }, () => { if (on) onFail(); }); return () => { on = false; }; }, [onFail]);
-  useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; return () => { if (held.grip === grip) held.grip = held.right = null; }; }, [vrm]);
+  useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; bag.hand = strap; return () => { if (held.grip === grip) held.grip = held.right = null; if (bag.hand === strap) bag.hand = null; }; }, [vrm]);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.05), now = clock.elapsedTime;
     if (!vrm || !p) return;

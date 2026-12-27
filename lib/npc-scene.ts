@@ -32,8 +32,8 @@ function known(npc: Npc, lang: Lang): string[] {
 export function sceneOf(key: unknown, lang: Lang): Scene | null {
   const npc = npcOf(key);
   if (!npc) return null;
-  const topic = npc.topic && pick(lang, npc.topic.ko, npc.topic.en), jay = npc.key === "jay";
-  const where = "this scene]\nThe visitor is in J-Square, the little 3D game square on this website. They play Alice, and they have walked up to";
+  const topic = npc.topic && pick(lang, npc.topic.ko, npc.topic.en), jay = npc.key === "jay", rides = PLACES.some((p) => guideKey(p.key) === npc.key);
+  const where = `this scene]\nThe visitor is in J-Square, the little 3D game square on this website. They play Alice, and ${rides ? "inside this building they have turned to the small rabbit that rides on their shoulder," : "they have walked up to"}`;
   if (jay) return {
     jay, topic,
     text: `${where} Jay, who is 이현재 himself. In this scene you play him. Speak AS him, in the first person: "I" and "my" in English, "저는" and "제가" in Korean, in polite 해요체. ` +
