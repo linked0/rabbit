@@ -1999,6 +1999,8 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-menu-item b { flex: 1; font-weight: inherit; }
 .jt-menu-item i { flex: none; font-style: normal; font-size: 13px; color: #a05a00; }
 .jt-menu-item:hover, .jt-menu-item:focus-visible { border-color: #3b3340; background: #ffd84d; }
+.jt-menu-item[aria-pressed="true"] { border-color: #3b3340; background: #fff3c4; }
+.jt-menu .jt-menu-step { margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
 .jt-menu-n { display: block; margin-top: 8px; font-size: 13px; line-height: 1.4; color: #6d6275; }
 /* 카페 로봇의 말풍선. 로봇의 머리를 따라다닌다: 자리와 꼬리의 자리(--tail)는 cafe.tsx 가 적는다 */
 .jt-robot { position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; width: max-content; max-width: min(290px, 100% - 20px); padding: 8px 14px 10px; border: 3px solid #3b3340; border-radius: 16px; background: #fff; color: #2b2430; font-size: 16px; line-height: 1.38; box-shadow: 0 8px 20px rgb(43 36 48 / .2); transition: opacity .15s; }

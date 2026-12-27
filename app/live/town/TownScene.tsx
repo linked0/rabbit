@@ -18,8 +18,8 @@ import { VILLAGE } from "./village";
 import { BOARD, CAFE, JAY, ORDER_NEAR, PLACES, RABBIT, SQUARE_NAME, START, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, toGround, walkable, type Place } from "./places";
 import { Billboard, GuideCard } from "./board";
 import { Cafe, CafeBubble, CafeMenu, ROBOT_HOME, cafeHello, settling, type BubbleFollow, type CafeAt, type Order } from "./cafe";
-import { Coins, MOST, flight, type CoinRun } from "./coins";
-import { CAFE_NAME, treatOf } from "./menu";
+import { Coins, GIFT, flight, type CoinRun } from "./coins";
+import { CAFE_NAME, mealOf } from "./menu";
 import { Visitor } from "./alice";
 import { guideKey, npcOf } from "./npcs";
 import { DancingRabbit, Jay, Stroller } from "./people";
@@ -463,7 +463,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const purse = useTownWallet(popped || !!cafeAt); // 카드를 열거나 카페에 들어설 때 지갑을 찾아 잔액을 읽는다
   const fairy = useMemo(() => new THREE.Vector3(), []), her = useMemo(() => new THREE.Vector3(), []), [gift, setGift] = useState<CoinRun | null>(null);
   /** The JYVE the rabbit gives, as coins flying down from it to Alice. */
-  const onGift = useCallback(() => setGift({ id: Date.now(), n: MOST, from: () => fairy, to: () => { const w = walker.current, at = w.seat ?? w; return her.set(at.x, w.seat ? 1.1 : 1.45, at.z); } }), [fairy, her]);
+  const onGift = useCallback(() => setGift({ id: Date.now(), n: GIFT, from: () => fairy, to: () => { const w = walker.current, at = w.seat ?? w; return her.set(at.x, w.seat ? 1.1 : 1.45, at.z); } }), [fairy, her]);
   const closeGenie = useCallback(() => { setGenie(false); stage.current?.focus({ preventScroll: true }); }, []);
   // 토끼가 어깨에 있으면 분수 앞 토끼 자리는 비어 있다: 그 빈자리에서 질문판이 뜨지 않게 토끼를 사람 목록에서 뺀다
   useEffect(() => { folk.current.rabbit = withRabbit ? undefined : { x: RABBIT[0], z: RABBIT[1], h: 2.4, w: 0.95 }; }, [withRabbit]);
@@ -503,10 +503,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const orders = useRef(0);
   /** News about the money of order `id`. It moves the order on only while it is still about the money: late news never takes back what the robot is already making. */
   const change = useCallback((id: number, to: Partial<Order>) => setOrder((o) => (o?.id === id ? { ...o, ...to, stage: settling(o) ? to.stage ?? o.stage : o.stage } : o)), []);
-  /** An order at the café. Choosing it pays for it: the JYVE leaves her wallet while the coins fly into the robot. Short of JYVE, the rabbit gives her some first.
+  /** An order at the café, a drink and a cake. Choosing the second of the two pays for both: the JYVE leaves her wallet while the coins fly into the robot. Short of JYVE, the rabbit gives her some first.
    *  Alice stands still for it. The table is the empty one nearest her. */
   const onOrder = useCallback(async (item: string) => {
-    const price = treatOf(item)?.price ?? 0, w = walker.current, d = (i: number) => Math.hypot(CAFE.tables[i][0] - w.x, CAFE.tables[i][1] - w.z), id = ++orders.current;
+    const price = mealOf(item)?.price ?? 0, w = walker.current, d = (i: number) => Math.hypot(CAFE.tables[i][0] - w.x, CAFE.tables[i][1] - w.z), id = ++orders.current;
     w.path = []; w.face = w.turn = w.into = w.meet = w.ask = undefined; w.heading = Math.atan2(CAFE.home[0] - w.x, CAFE.home[1] - w.z);
     setAsking(""); setTrouble(null);
     const rich = !!purse.money && Number(purse.money.jyve) >= price && Number(purse.money.eth) > 0; // 가진 것을 알고 넉넉하면 곧바로 동전이 날아간다
@@ -517,7 +517,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
       change(id, { stage: "gift" });
       const g = await purse.fund();
       if (!g.ok) { const why = whyNot(g.why); stop(bi(`You're short of JYVE. ${why.en}`, `JYVE가 모자라요. ${why.ko}`)); return; }
-      onGift(); await new Promise((next) => setTimeout(next, calm ? 0 : flight(MOST) * 1000));
+      onGift(); await new Promise((next) => setTimeout(next, calm ? 0 : flight(GIFT) * 1000));
       change(id, { stage: "paying" });
       r = await purse.pay(item);
     }

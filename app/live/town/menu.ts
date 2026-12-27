@@ -30,6 +30,14 @@ export const PAIRS: [drink: string, cake: string][] = [["latte", "croissant"], [
 export const priced = (n: number) => `${n} JYVE`;
 /** The treat with this key, or undefined. */
 export const treatOf = (key: unknown): Treat | undefined => [...DRINKS, ...CAKES].find((t) => t.key === key);
+/** An order: always a drink and something to eat, together (jay, 2026-12-27: "음료랑 케익은 같이 시키는 걸로"). Its key is the two keys with a plus between them, "latte+croissant". */
+export type Meal = { key: string; drink: Treat; cake: Treat; price: number; name: Bi };
+export const mealKey = (drink: string, cake: string) => `${drink}+${cake}`;
+/** The order with this key, or undefined unless it is one drink and one cake or bake. */
+export const mealOf = (key: unknown): Meal | undefined => {
+  const [d, c, more] = typeof key === "string" ? key.split("+") : [], drink = DRINKS.find((t) => t.key === d), cake = CAKES.find((t) => t.key === c);
+  return drink && cake && more === undefined ? { key: mealKey(drink.key, cake.key), drink, cake, price: drink.price + cake.price, name: bi(`${drink.name.en} and ${cake.name.en}`, `${drink.name.ko} 하나랑 ${cake.name.ko} 하나`) } : undefined;
+};
 /** How far an order has come. First the money: her wallet is looked at (`checking`), the rabbit gives her some JYVE if she is short (`gift`), and she pays (`paying`).
  *  Then the robot makes it and brings it, she has it in front of her (`served`), and it's `done`. */
 export type OrderStage = "checking" | "gift" | "paying" | "making" | "bringing" | "served" | "done";

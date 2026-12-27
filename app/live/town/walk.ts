@@ -21,13 +21,14 @@ export const MOVES: Record<string, [number, number]> = {
 export type Walker = { x: number; z: number; path: [number, number][]; face?: number; turn?: number; into?: string; meet?: [number, number]; ask?: string; chair?: Seat; seat?: Seat; busy?: boolean; keys: Set<string>; fresh: boolean; heading: number; step: number };
 /** A chair: where she sits and the way she looks from it. */
 export type Seat = { x: number; z: number; heading: number };
-/** How she takes what she holds at a café table: through a straw, or to her lips (a cup's rim, a bite). Empty while her hands are free. */
+/** How she takes her drink at a café table: through a straw, or with the cup's rim to her lips. Empty while her hands are free. */
 export type Hold = "" | "straw" | "lip";
 /** What Alice holds at a café table. The café sets `how` and `since` (the clock when she took it) and draws the thing at `grip`, a point in
  *  her left hand that whichever Alice is drawn puts there. That Alice lifts it to her mouth now and then. For a drink the café also sets `cup`
  *  (its menu key, for the arm angles fitted to that cup in body.ts) and `r` (the cup's radius where her hand wraps it, m), so the grip sits that
- *  far from her palm and her fingers close round that width. Both are empty for food. */
-export const held: { how: Hold; since: number; grip: Object3D | null; cup: string; r: number } = { how: "", since: 0, grip: null, cup: "", r: 0 };
+ *  far from her palm and her fingers close round that width. In her other hand is what she eats: a fork for cake, or the thing itself (`food`),
+ *  drawn at `right`. An Alice without that hand leaves `right` empty, and the plate stays as it is. */
+export const held: { how: Hold; since: number; grip: Object3D | null; cup: string; r: number; food: "" | "fork" | "hand"; right: Object3D | null } = { how: "", since: 0, grip: null, cup: "", r: 0, food: "", right: null };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */

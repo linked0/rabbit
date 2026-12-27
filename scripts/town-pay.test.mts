@@ -5,7 +5,7 @@ import { encodeFunctionData, erc20Abi, HttpRequestError, parseEther, RpcRequestE
 // 카페의 지불과 토끼 카드의 셈 (2026-12-27): 서버가 전하는 송금은 계산서와 똑같은 것뿐이고, "지금 여기"와 할 일은 앨리스가 있는 곳을 따른다.
 // 실행: NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/town-pay.test.mts
 const { paysBill, tillOf, unanswered } = await import("../lib/town-money.ts");
-const { CAKES, DRINKS, treatOf } = await import("../app/live/town/menu.ts");
+const { CAKES, DRINKS, mealKey, mealOf, treatOf } = await import("../app/live/town/menu.ts");
 const { SHOWN, nearby } = await import("../app/live/town/nearby.ts");
 const { sentences } = await import("../app/live/town/voice.ts");
 const { npcOf } = await import("../app/live/town/npcs.ts");
@@ -33,6 +33,11 @@ test("a payment that got no answer may have been taken; one the chain refused wa
 });
 test("the menu knows its own treats only", () => { for (const t of [...DRINKS, ...CAKES]) assert.equal(treatOf(t.key), t); for (const k of ["tea", "", null, undefined, "constructor"]) assert.equal(treatOf(k), undefined); });
 
+test("an order is one drink and one cake or bake, at the price of the two", () => {
+  for (const d of DRINKS) for (const c of CAKES) { const m = mealOf(mealKey(d.key, c.key)); assert.equal(m?.price, d.price + c.price); assert.equal(m?.drink, d); assert.equal(m?.cake, c); for (const l of ["ko", "en"] as const) assert.ok(m!.name[l].includes(d.name[l]) && m!.name[l].includes(c.name[l])); }
+  for (const k of ["latte", "croissant", "latte+", "+croissant", "croissant+latte", "latte+latte", "latte+croissant+muffin", "latte+croissant+", "latte+constructor", "", null, undefined, 7, ["latte", "croissant"]]) assert.equal(mealOf(k), undefined, String(k));
+});
+
 const none = new Set<string>(), jay = { jay: { x: JAY[0], z: JAY[1] } }, at = (x: number, z: number) => ({ x, z });
 const ids = (n: { todo: { id: string }[] }) => n.todo.map((t) => t.id);
 test("the card says where Alice is", () => {
@@ -43,8 +48,8 @@ test("the card says where Alice is", () => {
 });
 test("at the café it follows the order", () => {
   const c = at(CAFE.order[0], CAFE.order[1]);
-  for (const stage of ["checking", "gift", "paying", "making", "bringing", "served"] as const) { const n = nearby(c, {}, { item: "latte", stage }, none); assert.equal(n.key, `cafe:latte:${stage}`); assert.equal(n.lines.length, 1); for (const l of ["ko", "en"] as const) assert.match(n.lines[0][l], /9 JYVE\. \S/, stage); assert.ok(!/undefined/.test(n.lines[0].ko + n.lines[0].en)); }
-  assert.equal(nearby(c, {}, { item: "latte", stage: "done" }, none).key, "cafe:counter");
+  for (const stage of ["checking", "gift", "paying", "making", "bringing", "served"] as const) { const n = nearby(c, {}, { item: "latte+croissant", stage }, none); assert.equal(n.key, `cafe:latte+croissant:${stage}`); assert.equal(n.lines.length, 1); for (const l of ["ko", "en"] as const) assert.match(n.lines[0][l], /18 JYVE\. \S/, stage); assert.ok(!/undefined/.test(n.lines[0].ko + n.lines[0].en)); }
+  assert.equal(nearby(c, {}, { item: "latte+croissant", stage: "done" }, none).key, "cafe:counter");
 });
 test("three things to do, none twice, and none already done", () => {
   const spots = [at(...START), at(CAFE.order[0], CAFE.order[1]), at(JAY[0] + 1.5, JAY[1]), ...PLACES.map((p) => at(...toGround(...doorOf(p))))];

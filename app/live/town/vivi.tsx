@@ -5,13 +5,13 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { enjoy, gripAt, lap, walk } from "./body";
+import { FORK_GRIP, enjoy, gripAt, lap, walk } from "./body";
 import { SEAT, held } from "./walk";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
 // 적혀 있다 (https://github.com/madjin/vrm-samples). 파란 원피스를 무릎까지 늘이고, 금발에 흰 스타킹으로 바꾸고, 쓰지 않는 표정을 빼고
 // 그림을 줄여 18.1 MB 를 1.2 MB 로 만들었다. 만드는 법은 scripts/town-people.py 에 있다. 모델에는 걷는 동작이 없어서 뼈를 직접 움직인다(body.ts). 저절로 흔들리는 것은 머리카락뿐이고,
-// 치마는 다리를 따라서만 움직인다. 카페에서는 주문한 것이 나온 뒤에 왼손으로 들고 마신다 (jay, 2026-12-23: "컵을 들고 마셔야하는데 이상하고 옷도 깨졌어",
+// 치마는 다리를 따라서만 움직인다. 카페에서는 주문한 것이 나온 뒤에 왼손으로 마시고 오른손으로 먹는다 (jay, 2026-12-23: "컵을 들고 마셔야하는데 이상하고 옷도 깨졌어",
 // "주문된 음료가 나오고 마시기 시작해야는데, 그냥 나오기도 전에 마시는 시늉을 하네").
 
 const FILE = "/live/town/alice.vrm", TALL = 2.75; // 키 (m). 문 높이에 맞춘다
@@ -20,6 +20,8 @@ let loading: Promise<VRM> | null = null, drop = 0.55; // 앉을 때 몸을 내�
  *  drink it moves out by the cup's radius, so the cup's wall sits on her palm (body.ts gripAt). */
 const grip = new THREE.Object3D();
 grip.position.set(-0.046, -0.05, 0.002); grip.rotation.set(-Math.PI / 2, 0, 0);
+/** The same point in her right hand, for what she eats. A fork points out between her thumb and finger instead (body.ts FORK_GRIP). */
+const right = new THREE.Object3D(), forkWay = (() => { const y = new THREE.Vector3(...FORK_GRIP.out).normalize(), z = new THREE.Vector3(...FORK_GRIP.up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); })();
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
   const vrm = (await loader.loadAsync(FILE)).userData.vrm as VRM, box = new THREE.Box3();
@@ -30,7 +32,7 @@ const load = () => (loading ??= (async () => {
   vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.joints.forEach((x) => { x.center = vrm.scene; }); vrm.springBoneManager?.setInitState();
   const hips = vrm.humanoid.getNormalizedBoneNode("hips")?.getWorldPosition(new THREE.Vector3()).y;
   if (hips) drop = Math.max(0, hips - SEAT - 0.08);
-  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip);
+  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip); vrm.humanoid.getRawBoneNode("rightHand")?.add(right);
   return vrm;
 })().catch((e) => { loading = null; throw e; }));
 if (typeof window !== "undefined") load().catch(() => {});
@@ -51,7 +53,8 @@ function skirt(vrm: VRM, go: number, t: number, seated = false) {
 function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false) {
   const turn = (b: string, x: number, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
   if (!seated) walk(turn, go, t, now);
-  else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r); }
+  else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r, held.food);
+    if (held.food === "fork") { right.position.set(...FORK_GRIP.at); right.quaternion.copy(forkWay); } else { right.position.set(0.046, -0.05, 0.002); right.rotation.set(-Math.PI / 2, 0, 0); } }
   else lap(turn, now);
   skirt(vrm, go, t, seated);
 }
@@ -60,7 +63,7 @@ function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm 
 export function Vivi({ calm, onFail }: { calm: boolean; onFail: () => void }) {
   const [vrm, setVrm] = useState<VRM | null>(null), g = useRef<THREE.Group>(null), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
   useEffect(() => { let on = true; load().then((v) => { if (on) { act(v, 0, 0, 0); v.update(0); v.springBoneManager?.reset(); setVrm(v); } }, () => { if (on) onFail(); }); return () => { on = false; }; }, [onFail]);
-  useEffect(() => { if (!vrm) return; held.grip = grip; return () => { if (held.grip === grip) held.grip = null; }; }, [vrm]);
+  useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; return () => { if (held.grip === grip) held.grip = held.right = null; }; }, [vrm]);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.05), now = clock.elapsedTime;
     if (!vrm || !p) return;
