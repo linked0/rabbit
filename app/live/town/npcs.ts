@@ -357,11 +357,11 @@ const JAY_ASKS = [
 /** Everybody out on the square. The robots are named for what they know, and each walks back and forth in front of its shops. */
 const OUTSIDE: Npc[] = [
   { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS, about: bi("The one who made Jayverse. Ask about the work or the career, and an AI answers for Jay.", "제이버스를 만든 사람이에요. 하는 일이나 경력을 물어보면 AI가 대신 답해요.") },
-  { key: "rabbit", icon: "🐇", name: bi("The dancing rabbit", "춤추는 토끼"), color: "#f472b6",
+  { key: "rabbit", icon: "🐇", name: bi("The rabbit guide", "토끼 가이드"), color: "#f472b6",
     asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
-      "Once Alice walks off from the fountain, the rabbit rides on her shoulder as a small pixel rabbit. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
-      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle. The rabbit by the fountain dances because it is happy to have visitors.",
+      "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
+      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle.",
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay, a robot or a guide, and ask them a question.",
       "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet.",
