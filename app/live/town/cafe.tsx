@@ -26,7 +26,7 @@ import { TABLE as TOP, bag, held, type Walker } from "./walk";
 // 주문을 받는 이는 에이전트 로봇이다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 로봇은 잠깐 만든 뒤 쟁반을
 // 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 자리와 걷는 땅은 places.ts 의 CAFE.
 // 값은 JYVE 로 적혀 있고, 고르는 순간 그만큼이 앨리스의 지갑에서 로봇의 지갑으로 나간다 (jay, 2026-12-27: "처음으로 카페에서 돈이 지불되는 구조로 해줘",
-// "메뉴를 선택하는 순간 돈이 자동적으로 에이전트 배로 들어가는 식"). 그 사이 같은 수의 동전이 앨리스의 미니백(bag.tsx)에서 로봇의 배로 줄줄이 빨려 들어간다 (coins.tsx).
+// "메뉴를 선택하는 순간 돈이 자동적으로 에이전트 배로 들어가는 식"). 그 사이 같은 수의 동전이 앨리스의 크로스백(bag.tsx)에서 로봇의 배로 줄줄이 빨려 들어간다 (coins.tsx).
 // 동전이 다 들어가고 지불도 끝나면 만들기 시작하고 앨리스는 자리로 간다. 지불의 순서는 TownScene 의 onOrder, 길은 lib/town-wallet.ts 와 /api/town/pay.
 // 앨리스는 의자에 앉아서 기다리고, 받은 것을 조금씩 즐기며 사용자가 다른 곳을 누르거나 방향키를 누를 때까지 앉아 있는다 (jay, 2026-12-23: "If click
 // the beverage, alice sit down on the chair and enjoy it before a user click something"). 일어서면 로봇이 상을 치운다.
@@ -371,7 +371,7 @@ export function Cafe({ lang, walker, order, still, asked, folk, robot, onStage, 
   const h0 = seat?.chair.heading ?? 0, spot = ([fwd, side]: number[]): V3 => (seat ? [seat.chair.x + Math.sin(h0) * fwd + Math.cos(h0) * side, TOP, seat.chair.z + Math.cos(h0) * fwd - Math.sin(h0) * side] : [tx, TOP, tz]);
   const back = (c: Barista): [number, number][] => [[c.x, MID], home];
 
-  /** Where the coins leave her mini bag, and where on the robot they go in. */
+  /** Where the coins leave her cross-body bag, and where on the robot they go in. */
   const ends = () => { const c = bot.current, w = walker.current, line = Math.atan2(w.x - c.x, w.z - c.z); purse.from.copy(bag.mouth as THREE.Vector3); purse.to.set(c.x + Math.sin(line) * BELLY.out, BELLY.y, c.z + Math.cos(line) * BELLY.out); };
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.1), c = bot.current, w = walker.current, s = seen.current;

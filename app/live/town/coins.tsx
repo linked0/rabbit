@@ -6,12 +6,12 @@ import * as THREE from "three";
 import { BALL, FONT, canvasTexture, lit } from "./art";
 
 // 돈이 오가는 모습 (jay, 2026-12-27: "레디 플레이어원에서 돈을 먹을때 돈이 여러개가 줄줄이 이동하는 액션"). JYVE 동전이 한 닢씩 줄지어, 모두 같은 길을 따라
-// 날아가 받는 이에게 빨려 들어간다. 카페에서 값을 낼 때(앨리스의 미니백 → 로봇)와 토끼에게 JYVE 를 받을 때(토끼 → 미니백) 쓴다. 미니백은 bag.tsx.
+// 날아가 받는 이에게 빨려 들어간다. 카페에서 값을 낼 때(앨리스의 크로스백 → 로봇)와 토끼에게 JYVE 를 받을 때(토끼 → 크로스백) 쓴다. 크로스백은 bag.tsx.
 
 /** One stream of coins. `from` and `to` are read every frame, so it follows people who move. A new `id` starts a new stream. */
 export type CoinRun = { id: number; n: number; from: () => THREE.Vector3; to: () => THREE.Vector3 };
 export const MOST = 30, GIFT = 20; // 한 줄에 날아가는 동전은 많아야 이만큼(가장 비싼 음료와 케이크를 같이 시킨 값), 토끼가 줄 때는 이만큼
-const LIFT = 0.35, GAP = 0.085, FLY = 0.8, REST = 0.55; // 미니백을 들어 여는 동안, 동전과 동전 사이, 한 닢이 나는 시간, 다 닿은 뒤 잠깐 (초)
+const LIFT = 0.35, GAP = 0.085, FLY = 0.8, REST = 0.55; // 가방을 여는 동안, 동전과 동전 사이, 한 닢이 나는 시간, 다 닿은 뒤 잠깐 (초)
 const GLINTS = 3; // 동전 하나가 끌고 가는 반짝이
 /** How long a stream of `n` coins takes, to the moment the last one lands (s). */
 export const flight = (n: number) => LIFT + (n - 1) * GAP + FLY;

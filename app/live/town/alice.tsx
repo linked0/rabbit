@@ -5,7 +5,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
-import { MiniBag } from "./bag";
+import { CrossBag, OUT, STRAP, strap } from "./bag";
 import { sipOf } from "./body";
 import { Vivi } from "./vivi";
 import { SEAT, bag, held } from "./walk";
@@ -100,6 +100,9 @@ const drawFace = (shut: boolean) => canvasTexture(256, 256, (g) => {
   line("#d2756b", 4, () => { g.moveTo(115, 198); g.quadraticCurveTo(128, 211, 141, 198); });
 });
 
+/** Where this Alice's bag hangs: she is shorter than the model. */
+const LOW: V3 = [-0.52, 1.1, -0.12];
+
 function sculpt() {
   const { head, front } = faces();
   // 뒤로 기울인 덮개가 앞머리 선에서 목덜미까지 덮고, 그 위로 가닥이 흐른다
@@ -125,12 +128,14 @@ function sculpt() {
   const shoe = new THREE.SphereGeometry(1, 18, 12).scale(0.07, 0.06, 0.125), sp = shoe.attributes.position;
   for (let i = 0; i < sp.count; i++) if (sp.getY(i) < -0.035) sp.setY(i, -0.035);
   shoe.computeVertexNormals();
+  const torso = inked(round([[1.72, 0.05], [1.69, 0.1, 0.8], [1.64, 0.185, 0.7], [1.55, 0.2, 0.74], [1.44, 0.185, 0.78], [1.3, 0.14, 0.85], [1.22, 0.16, 0.9]])), skirt = inked(sheet(0, 1, 0, Math.PI));
+  const points = [torso.g, skirt.g].flatMap((g) => { const p = g.attributes.position; return Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i)); });
   return {
     head, front, face: [drawFace(false), drawFace(true)].map((map) => new THREE.MeshToonMaterial({ map, gradientMap: STEPS, transparent: true, depthWrite: false })),
     cap: inked(cap), gloss, mane: inked(mane), strands, bangs: inked(bangs, 0.009), sides: inked(sides, 0.01),
-    torso: inked(round([[1.72, 0.05], [1.69, 0.1, 0.8], [1.64, 0.185, 0.7], [1.55, 0.2, 0.74], [1.44, 0.185, 0.78], [1.3, 0.14, 0.85], [1.22, 0.16, 0.9]])),
+    torso, strap: strap(points, [0.12, 1.69, 0], LOW),
     neck: inked(round([[1.86, 0.06], [1.66, 0.065]], 14)),
-    skirt: inked(sheet(0, 1, 0, Math.PI)), frill: inked(sheet(0.86, 1.09, -0.012, Math.PI, 1), 0.014),
+    skirt, frill: inked(sheet(0.86, 1.09, -0.012, Math.PI, 1), 0.014),
     apron: sheet(0.03, 0.8, 0.022, 50 * D2R, 1), edge: sheet(0.03, 0.83, 0.016, 53.5 * D2R, 1),
     bib: inked(round([[1.6, 0.02, 0.4, 0.09], [1.58, 0.1, 0.5, 0.1], [1.45, 0.115, 0.5, 0.105], [1.3, 0.1, 0.5, 0.085], [1.28, 0.02, 0.4, 0.08]], 18), 0.012),
     sash: inked(round([[1.325, 0.145, 0.86], [1.315, 0.165, 0.88], [1.245, 0.18, 0.9], [1.235, 0.16, 0.9]]), 0.014),
@@ -167,7 +172,7 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
   return (
     <group ref={body}>
       {failed ? <Alice calm={calm} /> : <Vivi calm={calm} onFail={onFail} />}
-      <MiniBag calm={calm} />
+      <CrossBag calm={calm} />
       <mesh geometry={failed ? OUTLINE.coded : OUTLINE.model} material={UNSEEN}
         onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta > 8) return; e.stopPropagation(); onTurn(); }}
         onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
@@ -178,8 +183,8 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
 function Alice({ calm }: { calm: boolean }) {
   const a = useMemo(() => (made ??= sculpt()), []);
   const g = useRef<THREE.Group>(null), hair = useRef<THREE.Group>(null), skirt = useRef<THREE.Group>(null), face = useRef<THREE.Mesh>(null), joints = useRef<Record<string, THREE.Group | null>>({}), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
-  const grip = useRef<THREE.Group>(null), strap = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리, 오른손에 미니백의 손잡이가 걸리는 자리
-  useEffect(() => { const o = grip.current, b = strap.current; held.grip = o; bag.hand = b; return () => { if (held.grip === o) held.grip = null; if (bag.hand === b) bag.hand = null; }; }, []);
+  const grip = useRef<THREE.Group>(null), hang = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리, 크로스백이 끈에 매달리는 자리
+  useEffect(() => { const o = grip.current, b = hang.current; held.grip = o; bag.hang = b; return () => { if (held.grip === o) held.grip = null; if (bag.hang === b) bag.hang = null; }; }, []);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
     if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
@@ -191,7 +196,7 @@ function Alice({ calm }: { calm: boolean }) {
       j[`arm${k}`]!.rotation.x = k * s * 0.6 * go + 0.02 * rest; j[`elbow${k}`]!.rotation.x = -0.22 - 0.5 * go;
       if (seated) { j[`hip${k}`]!.rotation.x = -1.5; j[`knee${k}`]!.rotation.x = 1.5; j[`arm${k}`]!.rotation.x = -0.3; j[`elbow${k}`]!.rotation.x = -0.6; } // 카페 의자에 앉아 손을 무릎에
     });
-    if (!seated) { j["arm-1"]!.rotation.x -= 0.4 * bag.lift; j["elbow-1"]!.rotation.x -= 0.85 * bag.lift; } // 돈이 오갈 때 미니백을 앞으로 든다
+    if (!seated) { j["arm-1"]!.rotation.x += (0.35 - j["arm-1"]!.rotation.x) * bag.lift; j["elbow-1"]!.rotation.x += (-0.75 - j["elbow-1"]!.rotation.x) * bag.lift; } // 돈이 오갈 때 가방에 손을 얹는다
     // 주문한 것이 손에 오면 왼손으로 들고, 가끔 입으로 가져간다. 든 것은 아래팔이 드는 만큼 거꾸로 돌려 똑바로 서 있게 하고, 마실 때만 입 쪽으로 기울인다
     const e = seated && held.how && !calm ? sipOf(now - held.since) : 0;
     if (seated && held.how) { j.arm1!.rotation.x = -0.45 - 0.55 * e; j.elbow1!.rotation.x = -0.9 - 1.5 * e; }
@@ -220,11 +225,12 @@ function Alice({ calm }: { calm: boolean }) {
         <Bit s={a.waistBow} c={WHITE} at={[0, 1.28, -0.19]} />
       </group></group>
       <Bit s={a.sash} c={WHITE} />
+      <mesh geometry={a.strap} material={STRAP} castShadow /><group ref={hang} position={LOW} rotation={[0, OUT, 0]} />
       {[-1, 1].map((k) => (
         <group key={k} position={[k * 0.215, 1.585, 0]} rotation={[0, 0, k * 0.26]}>
           <group ref={joint(`arm${k}`)}>
             <Bit s={a.upper} c={SKIN} at={[0, -0.08, 0]} />
-            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} /><group ref={k > 0 ? grip : strap} position={k > 0 ? [-0.06, -0.29, 0] : [0, -0.3, 0]} /></group>
+            <group ref={joint(`elbow${k}`)} position={[0, -0.35, 0]} rotation={[-0.22, 0, 0]}><Bit s={a.fore} c={SKIN} /><Bit s={a.hand} c={SKIN} at={[0, -0.27, 0.005]} />{k > 0 && <group ref={grip} position={[-0.06, -0.29, 0]} />}</group>
             <Bit s={a.cuff} c={WHITE} /><Bit s={a.puff} c={DRESS} />
           </group>
           {/* 어깨의 앞치마 프릴 */}

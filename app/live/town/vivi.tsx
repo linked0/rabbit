@@ -5,7 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { FORK_GRIP, carry, enjoy, gripAt, lap, walk } from "./body";
+import { HIP, OUT, STRAP, strap } from "./bag";
+import { FORK_GRIP, enjoy, gripAt, lap, reach, walk } from "./body";
 import { SEAT, bag, held } from "./walk";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
@@ -22,9 +23,30 @@ const grip = new THREE.Object3D();
 grip.position.set(-0.046, -0.05, 0.002); grip.rotation.set(-Math.PI / 2, 0, 0);
 /** The same point in her right hand, for what she eats. A fork points out between her thumb and finger instead (body.ts FORK_GRIP). */
 const right = new THREE.Object3D(), forkWay = (() => { const y = new THREE.Vector3(...FORK_GRIP.out).normalize(), z = new THREE.Vector3(...FORK_GRIP.up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); })();
-/** Where the handle of her mini bag lies in that hand: under her curled fingers, along the way her thumb points. */
-const strap = new THREE.Object3D();
-strap.position.set(0.066, -0.034, 0); strap.rotation.y = Math.PI;
+/** Where her bag hangs from its strap, on her hips. */
+const hang = new THREE.Object3D();
+/** Puts the strap of her bag on: it is made to fit her clothes as she stands in her file, and bends with her back the way they do. */
+function wear(vrm: VRM) {
+  const bone = (n: VRMHumanBoneName) => vrm.humanoid.getRawBoneNode(n), hips = bone("hips"), back = [hips, bone("spine"), bone("chest"), bone("upperChest")], body: THREE.Vector3[] = [], p = new THREE.Vector3(); let on: THREE.SkinnedMesh | null = null;
+  if (!hips) return;
+  vrm.scene.traverse((o) => {
+    if (!(o instanceof THREE.SkinnedMesh) || !/^Body/.test(o.name)) return;
+    const { position, skinIndex: at, skinWeight: w } = o.geometry.attributes, mine = o.skeleton.bones.map((b) => /_(Hips|Spine|Chest|UpperChest|Neck|Shoulder|Bust\d?|Skirt\w+)$/.test(b.name));
+    on ??= o;
+    for (const i of new Set<number>(o.geometry.index!.array as unknown as number[])) if ([0, 1, 2, 3].every((k) => w.getComponent(i, k) < 0.2 || mine[at.getComponent(i, k)])) body.push(p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).clone());
+  });
+  const cloth = on as THREE.SkinnedMesh | null; if (!cloth) return;
+  const g = strap(body), pos = g.attributes.position, idx: number[] = [], weight: number[] = [], mid = back.map((b) => (b ? b.getWorldPosition(p).y : Infinity)).map((y, i, l) => (y + (l[i + 1] ?? y + 0.2)) / 2), at = back.map((b) => cloth.skeleton.bones.indexOf(b as THREE.Bone));
+  for (let i = 0; i < pos.count; i++) { // 높이에 따라 골반에서 가슴까지의 뼈를 나눠 따라간다
+    const y = pos.getY(i), n = mid.findIndex((m) => y < m), hi = n < 0 ? mid.length - 1 : n, lo = Math.max(0, hi - 1), k = n < 0 || hi === lo ? 1 : (y - mid[lo]) / (mid[hi] - mid[lo]);
+    idx.push(at[lo], at[hi], 0, 0); weight.push(1 - k, k, 0, 0);
+  }
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
+  g.applyMatrix4(cloth.matrixWorld.clone().invert());
+  const band = new THREE.SkinnedMesh(g, STRAP); band.castShadow = true; band.frustumCulled = false; band.raycast = () => {};
+  cloth.parent!.add(band); band.position.copy(cloth.position); band.quaternion.copy(cloth.quaternion); band.scale.copy(cloth.scale); band.bind(cloth.skeleton, cloth.bindMatrix);
+  hips.add(hang); hang.position.copy(hips.worldToLocal(p.set(...HIP))); hang.quaternion.copy(hips.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), OUT));
+}
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
   const vrm = (await loader.loadAsync(FILE)).userData.vrm as VRM, box = new THREE.Box3();
@@ -35,7 +57,7 @@ const load = () => (loading ??= (async () => {
   vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.joints.forEach((x) => { x.center = vrm.scene; }); vrm.springBoneManager?.setInitState();
   const hips = vrm.humanoid.getNormalizedBoneNode("hips")?.getWorldPosition(new THREE.Vector3()).y;
   if (hips) drop = Math.max(0, hips - SEAT - 0.08);
-  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip); vrm.humanoid.getRawBoneNode("rightHand")?.add(right, strap);
+  vrm.humanoid.getRawBoneNode("leftHand")?.add(grip); vrm.humanoid.getRawBoneNode("rightHand")?.add(right); wear(vrm);
   return vrm;
 })().catch((e) => { loading = null; throw e; }));
 if (typeof window !== "undefined") load().catch(() => {});
@@ -55,7 +77,7 @@ function skirt(vrm: VRM, go: number, t: number, seated = false) {
  *  with her hands on her lap until her order is in her hand (`held`). `calm` holds it without lifting it. */
 function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false) {
   const turn = (b: string, x: number, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
-  if (!seated) { walk(turn, go, t, now); carry(turn, go, t, bag.lift); }
+  if (!seated) { walk(turn, go, t, now); reach(turn, go, t, bag.lift); }
   else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r, held.food);
     if (held.food === "fork") { right.position.set(...FORK_GRIP.at); right.quaternion.copy(forkWay); } else { right.position.set(0.046, -0.05, 0.002); right.rotation.set(-Math.PI / 2, 0, 0); } }
   else lap(turn, now);
@@ -66,7 +88,7 @@ function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm 
 export function Vivi({ calm, onFail }: { calm: boolean; onFail: () => void }) {
   const [vrm, setVrm] = useState<VRM | null>(null), g = useRef<THREE.Group>(null), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
   useEffect(() => { let on = true; load().then((v) => { if (on) { act(v, 0, 0, 0); v.update(0); v.springBoneManager?.reset(); setVrm(v); } }, () => { if (on) onFail(); }); return () => { on = false; }; }, [onFail]);
-  useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; bag.hand = strap; return () => { if (held.grip === grip) held.grip = held.right = null; if (bag.hand === strap) bag.hand = null; }; }, [vrm]);
+  useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; bag.hang = hang; return () => { if (held.grip === grip) held.grip = held.right = null; if (bag.hang === hang) bag.hang = null; }; }, [vrm]);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.05), now = clock.elapsedTime;
     if (!vrm || !p) return;

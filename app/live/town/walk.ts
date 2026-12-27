@@ -31,9 +31,9 @@ export type Hold = "" | "straw" | "lip";
  *  far from her palm and her fingers close round that width. In her other hand is what she eats: a fork for cake, or the thing itself (`food`),
  *  drawn at `right`. An Alice without that hand leaves `right` empty, and the plate stays as it is. */
 export const held: { how: Hold; since: number; grip: Object3D | null; cup: string; r: number; food: "" | "fork" | "hand"; right: Object3D | null } = { how: "", since: 0, grip: null, cup: "", r: 0, food: "", right: null };
-/** Alice's mini bag, which is also her purse (bag.tsx). `hand` is the point in her right hand its handle hangs from, set by whichever Alice is drawn, its z along the
- *  handle. It is `open` while money comes or goes: she lifts it (`lift`, 0 to 1), and the coins leave and enter at `mouth`, a point in the world. */
-export const bag = { hand: null as Object3D | null, open: false, lift: 0, mouth: { x: 0, y: 1.2, z: 0 } };
+/** Alice's cross-body bag, which is also her purse (bag.tsx). `hang` is the point at her hip where it hangs from its strap, set by whichever Alice is drawn, its z the way
+ *  the bag's front looks. It is `open` while money comes or goes: her right hand opens it (`lift`, 0 to 1), and the coins leave and enter at `mouth`, a point in the world. */
+export const bag = { hang: null as Object3D | null, open: false, lift: 0, mouth: { x: 0, y: 1.2, z: 0 } };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */
