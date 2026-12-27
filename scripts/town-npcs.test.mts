@@ -7,7 +7,8 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with
 
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
-const { DRINKS, CAKES } = await import("../app/live/town/menu.ts");
+const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
+const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf } = await import("../app/live/town/ask.tsx");
 const THREE = await import("three");
 const { buildChatSystemMessage, NOTES_MARK } = await import("../lib/jay-chat-prompt.ts");
@@ -107,7 +108,7 @@ test("nobody else is given the résumé, whatever the question", () => {
 
 test("a character knows its own things, in the language of the question", () => {
   for (const l of LANGS) {
-    const barista = prompt(NPCS.barista.asks[0][l], "barista"); for (const x of [...DRINKS, ...CAKES]) assert.ok(barista.includes(x.name[l]), x.key);
+    const barista = prompt(NPCS.barista.asks[0][l], "barista"); for (const x of [...DRINKS, ...CAKES]) assert.ok(barista.includes(`${x.name[l]} (${priced(x.price)})`), x.key); assert.doesNotMatch(barista, /everything is free|on the house/i, "nothing says it is free any more");
     for (const p of PLACES) { const s = prompt(NPCS[guideKey(p.key)].asks[0][l], guideKey(p.key)); assert.ok(s.includes(p.blurb[l]), p.key); assert.ok(s.includes(p.href), p.key); for (const line of GUIDES[p.key].lines) assert.ok(s.includes(line[l]), `${p.key}: ${line[l]}`); }
   }
   assert.match(prompt("Who decides how a Verex market ends?", "in-verex"), /operator who runs Verex reports the winner/);
@@ -127,4 +128,15 @@ test("the chat endpoint refuses a name that isn't ours, before it asks any model
   const { POST } = await import("../app/api/jay-chat/route.ts");
   const ask = (npc: unknown) => POST(new Request("http://localhost/api/jay-chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ npc, messages: [{ role: "user", content: "hi" }] }) }));
   for (const bad of ["nobody", "constructor", "", 7, null, { key: "jay" }]) { const r = await ask(bad); assert.equal(r.status, 400, JSON.stringify(bad)); assert.match((await r.json()).error, /npc/); }
+});
+
+// Prices in JYVE, one coin for each, and the coins go one after another along one path (jay, 2026-12-27)
+test("every price is a whole number of coins that fits in one stream, and paying is over in a few seconds", () => {
+  for (const x of [...DRINKS, ...CAKES]) { assert.ok(Number.isInteger(x.price) && x.price > 0 && x.price <= MOST, x.key); assert.ok(flight(x.price) < 2.5, x.key); }
+  assert.equal(priced(8), "8 JYVE");
+});
+test("the coins leave the giver, rise over both, and end at the receiver", () => {
+  const from = new THREE.Vector3(0, 1.7, 0), to = new THREE.Vector3(-1.7, 1.35, 0.2), p = new THREE.Vector3();
+  assert.ok(along(from, to, 0, p).distanceTo(from) < 1e-6); assert.ok(along(from, to, 1, p).distanceTo(to) < 1e-6);
+  assert.ok(along(from, to, 0.45, p).y > 2, "over their hands");
 });

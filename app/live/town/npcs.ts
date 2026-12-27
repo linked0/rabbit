@@ -15,6 +15,8 @@ export type Npc = {
   topic?: Bi;
   /** What this one knows besides the docs. Only the model reads it. */
   facts?: (string | Bi)[];
+  /** Who this is, in a line, on the card of the rabbit on Alice's shoulder when she stands beside them (nearby.ts). */
+  about?: Bi;
 };
 
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
@@ -354,36 +356,38 @@ const JAY_ASKS = [
 
 /** Everybody out on the square. The robots are named for what they know, and each walks back and forth in front of its shops. */
 const OUTSIDE: Npc[] = [
-  { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS },
+  { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS, about: bi("The one who made Jayverse. Ask about the work or the career, and an AI answers for Jay.", "제이버스를 만든 사람이에요. 하는 일이나 경력을 물어보면 AI가 대신 답해요.") },
   { key: "rabbit", icon: "🐇", name: bi("The dancing rabbit", "춤추는 토끼"), color: "#f472b6",
     asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
+      "Once Alice walks off from the fountain, the rabbit rides on her shoulder as a small pixel rabbit. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🔊 button to talk with the rabbit out loud.",
       "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle. The rabbit by the fountain dances because it is happy to have visitors.",
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay, a robot or a guide, and ask them a question.",
-      "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves drinks and cakes for free.",
+      "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves drinks and cakes for a few JYVE each. It is the one place on the square where Alice pays with the JYVE in her wallet.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("How do I order?", "주문은 어떻게 해요?")],
     facts: [
-      "This is the open-air Rabbit Hole Café on the west side of the square. Everything is free; the café is just for fun, and the drinks are only pictures in a game.",
-      "To order, Alice clicks a drink or a cake on the menu below. She sits down at a table, and the robot makes it and carries it over on a tray.",
+      "This is the open-air Rabbit Hole Café on the west side of the square, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she chooses something, that much JYVE goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
+      "Is she short of JYVE? The rabbit on her shoulder gives her 1,000 for free, and then she pays. If the devnet isn't answering, nobody can pay, so the robot serves her for nothing.",
+      "To order, Alice clicks a drink or a cake on the menu in the robot's own box. She pays, sits down at a table, and the robot makes it and carries it over on a tray. A link in the robot's speech bubble opens the receipt, the payment itself on the devnet.",
     ] },
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
-    asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
+    about: bi("It knows how a prediction market works, and what buying Yes or No means on Verex.", "예측시장이 어떻게 돌아가는지, 베렉스에서 ‘예’와 ‘아니요’가 무슨 뜻인지 알려 줘요."), asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
   { key: "bot-agent", icon: "🤖", name: bi("The agent robot", "에이전트 로봇"), color: "#f8b62d", topic: bi("What do the autonomous agents in Jayverse do?", "Jayverse의 자율 에이전트가 뭐예요?"),
-    asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("What is an x402 payment?", "x402 결제가 뭐예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")] },
+    about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("What is an x402 payment?", "x402 결제가 뭐예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")] },
   { key: "bot-exchange", icon: "🤖", name: bi("The exchange robot", "거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
-    asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
+    about: bi("It knows the money side of the square: JYVE, jUSD, jKRW, and shares that become tokens.", "광장 동쪽의 돈 이야기를 잘 알아요. JYVE와 jUSD, jKRW, 그리고 주식이 토큰이 되는 과정이요."), asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
     facts: [
       "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange (JYVE and jUSD), the big guide board, JYSE, the make-believe stock exchange, and then three made-up companies: JBroker, JCustody and JBacked.",
       "A share becomes a token in that order: JBroker buys the JAYX share on JYSE, JCustody keeps it and reports the number of shares to the chain, and JBacked issues one jJAYX for each share.",
     ] },
   { key: "bot-defi", icon: "🤖", name: bi("The DeFi robot", "디파이 로봇"), color: "#22c55e", topic: bi("What is jeETH in the DeFi app?", "DeFi, jeETH가 뭐예요?"),
-    asks: [bi("What is DeFi?", "디파이가 뭐예요?"), bi("What is liquid staking?", "리퀴드 스테이킹이 뭐예요?"), bi("How are jeETH and jweETH different?", "jeETH와 jweETH는 뭐가 달라요?"), bi("What does Hook Trap show?", "Hook Trap은 뭘 보여 줘요?")],
+    about: bi("It knows DeFi: swapping, lending and staking with no bank in the middle.", "은행 없이 바꾸고 빌리고 맡기는 디파이를 잘 알아요."), asks: [bi("What is DeFi?", "디파이가 뭐예요?"), bi("What is liquid staking?", "리퀴드 스테이킹이 뭐예요?"), bi("How are jeETH and jweETH different?", "jeETH와 jweETH는 뭐가 달라요?"), bi("What does Hook Trap show?", "Hook Trap은 뭘 보여 줘요?")],
     facts: ["DeFi, decentralized finance, means financial services such as swapping, lending and staking that run as programs on a blockchain, without a bank in the middle."] },
   { key: "bot-wallet", icon: "🤖", name: bi("The wallet robot", "지갑 로봇"), color: "#a855f7", topic: bi("What is the Jayverse Wallet?", "Jayverse 지갑이 뭐예요?"),
-    asks: [bi("What is a smart account?", "스마트 계정이 뭐예요?"), bi("What should I check before I sign?", "서명하기 전에 뭘 확인해야 해요?"), bi("Do I need my own wallet in Jayverse?", "제이버스를 쓰려면 제 지갑이 있어야 해요?"), bi("What is Bridge & Swap?", "Bridge & Swap이 뭐예요?")],
+    about: bi("It knows wallets: what a smart account can do, and what to check before you sign.", "지갑을 잘 알아요. 스마트 계정으로 무엇을 할 수 있는지, 서명하기 전에 무엇을 봐야 하는지요."), asks: [bi("What is a smart account?", "스마트 계정이 뭐예요?"), bi("What should I check before I sign?", "서명하기 전에 뭘 확인해야 해요?"), bi("Do I need my own wallet in Jayverse?", "제이버스를 쓰려면 제 지갑이 있어야 해요?"), bi("What is Bridge & Swap?", "Bridge & Swap이 뭐예요?")],
     facts: ["A smart account is a blockchain account run by a program, so it can have rules an ordinary account can't: a spending limit, an expiry date, or a key that may do only one thing."] },
 ];
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { getAddress, isAddress, type Address } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { encodeFunctionData, erc20Abi, getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { DEVNET_ID } from "./devnet-public";
 
 // 제이스퀘어의 지갑 (jay, 2026-12-26: "사용자가 새로 왔을 때 그 사용자가 새로운 월릿을 만들 수 있게 … 나는 원래 유저 1의 월릿을 사용하고").
 //
@@ -10,6 +11,8 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 //   • Jayverse Wallet 확장이 있는 브라우저(jay 의 브라우저) → 확장의 계정(User 1)을 쓴다. 키는 확장 안에만 있다.
 //   • 그 밖의 방문자 → 처음 왔을 때 이 브라우저에 새 시험용 지갑을 만들고 localStorage 에 둔다. 다시 와도 같은 지갑이다.
 // 어느 쪽이든 쓰는 곳은 Jayverse devnet(313370)이고, 거기 토큰은 값이 없다.
+// 토끼에게서 JYVE 를 받고(fund), 카페에서 JYVE 로 값을 낸다(pay, 2026-12-27). 값은 따로 묻지 않고 바로 나간다: jay 가 "메뉴를 선택하는 순간 돈이 자동적으로"
+// 라고 했다. 이 브라우저의 지갑은 여기서 서명하고, Jayverse Wallet 은 확장이 보낸다.
 
 const KEY = "jtown.wallet.v1";
 const JAYVERSE_RDNS = "xyz.jaylabs.jayverse.testwallet";
@@ -18,6 +21,9 @@ type Provider = { request: (a: { method: string; params?: unknown[] }) => Promis
 export type TownWallet = { kind: "jayverse" | "browser"; address: Address };
 export type Balances = { eth: string; jyve: string };
 export type FundResult = { ok: true; gave: string; gas: boolean } | { ok: false; why: string };
+/** `short`: not enough JYVE, or no ETH for gas. `off`: the devnet isn't answering, so nobody can pay. `refused`: the wallet didn't sign. */
+export type PayResult = { ok: true; hash: Hex } | { ok: false; why: "short" | "off" | "refused" | "failed" | "unconfirmed" };
+type Found = { wallet: TownWallet; signer: PrivateKeyAccount | Provider };
 
 /** The Jayverse Wallet extension, if this browser has it. It announces itself (EIP-6963) within a moment of asking. */
 function findJayverse(wait = 600): Promise<Provider | null> {
@@ -34,47 +40,88 @@ function findJayverse(wait = 600): Promise<Provider | null> {
 }
 
 /** This browser's own test wallet, made the first time it is asked for. */
-function browserWallet(): Address {
+function browserWallet(): PrivateKeyAccount {
   let pk = localStorage.getItem(KEY);
   if (!pk || !/^0x[0-9a-fA-F]{64}$/.test(pk)) { pk = generatePrivateKey(); localStorage.setItem(KEY, pk); }
-  return privateKeyToAccount(pk as `0x${string}`).address;
+  return privateKeyToAccount(pk as Hex);
 }
 
+async function findWallet(): Promise<Found> {
+  const ext = await findJayverse();
+  if (ext) {
+    const list = (await ext.request({ method: "eth_requestAccounts" }).catch(() => [])) as string[];
+    if (list?.[0] && isAddress(list[0])) return { wallet: { kind: "jayverse", address: getAddress(list[0]) }, signer: ext };
+  }
+  const own = browserWallet();
+  return { wallet: { kind: "browser", address: own.address }, signer: own };
+}
+
+const DEVNET_HEX = `0x${DEVNET_ID.toString(16)}`;
+/** Sends through the extension, on the devnet and nowhere else, then puts the extension back on the network it was on. */
+async function sendWith(ext: Provider, from: Address, to: Address, data: Hex): Promise<Hex> {
+  const chain = async () => Number(await ext.request({ method: "eth_chainId" }));
+  const was = await chain(), turn = (id: string) => ext.request({ method: "wallet_switchEthereumChain", params: [{ chainId: id }] });
+  if (was !== DEVNET_ID) await turn(DEVNET_HEX);
+  try {
+    if ((await chain()) !== DEVNET_ID) throw new Error("the wallet is on another network");
+    return (await ext.request({ method: "eth_sendTransaction", params: [{ from, to, data }] })) as Hex;
+  } finally { if (was !== DEVNET_ID) await turn(`0x${was.toString(16)}`).catch(() => {}); }
+}
+
+type Bill = { token: Address; till: Address; price: number; enough: boolean; nonce: number; gas: string; maxFeePerGas: string; maxPriorityFeePerGas: string } & Balances;
+const post = (url: string, body: object) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+
+/** Alice's wallet. It is looked for the first time `on` is true, and its balances are read again each time `on` turns true. */
 export function useTownWallet(on: boolean) {
   const [wallet, setWallet] = useState<TownWallet | null>(null);
   const [money, setMoney] = useState<Balances | null>(null);
   const [off, setOff] = useState(false); // devnet 이 답하지 않는다
+  const found = useRef<Promise<Found> | null>(null), find = useCallback(() => (found.current ??= findWallet()), []);
 
   useEffect(() => {
-    if (!on || wallet) return;
+    if (!on) return;
     let live = true;
-    (async () => {
-      const ext = await findJayverse();
-      if (ext) {
-        const list = (await ext.request({ method: "eth_requestAccounts" }).catch(() => [])) as string[];
-        if (live && list[0] && isAddress(list[0])) { setWallet({ kind: "jayverse", address: getAddress(list[0]) }); return; }
-      }
-      if (live) setWallet({ kind: "browser", address: browserWallet() });
-    })();
+    void find().then((f) => { if (live) setWallet(f.wallet); });
     return () => { live = false; };
-  }, [on, wallet]);
+  }, [on, find]);
 
   const refresh = useCallback(async () => {
     if (!wallet) return;
     const r = await fetch(`/api/town/fund?address=${wallet.address}`, { cache: "no-store" }).catch(() => null);
     if (!r?.ok) { setOff(true); return; }
-    setOff(false); setMoney(await r.json());
+    const b = (await r.json()) as Balances;
+    setOff(false); setMoney({ eth: b.eth, jyve: b.jyve });
   }, [wallet]);
-  useEffect(() => { if (on && wallet) refresh(); }, [on, wallet, refresh]);
+  useEffect(() => { if (on && wallet) void refresh(); }, [on, wallet, refresh]);
 
   const fund = useCallback(async (): Promise<FundResult> => {
-    if (!wallet) return { ok: false, why: "nowallet" };
-    const r = await fetch("/api/town/fund", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: wallet.address }) }).catch(() => null);
+    const { wallet: w } = await find(), r = await post("/api/town/fund", { address: w.address });
     const j = (await r?.json().catch(() => null)) as ({ error?: string; gave?: string; gas?: boolean } & Partial<Balances>) | null;
     if (j?.eth !== undefined && j.jyve !== undefined) setMoney({ eth: j.eth, jyve: j.jyve });
     if (!r?.ok || !j?.gave) return { ok: false, why: j?.error ?? "failed" };
     return { ok: true, gave: j.gave, gas: !!j.gas };
-  }, [wallet]);
+  }, [find]);
 
-  return { wallet, money, off, fund, refresh };
+  /** Pays the café for `item`: exactly its price in JYVE, to the robot's wallet. It comes back once the payment is in a block. */
+  const pay = useCallback(async (item: string): Promise<PayResult> => {
+    const { wallet: w, signer } = await find();
+    const b = await fetch(`/api/town/pay?address=${w.address}&item=${encodeURIComponent(item)}`, { cache: "no-store" }).catch(() => null);
+    if (!b?.ok) { setOff(true); return { ok: false, why: "off" }; }
+    const bill = (await b.json()) as Bill;
+    setOff(false); setMoney({ eth: bill.eth, jyve: bill.jyve });
+    if (!bill.enough) return { ok: false, why: "short" };
+    const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [bill.till, parseEther(String(bill.price))] });
+    let sent: { raw: Hex } | { hash: Hex };
+    try {
+      sent = "request" in signer ? { hash: await sendWith(signer, w.address, bill.token, data) }
+        : { raw: await signer.signTransaction({ type: "eip1559", chainId: DEVNET_ID, to: bill.token, data, nonce: bill.nonce, gas: BigInt(bill.gas), maxFeePerGas: BigInt(bill.maxFeePerGas), maxPriorityFeePerGas: BigInt(bill.maxPriorityFeePerGas) }) };
+    } catch { return { ok: false, why: "refused" }; }
+    const r = await post("/api/town/pay", { item, ...sent }), j = (await r?.json().catch(() => null)) as ({ error?: string; hash?: Hex } & Partial<Balances>) | null;
+    if (!r?.ok || !j?.hash) return { ok: false, why: j?.error === "unconfirmed" ? "unconfirmed" : "failed" };
+    if (j.eth !== undefined && j.jyve !== undefined) setMoney({ eth: j.eth, jyve: j.jyve });
+    return { ok: true, hash: j.hash };
+  }, [find]);
+
+  return { wallet, money, off, fund, pay };
 }
+export type Purse = ReturnType<typeof useTownWallet>;

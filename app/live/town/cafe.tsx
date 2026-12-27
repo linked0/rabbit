@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
+import { DEVNET_PAGES } from "@/lib/devnet-public";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { BALL, BOX, DOME, PLANE, Part, Pill, TUBE, solid, type V3 } from "./art";
 import { Sign } from "./Buildings";
 import type { Folk } from "./ask";
-import { Say } from "./hud";
 import { Kit } from "./kit";
 import { paved } from "./land";
-import { CAFE_NAME, CAKES, DRINKS, type Treat } from "./menu";
+import { Coins, type CoinRun } from "./coins";
+import { CAFE_NAME, CAKES, DRINKS, priced, treatOf as find, type OrderStage, type Treat } from "./menu";
 import type { Put } from "./pieces";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
 import { Bot, Handle } from "./people";
@@ -22,7 +23,10 @@ import { held, type Walker } from "./walk";
 // an order from Alice from all kind of Starbucks menu like beverage and cake. Than Agent brings the ordered menu and Alice can enjoy it,all of which
 // is jut for fun"). 이름과 메뉴는 우리 것이다: 다른 회사의 가게 이름, 로고, 상표가 붙은 메뉴 이름은 쓰지 않고, 어느 카페에나 있는 음료와 케이크만 둔다.
 // 주문을 받는 이는 에이전트 로봇이다. 앨리스가 카운터 앞에 서면 메뉴가 뜨고, 고르면 앨리스는 빈 탁자로 가고, 로봇은 잠깐 만든 뒤 쟁반을
-// 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 돈은 받지 않는다. 자리와 걷는 땅은 places.ts 의 CAFE.
+// 머리에 이고 탁자까지 가져온다. 로봇을 누르면 앨리스가 카운터 앞으로 간다. 자리와 걷는 땅은 places.ts 의 CAFE.
+// 값은 JYVE 로 적혀 있고, 고르는 순간 그만큼이 앨리스의 지갑에서 로봇의 지갑으로 나간다 (jay, 2026-12-27: "처음으로 카페에서 돈이 지불되는 구조로 해줘",
+// "메뉴를 선택하는 순간 돈이 자동적으로 에이전트 배로 들어가는 식"). 그 사이 같은 수의 동전이 앨리스에게서 로봇의 배로 줄줄이 빨려 들어간다 (coins.tsx).
+// 동전이 다 들어가고 지불도 끝나면 만들기 시작하고 앨리스는 자리로 간다. 지불의 순서는 TownScene 의 onOrder, 길은 lib/town-wallet.ts 와 /api/town/pay.
 // 앨리스는 의자에 앉아서 기다리고, 받은 것을 조금씩 즐기며 사용자가 다른 곳을 누르거나 방향키를 누를 때까지 앉아 있는다 (jay, 2026-12-23: "If click
 // the beverage, alice sit down on the chair and enjoy it before a user click something"). 일어서면 로봇이 상을 치운다.
 // 마시는 것은 나온 뒤에야 손에 들고 시작한다 (jay, 2026-12-23: "컵을 들고 마셔야하는데", "나오기도 전에 마시는 시늉을 하네"). 음료는 컵째 들고,
@@ -30,11 +34,13 @@ import { held, type Walker } from "./walk";
 
 /* ── the menu ── */
 
-const MENU = [...DRINKS, ...CAKES];
-const treatOf = (key: string) => MENU.find((t) => t.key === key) ?? MENU[0];
+const treatOf = (key: string) => find(key) ?? DRINKS[0];
 
-/** One order, from the menu to an empty plate: the robot makes it, brings it to the table, Alice eats it, and then it's done. */
-export type Order = { item: string; table: number; stage: "making" | "bringing" | "served" | "done" };
+/** One order, from the menu to an empty plate. `landed`: all her coins are in the robot. `hash`: her payment, once it is in a block. `free`: nobody could take
+ *  her money (the devnet isn't answering), so she gets it for nothing. */
+export type Order = { id: number; item: string; table: number; stage: OrderStage; landed?: boolean; hash?: string; free?: boolean };
+/** Is it still about the money? Until then the robot stands at the counter and looks at her. */
+export const settling = (o: Order | null) => !!o && (o.stage === "checking" || o.stage === "gift" || o.stage === "paying");
 /** Where Alice is: away, in the café, or at the counter where she can order. */
 export type CafeAt = "" | "cafe" | "counter";
 
@@ -314,20 +320,29 @@ function lawnOf() {
 type Barista = { x: number; z: number; heading: number; path: [number, number][]; moving: boolean };
 const HERE = { x: CAFE.home[0], z: CAFE.home[1], h: 2, w: 0.45 };
 
-export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere, onBarista }: {
-  lang: Lang; walker: MutableRefObject<Walker>; order: Order | null; still: boolean; asked: boolean; folk: MutableRefObject<Folk>;
-  onStage: (stage: Order["stage"]) => void; onWhere: (at: CafeAt) => void; onBarista: () => void;
+/** Where the robot stands, and the short word at the top of its bubble. */
+export type RobotAt = { x: number; z: number; tag: string };
+export const ROBOT_HOME: RobotAt = { x: CAFE.home[0], z: CAFE.home[1], tag: "" };
+/** Called once a frame, after the camera has moved. */
+export type BubbleFollow = (camera: THREE.PerspectiveCamera, size: { width: number; height: number }) => void;
+
+/** The robot's belly: how high it is, and how far in front of its middle (m). The coins go in there. */
+const BELLY = { y: 1.08, out: 0.2 };
+export function Cafe({ lang, walker, order, still, asked, folk, robot, onStage, onLanded, onWhere, onBarista }: {
+  lang: Lang; walker: MutableRefObject<Walker>; order: Order | null; still: boolean; asked: boolean; folk: MutableRefObject<Folk>; robot: MutableRefObject<RobotAt>;
+  onStage: (stage: Order["stage"]) => void; onLanded: () => void; onWhere: (at: CafeAt) => void; onBarista: () => void;
 }) {
   const jp = VILLAGE.on;
   const home = CAFE.home;
   const bot = useRef<Barista>({ x: home[0], z: home[1], heading: CAFE.look, path: [], moving: false });
   const body = useRef<THREE.Group>(null), tray = useRef<THREE.Group>(null), plate = useRef<THREE.Group>(null), yum = useRef<THREE.Group>(null);
-  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false, hold: false });
-  const left = useRef(1);
+  const seen = useRef({ stage: "", t: 0, at: "?" as CafeAt | "?", ate: 0, sat: false, hold: false, pop: 0, full: 0, fat: 0 }); // full: 배에 들어간 동전의 몫(0~1), fat: 그만큼 불룩해진 배
+  const [run, setRun] = useState<CoinRun | null>(null), purse = useMemo(() => ({ from: new THREE.Vector3(), to: new THREE.Vector3() }), []); // 날아가는 동전과 그 두 끝
+  const left = useRef(1), belly = useRef<THREE.Mesh>(null), glow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd84d", transparent: true, opacity: 0, depthWrite: false }), []);
   const hand = useRef<THREE.Group>(null), inner = useRef<THREE.Group>(null), fit = useRef(""); // 앨리스 손에 든 것, 그 꼭대기를 손에서 얼마나 띄울지 잰 메뉴
   const [holding, setHolding] = useState(false);
   useEffect(() => () => { held.how = ""; }, []);
-  const [say, setSay] = useState(""); // 로봇 머리 위의 짧은 말
+  const says = (short: string) => { robot.current.tag = short; }; // 말풍선 위쪽의 짧은 말
   const [mood, setMood] = useState(""); // 먹는 앨리스 머리 위
   const t = order ? treatOf(order.item) : null, seat = order ? seatAt(order.table) : null;
   const [tx, tz] = order ? CAFE.tables[order.table] : [0, 0];
@@ -336,6 +351,8 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
   const spot: [number, number] = seat ? [seat.chair.x + Math.sin(h0) * fwd + Math.cos(h0) * side, seat.chair.z + Math.cos(h0) * fwd - Math.sin(h0) * side] : [tx, tz];
   const back = (c: Barista): [number, number][] => [[c.x, MID], home];
 
+  /** Where the coins leave her, and where on the robot they go in. */
+  const ends = () => { const c = bot.current, w = walker.current, line = Math.atan2(w.x - c.x, w.z - c.z); purse.from.set(w.x, 1.45, w.z); purse.to.set(c.x + Math.sin(line) * BELLY.out, BELLY.y, c.z + Math.cos(line) * BELLY.out); };
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.1), c = bot.current, w = walker.current, s = seen.current;
     // 앨리스가 어디에 있는지: 카운터 앞이면 메뉴가 뜬다
@@ -345,18 +362,23 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
     const stage = order?.stage ?? "";
     if (stage !== s.stage) {
       s.stage = stage; s.t = 0;
-      if (stage === "making") { c.path = Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 ? back(c) : []; left.current = 1; s.ate = 0; s.sat = false; setSay("🎶"); setMood(""); } // 제자리로 가서 만든다
-      if (stage === "bringing") { c.path = [[serve[0], MID], serve]; setSay(""); }
-      if (stage === "served") { c.heading = Math.atan2(tx - c.x, tz - c.z); setSay("♡"); }
-      if (stage === "done" || !stage) { if (Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 && !c.path.length) c.path = back(c); setSay(""); setMood(""); }
+      if (stage === "paying" && t && !order!.landed) { ends(); says(priced(t.price)); setMood(""); setRun({ id: order!.id, n: t.price, from: () => purse.from, to: () => purse.to }); }
+      if (stage !== "paying") { setRun(null); s.full = 0; }
+      if (stage === "checking" || stage === "gift") { says("…"); setMood(""); }
+      if (stage === "making") { c.path = Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 ? back(c) : []; left.current = 1; s.ate = 0; s.sat = false; says("🎶"); setMood(""); } // 제자리로 가서 만든다
+      if (stage === "bringing") { c.path = [[serve[0], MID], serve]; says(""); }
+      if (stage === "served") { c.heading = Math.atan2(tx - c.x, tz - c.z); says("♡"); }
+      if (stage === "done" || !stage) { if (Math.hypot(c.x - home[0], c.z - home[1]) > 0.1 && !c.path.length) c.path = back(c); says(""); setMood(""); }
     }
     s.t += dt;
+    if (settling(order)) { ends(); if (!c.path.length) c.heading = Math.atan2(w.x - c.x, w.z - c.z); } // 값을 받는 동안은 앨리스를 본다
+    s.pop = Math.max(0, s.pop - dt * 7); s.fat += (s.full - s.fat) * Math.min(1, dt * 9);
     const sitting = !!(w.seat && seat && Math.hypot(w.seat.x - seat.chair.x, w.seat.z - seat.chair.z) < 0.05);
     if (stage === "making" && c.path.length) s.t = 0; // 돌아오는 동안은 아직 만들지 않는다
     if (stage === "making" && !c.path.length) c.heading = CAFE.look + Math.PI; // 카운터 쪽으로 돌아서서 만든다
     if (stage === "making" && s.t > (still ? 0.8 : MAKE)) onStage("bringing");
     if (stage === "served") {
-      if (s.t > 1.2 && !c.path.length && Math.hypot(c.x - home[0], c.z - home[1]) > 0.1) { c.path = back(c); setSay(""); }
+      if (s.t > 1.2 && !c.path.length && Math.hypot(c.x - home[0], c.z - home[1]) > 0.1) { c.path = back(c); says(""); }
       // 그 탁자의 의자에 앉아 있는 동안은 끝나지 않는다. 조금씩 줄다가 한 모금쯤 남는다. 일어서면 치운다
       if (sitting) {
         s.sat = true; s.ate += dt;
@@ -395,16 +417,20 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
         if (!c.path.length && px === home[0] && pz === home[1] && stage !== "making") c.heading = CAFE.look; // 제자리에 오면 광장을 본다
       } else { c.x += ((px - c.x) / d) * step; c.z += ((pz - c.z) / d) * step; c.moving = true; }
     }
+    robot.current.x = c.x; robot.current.z = c.z;
     // 제자리에서 쉬고 있을 때만 말을 걸 수 있다 (물음판은 TownScene 이 띄운다)
     const free = !c.path.length && (!stage || stage === "done") && Math.hypot(c.x - home[0], c.z - home[1]) < 0.1;
     folk.current.barista = free ? HERE : undefined;
     if (free) c.heading = asked ? Math.atan2(w.x - c.x, w.z - c.z) : CAFE.look;
-    if (body.current) { body.current.position.set(c.x, 0, c.z); body.current.rotation.y += Math.atan2(Math.sin(c.heading - body.current.rotation.y), Math.cos(c.heading - body.current.rotation.y)) * Math.min(1, dt * 10); }
+    if (body.current) { body.current.position.set(c.x, 0, c.z); const wide = 1 + s.fat * 0.16 + s.pop * 0.04; body.current.scale.set(wide, 1 + s.pop * 0.03, wide); // 동전이 들어갈수록 배가 부르고, 한 닢마다 통통 튄다
+      if (belly.current) { belly.current.visible = s.pop > 0.02; glow.opacity = s.pop * 0.55; belly.current.scale.setScalar(0.34 + s.pop * 0.16); }
+      body.current.rotation.y += Math.atan2(Math.sin(c.heading - body.current.rotation.y), Math.cos(c.heading - body.current.rotation.y)) * Math.min(1, dt * 10); }
     if (tray.current) tray.current.visible = stage === "bringing";
     if (plate.current) plate.current.visible = stage === "served";
     if (yum.current && seat) yum.current.position.y = 2.95 + Math.sin(s.t * 3) * 0.08; // 앉은 앨리스의 머리 위
   });
 
+  const landed = (n: number) => { seen.current.pop = 1; seen.current.full = t ? n / t.price : 0; says(`+${priced(n)}`); };
   const name = pick(lang, CAFE_NAME.ko, CAFE_NAME.en);
   const [cx, cz] = CAFE.counter, [px0, pz0, px1, pz1] = CAFE.path;
   const stones = useMemo(() => paved(px1 - px0, pz1 - pz0, "#ffffff", px0, pz0), [px0, pz0, px1, pz1]);
@@ -424,12 +450,13 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
       <group ref={body} position={[home[0], 0, home[1]]} rotation={[0, CAFE.look, 0]}>
         <Bot color="#c58bf0" moving={() => bot.current.moving} />
         <Handle onPick={onBarista} w={1.3} h={2.5} />
+        <mesh ref={belly} geometry={BALL} material={glow} position={[0, BELLY.y, BELLY.out]} visible={false} raycast={() => null} />
         <group ref={tray} visible={false} position={[0, 2.42, 0]}>
           <mesh geometry={TUBE} material={solid("#c98a55")} scale={[0.34, 0.035, 0.34]} castShadow />
           {t && <group position={[0, 0.02, 0]} scale={0.7}><TreatModel t={t} /></group>}
         </group>
-        {say && <Pill text={say} at={[0, 3.05, 0]} h={0.6} bg="#fde7f3" />}
       </group>
+      <Coins run={run} calm={still} onLand={landed} onDone={onLanded} />
 
       {t && seat && <>
         <group ref={plate} visible={false} position={[spot[0], TOP, spot[1]]} rotation={[0, Math.PI / 2, 0]} scale={K}><TreatModel t={t} left={left} part={holding ? "table" : "all"} /></group>
@@ -440,37 +467,85 @@ export function Cafe({ lang, walker, order, still, asked, folk, onStage, onWhere
   );
 }
 
-/* ── the talk box at the bottom ── */
+/* ── what the robot says, in a bubble over its head, and the menu ── */
 
-const WHO = bi("🤖 The robot barista", "🤖 로봇 바리스타");
+// 로봇의 말은 아래의 큰 상자가 아니라 로봇 머리 위의 말풍선에 뜬다. "+1 JYVE", "🎶" 같은 짧은 말도 그 안에 같이 있다 (jay, 2026-12-27: "이게 너무 많이
+// 차지 하니까, 에이전트 말풍선에 같이 나타나도록 해줘"). 메뉴는 카운터 앞에 서면 뜨는 로봇의 대화상자 안에 있다. 동전 한 닢마다 다시 그리지 않도록 자리와 짧은 말은 화면에 바로 적는다.
+const head = new THREE.Vector3(), TIP = 13, SIDE = 10, HER = 0.72; // 꼬리의 길이, 화면 끝에서 띄울 만큼 (px), 비켜 줄 앨리스와 어깨 옆 토끼의 옆 너비 (m)
+const LINGER = 7000; // 내어 준 뒤 말풍선이 떠 있는 시간 (ms)
 
-/** What the barista says: the menu at the counter, then how the order is coming along. `onAsk` opens the questions, when they aren't open already. */
-export function CafeSay({ at, order, lang, calm, onOrder, onAsk }: { at: CafeAt; order: Order | null; lang: Lang; calm: boolean; onOrder: (key: string) => void; onAsk?: () => void }) {
-  const [tab, setTab] = useState<"drinks" | "cakes">("drinks");
-  const tx = (b: Bi) => pick(lang, b.ko, b.en), who = tx(WHO), color = "#c58bf0";
-  const list = useMemo(() => (tab === "drinks" ? DRINKS : CAKES), [tab]);
-  if (!at) return null;
-  if (order && order.stage !== "done") {
-    const name = tx(treatOf(order.item).name);
-    const text = order.stage === "making" ? pick(lang, `${name} 하나, 바로 만들어 드릴게요! 자리에 가 계시면 갖다 드려요.`, `One ${name}, coming right up! Have a seat, and I'll bring it over.`)
-      : order.stage === "bringing" ? pick(lang, `${name} 가지고 가요. 조심조심…`, `Here comes your ${name}. Careful, careful…`)
-      : pick(lang, `${name} 나왔습니다. 천천히 즐기세요! 다 드시면 가고 싶은 곳을 누르거나 방향키를 누르세요.`, `Here's your ${name}. Take your time! When you're done, click where you want to go, or use the arrow keys.`);
-    return <Say who={who} mood={order.stage === "served" ? "😋" : undefined} color={color} text={text} calm={calm} live lang={lang} />;
-  }
-  if (at === "cafe") return <Say who={who} color={color} calm={calm} lang={lang} live
-    text={order ? pick(lang, "맛있으셨어요? 더 드시고 싶으면 언제든 카운터로 오세요.", "Did you like it? Come back to the counter any time for more.") : pick(lang, `${tx(CAFE_NAME)}에 어서 오세요! 카운터로 오시면 주문을 받을게요.`, `Welcome to the ${tx(CAFE_NAME)}! Come up to the counter, and I'll take your order.`)} />;
+/** The robot's words, following its head around the screen. They keep off Alice, the map and the buttons. `quiet`: its own box is open and does the talking, so no bubble.
+ *  `onMenu` opens the box with the menu, when it isn't open. `trouble` is why the last order wasn't paid. */
+export function CafeBubble({ at, order, trouble, robot, follow, walker, quiet, onMenu, lang }: {
+  at: CafeAt; order: Order | null; trouble: Bi | null; robot: MutableRefObject<RobotAt>; follow: MutableRefObject<BubbleFollow | null>; walker: MutableRefObject<Walker>; quiet: boolean; onMenu?: () => void; lang: Lang;
+}) {
+  const box = useRef<HTMLDivElement>(null), tag = useRef<HTMLSpanElement>(null), tx = (b: Bi) => pick(lang, b.ko, b.en), live = order && order.stage !== "done" ? order : null;
+  const [over, setOver] = useState(0), served = live?.stage === "served" ? live.id : 0; // over: 할 말을 다 한 주문
+  useEffect(() => { if (!served) return; const id = setTimeout(() => setOver(served), LINGER); return () => clearTimeout(id); }, [served]);
+  const shown = !!at && !quiet && (!served || over !== served);
+  useLayoutEffect(() => {
+    if (!shown) return;
+    follow.current = (camera, { width: W, height: H }) => {
+      const e = box.current; if (!e) return;
+      const { x: rx, z: rz, tag: short } = robot.current, w = walker.current, her = w.seat ?? w, all = e.parentElement!, top = all.getBoundingClientRect().top, side0 = all.getBoundingClientRect().left;
+      if (tag.current && tag.current.textContent !== short) { tag.current.textContent = short; tag.current.hidden = !short; }
+      head.set(her.x, 2, her.z).project(camera); const ax = ((head.x + 1) / 2) * W, seen = head.z < 1, m = H / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.hypot(camera.position.x - her.x, camera.position.y - 2, camera.position.z - her.z);
+      head.set(rx, 2.5, rz).project(camera); const hx = ((head.x + 1) / 2) * W, hy = ((1 - head.y) / 2) * H, on = head.z < 1 && hx > -20 && hx < W + 20 && hy > 0 && hy < H + 40;
+      e.dataset.on = on ? "1" : ""; if (!on) return;
+      const bw = e.offsetWidth, bh = e.offsetHeight, y0 = hy - TIP - bh;
+      let lo = SIDE, hi = W - bw - SIDE;
+      if (seen && Math.abs(ax - hx) > 24) { if (ax < hx) lo = Math.max(lo, ax + HER * m); else hi = Math.min(hi, ax - HER * m - bw); } // 앨리스의 얼굴을 덮지 않는다
+      const down = H - bh - SIDE; let up = SIDE;
+      for (const o of all.querySelectorAll<HTMLElement>(".jt-map, .jt-top > *")) { // 지도와 단추도 덮지 않는다
+        const r = o.getBoundingClientRect(), l = r.left - side0, t = r.top - top, b = r.bottom - top; if (!r.height) continue;
+        if (o.className.includes("jt-map")) { if (y0 < b + 8 && l > W / 2) hi = Math.min(hi, l - bw - 8); }
+        else if (l < hx + bw / 2 && r.right - side0 > hx - bw / 2) up = Math.max(up, b + 8);
+      }
+      const x = Math.max(SIDE, Math.min(W - bw - SIDE, hi < lo ? (ax < hx ? lo : hi) : Math.max(lo, Math.min(hi, hx - bw / 2)))), y = Math.max(up, Math.min(down, y0)), tail = hx - x;
+      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.setProperty("--tail", `${Math.max(20, Math.min(bw - 20, tail)).toFixed(1)}px`);
+      e.dataset.tail = Math.abs(y - y0) < 2 && tail > -30 && tail < bw + 30 ? "1" : "";
+    };
+    return () => { follow.current = null; };
+  }, [shown, follow, robot, walker]);
+  if (!shown) return null;
+  const t = live && treatOf(live.item), name = t ? tx(t.name) : "", cost = t ? priced(t.price).replace(" ", "\u00a0") : "";
+  const text = !live ? trouble || at === "counter" ? cafeHello(lang, !!order, trouble)
+      : order ? pick(lang, "맛있으셨어요? 더 드시고 싶으면 언제든 카운터로 오세요.", "Did you like it? Come back to the counter any time for more.") : pick(lang, "어서 오세요! 카운터로 오시면 주문을 받을게요.", "Welcome! Come up to the counter, and I'll take your order.")
+    : live.stage === "checking" ? pick(lang, `${name} 하나, ${cost}예요. 지갑을 볼게요…`, `One ${name}, that's ${cost}. Let me look at your wallet…`)
+    : live.stage === "gift" ? pick(lang, "JYVE가 조금 모자라네요. 어깨의 토끼가 챙겨 준대요!", "You're a little short of JYVE. The rabbit on your shoulder is giving you some!")
+    : live.stage === "paying" ? live.landed ? pick(lang, "동전은 다 들어왔어요. 지불을 확인하고 있어요…", "I've got all the coins. Just checking the payment…") : pick(lang, `${name} 하나, ${cost}예요. 고맙습니다!`, `One ${name}, that's ${cost}. Thank you!`)
+    : live.stage === "making" ? live.free ? pick(lang, "데브넷이 지금 답하지 않아서 값을 받을 수가 없네요. 오늘은 그냥 드릴게요!", "The devnet isn't answering, so I can't take your money. This one's on the house!") : pick(lang, `${cost} 잘 받았어요! 앉아 계시면 갖다 드릴게요.`, `Got your ${cost}! Have a seat, and I'll bring it over.`)
+    : live.stage === "bringing" ? pick(lang, `${name} 가지고 가요. 조심조심…`, `Here comes your ${name}. Careful, careful…`)
+    : pick(lang, `${name} 나왔습니다. 천천히 즐기세요! 다 드시면 아무 데나 누르세요.`, `Here's your ${name}. Enjoy! Click anywhere when you're done.`);
   return (
-    <Say who={who} mood="👋" color={color} calm={calm} lang={lang} live
-      text={order ? pick(lang, "하나 더 드릴까요? 오늘은 전부 무료예요.", "Something else? Everything's on the house today.") : pick(lang, `${tx(CAFE_NAME)}에 어서 오세요! 오늘은 전부 무료예요. 무엇을 드릴까요?`, `Welcome to the ${tx(CAFE_NAME)}! Everything's on the house today. What would you like?`)}>
-      <div className="jt-menu">
-        <div className="jt-menu-tabs" role="tablist" aria-label={pick(lang, "메뉴", "Menu")}>
-          {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}</button>)}
-          {onAsk && <button type="button" className="jt-menu-ask" onClick={onAsk}>💬 {pick(lang, "물어보기", "Ask")}</button>}
-        </div>
-        <div className="jt-menu-list" role="tabpanel">
-          {list.map((m) => <button key={m.key} type="button" className="jt-menu-item" onClick={() => onOrder(m.key)}><span aria-hidden>{m.icon}</span>{tx(m.name)}</button>)}
-        </div>
+    <div ref={box} className="jt-robot" role="group" aria-label={pick(lang, "로봇 바리스타의 말", "The robot barista says")}>
+      <span ref={tag} className="jt-robot-tag" aria-hidden hidden />
+      <p aria-live="polite">{text}</p>
+      {onMenu && !live && at === "counter" && <button type="button" className="jt-robot-go" onClick={onMenu}>☕ {pick(lang, "메뉴 보기", "See the menu")}</button>}
+      {live?.hash && <a className="jt-paid" href={`${DEVNET_PAGES}/tx/${live.hash}`} target="_blank" rel="noreferrer">🧾 {pick(lang, `영수증: ${cost}`, `Receipt: ${cost}`)} ↗</a>}
+    </div>
+  );
+}
+
+/** What the robot says to somebody at the counter: why the last order wasn't paid (`trouble`), or what it can get her. `again`: she has had something already. */
+export const cafeHello = (lang: Lang, again: boolean, trouble: Bi | null) => trouble ? pick(lang, trouble.ko, trouble.en) : again ? pick(lang, "하나 더 드릴까요?", "Would you like something else?")
+  : pick(lang, `${CAFE_NAME.ko}에 어서 오세요! 무엇을 드릴까요?`, `Welcome to the ${CAFE_NAME.en}! What would you like?`);
+
+/** The menu, in the robot's own box, under its greeting or its answer (jay, 2026-12-27: "하단의 대화 박스는 필요없고. 그 내용을 원래 npc의 대화상자에 넣으면 될 듯").
+ *  `has` is how much JYVE her wallet holds. */
+export function CafeMenu({ has, lang, onOrder }: { has?: string; lang: Lang; onOrder: (key: string) => void }) {
+  const [tab, setTab] = useState<"drinks" | "cakes">("drinks");
+  const tx = (b: Bi) => pick(lang, b.ko, b.en), list = tab === "drinks" ? DRINKS : CAKES;
+  return (
+    <div className="jt-menu" data-scroll role="group" aria-label={pick(lang, "카페 메뉴", "Café menu")}>
+      <div className="jt-menu-tabs" role="tablist" aria-label={pick(lang, "메뉴", "Menu")}>
+        {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}</button>)}
+        {has !== undefined && <b>👛 {Number(has).toLocaleString(undefined, { maximumFractionDigits: 2 })} JYVE</b>}
       </div>
-    </Say>
+      <div className="jt-menu-list" role="tabpanel">
+        {list.map((m) => <button key={m.key} type="button" className="jt-menu-item" onClick={() => onOrder(m.key)}><span aria-hidden>{m.icon}</span><b>{tx(m.name)}</b><i>{priced(m.price)}</i></button>)}
+      </div>
+      <small className="jt-menu-n">{pick(lang, "고르면 지갑에서 바로 나가요. 시험용 토큰이라 진짜 돈은 아니에요.", "It leaves your wallet as soon as you choose. These are test tokens, not real money.")}</small>
+    </div>
   );
 }

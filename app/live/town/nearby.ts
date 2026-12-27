@@ -1,0 +1,76 @@
+import { bi, type Bi } from "@/lib/demo-scenarios";
+import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, treatOf, type OrderStage, type Treat } from "./menu";
+import { GUIDES, npcOf } from "./npcs";
+import { CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, doorOf, inCafe, nearest, placeOf, type Place } from "./places";
+import { ASK_NEAR } from "./walk";
+
+// 어깨의 토끼를 누르면 뜨는 카드의 위쪽: 앨리스가 지금 있는 곳의 이야기와, 다음에 할 만한 일 (jay, 2026-12-27: "누르면 지갑정보등이 나타나고, 주변 상황에
+// 맞는 관련 정보가 뜨도록 해줘", "다음에 할만한 일 목록도 넣어주고"). 그림 없이 셈만 하므로 검사할 수 있다 (scripts/town-nearby.test.mts).
+// 할 일은 지금 있는 곳에서 이어지는 것이 먼저고, 이 브라우저에서 이미 해 본 일은 빠진다.
+
+type Folk = Record<string, { x: number; z: number } | undefined>;
+type Order = { item: string; stage: OrderStage } | null;
+/** What a line of the to-do list does: go into a building, walk up to somebody and ask, order at the café, or look at the square another way. */
+export type Todo = { id: string; icon: string; text: Bi; act: "enter" | "ask" | "cafe" | "board" | "high"; key?: string };
+export type Nearby = { key: string; icon: string; title: Bi; lines: Bi[]; todo: Todo[] };
+
+const both = (f: (l: "ko" | "en") => string): Bi => bi(f("en"), f("ko"));
+const range = (l: Treat[]) => { const p = l.map((x) => x.price); return `${Math.min(...p)}~${priced(Math.max(...p))}`; };
+const treat = (key: string) => treatOf(key)!;
+
+/** The line of a building's own guide worth hearing at its door, where there is one that makes sense from outside. */
+const TIP: Record<string, number> = { verex: 1, office: 1, jlex: 1, store: 1, exchange: 2, jyse: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1, trader: 1 };
+/** Where to go after a building: the one its story goes on in. */
+const THEN: Record<string, string> = { verex: "trader", trader: "verex", office: "agent", agent: "store", store: "agent", map: "docs", docs: "jlex", jlex: "jbacked", universe: "verex", arcade: "street", street: "arcade", exchange: "jkrw", jkrw: "exchange", jyse: "jbroker", jbroker: "jcustody", jcustody: "jbacked", jbacked: "jyse", wallet: "chains", chains: "wallet", defi: "exchange" };
+/** Worth doing on a first visit, in this order. */
+const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
+  ["order", "☕", bi("Order something at the café", "카페에서 한 잔 시켜 보기"), "cafe"],
+  ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
+  ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
+  ["enter:map", "🗺️", bi("See all of Jayverse on one map at Town Hall", "시청에서 제이버스 전체를 한눈에 보기"), "enter", "map"],
+  ["enter:exchange", "🔄", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
+  ["enter:office", "🏢", bi("Listen in on the agents' meeting", "에이전트들의 회의 들어 보기"), "enter", "office"],
+  ["board", "📋", bi("Read the big guide board", "큰 안내판 읽어 보기"), "board"],
+  ["high", "🦅", bi("Look at the square from above", "광장을 위에서 내려다보기"), "high"],
+];
+export const SHOWN = 3; // 한 번에 보이는 할 일
+
+const enter = (p: Place, here = false): Todo => ({ id: `enter:${p.key}`, icon: p.icon, act: "enter", key: p.key, text: here ? bi(`Go inside: ${p.name.en}`, `${p.name.ko} 안으로 들어가 보기`) : bi(`Next, visit: ${p.name.en}`, `다음으로 ${p.name.ko} 가 보기`) });
+
+/** The three things to do next: what follows from here first, then the first-visit list, then any building not seen yet. What `done` has is left out. */
+function todos(from: Todo[], done: ReadonlySet<string>, skip = ""): Todo[] {
+  const out: Todo[] = [], add = (t: Todo) => { if (out.length < SHOWN && t.id !== skip && !done.has(t.id) && !out.some((o) => o.id === t.id)) out.push(t); };
+  from.forEach(add); FIRST.forEach(([id, icon, text, act, key]) => add({ id, icon, text, act, key })); PLACES.forEach((p) => add(enter(p)));
+  return out;
+}
+
+/** What the rabbit has to say about where Alice is: her order, the café, whoever she stands beside, the building at whose door she is, or the open square. */
+export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, done: ReadonlySet<string>): Nearby {
+  const counter = Math.hypot(at.x - CAFE.order[0], at.z - CAFE.order[1]) < ORDER_NEAR, ask = (k: string, text: Bi): Todo => ({ id: `now:${k}`, icon: "💬", text, act: "ask", key: k });
+  if (counter || inCafe(at.x, at.z)) {
+    const t = order && order.stage !== "done" ? treat(order.item) : null, [a, b] = PAIRS[0].map(treat);
+    const status = t && both((l) => l === "ko" ? `${t.name.ko} · ${priced(t.price)}. ${{ checking: "값을 내는 중이에요.", gift: "JYVE가 모자라서 제가 조금 드리고 있어요.", paying: "값을 내는 중이에요.", making: "로봇이 만들고 있어요.", bringing: "로봇이 가져오고 있어요.", served: "나왔어요. 천천히 즐기세요!", done: "" }[order!.stage]}`
+      : `${t.name.en} · ${priced(t.price)}. ${{ checking: "Paying now.", gift: "You're short of JYVE, so I'm giving you some.", paying: "Paying now.", making: "The robot is making it.", bringing: "The robot is bringing it.", served: "It's here. Enjoy!", done: "" }[order!.stage]}`);
+    return { key: `cafe:${t ? `${t.key}:${order!.stage}` : counter ? "counter" : "in"}`, icon: "☕", title: CAFE_NAME,
+      lines: status ? [status] : [bi(`Drinks are ${range(DRINKS)}, cakes and bakes ${range(CAKES)}.`, `음료는 ${range(DRINKS)}, 케이크와 빵은 ${range(CAKES)}예요.`), bi(`I'd have a ${a.name.en} with a ${b.name.en}.`, `저라면 ${a.name.ko}에 ${b.name.ko}을 곁들일래요.`)],
+      todo: todos([...(t ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Go to the counter and order", "카운터로 가서 주문하기"), act: "cafe" as const }])], done, "order") };
+  }
+  const door = nearest(at.x, at.z);
+  const who = Object.entries(folk).flatMap(([k, p]) => (p && npcOf(k)?.about ? [{ k, d: Math.hypot(p.x - at.x, p.z - at.z) }] : [])).filter((o) => o.d < ASK_NEAR).sort((a, b) => a.d - b.d)[0];
+  if (who) {
+    const n = npcOf(who.k)!;
+    return { key: `who:${who.k}`, icon: n.icon, title: n.name, lines: [n.about!], todo: todos([ask(who.k, bi(`Ask ${n.name.en.replace(/^The /, "the ")} something`, `${n.name.ko}에게 물어보기`)), ...(door ? [enter(door, true)] : [])], done, `ask:${who.k}`) };
+  }
+  if (door) {
+    const tip = GUIDES[door.key]?.lines[TIP[door.key] ?? -1], then = placeOf(THEN[door.key]);
+    return { key: `door:${door.key}`, icon: door.icon, title: door.name, lines: tip ? [door.blurb, tip] : [door.blurb], todo: todos([{ ...enter(door, true), id: "now:enter" }, ...(then ? [enter(then)] : [])], done, `enter:${door.key}`) };
+  }
+  const [one, two] = PLACES.map((p) => ({ p, d: Math.hypot(doorOf(p)[0] - at.x, doorOf(p)[1] - at.z) })).sort((a, b) => a.d - b.d).map((o) => o.p);
+  return { key: `square:${one.key}:${two.key}`, icon: "⛲", title: SQUARE_NAME, lines: [bi(`The nearest buildings are ${one.name.en} and ${two.name.en}.`, `가장 가까운 건물은 ${one.name.ko}, 그다음은 ${two.name.ko}예요.`)], todo: todos([], done) };
+}
+
+/* ── what this browser has already done ── */
+
+export const DONE_KEY = "jtown.done.v1";
+export function readDone(): Set<string> { try { const v = JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x) => typeof x === "string") : []); } catch { return new Set(); } }
+export function writeDone(done: ReadonlySet<string>) { try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch { /* 저장할 수 없는 브라우저에서는 이번 방문 동안만 기억한다 */ } }

@@ -1,6 +1,6 @@
 import { pick, type Lang } from "./i18n";
 import { AS_OF, REGIONS } from "./jlex";
-import { CAFE_NAME, CAKES, DRINKS, type Treat } from "@/app/live/town/menu";
+import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, type Treat } from "@/app/live/town/menu";
 import { GUIDES, guideKey, npcOf, type Npc } from "@/app/live/town/npcs";
 import { PLACES, SIDES } from "@/app/live/town/places";
 import { BOXES, RULES } from "@/app/live/universe/universe";
@@ -23,8 +23,8 @@ function known(npc: Npc, lang: Lang): string[] {
   if (p?.key === "jlex") out.push(`What the institute has on file, checked ${AS_OF}:`, ...REGIONS.map((r) => `${t(r.name)}: ${t(r.gist)} ${pick(lang, "토큰증권", "Token securities")}: ${t(r.glance.sto)} ${pick(lang, "스테이블코인", "Stablecoins")}: ${t(r.glance.stable)}`));
   if (p?.key === "universe") for (const r of RULES) if (r.when.box === "fed" && r.when.choice === "higher") out.push(`${pick(lang, "금리 인상", "A rate rise")} → ${t(BOXES.find((b) => b.id === r.to)!.title)} ${r.sign === "up" ? "↑" : r.sign === "down" ? "↓" : ""}: ${t(r.why)}`);
   if (npc.key === "rabbit") out.push(...SIDES.map((s) => [s, PLACES.filter((x) => x.side === s.key)] as const).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));
-  if (npc.key === "barista") out.push(`${t(CAFE_NAME)}. Drinks: ${DRINKS.map((x) => t(x.name)).join(", ")}. Cakes and bakes: ${CAKES.map((x) => t(x.name)).join(", ")}. There is nothing else on the menu.`,
-    `When they ask what is good, pick one drink and one cake that go together and say in a few words how they taste. Good pairs: ${[["latte", "croissant"], ["americano", "cheesecake"], ["berry", "shortcake"], ["matcha", "cookies"]].map(([a, b]) => `${named(DRINKS, a)} + ${named(CAKES, b)}`).join(", ")}.`);
+  if (npc.key === "barista") out.push(`${t(CAFE_NAME)}. Drinks: ${DRINKS.map((x) => `${t(x.name)} (${priced(x.price)})`).join(", ")}. Cakes and bakes: ${CAKES.map((x) => `${t(x.name)} (${priced(x.price)})`).join(", ")}. There is nothing else on the menu.`,
+    `When they ask what is good, pick one drink and one cake that go together and say in a few words how they taste. Good pairs: ${PAIRS.map(([a, b]) => `${named(DRINKS, a)} + ${named(CAKES, b)}`).join(", ")}.`);
   return out;
 }
 
