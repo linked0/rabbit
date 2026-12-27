@@ -360,7 +360,7 @@ const OUTSIDE: Npc[] = [
   { key: "rabbit", icon: "🐇", name: bi("The dancing rabbit", "춤추는 토끼"), color: "#f472b6",
     asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
-      "Once Alice walks off from the fountain, the rabbit rides on her shoulder as a small pixel rabbit. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🔊 button to talk with the rabbit out loud.",
+      "Once Alice walks off from the fountain, the rabbit rides on her shoulder as a small pixel rabbit. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
       "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle. The rabbit by the fountain dances because it is happy to have visitors.",
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay, a robot or a guide, and ask them a question.",
