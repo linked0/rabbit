@@ -111,9 +111,9 @@ const JAY_TURN = 0.55, RABBIT_TURN = -0.5;
 const POOF = new THREE.Vector3(RABBIT[0], 1.2, RABBIT[1]); // 분수 앞의 토끼가 뿅 하고 사라지는 자리
 const LEAVE = 9; // 처음 자리에서 이만큼(m) 멀어지면 인사가 끝난 것으로 본다
 
-function World({ walker, view, stage, signs, me, calm, folk, asking, answering, follow, robotSays, onAsk, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
+function World({ walker, view, stage, signs, me, calm, folk, asking, answering, follow, robotSays, cardAt, onAsk, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
   walker: MutableRefObject<Walker>; view: MutableRefObject<View>; stage: MutableRefObject<HTMLDivElement | null>; signs: RefObject<HTMLDivElement>; me: RefObject<HTMLDivElement>; calm: boolean;
-  folk: MutableRefObject<Folk>; asking: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; robotSays: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void;
+  folk: MutableRefObject<Folk>; asking: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; robotSays: MutableRefObject<BubbleFollow | null>; cardAt: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void;
   onFaced: (on: boolean) => void; onNear: (k: string) => void; onReady: () => void; onMove: () => void; onDoor: (k: string) => void; onShut: () => boolean;
 }) {
   const { camera, size, scene } = useThree();
@@ -207,7 +207,7 @@ function World({ walker, view, stage, signs, me, calm, folk, asking, answering, 
     c.zoom += ((high || board ? 0 : v.zoom) - c.zoom) * k;
     aim(camera, c, v.yaw, c.zoom, mid && other ? { x: c.x, z: c.z } : w); // 묻고 답하는 동안에는 휠을 굴려도 둘의 가운데로 다가간다
     if (other) follow.current?.(camera as THREE.PerspectiveCamera, size, other, w, boxes.current.room);
-    if (robotSays.current) { camera.updateMatrixWorld(); robotSays.current(camera as THREE.PerspectiveCamera, size); }
+    for (const put of [robotSays.current, cardAt.current]) if (put) { camera.updateMatrixWorld(); put(camera as THREE.PerspectiveCamera, size); }
     const { x: cx, z: cz } = camera.position;
     // 높이 오를수록 안개를 멀리 밀어, 광장 끝까지 또렷하게 보인다
     const fog = scene.fog as THREE.Fog | null;
@@ -334,7 +334,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const [order, setOrder] = useState<Order | null>(null); // 카페에서 시킨 것
   const [trouble, setTrouble] = useState<Bi | null>(null); // 값을 못 치른 까닭
   const [cafeAt, setCafeAt] = useState<CafeAt>("");
-  const robot = useRef({ ...ROBOT_HOME }), robotSays = useRef<BubbleFollow | null>(null); // 카페 로봇의 자리와 말풍선
+  const robot = useRef({ ...ROBOT_HOME }), robotSays = useRef<BubbleFollow | null>(null), cardAt = useRef<BubbleFollow | null>(null); // 카페 로봇의 자리와 말풍선, 토끼의 카드
   const done = useRef<Set<string>>(new Set()); // 이 브라우저에서 해 본 일 (nearby.ts)
   useEffect(() => { done.current = readDone(); }, []);
   const did = useCallback((id: string) => { if (done.current.has(id)) return; done.current = new Set(done.current).add(id); writeDone(done.current); }, []);
@@ -652,13 +652,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Stroller id="bot-exchange" arc={[19, 0.95, 2.6]} color="#ef4444" pace={3} still={calm} asked={asking === "bot-exchange"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-defi" arc={[17, -1.3, -0.5]} color="#22c55e" pace={2} still={calm} asked={asking === "bot-defi"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-wallet" arc={[21.5, -0.7, -0.12]} color="#a855f7" pace={2.7} still={calm} asked={asking === "bot-wallet"} alice={walker} folk={folk} onPick={meet} />
-          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={shut} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} robotSays={robotSays} onAsk={onAsk} />
+          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={shut} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk} />
         </>)}
       </Canvas>
 
       {kit !== "here" && <p className="jt-wait" role="status">{pick(lang, "광장을 짓고 있어요…", "Building the square…")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
-      {popped && here && <GeniePanel lang={lang} models={models} hello={hello} here={here} purse={purse} onTodo={onTodo} onGift={onGift} onClose={closeGenie} />}
+      {popped && here && <GeniePanel lang={lang} models={models} hello={hello} here={here} purse={purse} spot={fairy} walker={walker} calm={calm} follow={cardAt} onTodo={onTodo} onGift={onGift} onClose={closeGenie} />}
 
       {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk}
         extra={npc.key === "rabbit" && !withRabbit ? <button type="button" className="jt-genie-join" onClick={joinRabbit}>🐇 {pick(lang, "어깨에 태우고 다니기 · 지갑과 JYVE 받기", "Take me along · wallet and free JYVE")}</button> : undefined}
