@@ -461,7 +461,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const onGenie = useCallback(() => { if (shut()) return; setHello(false); setAsking(""); setGenie(!shown.current); }, [shut]);
   const purse = useTownWallet(popped || !!cafeAt); // 카드를 열거나 카페에 들어설 때 지갑을 찾아 잔액을 읽는다
   const fairy = useMemo(() => new THREE.Vector3(), []), her = useMemo(() => new THREE.Vector3(), []), [gift, setGift] = useState<CoinRun | null>(null);
-  /** The JYVE the rabbit gives, as coins flying down from it into Alice's mini bag. */
+  /** The JYVE the rabbit gives, as coins flying down from it into Alice's cross-body bag. */
   const onGift = useCallback(() => setGift({ id: Date.now(), n: GIFT, from: () => fairy, to: () => her.copy(bag.mouth as THREE.Vector3) }), [fairy, her]);
   const closeGenie = useCallback(() => { setGenie(false); stage.current?.focus({ preventScroll: true }); }, []);
   // 카페 로봇도 Jay 나 토끼처럼 만난다: 제자리(카운터 바로 앞)에서 광장을 보는 로봇 앞 1.7 m(CAFE.order)에 서서 얼굴을 마주 본다. 그 자리에서 메뉴가 뜬다
@@ -514,7 +514,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
       : bi("The payment didn't go through. Please choose again in a moment.", "값이 치러지지 않았어요. 잠시 뒤에 다시 골라 주세요."));
   }, [purse, calm, change, onGift]);
   const paying = settling(order) || !!gift;
-  useEffect(() => { bag.open = paying; return () => { bag.open = false; }; }, [paying]); // 돈이 오가는 동안 미니백을 들어 연다 (bag.tsx)
+  useEffect(() => { bag.open = paying; return () => { bag.open = false; }; }, [paying]); // 돈이 오가는 동안 크로스백의 뚜껑을 연다 (bag.tsx)
   const onStage = useCallback((stage: Order["stage"]) => setOrder((o) => (o && o.stage !== stage ? { ...o, stage } : o)), []);
   const onLanded = useCallback(() => change(orders.current, { landed: true }), [change]);
   // 동전이 다 들어가고 지불도 블록에 들어갔으면 만들기 시작한다. 앨리스는 의자 곁까지 걸어가 앉는다. 그 사이 다른 데로 갔으면 그대로 둔다

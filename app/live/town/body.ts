@@ -19,14 +19,17 @@ export function walk(turn: Turn, go: number, t: number, now: number, hang = HANG
   turn("neck", 0.05 * go, s * 0.06 * go); turn("head", 0.05 * go - 0.01 * rest, s * 0.05 * go, Math.sin(now * 0.8) * 0.025 * (1 - go));
 }
 
-/** Her right arm with the mini bag in its hand, over whatever `walk` did with it: a little away from her skirt, swinging less than the other one. `lift` (0 to 1)
- *  brings the bag up in front of her, to pay or to be given something. */
-export function carry(turn: Turn, go: number, t: number, lift: number) {
-  const mix = (a: number, b: number) => a + (b - a) * lift;
-  turn("rightUpperArm", mix(Math.sin(t) * 0.34 * go, 0.42), 0, mix(-HANG + 0.12, -HANG + 0.02)); turn("rightLowerArm", 0, mix(0.16 + 0.2 * go, 1.05)); turn("rightHand", 0, 0, 0);
-  ["Index", "Middle", "Ring", "Little"].forEach((f) => { turn(`right${f}Proximal`, 0, 0, -0.95); turn(`right${f}Intermediate`, 0, 0, -1.35); turn(`right${f}Distal`, 0, 0, -0.7); }); // 손잡이를 감아쥔다
-  turn("rightThumbMetacarpal", -0.35, -0.2); turn("rightThumbProximal", -0.3, -0.2); turn("rightThumbDistal", -0.3, -0.1);
+/** Her right arm beside the bag at her hip, over whatever `walk` did with it: a little farther out, so it swings past the bag. `lift` (0 to 1) puts her hand
+ *  on the bag's flap, to pay or to be given something. */
+export function reach(turn: Turn, go: number, t: number, lift: number) {
+  const k = 1 - lift, mix = (a: number, b: number) => a * k + b * lift;
+  turn("rightUpperArm", mix(Math.sin(t) * 0.72 * go, FLAP[0]), FLAP[1] * lift, mix(-HANG + 0.13, FLAP[2])); turn("rightLowerArm", FLAP[3] * lift, mix(0.18 + 0.72 * go, FLAP[4])); turn("rightHand", FLAP[5] * lift, FLAP[6] * lift, mix(-0.1, FLAP[7]));
+  if (lift < 0.02) return;
+  ["Index", "Middle", "Ring", "Little"].forEach((f, i) => { turn(`right${f}Proximal`, 0, 0, mix(-0.2, -0.5 - i * 0.12)); turn(`right${f}Intermediate`, 0, 0, mix(-0.2, -0.45 - i * 0.15)); turn(`right${f}Distal`, 0, 0, -0.3 * lift); }); // 손가락 끝으로 뚜껑을 집는다
+  turn("rightThumbMetacarpal", -0.5 * lift, -0.35 * lift); turn("rightThumbProximal", -0.25 * lift, -0.2 * lift);
 }
+// 뚜껑을 쥔 오른팔 (위팔 x y z, 아래팔 x y, 손 x y z). 다른 팔 자세처럼 Vivi 의 뼈 길이로 풀었다
+const FLAP = [-0.81, -0.541, -0.741, -0.386, 1.66, 0.454, -0.325, -0.433];
 
 /** Sitting on a chair, hands in front. The head looks around a little. */
 export function sit(turn: Turn, now: number, hang = HANG) {
