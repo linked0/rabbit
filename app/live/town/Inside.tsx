@@ -6,19 +6,19 @@ import * as THREE from "three";
 import { pick } from "@/lib/i18n";
 import { NO_ROOM, boxRoom, type AskFollow, type BoxRoom } from "./ask";
 import type { Follow } from "./bubble";
-import { PLANE, Part, Pill, canvasTexture } from "./art";
+import type { BubbleFollow } from "./cafe";
+import { PLANE, Part, canvasTexture } from "./art";
 import { FURNITURE, walls } from "./furnish";
 import { Kit, Words } from "./kit";
 import { Visitor } from "./alice";
-import { guideKey } from "./npcs";
-import { Handle, Rabbit, lookAt } from "./people";
 import type { Place } from "./places";
 import type { Ctx, Room } from "./rooms";
 import { ASK_NEAR, onMat, pose, pushed, roomFree, stride, turnAround, type Walker } from "./walk";
 import { aim } from "./zoom";
 
-// 건물 안의 방 하나. 벽과 가구는 furnish.ts, 화면과 글은 rooms.tsx 에 있다. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 방문자를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다. 토끼가 안내원이다.
-// 걷는 법은 거리와 같다. 문 앞의 깔개를 밟거나 Esc 를 누르면 나간다. 안내원이나 결제 에이전트 곁에 멈추면 물음판이 뜬다(ask.tsx).
+// 건물 안의 방 하나. 벽과 가구는 furnish.ts, 화면과 글은 rooms.tsx 에 있다. 인형의 집처럼 남쪽이 트여 있고, 카메라는 그 밖에서 방문자를 따라 조금씩만 움직인다. 앞은 언제나 안쪽 벽이다.
+// 안내는 앨리스의 어깨에 탄 작은 토끼가 방 안에서도 한다(genie.tsx). 방마다 서 있던 큰 흰 토끼는 없앴다 (jay, 2026-12-27: "래빗은 가이드로서 모든 스토어에도 같이 들어가야 하고, 큰 래빗은
+// 필요 없을 듯해"). 걷는 법은 거리와 같다. 문 앞의 깔개를 밟거나 Esc 를 누르면 나간다. 결제 에이전트 곁에 멈추면 물음판이 뜬다(ask.tsx).
 
 const LOOK = 0.55; // 끌어서 둘러볼 수 있는 각도(라디안) — 더 돌면 옆벽이 방을 가린다
 
@@ -69,22 +69,15 @@ const floorOf = (kind: "tile" | "wood", W: number, D: number, tint: string) => {
   return new THREE.MeshLambertMaterial({ map, color: new THREE.Color("#ffffff").lerp(new THREE.Color(tint), kind === "tile" ? 0.32 : 0.12) });
 };
 
-/** The rabbit that waits in the room, and turns to Alice while she asks it something. */
-function Guide({ at, asked, alice, onPick }: { at: [number, number]; asked: boolean; alice: MutableRefObject<{ x: number; z: number }>; onPick: () => void }) {
-  const g = useRef<THREE.Group>(null);
-  useFrame((_, raw) => { if (g.current) lookAt(g.current, asked && alice.current, 0.5, Math.min(raw, 0.1)); });
-  return <group ref={g} position={[at[0], 0, at[1]]} rotation={[0, 0.5, 0]}><Rabbit /><Handle onPick={onPick} w={1.4} h={2.7} /></group>;
-}
-
-export default function Inside({ place, room, ctx, walker, view, stage, near, answering, follow, onAsk, onHost, onSpot, onLeave, onReady, onMove }: {
+export default function Inside({ place, room, ctx, walker, view, stage, near, answering, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }: {
   place: Place; room: Room; ctx: Ctx; walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
-  near: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; onAsk: (k: string) => void; onHost: () => void; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
+  near: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; cardAt: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { lang } = ctx, [W, D] = room.size;
   const floor = useMemo(() => floorOf(room.floor, W, D, room.tint), [room, W, D]);
   useEffect(() => () => { floor.map?.dispose(); floor.dispose(); }, [floor]);
   const walkTo = (x: number, z: number) => { walker.current.path = [[x, z]]; walker.current.turn = walker.current.ask = undefined; };
-  const { Stuff } = room, spots = [{ key: "host", at: [room.host.at[0] + 0.5, room.host.at[1] + 0.4] as [number, number] }, ...room.spots];
+  const { Stuff } = room;
   return (
     <group>
       <Part c="#7d5638" at={[0, -0.32, 0]} s={[W + 0.6, 0.6, D + 0.6]} cast={false} />
@@ -100,26 +93,24 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, an
           <ringGeometry args={[0.72, 0.92, 32]} /><meshBasicMaterial color={near === s.key ? "#ffb800" : "#ffffff"} transparent opacity={near === s.key ? 1 : 0.8} />
         </mesh>
       ))}
-      <Guide at={room.host.at} asked={ctx.asking === guideKey(place.key)} alice={walker} onPick={onHost} />
-      {!ctx.asking && <Pill text={`👋 ${pick(lang, "어서 오세요!", "Welcome!")}`} at={[room.host.at[0], 3.05, room.host.at[1]]} h={0.5} bg={near === "host" ? "#ffd84d" : "#ffffff"} />}
       <Stuff {...ctx} />
-      <Walk room={room} spots={spots} trader={place.key === "verex" ? ctx.trader : null} bubble={place.key === "office" ? ctx.bubble : null} calm={ctx.calm} host={guideKey(place.key)} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
+      <Walk room={room} trader={place.key === "verex" ? ctx.trader : null} bubble={place.key === "office" ? ctx.bubble : null} calm={ctx.calm} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
   );
 }
 
 const probe = new THREE.PerspectiveCamera(); // 상자의 자리를 재 볼 때만 쓰는 카메라
-function Walk({ room, spots, trader, bubble, calm, host, asking, answering, walker, view, stage, follow, onAsk, onSpot, onLeave, onReady, onMove }: {
-  room: Room; spots: { key: string; at: [number, number]; r?: number }[]; trader: MutableRefObject<{ x: number; z: number }> | null; bubble: MutableRefObject<Follow | null> | null; calm: boolean; host: string; asking: string; answering: boolean;
+function Walk({ room, trader, bubble, calm, asking, answering, walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }: {
+  room: Room; trader: MutableRefObject<{ x: number; z: number }> | null; bubble: MutableRefObject<Follow | null> | null; calm: boolean; asking: string; answering: boolean;
   walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
-  follow: MutableRefObject<AskFollow | null>; onAsk: (k: string) => void; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
+  follow: MutableRefObject<AskFollow | null>; cardAt: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { camera, size } = useThree(), [W, D, H] = room.size;
   const boxes = useRef<{ key: string; room: BoxRoom }>({ key: "", room: NO_ROOM });
   const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, aside: 0, zoom: 0, up: 0, frame: 0, spot: "?", frames: 0, gone: false, idle: 0, fresh: false }); // fresh: 걷고 나서 아직 누구에게도 말을 걸지 않았다
   useFrame((_, raw) => {
     const w = walker.current, v = view.current, c = at.current, dt = Math.min(raw, 0.1);
-    const free = (x: number, z: number) => roomFree(room, x, z) && Math.hypot(x - room.host.at[0], z - room.host.at[1]) > 1.2;
+    const free = (x: number, z: number) => roomFree(room, x, z);
     v.yaw = Math.max(-LOOK, Math.min(LOOK, v.yaw));
     if (w.fresh) { c.frame = v.yaw; w.fresh = false; }
     let moved = false;
@@ -131,7 +122,7 @@ function Walk({ room, spots, trader, bubble, calm, host, asking, answering, walk
       else if (stride(w, [tx - w.x, tz - w.z], Math.min(dt, d / 9), free)) moved = true;
       else w.path = []; // 가구에 막히면 거기서 멈춘다
     }
-    if (!go && !w.path.length && w.turn !== undefined) { w.heading = w.turn; w.turn = undefined; } // 토끼 앞에 다 오면 토끼를 본다
+    if (!go && !w.path.length && w.turn !== undefined) { w.heading = w.turn; w.turn = undefined; } // 에이전트 앞에 다 오면 그를 본다
     if (moved) { w.step += dt; onMove(); if (asking) onAsk(""); }
     c.idle = moved || w.keys.size ? 0 : c.idle + dt; if (moved) c.fresh = true;
     if (body.current) pose(body.current, w, moved, calm, dt);
@@ -141,7 +132,7 @@ function Walk({ room, spots, trader, bubble, calm, host, asking, answering, walk
     const back = D / 2 + 6.2 + (H - 7) * 1.1 + (bubble && !narrow ? Math.max(0, 1.3 - size.width / size.height) * 11 : 0); // 오피스는 좁은 창에서 조금 물러나 두 벽의 판을 다 담는다
     const lens = camera as THREE.PerspectiveCamera, fov = narrow ? 64 : 52, eye = { y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 - c.up };
     // 묻고 답하는 상자가 들어갈 자리가 모자라면 옆으로 비켜 선다 (ask.tsx 의 boxRoom, 광장과 같다)
-    const them = !asking ? undefined : asking === "payer" && trader ? { ...trader.current, h: 2.2, w: 0.5 } : { x: room.host.at[0], z: room.host.at[1], h: 2, w: 0.85 };
+    const them = asking && trader ? { ...trader.current, h: 2.2, w: 0.5 } : undefined;
     if (them) {
       const key = [asking, answering, size.width, size.height, v.zoom.toFixed(2), v.yaw.toFixed(2), v.lift.toFixed(2), w.x.toFixed(1), w.z.toFixed(1), them.x.toFixed(1), them.z.toFixed(1)].join();
       if (boxes.current.key !== key) {
@@ -158,14 +149,15 @@ function Walk({ room, spots, trader, bubble, calm, host, asking, answering, walk
     if (bubble) c.up += ((bubble.current?.(lens, size, c.up) ?? 0) - c.up) * (calm ? 1 : 1 - Math.exp(-dt * 4)); // 긴 말이 들어갈 만큼 고개를 든다 (bubble.tsx)
 
     let spot = "", best = Infinity;
-    for (const s of spots) { const d = Math.hypot(w.x - s.at[0], w.z - s.at[1]); if (d < (s.r ?? 2.4) + (s.key === "host" ? 1.4 : 0) && d < best) { best = d; spot = s.key; } }
-    if ((!spot || spot === "host") && trader && Math.hypot(w.x - trader.current.x, w.z - trader.current.z) < 4.2) spot = "agent";
+    for (const s of room.spots) { const d = Math.hypot(w.x - s.at[0], w.z - s.at[1]); if (d < (s.r ?? 2.4) && d < best) { best = d; spot = s.key; } }
+    if (!spot && trader && Math.hypot(w.x - trader.current.x, w.z - trader.current.z) < 4.2) spot = "agent";
     if (spot !== c.spot) { c.spot = spot; onSpot(spot); }
-    // 부른 이 앞에 다 왔거나, 걷다가 누군가의 곁에 멈췄으면 물음판을 띄운다. 막혀서 멀리 멈췄으면 그만둔다
-    const [hx, hz] = room.host.at, away = (k: string) => (k === "payer" && trader ? Math.hypot(w.x - trader.current.x, w.z - trader.current.z) : Math.hypot(w.x - hx, w.z - hz));
-    if (w.ask && !w.path.length && !go) { const k = w.ask; w.ask = undefined; c.fresh = false; if (away(k) < 4.5) onAsk(k); }
-    else if (c.fresh && c.idle > 0.35) { c.fresh = false; const k = spot === "host" ? host : spot === "agent" ? "payer" : ""; if (k && away(k) < ASK_NEAR) { const [x, z] = k === "payer" ? [trader!.current.x, trader!.current.z] : [hx, hz]; w.heading = Math.atan2(x - w.x, z - w.z); onAsk(k); } }
+    // 결제 에이전트를 불러 그 앞에 다 왔거나, 걷다가 곁에 멈췄으면 물음판을 띄운다. 막혀서 멀리 멈췄으면 그만둔다
+    const away = trader ? Math.hypot(w.x - trader.current.x, w.z - trader.current.z) : Infinity;
+    if (w.ask && !w.path.length && !go) { const k = w.ask; w.ask = undefined; c.fresh = false; if (away < 4.5) onAsk(k); }
+    else if (c.fresh && c.idle > 0.35) { c.fresh = false; if (spot === "agent" && away < ASK_NEAR) { w.heading = Math.atan2(trader!.current.x - w.x, trader!.current.z - w.z); onAsk("payer"); } }
     if (them) follow.current?.(lens, size, them, w, boxes.current.room);
+    if (cardAt.current) { lens.updateMatrixWorld(); cardAt.current(lens, size); } // 토끼의 카드
     if ((moved || first) && stage.current) stage.current.dataset.at = `${w.x.toFixed(2)},${w.z.toFixed(2)}`;
     if (!c.gone && onMat(room.size, w.x, w.z)) { c.gone = true; onLeave(); }
     if (++c.frames === 3) onReady();

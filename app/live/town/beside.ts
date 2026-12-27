@@ -6,17 +6,19 @@ import type { BubbleFollow } from "./cafe";
 import type { Walker } from "./walk";
 
 // 토끼의 카드는 작은 토끼 바로 옆에 뜬다 (jay, 2026-12-27: "이게 작은 래빗 옆에 보이는게 나을 듯"). 앨리스의 반대쪽에 두고 꼬리로 토끼를 가리키니 둘 다 가리지 않는다.
-// 그쪽이 좁으면 앨리스 건너편에, 폰처럼 양쪽이 다 좁으면 토끼 위에 뜬다. 카드에 덮이는 지도 · 문의 안내 · 단추는 카드가 떠 있는 동안 물러난다 (data-under).
+// 건물에 들어설 때 하는 안내도 같은 자리에 작은 말풍선으로 뜬다. 그쪽이 좁으면 앨리스 건너편에, 폰처럼 양쪽이 다 좁으면 토끼 위에 뜬다. 카드에 덮이는 지도 · 문의 안내 · 단추는 카드가 떠 있는 동안 물러난다 (data-under).
 
-const WIDE = 340, SLIM = 300, EDGE = 14, PHONE = 700; // 카드의 너비, 이보다 좁아지면 다른 자리를 찾는 너비, 화면 끝에서 띄울 만큼, 폰의 너비 (px)
-const LOW = 250, SHEET = 124; // 토끼 위에 이만큼도 자리가 없으면 화면 왼쪽에 길게 편다. 그때 카드의 위쪽 (px)
+/** `wide`: 너비, `slim`: 이보다 좁아지면 다른 자리를 찾는 너비, `low`: 토끼 위에 이만큼도 자리가 없으면 화면 왼쪽에 길게 편다 (px). */
+export type Fit = { wide: number; slim: number; low: number };
+export const CARD: Fit = { wide: 340, slim: 300, low: 250 }, LINE: Fit = { wide: 270, slim: 210, low: 130 }; // 토끼의 카드, 토끼가 하는 한마디
+const EDGE = 14, PHONE = 700, SHEET = 124; // 화면 끝에서 띄울 만큼, 폰의 너비, 길게 펼 때의 위쪽 (px)
 const SLACK = 8, TURN = 250; // 토끼는 늘 까딱인다. 이만큼(px) 안에서는 카드가 가만히 있다. 토끼가 반대편 어깨로 간 지 이만큼(ms) 지나야 카드도 건너간다
-const COVERED = ".jt-map, .jt-door > *, .jt-robot, .jt-top > *";
+const COVERED = ".jt-map, .jt-door > *, .jt-robot, .jt-top > *, .jt-side > *";
 
 const mid = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Keeps the card (`box`) next to the rabbit (`spot`), once a frame after the camera has moved. */
-export function useBeside(box: RefObject<HTMLDivElement>, follow: MutableRefObject<BubbleFollow | null>, spot: THREE.Vector3, walker: MutableRefObject<Walker>, calm: boolean) {
+export function useBeside(box: RefObject<HTMLDivElement>, follow: MutableRefObject<BubbleFollow | null>, spot: THREE.Vector3, walker: MutableRefObject<Walker>, calm: boolean, fit: Fit = CARD) {
   useLayoutEffect(() => {
     const p = new THREE.Vector3(), all = box.current!.parentElement!;
     let at: { x: number; y: number } | null = null, now: { x: number; y: number } | null = null, side = 0, since = 0, last = 0;
@@ -34,9 +36,9 @@ export function useBeside(box: RefObject<HTMLDivElement>, follow: MutableRefObje
       if (!side || want === side) { side = want; since = 0; } else if (!since) since = t; else if (t - since > TURN) { side = want; since = 0; }
       const gap = Math.max(24, 0.2 * px + 14), wall = W > PHONE ? Math.min(W, ...rects(".jt-map[data-big]").map((r) => r.l)) : W;
       const near = at.x + side * gap, over = ax - side * (0.45 * px + 14), room = (s: number, from: number) => (s > 0 ? wall - EDGE - from : from - EDGE);
-      const how = W > PHONE && room(side, near) >= SLIM ? "near" : W > PHONE && room(-side, over) >= SLIM ? "over" : at.y - gap - EDGE >= LOW ? "above" : "sheet";
+      const how = W > PHONE && room(side, near) >= fit.slim ? "near" : W > PHONE && room(-side, over) >= fit.slim ? "over" : at.y - gap - EDGE >= fit.low ? "above" : "sheet";
       const dir = how === "over" ? -side : side, from = how === "over" ? over : near, beside = how === "near" || how === "over";
-      const width = Math.min(WIDE, beside ? room(dir, from) : W - 2 * EDGE), x = beside ? (dir > 0 ? from : from - width) : how === "above" ? mid(at.x - width / 2, EDGE, W - EDGE - width) : EDGE;
+      const width = Math.min(fit.wide, beside ? room(dir, from) : W - 2 * EDGE), x = beside ? (dir > 0 ? from : from - width) : how === "above" ? mid(at.x - width / 2, EDGE, W - EDGE - width) : EDGE;
       const up = how === "sheet" ? SHEET : how === "above" ? EDGE : rects(".jt-top > *").reduce((y, r) => (r.l < x + width && r.r > x ? Math.max(y, r.b + 8) : y), EDGE);
       const down = how === "above" ? at.y - gap : Math.min(H, ...rects(".jt-bottom > *").map((r) => r.t)) - EDGE;
       e.style.width = `${width.toFixed(1)}px`; e.style.setProperty("--room", `${(down - up).toFixed(1)}px`);
@@ -53,5 +55,5 @@ export function useBeside(box: RefObject<HTMLDivElement>, follow: MutableRefObje
       }
     };
     return () => { follow.current = null; for (const el of all.querySelectorAll<HTMLElement>("[data-under]")) delete el.dataset.under; };
-  }, [box, follow, spot, walker, calm]);
+  }, [box, follow, spot, walker, calm, fit]);
 }

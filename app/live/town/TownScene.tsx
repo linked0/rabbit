@@ -15,16 +15,16 @@ import { Fountain } from "./fountain";
 import { CROWNS, Land } from "./land";
 import { setNightGlass, useKit } from "./pieces";
 import { VILLAGE } from "./village";
-import { BOARD, CAFE, JAY, ORDER_NEAR, PLACES, RABBIT, SQUARE_NAME, START, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, toGround, walkable, type Place } from "./places";
+import { BOARD, CAFE, JAY, ORDER_NEAR, PLACES, SQUARE_NAME, START, around, doorOf, frontOf, frame, nearest, placeOf, route, seatAt, sill, toGround, walkable, type Place } from "./places";
 import { Billboard, GuideCard } from "./board";
 import { Cafe, CafeBubble, CafeMenu, ROBOT_HOME, cafeHello, settling, type BubbleFollow, type CafeAt, type Order } from "./cafe";
 import { Coins, GIFT, flight, type CoinRun } from "./coins";
 import { CAFE_NAME, mealOf } from "./menu";
 import { Visitor } from "./alice";
-import { guideKey, npcOf } from "./npcs";
+import { GUIDES, guideKey, npcOf } from "./npcs";
 import { Jay, Stroller } from "./people";
-import { GeniePanel, GenieRabbit, whyNot } from "./genie";
-import { nearby, readDone, writeDone, type Nearby, type Todo } from "./nearby";
+import { GeniePanel, GenieRabbit, GuideBubble, whyNot } from "./genie";
+import { nearby, readDone, within, writeDone, type Nearby, type Todo } from "./nearby";
 import type { Play } from "./trade";
 import { RUN } from "./run";
 import { DoorSigns, MiniMap, PlayBar, Say, TalkBar, TickCard, Topics, agentLine, pinOn } from "./hud";
@@ -32,7 +32,7 @@ import { useTalk, type Talk } from "./talk";
 import { Bubble, type Follow } from "./bubble";
 import Inside from "./Inside";
 import { BETWEEN, ROOMS, headOf, seatOf, type Facts } from "./rooms";
-import { ASK_NEAR, MOVES, SPEED, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
+import { ASK_NEAR, MOVES, SPEED, bag, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
 import { FAR, FAR_OUT, aim, onWheel } from "./zoom";
 
 // 제이스퀘어의 3D 화면 (jay, 2026-12-21 에 J-Town 으로 시작했고, 2026-12-26 에 거리들이 광장 하나로 바뀌었다. 자리는 places.ts). 방문자는 앨리스, 안내는 토끼가 한다. 그림체는 art.tsx, 건물은 Buildings.tsx, 사람은 people.tsx, 건물 안은 Inside.tsx 와
@@ -44,7 +44,7 @@ import { FAR, FAR_OUT, aim, onWheel } from "./zoom";
 // - 걷기: 방향키 · WASD(walk.ts). 앞은 언제나 카메라가 보는 쪽이다. 땅이나 건물을 눌러도 걸어간다. 문을 누르면 걸어가서 문을 열고
 //   안으로 들어간다 (jay: "when click the gate of a store, the rabbit can go to there and open the gate").
 // - 문 앞에 서면 카메라가 그 건물을 마주 보고, 둘 중 하나를 고른다 (jay: "two options: enter the store or enter the real site"): Enter 는
-//   건물 안으로, O 는 진짜 화면으로. 이름과 설명은 문 위에, 두 단추는 문 양옆에 놓인다. 안에서는 Esc 나 문 앞 깔개로 나온다. 안내원 앞에서는 스페이스로 다음 말을 듣는다. Jay 는
+//   건물 안으로, O 는 진짜 화면으로. 이름과 설명은 문 위에, 두 단추는 문 양옆에 놓인다. 안에서는 Esc 나 문 앞 깔개로 나온다. 안에서는 어깨의 토끼가 그곳 이야기를 하고, 스페이스로 다음 말을 듣는다. Jay 는
 //   물어볼 때만 말한다: 아래에 뜨던 그의 대화 상자는 뺐다 (jay, 2026-12-26: "이건 필요없어").
 // - 누구에게든 다가가면 그 머리 곁에 네 가지 물음이 뜨고, 고르면 우리가 돌리는 모델이 그 사람이 되어 답한다 (jay, 2026-12-26: "각 npc에 다가가면 저 그림처럼
 //   네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함"). 판은 ask.tsx, 누가 무엇을 아는지는 npcs.ts, 답은 lib/npc-scene.ts 와 /api/jay-chat.
@@ -348,15 +348,12 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const npc = npcOf(asking), asker = useAsk(asking, lang, models);
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   useEffect(() => { const m = matchMedia(PHONE), on = () => setPhone(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
-  const [heard, setHeard] = useState(false); // 이 자리에서 대화를 넘겨 보았는지: 그러면 안내원 대신 대화를 보여 준다
+  const [heard, setHeard] = useState(false); // 이 자리에서 대화를 넘겨 보았는지: 그러면 토끼 대신 대화를 보여 준다
 
   const room = inside ? ROOMS[inside.key] : null;
   const place = inside ? null : placeOf(near) ?? null; // 지금 서 있는 문
   const exhibit = room?.spots.find((s) => s.key === spot);
-  const lines = asking ? 0 : inside ? (spot === "host" ? room!.host.lines.length : 0) : 0;
   const meeting = inside?.key === "office", speaker = talk?.lines[now];
-  /** The words in a box, on a screen too small for the bubble, once the guide has been heard out. Elsewhere the bubble has all of them (jay, 2026-12-24: "이건 가운데 놓지 말고"). */
-  const reading = meeting && !!speaker && small && (heard || spot !== "host");
   const go = useCallback((i: number) => { toLine(i); setHeard(true); }, [toLine]);
   /** The next line. After the last one, the owner gets a new one from the agent whose turn it is. */
   const step = () => { setHeard(true); if (talk && now < talk.lines.length - 1) toLine(now + 1); else if (owner) void more(); };
@@ -365,6 +362,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
   /** Through a door: into a building, or back out to the square in front of it. */
   const indoors = useRef(!!inside); indoors.current = !!inside;
+  const next = useRef<Todo | null>(null), todo = useRef<(t: Todo) => void>(() => {}); // 건물 안에서 고른 할 일은 나온 뒤에 한다
   const pass = useRef(false), soon = useRef(false), timers = useRef<number[]>([]);
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); }, []);
   const calls = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; }, []); // 예약해 둔 일을 모두 거둔다
@@ -375,7 +373,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
     Object.assign(walker.current, s.walker, { path: [], face: undefined, turn: undefined, into: undefined, meet: undefined, ask: undefined, chair: undefined, seat: undefined, busy: false, fresh: true }); view.current = { ...s.view };
     if (into) did(`enter:${p.key}`);
     setOrder((o) => (o && settling(o) ? { ...o, stage: "making" } : o)); // 값을 내다가 건물로 들어갔으면, 시킨 것은 그대로 만든다
-    setHigh(false); setBoard(false); setText(false); setAsking(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setHeard(false); setListed(false); setReady(false); setOpen(into ? "" : p.key);
+    setHigh(false); setBoard(false); setText(false); setAsking(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setGenie(false); setHeard(false); setListed(false); setReady(false); setOpen(into ? "" : p.key);
   }, [did]);
   const leave = useCallback((p: Place) => {
     if (pass.current) { soon.current = true; return; } // 방이 나타나는 동안 누른 것은 다 나타난 뒤에 듣는다
@@ -394,6 +392,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const onReady = useCallback(() => { // 나온 뒤에 문이 닫힌다
     pass.current = false; setFade(false); setReady(true); later(() => setOpen(""), 500);
     if (soon.current) { soon.current = false; if (inside) leave(inside); }
+    if (!inside && next.current) { const t = next.current; next.current = null; todo.current(t); }
   }, [later, inside, leave]);
   /** Open a real page. The address remembers this spot first, so Back returns to it. */
   const remember = useCallback((p: Place, into: boolean) => {
@@ -443,25 +442,27 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (!pass.current) walker.current.ask = who;
   }, [walkTo, toHigh, shut]);
   const meetJay = useCallback(() => meet("jay", JAY[0], JAY[1], JAY_TURN), [meet]);
-  /** In a room, Alice walks up to the guide, or to the payment agent, which stands still and waits for her. */
+  /** In a room, Alice walks up to the payment agent, which stands still and waits for her. */
   const meetIn = useCallback((who: string, x: number, z: number, turn: number) => {
     const w = walker.current;
     w.path = [[x + Math.sin(turn) * 1.7, z + Math.cos(turn) * 1.7]]; w.turn = turn + Math.PI; w.ask = who;
     if (w.x > x) w.path.unshift([x + 0.3, z + 1.75]); // 오른쪽에서 오면 앞으로 돌아서 간다
   }, []);
-  // 앨리스는 그의 왼쪽 앞에 선다. 물음판은 오른쪽에 뜬다
-  const meetHost = useCallback(() => { if (inside) meetIn(guideKey(inside.key), ...ROOMS[inside.key].host.at, -0.9); }, [inside, meetIn]);
   const meetPayer = useCallback(() => meetIn("payer", trader.current.x, trader.current.z, -0.7), [meetIn]);
   // 작은 토끼 가이드는 처음부터 앨리스의 어깨에 타고 함께 다닌다. 분수 앞의 큰 토끼와 "어깨에 태우고 다니기" 버튼은 없앴다 (jay, 2026-12-27: "저 토끼 없애주고, 그냥 처음부터 작은 토끼 가이드를
   // 기본적으로 같이 다니도록 하자. 그럼 \"어깨에 태우고 다니기\"도 지우고"). 어깨의 토끼는 언제 눌러도 그 자리에 있고 카드만 뜬다 (genie.tsx)
   const [genie, setGenie] = useState(false), [hello, setHello] = useState(false);
   // 토끼의 카드. 누구와 말하는 동안에는 물러난다. 폰에서는 저절로 뜬 첫 인사가 문의 안내나 카페 메뉴를 덮지 않게 하고, 눌러서 부른 카드는 어디서든 뜬다
-  const popped = genie && !inside && !asking && !board && !(phone && hello && (place || cafeAt)), shown = useRef(popped); shown.current = popped;
+  const popped = genie && !asking && !board && !(phone && hello && (place || cafeAt)), shown = useRef(popped); shown.current = popped;
+  /** What the rabbit has to say about the room she is in, a line at a time (`line`), while nothing else in it has her attention and its card is closed. */
+  const told = inside ? GUIDES[inside.key].lines : [], telling = !spot && !asking && !popped && line < told.length;
+  /** The words in a box, on a screen too small for the bubble, once the rabbit has been heard out. Elsewhere the bubble has all of them (jay, 2026-12-24: "이건 가운데 놓지 말고"). */
+  const reading = meeting && !!speaker && small && (heard || !telling);
   const onGenie = useCallback(() => { if (shut()) return; setHello(false); setAsking(""); setGenie(!shown.current); }, [shut]);
   const purse = useTownWallet(popped || !!cafeAt); // 카드를 열거나 카페에 들어설 때 지갑을 찾아 잔액을 읽는다
   const fairy = useMemo(() => new THREE.Vector3(), []), her = useMemo(() => new THREE.Vector3(), []), [gift, setGift] = useState<CoinRun | null>(null);
-  /** The JYVE the rabbit gives, as coins flying down from it to Alice. */
-  const onGift = useCallback(() => setGift({ id: Date.now(), n: GIFT, from: () => fairy, to: () => { const w = walker.current, at = w.seat ?? w; return her.set(at.x, w.seat ? 1.1 : 1.45, at.z); } }), [fairy, her]);
+  /** The JYVE the rabbit gives, as coins flying down from it into Alice's mini bag. */
+  const onGift = useCallback(() => setGift({ id: Date.now(), n: GIFT, from: () => fairy, to: () => her.copy(bag.mouth as THREE.Vector3) }), [fairy, her]);
   const closeGenie = useCallback(() => { setGenie(false); stage.current?.focus({ preventScroll: true }); }, []);
   // 카페 로봇도 Jay 나 토끼처럼 만난다: 제자리(카운터 바로 앞)에서 광장을 보는 로봇 앞 1.7 m(CAFE.order)에 서서 얼굴을 마주 본다. 그 자리에서 메뉴가 뜬다
   // (jay, 2026-12-23: "카페 에이전트를 만날때 정면에서 마주하도록 해")
@@ -476,10 +477,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const [here, setHere] = useState<Nearby | null>(null);
   useEffect(() => {
     if (!popped) return;
-    const look = () => { const n = nearby(walker.current, folk.current, ordered.current, done.current), same = (x: Nearby) => x.key + x.todo.map((t) => t.id).join(); setHere((o) => (o && same(o) === same(n) ? o : n)); };
+    const look = () => { const n = inside ? within(inside, done.current) : nearby(walker.current, folk.current, ordered.current, done.current), same = (x: Nearby) => x.key + x.todo.map((t) => t.id).join(); setHere((o) => (o && same(o) === same(n) ? o : n)); };
     look(); const id = setInterval(look, 300);
     return () => clearInterval(id);
-  }, [popped]);
+  }, [popped, inside]);
   const onFairy = useCallback((on: boolean) => { if (stage.current) stage.current.dataset.rabbit = on ? "1" : ""; }, []);
   const openBoard = useCallback(() => toBoard(true), [toBoard]);
   const closeBoard = useCallback(() => toBoard(false), [toBoard]);
@@ -512,6 +513,8 @@ function TownScene({ lang, facts, owner, models }: Props) {
     else stop(r.why === "refused" ? bi("Your wallet didn't sign the payment. Choose again when you're ready.", "지갑이 지불에 서명하지 않았어요. 준비되면 다시 골라 주세요.") : r.why === "unconfirmed" ? bi("I can't tell yet whether your payment arrived. Check your JYVE before choosing again.", "값이 들어왔는지 아직 확인이 안 돼요. JYVE 잔액을 보고 다시 골라 주세요.")
       : bi("The payment didn't go through. Please choose again in a moment.", "값이 치러지지 않았어요. 잠시 뒤에 다시 골라 주세요."));
   }, [purse, calm, change, onGift]);
+  const paying = settling(order) || !!gift;
+  useEffect(() => { bag.open = paying; return () => { bag.open = false; }; }, [paying]); // 돈이 오가는 동안 미니백을 들어 연다 (bag.tsx)
   const onStage = useCallback((stage: Order["stage"]) => setOrder((o) => (o && o.stage !== stage ? { ...o, stage } : o)), []);
   const onLanded = useCallback(() => change(orders.current, { landed: true }), [change]);
   // 동전이 다 들어가고 지불도 블록에 들어갔으면 만들기 시작한다. 앨리스는 의자 곁까지 걸어가 앉는다. 그 사이 다른 데로 갔으면 그대로 둔다
@@ -524,16 +527,18 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (indoors.current || w.path.length || w.keys.size || w.seat || Math.hypot(w.x - CAFE.order[0], w.z - CAFE.order[1]) > ORDER_NEAR) return;
     walkTo(...seat.at, seat.face); w.chair = { ...seat.chair };
   }, [making, table, walkTo, did]);
-  /** A line of the rabbit's to-do list. */
+  /** A line of the rabbit's to-do list. From inside a building she goes out first, and does it once she is on the square (onReady). */
   const onTodo = useCallback((t: Todo) => {
+    if (indoors.current && inside) { next.current = t; setGenie(false); leave(inside); return; }
     const w = walker.current, p = t.key ? folk.current[t.key] : undefined;
     if (t.act === "enter") enter(placeOf(t.key!)!); else if (t.act === "board") toBoard(true); else if (t.act === "high") toHigh(true);
     else if (t.act === "cafe" || t.key === "barista") onCafe(); else if (t.key === "jay") meetJay(); else if (p) meet(t.key!, p.x, p.z, Math.atan2(w.x - p.x, w.z - p.z));
     if (phone) setGenie(false);
-  }, [enter, toBoard, toHigh, onCafe, meetJay, meet, phone]);
+  }, [enter, toBoard, toHigh, onCafe, meetJay, meet, phone, inside, leave]);
+  todo.current = onTodo;
   const onCafeAt = useCallback((at: CafeAt) => { setCafeAt(at); setTrouble(null); if (!at) setOrder((o) => (o?.stage === "done" ? null : o)); }, []); // 다 먹고 카페를 나서면 상을 치운다
   const onMove = useCallback(() => { setMoved(true); if (phone) setGenie(false); }, [phone]); // 폰에서는 카드가 화면을 많이 가리므로, 걷기 시작하면 닫는다
-  const onSpot = useCallback((k: string) => { setSpot(k); setLine(0); setHeard(false); }, []);
+  const onSpot = useCallback((k: string) => { setSpot(k); setHeard(false); }, []);
   const onThere = useCallback(() => setPlay((p) => ({ ...p, there: true })), []);
   const onNext = useCallback(() => setPlay((p) => ({ ...p, tick: (p.tick + 1) % RUN.length, there: false })), []);
 
@@ -544,14 +549,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
   useEffect(() => { if (kit === "here") setNightGlass(night); }, [night, kit]);
   useEffect(() => onWheel(stage.current!, view, () => (indoors.current ? FAR : FAR_OUT)), []);
 
-  // 안내원은 가까이 있는 동안 한 마디씩 이어서 말하고, 다 말하면 멈춘다. 직접 넘기면 거기서부터 다시 센다
-  const nextLine = useCallback(() => setLine((l) => (l + 1) % Math.max(lines, 1)), [lines]);
-  useEffect(() => {
-    if (!lines || (inside && line === lines - 1)) return;
-    const id = setTimeout(nextLine, 6500);
-    return () => clearTimeout(id);
-  }, [lines, line, inside, nextLine]);
-  const skip = asking ? null : meeting && (heard || spot !== "host") ? step : lines ? nextLine : null; // 스페이스가 하는 일
+  // 방에 들어서면 어깨의 토끼가 그곳 이야기를 한 마디씩 하고, 다 하면 상자를 거둔다. 직접 넘기면 거기서부터 다시 센다. 다른 것 곁에 서 있는 동안에는 기다렸다가 이어서 말한다
+  const nextLine = useCallback(() => setLine((l) => l + 1), []);
+  useEffect(() => { if (!telling) return; const id = setTimeout(nextLine, 6500); return () => clearTimeout(id); }, [telling, line, nextLine]);
+  const skip = asking ? null : meeting && (heard || !telling) ? step : telling ? nextLine : null; // 스페이스가 하는 일
 
   const press = (code: string, on: boolean) => { const w = walker.current; if (on) { w.keys.add(code); toBoard(false); } else w.keys.delete(code); w.fresh = true; };
   const down = (e: KeyboardEvent) => {
@@ -568,10 +569,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (e.key === "Enter" && place && !asking) { e.preventDefault(); enter(place); }
     else if (e.key === "Enter" && inside && exhibit?.href) { e.preventDefault(); remember(inside, true); router.push(siteOf(exhibit.href)); }
     else if (e.code === "KeyO" && p) { e.preventDefault(); remember(p, !!inside); router.push(p.href); }
+    else if (e.key === "Escape" && popped) { e.preventDefault(); closeGenie(); }
     else if (e.key === "Escape" && inside) { e.preventDefault(); leave(inside); }
     else if (e.key === "Escape" && text) { e.preventDefault(); setText(false); }
     else if (e.key === "Escape" && board) { e.preventDefault(); toBoard(false); }
-    else if (e.key === "Escape" && popped) { e.preventDefault(); closeGenie(); }
     else if (e.key === "Escape" && high) { e.preventDefault(); toHigh(false); }
     else if (e.code === "KeyV" && !inside) { e.preventDefault(); toHigh(!high); }
   };
@@ -620,15 +621,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
           shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-camera-left={-62} shadow-camera-right={62} shadow-camera-top={62} shadow-camera-bottom={-62} shadow-camera-near={5} shadow-camera-far={190} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
-            follow={askFollow} answering={!!asker.now} onAsk={onAsk} onHost={meetHost}
+            follow={askFollow} answering={!!asker.now} cardAt={cardAt} onAsk={onAsk}
             ctx={{ lang, night, calm, facts, talk, now, onTopic, onLine: go, bubble, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer }} />
         ) : (<>
           <Land night={night} onPick={onGround} />
           <Fountain night={night} still={calm} />
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} night={night} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={gate} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "어서 오세요!", "Welcome to J-Square!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
-          <GenieRabbit walker={walker} out={popped && hello} talking={!!asking} calm={calm} spot={fairy} onOver={onFairy} onPick={onGenie} />
-          <Coins run={gift} calm={calm} onDone={() => setGift(null)} />
           <Cafe lang={lang} walker={walker} order={order} still={calm} asked={asking === "barista"} folk={folk} robot={robot} onStage={onStage} onLanded={onLanded} onWhere={onCafeAt} onBarista={onCafe} />
           <Billboard lang={lang} close={board} onOpen={openBoard} onClose={closeBoard} />
           <Stroller id="bot-verex" arc={[19.5, -3, -2.05]} color="#4da3ff" pace={2.6} still={calm} asked={asking === "bot-verex"} alice={walker} folk={folk} onPick={meet} />
@@ -638,11 +637,15 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Stroller id="bot-wallet" arc={[21.5, -0.7, -0.12]} color="#a855f7" pace={2.7} still={calm} asked={asking === "bot-wallet"} alice={walker} folk={folk} onPick={meet} />
           <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={shut} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk} />
         </>)}
+        {/* 토끼는 광장에서도 건물 안에서도 어깨에 타고 있다 */}
+        {kit === "here" && <><GenieRabbit walker={walker} out={popped && hello} talking={!!asking} calm={calm} spot={fairy} onOver={onFairy} onPick={onGenie} /><Coins run={gift} calm={calm} onDone={() => setGift(null)} /></>}
       </Canvas>
 
       {kit !== "here" && <p className="jt-wait" role="status">{pick(lang, "광장을 짓고 있어요…", "Building the square…")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
-      {popped && here && <GeniePanel lang={lang} models={models} hello={hello} here={here} purse={purse} spot={fairy} walker={walker} calm={calm} follow={cardAt} onTodo={onTodo} onGift={onGift} onClose={closeGenie} />}
+      {popped && here && <GeniePanel lang={lang} models={models} hello={hello} room={inside ? guideKey(inside.key) : undefined} here={here} purse={purse} spot={fairy} walker={walker} calm={calm} follow={cardAt} onTodo={onTodo} onGift={onGift} onClose={closeGenie} />}
+
+      {telling && !(meeting && talk && heard) && <GuideBubble lang={lang} text={told[line]} spot={fairy} walker={walker} calm={calm} follow={cardAt} onNext={nextLine} onAsk={onGenie} />}
 
       {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk}
         offer={npc.key === "barista" ? { text: cafeHello(lang, !!order, trouble), body: <CafeMenu has={purse.off ? undefined : purse.money?.jyve} lang={lang} onOrder={onOrder} /> } : undefined} />}
@@ -691,15 +694,13 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
       <div className="jt-bottom" data-read={reading || undefined}>
         {board || asking || (place && !asking) ? null : reading ? (
-          <Say who={`🗣️ ${speaker!.who}`} color={seatOf(speaker!.key).color} text={speaker!.text} calm={calm} live read lang={lang}>{(!small || !talk!.live) && <Topic talk={talk!} lang={lang} />}</Say>
-        ) : inside && spot === "host" && !(meeting && talk && heard) ? (
-          <Say who={`🐇 ${tx(inside.sign)} ${pick(lang, "안내원", "guide")}`} mood={line === 0 ? "👋" : undefined} text={tx(room!.host.lines[line] ?? room!.host.lines[0])} calm={calm} live onNext={nextLine} lang={lang}><AskButton onClick={meetHost} lang={lang} /></Say>
+          <Say who={`🗣️ ${speaker!.who}`} color={seatOf(speaker!.key).color} text={speaker!.text} calm={calm} live read>{(!small || !talk!.live) && <Topic talk={talk!} lang={lang} />}</Say>
         ) : exhibit && !(meeting && talk) ? (
-          <Say who={tx(exhibit.who)} text={tx(exhibit.text)} calm={calm} live lang={lang}>
+          <Say who={tx(exhibit.who)} text={tx(exhibit.text)} calm={calm} live>
             {exhibit.href && <div className="jt-choice"><Link href={siteOf(exhibit.href)} className="jt-go" data-kind="in" onClick={() => remember(inside!, true)}>{tx(exhibit.go!)} <kbd>Enter ↵</kbd></Link></div>}
           </Say>
         ) : spot === "agent" ? (
-          <Say who={`🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`} color="#4da3ff" text={agentLine(play, lang)} calm={calm} lang={lang}><AskButton onClick={meetPayer} lang={lang} /></Say>
+          <Say who={`🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`} color="#4da3ff" text={agentLine(play, lang)} calm={calm}><AskButton onClick={meetPayer} lang={lang} /></Say>
         ) : null}
         {trading && <PlayBar play={play} set={setPlay} lang={lang} />}
         {meeting && talk && !asking && <TalkBar player={player} to={go} next={step} owner={owner} lang={lang} />}
@@ -713,7 +714,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   );
 }
 
-/** In somebody's talk box: walk up to them and ask. */
+/** In somebody's talk box: ask them something. */
 function AskButton({ onClick, lang }: { onClick: () => void; lang: Lang }) {
   return <div className="jt-choice"><button type="button" className="jt-go" data-kind="ask" onClick={onClick}>💬 {pick(lang, "물어보기", "Ask a question")}</button></div>;
 }

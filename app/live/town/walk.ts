@@ -8,6 +8,8 @@ export const SPEED = 9;
 export const ASK_NEAR = 2.8;
 /** How high the café chairs' seats are (m). Sitting Alice comes down to it. */
 export const SEAT = 0.8;
+/** How high the café tables' tops are (m). */
+export const TABLE = 1.2;
 export const MOVES: Record<string, [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
@@ -29,6 +31,9 @@ export type Hold = "" | "straw" | "lip";
  *  far from her palm and her fingers close round that width. In her other hand is what she eats: a fork for cake, or the thing itself (`food`),
  *  drawn at `right`. An Alice without that hand leaves `right` empty, and the plate stays as it is. */
 export const held: { how: Hold; since: number; grip: Object3D | null; cup: string; r: number; food: "" | "fork" | "hand"; right: Object3D | null } = { how: "", since: 0, grip: null, cup: "", r: 0, food: "", right: null };
+/** Alice's mini bag, which is also her purse (bag.tsx). `hand` is the point in her right hand its handle hangs from, set by whichever Alice is drawn, its z along the
+ *  handle. It is `open` while money comes or goes: she lifts it (`lift`, 0 to 1), and the coins leave and enter at `mouth`, a point in the world. */
+export const bag = { hand: null as Object3D | null, open: false, lift: 0, mouth: { x: 0, y: 1.2, z: 0 } };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The way the held keys point, turned to the way the camera looks. Null when nothing is held. */

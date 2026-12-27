@@ -22,7 +22,7 @@ export type Npc = {
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
 const ENDS = bi("How a Verex market ends: who reports the result is chosen for each market when it is made. For most, the operator who runs Verex reports the winner after the event. For the others it is the UMA oracle: anyone can propose an answer with a deposit, and if somebody objects, UMA token holders vote. Then each winning token pays $1 and the losing ones pay nothing. It cannot be undone.",
   "베렉스 시장이 끝나는 법: 결과를 누가 알릴지는 시장마다, 시장을 만들 때 정해요. 대부분의 시장은 베렉스를 운영하는 쪽이 일이 끝난 뒤에 어느 쪽이 이겼는지 알려요. 나머지는 UMA 오라클이 맡아요. 누구나 보증금을 걸고 답을 낼 수 있고, 누가 이의를 내면 UMA 토큰을 가진 사람들이 투표로 정해요. 그다음 이긴 토큰은 하나에 1달러를 받고 진 토큰은 아무것도 못 받아요. 되돌릴 수는 없어요.");
-/** The rabbit guide in each building: what it says on its own, and what it can be asked. */
+/** What the rabbit on Alice's shoulder knows in each building: what it says on its own there, and what it can be asked. */
 export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts?: (string | Bi)[] }> = {
   verex: {
     lines: [
@@ -360,16 +360,16 @@ const OUTSIDE: Npc[] = [
   { key: "rabbit", icon: "🐇", name: bi("The rabbit guide", "토끼 가이드"), color: "#f472b6",
     asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
-      "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. A click on it, anywhere on the square, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
-      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with rabbits as guides. All the buildings stand round one square with a boat-shaped fountain in the middle.",
+      "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. It comes along into every building too. A click on it, anywhere, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
+      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with a rabbit as her guide. All the buildings stand round one square with a boat-shaped fountain in the middle.",
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
-      "You can walk up to anyone here, Jay, a robot or a guide, and ask them a question.",
+      "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
       "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("How do I order?", "주문은 어떻게 해요?")],
     facts: [
-      "This is the open-air Rabbit Hole Café on the west side of the square, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
+      "This is the open-air Rabbit Hole Café on the west side of the square, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of her mini bag, the little pink one she always carries, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
       "Is she short of JYVE? The rabbit on her shoulder gives her 1,000 for free, and then she pays. If the devnet isn't answering, nobody can pay, so the robot serves her for nothing.",
       "A drink and a cake (or another bake) are always ordered together. To order, Alice clicks one drink and then one cake on the menu in the robot's own box. She pays for both at once, sits down at a table, and the robot makes them and carries them over on a tray. She eats cake with a fork, and croissants, cookies and muffins with her hand. A link in the robot's speech bubble opens the receipt, the payment itself on the devnet.",
     ] },
@@ -404,7 +404,7 @@ const PAYER: Npc = {
 
 const guides: Npc[] = PLACES.filter((p) => GUIDES[p.key]).map((p) => {
   const g = GUIDES[p.key];
-  return { key: guideKey(p.key), icon: "🐇", name: bi(`${p.sign.en} guide`, `${p.sign.ko} 안내원`), color: "#f472b6", asks: g.asks, topic: g.topic, facts: g.facts };
+  return { key: guideKey(p.key), icon: "🐇", name: bi(`The rabbit guide in ${p.sign.en}`, `${p.sign.ko}에 함께 온 토끼 가이드`), color: "#f472b6", asks: g.asks, topic: g.topic, facts: g.facts };
 });
 
 export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, PAYER, ...guides].map((n) => [n.key, n]));

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
+const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
@@ -25,6 +26,18 @@ test("everybody has four questions or more, each in Korean and in English, none 
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);
     for (const q of n.asks) { assert.match(q.ko, /[가-힣]/, q.ko); assert.doesNotMatch(q.en, /[가-힣]/, q.en); }
     assert.match(n.color, /^#[0-9a-f]{6}$/);
+  }
+});
+
+test("inside a building it is the rabbit on her shoulder that answers, and nobody else rides there", () => {
+  for (const p of PLACES) assert.match(sceneOf(guideKey(p.key), "en")!.text, /small rabbit that rides on their shoulder, "The rabbit guide in /, p.key);
+  for (const k of ["jay", "barista", "payer"]) assert.match(sceneOf(k, "en")!.text, /they have walked up to/, k);
+});
+
+test("the rabbit's card inside a building tells that building's own story, and sends her somewhere else next", () => {
+  for (const p of PLACES) {
+    const n = within(p, new Set()); assert.equal(n.key, `in:${p.key}`); assert.deepEqual(n.lines, GUIDES[p.key].lines); assert.equal(n.todo.length, SHOWN, p.key);
+    assert.ok(n.todo.every((t) => t.id !== `enter:${p.key}`), `${p.key}: not where she already is`); assert.equal(n.todo[0].act, "enter"); const seen = within(p, new Set([n.todo[0].id])); assert.notEqual(seen.todo[0]?.id, n.todo[0].id, "what she has done is left out");
   }
 });
 

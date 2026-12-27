@@ -2,7 +2,7 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 import { shellFront, shellOf } from "./village";
 
 // J-Square (jay, 2026-12-26, 손그림: "골목으로 돌아다니는게 너무 복잡해서 그냥 그림같은 광장이 좋을 듯 j-town이 아니라 j-square. 완전히 revamp"):
-// 모서리가 둥근 광장 하나를 제이버스의 가게들이 둘러싼다. 한가운데에 배 모양 분수가 있고, 그 앞에 Jay(왼쪽)와 토끼(오른쪽)가 선다. 북쪽과 남쪽에만
+// 모서리가 둥근 광장 하나를 제이버스의 가게들이 둘러싼다. 한가운데에 배 모양 분수가 있고, 그 앞 왼쪽에 Jay 가 선다. 북쪽과 남쪽에만
 // 짧은 골목이 하나씩 있다 (jay, 같은 날: "약간 들어가는 골목은 괜찮은데. 너무 깊숙히 들어갈 필요 없음"). 그전에는 거리 다섯이 만나는 동네, J-Town 이었다.
 // 3D 화면(TownScene)과, 3D 를 그릴 수 없을 때 나오는 건물 목록(page)이 이 한 벌을 같이 읽는다. 파일과 주소(/live/town)의 이름은 그대로 둔다.
 // 좌표는 (x, z): x 는 동쪽, z 는 남쪽으로 커지고 광장 한가운데가 (0, 0) 이다. 1 은 약 1m. 방향은 라디안: 0 이 남쪽, π/2 가 동쪽을 본다.
@@ -40,10 +40,9 @@ export function edgeAt(s: number, grow = 0): { x: number; z: number; out: number
 /** Half the way round the square's edge. */
 export const halfEdge = (grow = 0) => 4 * (SQUARE.half - SQUARE.round) + Math.PI * (SQUARE.round + grow);
 
-// 방문자가 서는 첫 자리와, 분수 앞에서 방문자를 맞는 둘 (jay 의 그림: 분수 앞 왼쪽에 J, 오른쪽에 rabbit)
+// 방문자가 서는 첫 자리와, 분수 앞 왼쪽에서 방문자를 맞는 Jay. 오른쪽에 있던 토끼는 이제 앨리스의 어깨에 타고 다닌다
 export const START: XZ = [0, 15.5];
 export const JAY: XZ = [-4.6, 9.4];
-export const RABBIT: XZ = [4.9, 9.1];
 /** The big guide board on the east side (board.tsx): its middle, the way its face looks, its size and how high its lower edge is (m). */
 export const BOARD = { at: [34, 2.8] as XZ, turn: -1.36, w: 10, h: 6.62, low: 3.3 };
 /** The round flower beds in the square's four corners: middle and radius. */
@@ -275,13 +274,11 @@ export function walkable(x: number, z: number): boolean {
   return !inPool(x, z, EDGE) && !CAFE_BLOCKS.some((b) => inRect(b, x, z, -0.5)) && !ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.5);
 }
 
-/** Step around Jay and the rabbit instead of through them. */
+/** Step around Jay instead of through him. */
 export function around(x: number, z: number): XZ {
-  for (const [px, pz] of [JAY, RABBIT]) {
-    const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
-    if (d < 1.4) return d > 0.01 ? [px + (dx / d) * 1.4, pz + (dz / d) * 1.4] : [px + 1.4, pz];
-  }
-  return [x, z];
+  const [px, pz] = JAY, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
+  if (d >= 1.4) return [x, z];
+  return d > 0.01 ? [px + (dx / d) * 1.4, pz + (dz / d) * 1.4] : [px + 1.4, pz];
 }
 
 /** The nearest spot you can stand on. */

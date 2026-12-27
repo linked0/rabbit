@@ -1,13 +1,12 @@
-// Packs J-Town's guide and its agents: public/live/town/rabbit.glb and robot.glb. (Alice and Jay come from town-people.py.)
+// Packs J-Square's agents: public/live/town/robot.glb. (Alice and Jay come from town-people.py, and the rabbit on her shoulder from town-genie.py.)
 //
-// Both models are CC0 (public domain):
-//   rabbit   "Rabbit Blond", by Quaternius              https://poly.pizza/m/cMsI6FDhNx
+// The model is CC0 (public domain):
 //   robot    "Polybot", 100Avatars, by Polygonal Mind   https://www.100avatars.com   (Polybot.vrm)
 //
 // How to run it: from any folder where  npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
-// has been run:   node <rabbit>/scripts/town-cast.mjs <folder with RabbitBlond.glb and Polybot.vrm> <rabbit>/public/live/town
+// has been run:   node <rabbit>/scripts/town-cast.mjs <folder with Polybot.vrm> <rabbit>/public/live/town
 //
-// What it changes: the rabbit loses its wig and every animation but four, and gets a red waistcoat under a blue jacket. The robot's green turns grey, with a
+// What it changes: the robot's green turns grey, with a
 // mark in the picture's alpha that says where the town may paint it: every agent has its own colour (app/live/town/cast.tsx).
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -33,20 +32,6 @@ async function save(doc, name) {
   const n = root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((a, p) => a + p.getIndices().getCount() / 3, 0);
   console.log(`${name}: ${n} triangles, ${(fs.statSync(file).size / 1024).toFixed(0)} KB, ${root.listAnimations().map((a) => a.getName()).join(" ")}`);
 }
-
-/* ── the rabbit ── */
-
-const rabbit = await io.read(path.join(from, "RabbitBlond.glb"));
-for (const node of rabbit.getRoot().listNodes()) if (node.getName() === "Hair") { node.getMesh().dispose(); node.dispose(); }
-for (const a of rabbit.getRoot().listAnimations()) { const n = a.getName().split("|").pop(); if (["Idle", "Wave", "Yes", "Walk"].includes(n)) a.setName(n); else a.dispose(); }
-{ // the picture is a chart of plain colours, and the body uses four of them
-  const tex = rabbit.getRoot().listTextures()[0], { data, info } = await sharp(Buffer.from(tex.getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const hex = (i) => [0, 1, 2].map((k) => data[i + k].toString(16).padStart(2, "0")).join("");
-  const OF = { "586d48": "e8505b", "3c3c3c": "4a66c2", d5d5dc: "fffdfa", d06d8f: "f7a3bf" }; // waistcoat, jacket, fur, ears and nose
-  for (let i = 0; i < data.length; i += 4) { const c = OF[hex(i)]; if (c) for (const k of [0, 1, 2]) data[i + k] = parseInt(c.slice(k * 2, k * 2 + 2), 16); }
-  tex.setImage(await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).removeAlpha().webp({ lossless: true }).toBuffer()).setMimeType("image/webp");
-}
-await save(rabbit, "rabbit.glb");
 
 /* ── the robot ── */
 
