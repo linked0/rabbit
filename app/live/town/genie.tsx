@@ -25,7 +25,6 @@ import type { Walker } from "./walk";
 // 주변 상황에 맞는 관련 정보가 뜨도록 해줘", "다음에 할만한 일 목록도 넣어주고", "대화할 수 있는 스피커 이모지도 넣어주고"). 카드에는 지금 있는 곳의 이야기와
 // 다음에 할 만한 일(nearby.ts), 말로 하는 대화(voice.ts), 지갑과 JYVE 받기가 있고, 토끼 바로 옆에 뜬다(beside.ts). 함께 다니는지는 이 브라우저에 기억한다.
 
-export const WITH_KEY = "jtown.rabbit.v1";
 // 토끼는 앨리스의 어깨 높이에서 머리 옆에 뜬다 (jay, 2026-12-27: "the rabbit is too big it should be place next to Alice's head with smaller image … a smaller size like alice's
 // head", "I want the rabbit to be smaller", 그리고 "너무 붙어 있는 것 같고, 토끼 얼굴의 방향이 앨리스와 같도록 해주"). 어느 쪽에서 보아도 머리카락과 떨어져 있게, 화면에서 본 그녀의
 // 옆에 둔다: 앞이나 뒤에서 보면 오른쪽 어깨 쪽, 옆에서 보면 등 뒤쪽. 얼굴은 늘 앨리스가 보는 쪽을 본다 (pixel.ts).

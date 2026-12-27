@@ -119,25 +119,6 @@ export function Rabbit({ tall = 2.55, dance = false }: { tall?: number; dance?: 
   return own && <group scale={tall}><primitive object={own.body} /></group>;
 }
 
-/** The rabbit in the square, dancing where the street dancer used to be: it hops, sways, and squashes a little as it lands. Asked something, it stops and listens. */
-export function DancingRabbit({ at, turn = 0, still, asked, alice, onPick }: { at: V3; turn?: number; still: boolean; asked: boolean; alice: Alice; onPick?: () => void }) {
-  const g = useRef<THREE.Group>(null);
-  useFrame(({ clock }, raw) => {
-    if (!g.current) return;
-    if (asked) { const o = g.current; o.position.y = at[1]; o.rotation.z = 0; o.scale.setScalar(1); lookAt(o, alice.current, turn, Math.min(raw, 0.1)); return; }
-    if (still) { g.current.rotation.y = turn; return; }
-    const t = clock.elapsedTime * 3.4, up = Math.abs(Math.sin(t)), low = Math.max(0, 0.25 - up);
-    g.current.position.y = at[1] + up * 0.34;
-    g.current.rotation.set(0, turn + Math.sin(t / 2) * 0.4, Math.sin(t) * 0.09);
-    g.current.scale.set(1 + low * 0.22, 1 - low * 0.35, 1 + low * 0.22);
-  });
-  return (<>
-    <group ref={g} position={at} rotation={[0, turn, 0]}><Rabbit tall={3.1} dance={!asked} /></group>
-    <group position={at}><Handle onPick={onPick} w={1.8} h={3.4} /></group>
-    {!asked && <Pill text="♪ ♫" at={[at[0], 4.1, at[2]]} h={0.72} bg="#fff29a" />}
-  </>);
-}
-
 /* ── the agents ── */
 
 const BONES: Record<string, string> = { hips: "Hips", spine: "Spine", chest: "Spine1", neck: "Neck", head: "Head", ...Object.fromEntries(["Left", "Right"].flatMap((S) => [["UpperLeg", "UpLeg"], ["LowerLeg", "Leg"], ["Foot", "Foot"], ["UpperArm", "Arm"], ["LowerArm", "ForeArm"], ["Hand", "Hand"]].map(([a, b]) => [S.toLowerCase() + a, S + b]))) };

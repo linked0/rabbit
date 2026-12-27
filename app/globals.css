@@ -2242,4 +2242,3 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-genie-said { color: #4b3fb8; font-weight: 600; }
 .jt-genie-fine { font-size: 12px; color: #6b6380; margin-bottom: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .jt-genie-box, .jt-chat[data-on="listen"] .jt-chat-go, .jt-ask-free .jt-ask-ear[data-on="listen"] { animation: none; } }
-.jt-genie-join { display: block; width: 100%; margin: 8px 0 4px; padding: 8px 10px; border: 0; border-radius: 10px; background: #7c6cff; color: #fff; font-weight: 700; font-size: 13.5px; cursor: pointer; text-align: left; }
