@@ -1944,6 +1944,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-ask[data-who="alice"] { border-color: #6fb1e8; } /* 앨리스의 옷 색 */
 .jt-ask-h { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; padding-right: 34px; }
 .jt-ask-h b { font-size: 18px; }
+.jt-jay { display: inline-block; vertical-align: middle; margin: -4px 9px -2px 0; border: 2px solid #f8a81c; border-radius: 50%; line-height: 0; }
+.jt-jay img { border-radius: 50%; }
+.jt-jay:hover, .jt-jay:focus-visible { border-color: #db2777; box-shadow: 0 0 0 3px #fbd3e5; outline: none; }
 .jt-ask-h span { font-size: 14px; color: #6d6275; }
 .jt-ask-x { position: absolute; right: 8px; top: 7px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6d6275; font-size: 16px; line-height: 1; cursor: pointer; }
 .jt-ask-x:hover { background: #f3e6cf; color: #2b2430; }
@@ -1958,6 +1961,11 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-ask[data-npc="barista"] .jt-ask-a { flex-shrink: 4; } /* 자리가 모자라면 메뉴보다 답이 먼저 줄어 안에서 넘어간다 */
 .jt-ask-q { margin: 0; padding: 7px 11px; border-radius: 10px; background: #f3e6cf; font-size: 15.5px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .jt-ask-a { flex: 0 1 auto; min-height: 48px; max-height: min(46vh, 360px); overflow-y: auto; padding-right: 4px; font-size: 17px; line-height: 1.5; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* 채팅의 답에 나오는 주소 (app/ChatText.tsx). 제이스퀘어의 상자는 어두운 화면에서도 밝은 색이라 파란색이 그대로다 */
+.chat-link, .jt-stage .chat-link { color: #1d5fa8; text-decoration: underline; text-underline-offset: 3px; }
+[data-theme="dark"] .chat-link { color: #8cc4f7; }
+[data-theme="dark"] .jt-stage .chat-link { color: #1d5fa8; }
+.chat-link:hover, .jt-stage .chat-link:hover { color: #db2777; }
 .jt-ask-dots { color: #6d6275; }
 .jt-ask-dots i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: currentColor; animation: jt-dot 1s infinite; }
 .jt-ask-dots i:nth-child(2) { animation-delay: .15s; }

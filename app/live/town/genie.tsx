@@ -9,7 +9,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import type { Purse } from "@/lib/town-wallet";
-import { withBold } from "../../JayChatClient";
+import { chatText } from "../../ChatText";
 import { useAsk } from "./ask";
 import { LINE, useBeside } from "./beside";
 import type { BubbleFollow } from "./cafe";
@@ -168,7 +168,7 @@ function TalkBlock({ lang, models, aside, room }: { lang: Lang; models: ChatMode
     <div className="jt-chat" data-on={talk.state || (busy ? "think" : undefined)}>
       <button type="button" className="jt-chat-go" aria-pressed={talk.on} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? <>⏹ {t("그만하기", "Stop")}</> : <>🎙️ {t("말로 이야기하기", "Talk with me")}</>}</button>
       {(turns.length > 0 || talk.words) && <div ref={box} className="jt-chat-log" data-scroll aria-live="polite">
-        {turns.map((x) => <div key={x.q}><p className="jt-chat-q">{x.q}</p><p className="jt-chat-a">{x.state === "wait" ? t("생각하는 중…", "Thinking…") : x.state === "fail" ? x.why : withBold(x.a)}{x.by && x.state === "done" && <small>{x.by}</small>}</p></div>)}
+        {turns.map((x) => <div key={x.q}><p className="jt-chat-q">{x.q}</p><p className="jt-chat-a">{x.state === "wait" ? t("생각하는 중…", "Thinking…") : x.state === "fail" ? x.why : chatText(x.a)}{x.by && x.state === "done" && <small>{x.by}</small>}</p></div>)}
         {talk.words && <p className="jt-chat-q" data-now>{talk.words}…</p>}
       </div>}
       <p className="jt-chat-s" role="status">{talkLine(talk, lang)}</p>

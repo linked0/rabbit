@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { usePathname } from "next/navigation";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
-import { withBold, answeredLabel } from "./JayChatClient";
+import { answeredLabel } from "./JayChatClient";
+import { chatText } from "./ChatText";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 
 // The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
@@ -566,7 +567,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                   >
                     {m.content
                       ? m.role === "assistant"
-                        ? withBold(m.content)
+                        ? chatText(m.content)
                         : m.content
                       : busy && i === messages.length - 1
                         ? <span style={{ color: "var(--muted)" }}>{pick(lang, "생각 중…", "Thinking…")}</span>

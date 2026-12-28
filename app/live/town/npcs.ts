@@ -1,4 +1,5 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
+import { ASKS_REACH, REACH_ME } from "@/lib/chat-links";
 import { PLACES } from "./places";
 
 // 말을 걸 수 있는 이들 (jay, 2026-12-26, 손그림: 왼쪽에 npc, 그 오른쪽에 네 칸의 질문 q1 q2 q3 q4 와 "ask". "각 캐릭터 npc로 만들기. 우리가
@@ -7,10 +8,13 @@ import { PLACES } from "./places";
 // 이름(key)만 받아서, 그가 아는 것(facts, 문서, 지도)을 붙여 묻는다. 그래서 물음은 문서나 facts 로 답할 수 있는 것만 둔다.
 // 이름 없이 "여기" 라고만 묻는 물음도 topic 으로 그 서비스의 글을 찾는다.
 
+/** A question Alice can ask. With `say`, that is the answer, word for word, and no model is asked. `like` finds the same question in a visitor's own words. */
+export type Ask = Bi & { say?: Bi; like?: RegExp };
+
 export type Npc = {
   key: string; icon: string; name: Bi; color: string;
   /** What Alice can ask. Four show at a time. Jay has more: one he has answered makes room for the next. */
-  asks: Bi[];
+  asks: Ask[];
   /** The question whose notes always come along, as the docs name it. */
   topic?: Bi;
   /** What this one knows besides the docs. Only the model reads it. */
@@ -339,10 +343,12 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
 /** The key of the guide inside a building. */
 export const guideKey = (place: string) => `in-${place}`;
 
-const JAY_ASKS = [
+const JAY_ASKS: Ask[] = [
+  bi("Who are you?", "당신은 누구인가요?"), // 첫 번째로 (jay, 2026-12-28)
   bi("What are you building in Jayverse?", "제이버스에서 뭘 만들고 있어요?"),
-  bi("Why did you build Jayverse?", "제이버스는 왜 만들었어요?"),
   bi("Can you sum up your career?", "경력을 요약해 주세요"),
+  { ...bi("How can I contact you?", "어떻게 연락하면 돼요?"), say: REACH_ME, like: ASKS_REACH }, // 처음 네 칸 안에 (jay, 2026-12-28: "좀 일찍 나오도록")
+  bi("Why did you build Jayverse?", "제이버스는 왜 만들었어요?"),
   bi("What are you best at?", "가장 잘하는 게 뭐예요?"),
   bi("When did you start working in blockchain?", "블록체인은 언제부터 했어요?"),
   bi("What are your main projects?", "대표 프로젝트를 소개해 주세요"),
@@ -351,7 +357,6 @@ const JAY_ASKS = [
   bi("Have you led a team?", "팀을 이끌어 본 적이 있어요?"),
   bi("What did you study at university?", "대학에서는 뭘 전공했어요?"),
   bi("Which parts of Jayverse are made up?", "제이버스에서 가짜인 부분은 뭐예요?"),
-  bi("How can I contact you?", "어떻게 연락하면 돼요?"),
 ];
 
 /** Everybody out on the square. The robots are named for what they know, and each walks back and forth in front of its shops. */

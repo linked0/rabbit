@@ -5,19 +5,10 @@ import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
+import { chatText } from "./ChatText";
 
 // label: 답한 모델의 이름 — 선택지가 둘일 때 답마다 적는다 (2026-12-18). 서버로는 보내지 않는다.
 type Msg = { role: "user" | "assistant"; content: string; label?: string };
-
-// 답변의 **굵게** 만 렌더한다 (2026-10-28). 말풍선은 평문(pre-wrap)이라 Claude 가 쓰는
-// `**…**` 가 별표 그대로 보였다. 마크다운 전체가 아니라 이 한 가지만, innerHTML 없이
-// React 노드로 — 방문자 입력이 섞여도 HTML 이 주입될 길이 없다. 스트리밍 중 아직
-// 닫히지 않은 `**` 는 닫힐 때까지 그대로 보인다.
-export function withBold(text: string) {
-  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
-    part.length > 4 && part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part
-  );
-}
 
 // "자동"(jayi 먼저, 안 되면 Claude, 2026-12-19)으로 물었을 때 실제로 누가 답했는지. 서버가 헤더로 알려 준다
 // (app/api/jay-chat/route.ts, lib/jayi-auto.ts). Claude 로 넘어갔으면 그 까닭을 짧게 붙인다 — 조용한 전환이 아니게.
@@ -303,7 +294,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
             <div className="bubble">
               {m.content
                 ? m.role === "assistant"
-                  ? withBold(m.content)
+                  ? chatText(m.content)
                   : m.content
                 : busy && i === messages.length - 1
                   ? pick(lang, "생각 중…", "Thinking…")

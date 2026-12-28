@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
+import Link from "next/link";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
-import { answeredLabel, withBold } from "../../JayChatClient";
-import type { Npc } from "./npcs";
+import { chatText } from "../../ChatText";
+import { answeredLabel } from "../../JayChatClient";
+import { npcOf, type Npc } from "./npcs";
 import { talkLine, useTalk } from "./voice";
 
 // 누군가에게 다가가면 뜨는 물음판 (jay, 2026-12-26 손그림: 네 칸). 앨리스가 하나를 고르면 상대가 답한다.
@@ -53,6 +55,13 @@ export type Turn = { q: string; a: string; state: "wait" | "say" | "done" | "fai
 const NONE: Turn[] = [];
 
 const answered = (t: Turn) => t.state === "done";
+const bare = (q: string) => q.replace(/[\s.!?？]/g, "").toLowerCase(); // 말로 물으면 물음표가 없다
+/** The answer that is already written for this question, if there is one (npcs.ts). */
+const readyFor = (key: string, q: string, lang: Lang) => { const say = npcOf(key)?.asks.find((x) => x.say && (bare(pick(lang, x.ko, x.en)) === bare(q) || x.like?.test(q)))?.say; return say && pick(lang, say.ko, say.en); };
+/** Jay's face: cut close from the character the site has as its icon (public/profile/hyunjae-lee-2.png). A photo came first, and jay liked this one
+ *  more (jay, 2026-12-28: "this is better"). It is on his answers only; the questions are Alice's and keep their 💬.
+ *  A click goes to the home page, as "Home" in the menu does (jay: "When clicking the image it could be good to go to the home page"). */
+const JayFace = ({ lang }: { lang: Lang }) => <Link href="/" className="jt-jay" title={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")} aria-label={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")}><img src="/live/town/jay-face.webp" alt="" width={34} height={34} draggable={false} /></Link>;
 /** Why there is no answer. The server's own words are Korean only, so in English a few plain ones stand in. */
 const whyOf = (status: number, said: string, lang: Lang) => (lang === "ko" && said ? said : status === 429 ? "That's a lot of questions at once. Please try again in a moment." : status === 403 ? "Please reload the page and try again." : "No answer came. Please try again.");
 
@@ -70,7 +79,9 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
     setOpen((s) => ({ ...s, [key]: q }));
     const before = mine.current[key] ?? NONE, same = before.find((t) => t.q === q);
     if (same && ((answered(same) && !aside) || (live.current?.key === key && live.current.q === q))) return; // 들은 답이거나, 지금 답하는 중
-    if (live.current) { const l = live.current; l.stop.abort(); put(l.key, l.q, () => null); }
+    if (live.current) { const l = live.current; l.stop.abort(); put(l.key, l.q, () => null); live.current = null; }
+    const ready = readyFor(key, q, lang);
+    if (ready) { setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: ready, state: "done" }] })); return; }
     const stop = new AbortController(), me = { key, q, stop }; live.current = me;
     const said = follow ? before.filter((t) => answered(t) && t.q !== q).slice(-3).flatMap((t) => [{ role: "user", content: t.q }, { role: "assistant", content: t.a }]) : [];
     setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: "", state: "wait" }] }));
@@ -176,11 +187,11 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
       <small className="jt-ask-n">{free ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요. 🎙️로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong. With 🎙️ your browser turns your voice into text; Chrome sends it to Google for that.`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
     </div>}
     {(now || (offer && both)) && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={now ? pick(lang, `${name}의 답`, `${name}: the answer`) : name}>
-      <div className="jt-ask-h"><b>{npc.icon} {name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <div className="jt-ask-h"><b>{free ? <JayFace lang={lang} /> : `${npc.icon} `}{name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
       {!now ? <p className="jt-ask-o" role="status">{offer!.text}</p> : <>
       {!four.includes(now.q) && <p className="jt-ask-q">{now.q}</p>}
       <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>
-        {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : withBold(now.a)}
+        {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : chatText(now.a)}
       </div>
       <div className="jt-ask-f">
         {!both && <button type="button" className="jt-ask-back" onClick={back}>◀ {pick(lang, "다른 질문", "Ask something else")}</button>}

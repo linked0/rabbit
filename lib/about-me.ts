@@ -32,7 +32,9 @@ function structuredChunks(): Chunk[] {
       "Last company role: Blockchain Lead at Sapiens AI (사피엔스 AI), July 2025 – March 2026. That job has ended and no employer after " +
         "it is listed. Since September 2026 he builds Jayverse, his own set of demo blockchain services. (KO: 마지막 회사는 사피엔스 AI" +
         "(블록체인 리드, 2025년 7월 ~ 2026년 3월)였고 그 뒤의 직장은 이력에 없습니다. 2026년 9월부터 Jayverse를 만들고 있습니다.)",
-      `Contact — email: ${PROFILE.email}.`,
+      // 주소를 물으면 "웹사이트에 있다"고만 하거나, 어디로 하면 답이 빠르다고 지어냈다 (2026-12-28)
+      `Contact — email: ${PROFILE.email}${PROFILE.links.filter((l) => l.label !== "GitHub").map((l) => `, ${l.label}: ${l.handle.startsWith("@") ? `${l.handle} (${l.url})` : l.url}`).join("")}. ` +
+        "These are his only addresses: write them exactly, and never any other. Never say that one of them is faster or better.",
       `Links: ${PROFILE.links.map((l) => `${l.label} ${l.url}`).join(", ")}.`,
     ].join(" "),
   });
