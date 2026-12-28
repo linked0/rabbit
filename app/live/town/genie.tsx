@@ -182,6 +182,13 @@ function TalkBlock({ lang, models, aside, room }: { lang: Lang; models: ChatMode
   );
 }
 
+/** The rabbit's own picture in front of its words, so it is plain who is speaking (jay, 2026-12-28: "이 부분의 이미지를 가이드 래빗 이미지를 쓰면 더 명시적일 듯").
+ *  It is rabbit-genie.glb seen from the front, unlit like in the square; when that model changes, this picture has to be taken again. */
+function Face({ h }: { h: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="jt-face" src="/live/town/rabbit-guide.webp" alt="" width={(h * 2) / 3} height={h} draggable={false} />;
+}
+
 /** What the rabbit says about the building they have just come into, a line at a time, in a small bubble beside it. */
 export function GuideBubble({ lang, text, spot, walker, calm, follow, onNext, onAsk }: {
   lang: Lang; text: Bi; spot: THREE.Vector3; walker: MutableRefObject<Walker>; calm: boolean; follow: MutableRefObject<BubbleFollow | null>; onNext: () => void; onAsk: () => void;
@@ -191,7 +198,7 @@ export function GuideBubble({ lang, text, spot, walker, calm, follow, onNext, on
   return (
     <div ref={box} className="jt-tell" style={{ visibility: "hidden" }} data-scroll role="status" onPointerDown={(e) => e.stopPropagation()}>
       <div className="jt-genie-box">
-        <b>🐇 {pick(lang, "토끼 가이드", "The rabbit guide")}</b>
+        <b><Face h={27} />{pick(lang, "토끼 가이드", "The rabbit guide")}</b>
         <p>{pick(lang, text.ko, text.en)}</p>
         <div>
           <button type="button" className="jt-go" data-kind="ask" onClick={onAsk}>💬 {pick(lang, "물어보기", "Ask a question")}</button>
@@ -216,7 +223,7 @@ export function GeniePanel({ lang, models, hello, room, here, purse, spot, walke
      <div className="jt-genie-box">
       <button type="button" className="jt-genie-x" aria-label={t("닫기", "Close")} onClick={onClose}>×</button>
       <div className="jt-genie-in">
-      <p className="jt-genie-say">🐇 {hello ? t("뿅! 이제 어깨 위에서 따라다닐게요. 저를 누르면 언제든 도와드려요.", "Poof! I'll ride on your shoulder now. Tap me any time you need a hand.") : t("부르셨어요? 무엇을 도와드릴까요?", "You called? How can I help?")}</p>
+      <p className="jt-genie-say"><Face h={48} /><span>{hello ? t("뿅! 이제 어깨 위에서 따라다닐게요. 저를 누르면 언제든 도와드려요.", "Poof! I'll ride on your shoulder now. Tap me any time you need a hand.") : t("부르셨어요? 무엇을 도와드릴까요?", "You called? How can I help?")}</span></p>
       <TalkBlock key={room} lang={lang} models={models} room={room} aside={t(`앨리스가 지금 있는 곳: ${here.title.ko}. ${here.lines.map((l) => l.ko).join(" ")}`, `Where Alice is now: ${here.title.en}. ${here.lines.map((l) => l.en).join(" ")}`)} />
       <section className="jt-here" data-here={here.key}>
         <h3>{t("지금 여기", "Where you are")}</h3>

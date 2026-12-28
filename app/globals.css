@@ -2201,7 +2201,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-genie, .jt-tell { position: absolute; left: 0; top: 0; z-index: 6; width: min(340px, 100% - 28px); }
 .jt-tell { z-index: 4; width: min(270px, 100% - 28px); } /* 건물에 들어섰을 때 토끼가 하는 한마디 (jay, 2026-12-27) */
 .jt-tell .jt-genie-box { padding: 10px 14px 11px; font-size: 15px; }
-.jt-tell b { font-size: 13px; color: #5b4ab8; }
+.jt-tell b { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5b4ab8; }
 .jt-tell p { margin: 3px 0 9px; font-weight: 600; word-break: keep-all; }
 .jt-tell .jt-genie-box > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jt-tell .jt-go { padding: 5px 11px; font-size: 13.5px; }
@@ -2244,7 +2244,8 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-asks button { display: block; width: 100%; padding: 6px 10px; border: 1px solid #f3c6dd; border-radius: 10px; background: #fff3f9; color: #2a2238; font: inherit; line-height: 1.3; text-align: left; white-space: normal; word-break: keep-all; cursor: pointer; }
 .jt-asks button:hover, .jt-asks button:focus-visible { background: #ffe89a; border-color: #e5b93c; }
 .jt-genie-x { position: absolute; z-index: 1; top: 6px; right: 8px; border: 0; border-radius: 50%; background: #fffdf5; font-size: 20px; line-height: 1; color: #6b6380; cursor: pointer; padding: 4px; }
-.jt-genie-say { font-weight: 700; padding-right: 18px; }
+.jt-genie-say { display: flex; align-items: center; gap: 10px; font-weight: 700; padding-right: 18px; word-break: keep-all; }
+.jt-face { flex: none; }
 .jt-genie-row code { font-size: 12.5px; background: #efeaff; padding: 1px 6px; border-radius: 6px; }
 .jt-genie-go { width: 100%; margin: 2px 0 8px; padding: 9px 12px; border: 0; border-radius: 10px; background: #7c6cff; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
 .jt-genie-go:disabled { opacity: .55; cursor: default; }
