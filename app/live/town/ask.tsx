@@ -110,7 +110,9 @@ export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
 };
 
 /** The boxes themselves. On a wide screen Alice's questions stay on her side of the two, and the answer opens on the other one's side while they
- *  answer. Where only one fits, and on a phone (across the top, globals.css), the answer takes the place of the questions. */
+ *  answer. Where only one fits, and on a phone (across the top, globals.css), the answer takes the place of the questions.
+ *  The answer doesn't say one of the four again (jay, 2026-12-28: "저기에 질문을 다시 넣을 필요는 없어"). One that was typed or spoken is nowhere else on
+ *  the screen, so the answer names it, and she sees what the microphone heard. */
 /** `extra` is drawn under the four questions, e.g. the rabbit's "ride on my shoulder" button (genie.tsx). `offer` is what the other one says and holds out before
  *  being asked anything, so their box is there from the start: the café's greeting and menu (cafe.tsx). The menu stays under the answers. Where only one box fits, it goes under the questions. */
 export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra, offer }: {
@@ -176,7 +178,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
     {(now || (offer && both)) && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={now ? pick(lang, `${name}의 답`, `${name}: the answer`) : name}>
       <div className="jt-ask-h"><b>{npc.icon} {name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
       {!now ? <p className="jt-ask-o" role="status">{offer!.text}</p> : <>
-      <p className="jt-ask-q">{now.q}</p>
+      {!four.includes(now.q) && <p className="jt-ask-q">{now.q}</p>}
       <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>
         {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : withBold(now.a)}
       </div>
