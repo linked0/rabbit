@@ -196,6 +196,16 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // 제이스퀘어에서는 이 토끼가 게임 안에서 앨리스의 어깨에 타고 있고, 누르면 그 자리에서 이야기한다 (app/live/town/genie.tsx, jay 2026-12-26: "J-Town말고
+  // 다른 페이지에서는 저 이모지는 계속 보이도록"). 그래서 여기서는 연필까지 통째로 감춘다 (jay, 2026-12-28: "토끼 플로팅 이미지는 사라졌는데, 쓰기 이미지는
+  // 남아 있음"). 나누던 이야기와 자리는 그대로여서, 다른 페이지로 가면 이어진다.
+  const inTown = usePathname() === "/live/town";
+  // Hidden it has no size, so it is put back on screen once it can be measured again.
+  useEffect(() => {
+    if (!inTown) setPos((p) => (p ? clamp(p) : p));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inTown]);
+
   // Follow the answer as it streams in.
   useEffect(() => {
     const el = logRef.current;
@@ -340,11 +350,6 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   }
 
   const bottom = pos?.y ?? DEFAULT_BOTTOM;
-  // In J-Square the bottom centre is where the game talks, so until it is dragged the rabbit waits in the corner there (2026-12-21).
-  // 제이스퀘어에서는 이 토끼가 게임 안에 산다: 앨리스가 인사를 마치고 걸어가면 분수 앞의 토끼가 이 픽셀 토끼가 되어 그녀의 어깨에 탄다
-  // (app/live/town/genie.tsx, jay 2026-12-26: "J-Town말고 다른 페이지에서는 저 이모지는 계속 보이도록"). 그래서 여기서는 그리지 않고 연필만 남긴다.
-  const inTown = usePathname() === "/live/town";
-  const corner = inTown && !open;
   const showLog = messages.length > 0 || Boolean(error);
   const close = () => {
     backToPen.current = true;
@@ -368,18 +373,18 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
         style={{
           position: "fixed",
           zIndex: 900,
-          left: pos ? pos.x : corner ? "calc(100% - 40px)" : "50%",
+          left: pos ? pos.x : "50%",
           bottom,
           transform: "translateX(-50%)",
           width: open ? "min(560px, calc(100vw - 24px))" : "auto",
-          display: "flex",
+          display: inTown ? "none" : "flex",
           flexDirection: "column",
           alignItems: "center",
           gap: 6,
           pointerEvents: "none", // only the rabbit and the box take clicks, not the gaps
         }}
       >
-        {!inTown && <button
+        <button
           type="button"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -403,7 +408,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
           }}
         >
           <Rabbit pose={pose} />
-        </button>}
+        </button>
 
         {!open ? (
           // Closed: a small pill with one pencil button. Only this opens the conversation.
