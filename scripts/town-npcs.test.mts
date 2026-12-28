@@ -11,6 +11,10 @@ const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf } = await import("../app/live/town/ask.tsx");
+const { ASKS_REACH, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
+const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
+const { existsSync, readdirSync, readFileSync } = await import("node:fs");
+const { PROFILE } = await import("../lib/home-content.ts");
 const THREE = await import("three");
 const { buildChatSystemMessage, NOTES_MARK } = await import("../lib/jay-chat-prompt.ts");
 const { sceneOf } = await import("../lib/npc-scene.ts");
@@ -47,6 +51,40 @@ test("every building has a guide, and the guide has a key of its own", () => {
 
 test("only our own names are characters", () => {
   for (const bad of ["", "nobody", "constructor", "__proto__", "toString", "JAY", "in-nowhere", 1, null, undefined, {}, ["jay"]]) { assert.equal(npcOf(bad), undefined, String(bad)); assert.equal(sceneOf(bad, "ko"), null, String(bad)); }
+});
+
+test("how to reach Jay is one of the first four, and its answer is his own addresses, the ones on the home page", () => {
+  assert.equal(NPCS.jay.asks[0].ko, "당신은 누구인가요?"); const said = NPCS.jay.asks.slice(0, 4).filter((q) => q.say); assert.deepEqual(said.map((q) => q.en), ["How can I contact you?"]);
+  for (const l of LANGS) assert.deepEqual(addresses(said[0].say![l]).flatMap((x) => x.href ?? []), [`mailto:${PROFILE.email}`, ...["Telegram", "LinkedIn", "GitHub"].map((k) => PROFILE.links.find((x) => x.label === k)!.url)], l);
+  assert.equal(all.filter((n) => n.asks.some((q) => q.say)).length, 1, "everything else is answered by the model");
+  const notes = ownerNotes("어떻게 연락하면 돼요?"); for (const r of REACH.slice(0, 3)) assert.ok(notes.includes(r.text), `the model's notes have ${r.text}`);
+});
+
+test("asked in a visitor's own words, how to reach Jay still gets the fixed answer, and other questions don't", () => {
+  for (const q of ["어떻게 연락하면 돼요?", "연락처 알려 줘", "메일 주소 알려주세요", "이메일이 뭐예요?", "텔레그램 있어요?", "어디로 연락하는 게 제일 빨라요?", "링크드인 계정 있나요", "메일 보내도 돼요?", "How do I reach you?", "What's your email?", "can i message you", "How do I get in touch?", "What is Jay's email address?", "Do you have a LinkedIn account?"]) assert.match(q, ASKS_REACH, q);
+  for (const q of ["메일 프로그램도 만들었어요?", "경력을 요약해 주세요", "GitHub에 뭐가 있어요?", "텔레그램 봇을 만들어 봤어요?", "Did you build an email client?", "What do you reach for first when you debug?", "What is a smart contract?", ...NPCS.jay.asks.filter((x) => !x.say).flatMap((x) => [x.ko, x.en])]) assert.doesNotMatch(q, ASKS_REACH, q);
+});
+
+test("Nostra belongs to the years at Sapiens AI, not to the independent ones before", () => {
+  const notes = ownerNotes("경력을 요약해 주세요", undefined, 4), alone = notes.match(/2023~2025년, 독립 개발:[^.]*\./)?.[0];
+  assert.ok(alone); assert.doesNotMatch(alone, /Nostra/); assert.match(notes, /2025년 7월~2026년 3월, 사피엔스 AI 블록체인 리드:[^.]*Nostra/);
+});
+
+test("a page of this site in an answer becomes a link, if there is such a page", () => {
+  for (const p of PAGES) { const at = `app${p.split("?")[0]}`; assert.ok(existsSync(`${at}/page.tsx`) || existsSync(`${at.replace(/\/[^/]+$/, "")}/[slug]/page.tsx`), p); }
+  for (const h of [...DOCS.map((d) => docHref(d.slug)), ...PLACES.map((p) => p.href)]) assert.ok(PAGES.includes(h), h);
+  for (const f of readdirSync("content/verex-docs")) { const slug = readFileSync(`content/verex-docs/${f}`, "utf8").match(/^ {2}slug: "([\w-]+)"/m)?.[1]; if (slug) assert.ok(PAGES.includes(`/live/verex/docs/${slug}`), slug); }
+  const links = (t: string) => addresses(t).flatMap((x) => (x.href ? [x.href] : []));
+  assert.deepEqual(links("자세한 건 /live/docs/parts에서, 지도는 /live/stack?s=jayverse 에서 봐요."), ["/live/docs/parts", "/live/stack?s=jayverse"]);
+  assert.deepEqual(links("See https://www.jaylabs.xyz/live/verex, (/store) or /live/docs/."), ["/live/verex", "/store", "/live/docs"]);
+  for (const t of ["/live/doc", "/live/nothing", "/live/docs/none", "/admin", "https://example.com/live/verex", "a/store", "1/2", "and/or"]) assert.deepEqual(links(t), [], t);
+});
+
+test("only Jay's own addresses in an answer become links", () => {
+  const links = (t: string) => addresses(t).flatMap((x) => (x.href ? [x.text] : []));
+  assert.deepEqual(links("메일은 linked0@me.com으로 주세요."), ["linked0@me.com"]); assert.deepEqual(links("https://www.linkedin.com/in/feelsogood/ (or @readyjay)"), ["https://www.linkedin.com/in/feelsogood/", "@readyjay"]);
+  for (const t of ["github.com/linked0/web3-hacking", "linked0@me.company", "https://example.com/linked0", "@readyjay2", "jaylabs.xyz"]) assert.deepEqual(links(t), [], t);
+  for (const t of ["", "그냥 글", "a linked0@me.com b @readyjay."]) assert.equal(addresses(t).map((x) => x.text).join(""), t);
 });
 
 test("four questions show at a time; for Jay an answered one makes room for the next", () => {

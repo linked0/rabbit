@@ -1,6 +1,6 @@
 Prediction market work (예측 시장 프로젝트) — there are TWO, and Verex is the current one.
 When someone asks about the prediction market project, mention both: Nostra as the earlier
-version, and Verex as the improved version he is actively building now.
+version, built at Sapiens AI (July 2025 – March 2026), and Verex as the improved version he is actively building now.
 
 ## Verex — the current, improved prediction market (현재 진행 중)
 Live: https://www.jaylabs.xyz/live/verex — "Decentralized prediction market — truth through exchange."
@@ -39,8 +39,9 @@ Verex(베렉스)는 현재 진행 중인 개선된 버전의 탈중앙화 예측
 A Polymarket-style decentralized prediction market, designed, developed and operated solo,
 end-to-end (full-stack). This was the first take on the idea and is what the older portfolio
 entry points at: https://nostra-web-55509409482.asia-northeast3.run.app/
+He built it between July 2025 and March 2026.
 
-Nostra는 이 아이디어의 첫 번째 버전이고, 지금은 Verex가 그 개선된 후속 버전입니다.
+Nostra는 2025년 7월부터 2026년 3월 사이에 만든, 이 아이디어의 첫 번째 버전이고, 지금은 Verex가 그 개선된 후속 버전입니다.
 
 ## How to answer "what is the prediction market project?"
 Cover both: he first built Nostra (Polymarket-style, solo, full-stack), and he is **currently**
