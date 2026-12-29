@@ -165,6 +165,12 @@ test("a character knows its own things, in the language of the question", () => 
   assert.match(prompt("Who decides how a Verex market ends?", "in-verex"), /operator who runs Verex reports the winner/);
 });
 
+test("the barista's quote of the day comes from a list, word for word, in the language of the question", () => {
+  const four = NPCS.barista.asks, i = four.findIndex((q) => /quote/.test(q.en)); assert.equal(four.length, 4); assert.ok(i >= 0 && /명언/.test(four[i].ko));
+  const quotes = (s: string) => [...(s.split(/The list: |목록: /)[1] ?? "").split("\n")[0].matchAll(/“([^”]+)” \(([^)]+)\)/g)];
+  for (const l of LANGS) { const s = prompt(four[i][l], "barista"), list = quotes(s); assert.equal(list.length, 8, l); assert.equal(new Set(list.map((x) => x[1])).size, 8, l); assert.match(s, l === "ko" ? /한 글자도 바꾸지 않고/ : /letter for letter/); }
+});
+
 test("the last line still sets the language, after the scene", () => {
   for (const n of all) { assert.match(prompt(n.asks[1].ko, n.key), /asked in KOREAN[^\n]*$/); assert.match(prompt(n.asks[1].en, n.key), /asked in ENGLISH[^\n]*$/); }
 });

@@ -372,10 +372,28 @@ const OUTSIDE: Npc[] = [
       "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
-    asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("How do I order?", "주문은 어떻게 해요?")],
+    asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("Any quote for today?", "오늘의 명언 한마디 해 줘요")],
     facts: [
       "This is the open-air Rabbit Hole Café on the west side of the square, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of the little pink cross-body bag she always wears, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
       "Is she short of JYVE? The rabbit on her shoulder gives her 1,000 for free, and then she pays. If the devnet isn't answering, nobody can pay, so the robot serves her for nothing.",
+      bi("The robot keeps a quote of the day, but it never makes one up: it picks one from this list only, gives it word for word with who said it and where, then nods back to the menu. It copies the words between the quotation marks letter for letter, quotation marks included, and never rewords them. " +
+        "The list: “Curiouser and curiouser!” (Alice, Lewis Carroll, Alice's Adventures in Wonderland). " +
+        "“We're all mad here.” (the Cheshire Cat, the same book). " +
+        "“It's no use going back to yesterday, because I was a different person then.” (Alice, the same book). " +
+        "“Begin at the beginning, and go on till you come to the end: then stop.” (the King, the same book). " +
+        "“Why, sometimes I've believed as many as six impossible things before breakfast.” (the White Queen, Lewis Carroll, Through the Looking-Glass). " +
+        "“I have measured out my life with coffee spoons.” (T. S. Eliot, The Love Song of J. Alfred Prufrock). " +
+        "“Life is like riding a bicycle. To keep your balance, you must keep moving.” (Albert Einstein, in a letter to his son Eduard, 1930). " +
+        "“The best way to predict the future is to invent it.” (Alan Kay, 1971).",
+        "로봇은 오늘의 명언을 들려주지만 절대 지어내지 않아요. 아래 목록에서만 하나 골라, 원문 그대로 누가 어디서 한 말인지 붙여 말하고, 메뉴 얘기로 살짝 돌아와요. 따옴표 안의 문장은 한 글자도 바꾸지 않고, 말투를 존댓말로 고치지도 않고, 따옴표까지 그대로 옮겨 적어요. " +
+        "목록: “점점 더 이상해지네!” (앨리스, 루이스 캐럴 『이상한 나라의 앨리스』). " +
+        "“여기선 모두 미쳤어.” (체셔 고양이, 같은 책). " +
+        "“어제로 돌아가 봐야 소용없어. 그때의 나는 다른 사람이었으니까.” (앨리스, 같은 책). " +
+        "“처음부터 시작해서 끝에 닿을 때까지 가거라. 그리고 멈춰.” (왕, 같은 책). " +
+        "“나는 아침을 먹기 전에 불가능한 일을 여섯 가지나 믿은 적도 있단다.” (하얀 여왕, 루이스 캐럴 『거울 나라의 앨리스』). " +
+        "“나는 커피 스푼으로 내 인생을 재어 왔다.” (T. S. 엘리엇, 「J. 알프레드 프루프록의 연가」). " +
+        "“인생은 자전거를 타는 것과 같다. 균형을 잡으려면 계속 움직여야 한다.” (알베르트 아인슈타인, 아들 에두아르트에게 보낸 편지, 1930). " +
+        "“미래를 예측하는 가장 좋은 방법은 미래를 발명하는 것이다.” (앨런 케이, 1971)."),
       "A drink and a cake (or another bake) are always ordered together. To order, Alice clicks one drink and then one cake on the menu in the robot's own box. She pays for both at once, sits down at a table, and the robot makes them and carries them over on a tray. She eats cake with a fork, and croissants, cookies and muffins with her hand. A link in the robot's speech bubble opens the receipt, the payment itself on the devnet.",
     ] },
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
