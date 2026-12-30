@@ -18,11 +18,11 @@ export const REACH = [
 ];
 const lines = (lang: "ko" | "en") => REACH.map((r) => `**${r.name[lang]}** ${r.text}`).join("\n");
 export const REACH_ME = bi(`You can reach me at any of these.\n${lines("en")}`, `이 중에서 편한 곳으로 연락 주세요.\n${lines("ko")}`);
-/** Who Jay is: the career in two sentences, then the ways to reach him (jay, 2026-12-30). Written here because a model said it differently each time and
+/** Who Jay is, with his career, in two sentences, then the ways to reach him (jay, 2026-12-30). Written here because a model said it differently each time and
  *  sent visitors to look around the site instead. The facts are the ones in content/profile/resume-career.md. */
 export const WHO_I_AM = bi(
-  `Hi, I'm Hyunjae Lee, a developer who builds smart contracts and blockchain infrastructure.\nI've been a developer since 1997, and since 2019 I've built a blockchain mainnet, a DAO service, an NFT marketplace, and a prediction market. Most recently I was Blockchain Lead at Sapiens AI, and since September 2026 I've been building Jayverse.\n\nIf you have any questions, contact me below.\n${lines("en")}`,
-  `안녕하세요, 스마트 컨트랙트와 블록체인 인프라를 만드는 개발자 이현재예요.\n1997년부터 개발자로 일했고, 2019년부터는 블록체인 메인넷, DAO 서비스, NFT 마켓플레이스, 예측 시장을 만들었어요. 가장 최근에는 사피엔스 AI에서 블록체인 리드로 일했고, 2026년 9월부터는 제이버스를 만들고 있어요.\n\n궁금한 게 있으면 아래로 연락 주세요.\n${lines("ko")}`);
+  `Hi, I'm Hyunjae Lee, a developer since 1997 who has built a blockchain mainnet, an NFT marketplace, and a prediction market. I was Blockchain Lead at Sapiens AI, and since September 2026 I've been building Jayverse.\n\nIf you have any questions, contact me below.\n${lines("en")}`,
+  `안녕하세요, 1997년부터 개발자로 일하며 블록체인 메인넷과 NFT 마켓플레이스, 예측 시장을 만든 이현재예요. 사피엔스 AI에서 블록체인 리드로 일했고, 2026년 9월부터는 제이버스를 만들고 있어요.\n\n궁금한 게 있으면 아래로 연락 주세요.\n${lines("ko")}`);
 /** A question about who he is and nothing more. "Who are your users?" is another question. */
 export const ASKS_WHO = /^\s*((당신은?|너는?|넌|제이는?|jay는?)\s*)?누구(세요|인가요|신가요|예요|에요|야|죠)?[\s.?!]*$|자기\s*소개|^\s*who\s+(are\s+you|is\s+jay)[\s.?!]*$|\b(introduce|tell me about)\s+yourself\b/i;
 /** A question about how to reach Jay, in the visitor's own words. A model once answered one with an address that doesn't exist, so these get REACH_ME too.
