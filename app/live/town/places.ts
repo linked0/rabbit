@@ -3,7 +3,7 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 // 원더랜드의 광장 (jay, 2026-12-26, 손그림: "골목으로 돌아다니는게 너무 복잡해서 그냥 그림같은 광장이 좋을 듯"): 모서리가 둥근 광장 하나를 제이버스의
 // 가게들이 둘러싼다. 처음에는 거리 다섯이 만나는 동네 J-Town 이었고, 나흘 동안은 J-Square 라고 불렀다. 이제 게임의 이름은 원더랜드, 생태계의 이름은
 // 제이버스다 (jay, 2026-12-30: "Our ecosystem is jverse but the game is worderland").
-// 2026-12-30 의 두 번째 그림(square-new.png)에 맞춰 다시 놓았다: 한가운데에 분수, 그 왼쪽에 카페, 오른쪽에 조언자들의 아고라, 앞에 Jay. 오락실 · 시청 · 도서관은
+// 2026-12-30 의 두 번째 그림(square-new.png)에 맞춰 다시 놓았다: 한가운데에 분수, 그 왼쪽에 카페, 오른쪽에 에이전트들의 아고라, 앞에 Jay. 오락실 · 시청 · 도서관은
 // 치웠고("I want to clear unnecessary mess in the land"), 가게마다 문이 분수를 똑바로 본다("the gate of all the store should be face the fountain").
 // 3D 화면(TownScene)과, 3D 를 그릴 수 없을 때 나오는 건물 목록(page)이 이 한 벌을 같이 읽는다. 파일과 주소(/live/town)의 이름은 그대로 둔다.
 // 좌표는 (x, z): x 는 동쪽, z 는 남쪽으로 커지고 광장 한가운데가 (0, 0) 이다. 1 은 약 1m. 방향은 라디안: 0 이 남쪽, π/2 가 동쪽을 본다.
@@ -51,26 +51,30 @@ export const BEDS: [x: number, z: number, r: number][] = [[-17.5, -18, 2.6], [17
 /** Benches that look at the fountain: the middle, and the way each looks. */
 export const BENCHES: { at: XZ; turn: number }[] = [[-11.6, 7], [11.6, 7]].map(([x, z]) => ({ at: [x, z], turn: Math.atan2(-x, -z) }));
 
-// 아고라: 여러 회사의 AI 모델이 조언자로 서서 이야기하는 자리 (jay, 2026-12-30: "create an advisor place like the image and move the Rabbit cafe and Agent Office
-// that will be revamped to Advisor near the fountain", "we name the place where advisors is called agora"). 분수 오른쪽의 트인 둥근 바닥이다. 조언자들은 낮은
-// 받침 위에서 남쪽을 보고, 오른쪽에 지난 주제가 적힌 작은 게시판이 있고("the agora have a small board that list our previous topics"), 앨리스는 왼쪽 앞에 선다.
-// 그림은 agora.tsx, 대화는 talk.ts, 누가 어느 회사의 모델인지는 lib/office/spec.ts.
+// 아고라: 여러 회사의 AI 모델이 앨리스와 둥근 탁자에 둘러앉아 이야기하는 자리 (jay, 2026-12-30: "create an advisor place like the image and move the Rabbit cafe and
+// Agent Office that will be revamped to Advisor near the fountain", "we name the place where advisors is called agora", "탁자 같은데서 앉아서 하면 좋은데"). 분수 오른쪽의
+// 트인 둥근 바닥이다. 왼쪽에 탁자가, 오른쪽에 주제 목록과 말의 그림이 나오는 게시판이 있다. 그림은 agora.tsx, 대화는 talk.ts, 누가 어느 회사의 모델인지는 lib/office/spec.ts.
 const AX = 20, AZ = -3, spotAt = (dx: number, dz: number): XZ => [AX + dx, AZ + dz];
 export const AGORA = {
   at: [AX, AZ] as XZ, r: 6.5,
-  // 자리는 주제에 앉은 조언자 수만큼 앞에서부터 쓴다. 첫 자리가 가운데다
-  seats: [spotAt(0, -3.4), spotAt(-3.3, -2.3), spotAt(3, -2.7), spotAt(-5.3, 0.5)] as XZ[],
-  stand: spotAt(-3.4, 2.6), // 앨리스가 서는 자리
-  board: { at: spotAt(5.8, 1.1), turn: -0.5, w: 3.5, h: 3.5, low: 0.75 },
+  table: { at: spotAt(-1.5, 1.5), r: 1.7, seat: 2.08, clear: 2.75 }, // 둥근 탁자. seat 은 가운데에서 의자까지, clear 는 의자까지 넣어 밟지 않는 반지름
+  stand: spotAt(-5.1, 2), // 앨리스가 의자에 앉기 전과 일어난 뒤에 서는 자리, 서쪽 의자 곁
+  board: { at: spotAt(4.2, -0.9), turn: -0.36, w: 4.6, h: 5, low: 0.4 },
   columns: [[-5.1, -3.4], [-1.9, -5.8], [1.9, -5.8], [5.1, -3.4]].map(([x, z]) => spotAt(x, z)),
 };
+/** The chairs round the table for Alice and `agents` more. Everybody sits on the far half of it, so that the camera, which looks from the south, sees all the faces.
+ *  Alice has the first chair, at the west end, and the others follow from left to right. `heading` is the way they look: over the table's middle. */
+export const seatsOf = (agents: number) => Array.from({ length: agents + 1 }, (_, i) => {
+  const a = (-86 + (172 * i) / Math.max(1, agents)) * (Math.PI / 180), { at: [x, z], seat } = AGORA.table;
+  return { x: x + Math.sin(a) * seat, z: z - Math.cos(a) * seat, heading: -a };
+});
 export const AGORA_NAME = bi("The Agora", "아고라"), AGORA_ICON = "🗣️";
 export const inAgora = (x: number, z: number, m = 0) => Math.hypot(x - AX, z - AZ) < AGORA.r + m;
 
 // 광장 서쪽의 노천카페 (jay, 2026-12-23: "Can you create a cafe … on the grass that is open-air cafe. One agent can receive an order from Alice …
 // Than Agent brings the ordered menu and Alice can enjoy it,all of which is jut for fun", 같은 날 "I want the cafe to be left front site", "on the left side
-// from where I'm looking"). 처음 자리에서 분수를 보는 방문자의 왼쪽, Jay 가 선 쪽이다. 2026-12-30 에 분수 바로 옆으로 옮겼다. 광장에 잔디를 깔아 탁자 넷을
-// 놓았고, 그 서쪽 끝에 가판대가 선다. 돌길이 분수 쪽에서 카운터(가판대, 앞이 동쪽)에 닿는다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 북쪽
+// from where I'm looking"). 처음 자리에서 분수를 보는 방문자의 왼쪽, Jay 가 선 쪽이다. 2026-12-30 에 분수 바로 옆으로 옮겼다. 광장에 잔디를 깔아 탁자 둘을
+// 놓았고 (jay, 2026-12-30: "두개 파라솔만 유지해줘"), 그 서쪽 끝에 가판대가 선다. 돌길이 분수 쪽에서 카운터(가판대, 앞이 동쪽)에 닿는다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 북쪽
 // 의자에 앉아 남쪽을 보고 먹고, 카메라는 남동쪽에서 가까이 앞 의자를 비켜 그 얼굴과 탁자를 본다. 그림과 주문은 cafe.tsx.
 const CAFE_X = -29.8, CAFE_Z = -1; // 가판대의 가운데
 export const CAFE = {
@@ -82,7 +86,7 @@ export const CAFE = {
   // 여기서 ORDER_NEAR 안이면 메뉴가 뜬다. TownScene 의 meet 가 같은 자리를 home 과 look 으로 다시 셈한다(1.7 m 는 meet 의 기본 거리)
   order: [CAFE_X + 1.75 + 1.7, CAFE_Z - 0.7] as XZ,
   path: [CAFE_X + 1.3, CAFE_Z - 1.4, CAFE_X + 15.4, CAFE_Z + 1.4] as Rect, // 분수 쪽에서 카운터까지의 돌길
-  tables: [[12, -4.6], [5.8, -4.6], [12, 4.6], [5.8, 4.6]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
+  tables: [[9.2, -4.6], [9.2, 4.6]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
 };
 export const ORDER_NEAR = 3.2;
 /** Alice's place at a table: the north chair, looking south across the table (`chair`), the open ground just east of it where she walks to
@@ -143,9 +147,10 @@ export const PLACES: Place[] = ([
   },
   {
     key: "exchange", side: "east", href: "/live/exchange", icon: "🔄", shape: "shop", at: [33.9, -20.3], size: [10, 8, 7], color: "#d2f3e0", roof: "#2fa58a", trim: "#2fa58a", awning: "#f07059",
-    sign: bi("Exchange", "거래소"),
-    name: bi("Exchange", "거래소"),
-    blurb: bi("Trade JYVE and jUSD against each other in one pool. The pool sets the price.", "JYVE와 jUSD를 한 풀에서 서로 바꿉니다. 값은 풀이 정합니다."),
+    // 증권거래소(JYSE)와도 브리지와도 헷갈리지 않게, 무엇의 거래소인지 이름에 적는다 (jay, 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지")
+    sign: bi("Coin Exchange", "코인 거래소"),
+    name: bi("Coin Exchange", "코인 거래소"),
+    blurb: bi("A decentralized coin exchange (DEX): swap JYVE and jUSD in a pool that sets the price. It is not a bridge: nothing moves to another chain.", "JYVE와 jUSD를 서로 바꾸는 탈중앙 코인 거래소(DEX)입니다. 값은 풀이 정합니다. 다른 체인으로 옮기는 브리지는 아닙니다."),
   },
   {
     key: "jyse", side: "east", href: "/jyse", icon: "📈", shape: "hall", at: [37.5, -5.6], size: [10, 11, 9], color: "#f9d5d8", roof: "#e8506e", trim: "#5b9fe3", awning: "#f8d648",
@@ -246,9 +251,9 @@ const inRect = ([x0, z0, x1, z1]: Rect, x: number, z: number, m = 0) => x >= x0 
 const EDGE = 0.7; // 방문자의 반지름. 광장 가장자리에서 이만큼 안쪽까지만 걷는다
 
 export const inCafe = (x: number, z: number, m = 0) => inRect(CAFE.rect, x, z, m);
-// 밟지 않는 둥근 자리: 꽃밭, 벤치, 아고라의 받침과 기둥과 게시판 (게시판은 옆으로 길어 둥근 자리 셋으로 막는다)
+// 밟지 않는 둥근 자리: 꽃밭, 벤치, 아고라의 탁자와 의자, 기둥, 게시판 (게시판은 옆으로 길어 둥근 자리 셋으로 막는다)
 const ROUNDS: [x: number, z: number, r: number][] = [
-  ...BEDS, ...BENCHES.map(({ at: [x, z] }): [number, number, number] => [x, z, 0.8]), ...AGORA.seats.map(([x, z]): [number, number, number] => [x, z, 0.9]), ...AGORA.columns.map(([x, z]): [number, number, number] => [x, z, 0.45]),
+  ...BEDS, ...BENCHES.map(({ at: [x, z] }): [number, number, number] => [x, z, 0.8]), [...AGORA.table.at, AGORA.table.clear], ...AGORA.columns.map(([x, z]): [number, number, number] => [x, z, 0.45]),
   ...[-1, 0, 1].map((k): [number, number, number] => { const { at: [x, z], turn, w } = AGORA.board; return [x + Math.cos(turn) * k * w * 0.36, z - Math.sin(turn) * k * w * 0.36, 0.5]; }),
 ];
 const inPool = (x: number, z: number, m: number) => (x / (POOL.a + m)) ** 2 + (z / (POOL.b + m)) ** 2 < 1;

@@ -74,7 +74,7 @@ The gate follows the price of undoing, not how hard the work was.
 
 ## Where it shows in Jayverse
 
-- [Agora](/agora): AI advisors from three companies talk about running a team with agents, and one of them is there to say what could go wrong.
+- [Agora](/agora): AI agents on the models of three companies work out together how to run a team with agents, one line at a time.
 - [Trading Agent](/live/trader): the chain enforces the limit, so the agent can't spend more even when it is wrong.
 - [Chainlink CRE, in code](/live/docs/cre): simulating before deploying is the same idea.
 

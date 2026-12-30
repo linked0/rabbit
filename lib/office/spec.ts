@@ -27,12 +27,14 @@
 // 2026-12-30 에 아고라가 되었다 (jay: "we create advisors for our team which is the team already we have as agent office but we upgrade that feature with
 // multiple different LLM models from various companies like OpenAI, Anthropic, and Qwen", "we name the place where advisors is called agora"). 표와 API 의
 // 이름(Office…, /api/office)은 그대로 둔다. 위의 설명과 달라진 것:
-//   - 참가자는 조언자이고, 저마다 다른 회사의 모델로 말한다. 손그림에 적힌 대로 회사 이름이 이름에 들어간다.
-//   - **차례가 없다. 누른 조언자가 말한다** ("The way advisor converse is for them to say with a user's click. I mean user click gemini advisor, and it say
+//   - 참가자는 에이전트이고, 저마다 다른 회사의 모델로 말한다. 화면에 보이는 이름은 말하는 모델의 이름이다 (shownName). 맡은 역할은 없고, 셋이 같은 목표를 향해 앞말을 이어 간다.
+//   - **차례가 없다. 누른 에이전트가 말한다** ("The way advisor converse is for them to say with a user's click. I mean user click gemini advisor, and it say
 //     something"). ▶ 와 ◀ 는 지난 말을 넘겨 보기만 한다 ("the conversation the advisor talks could be replayed by prev/next button").
-//   - **앨리스도 말한다** ("Alice would say something also"): 누르면 모델이 앨리스의 말을 쓰고, 오너가 직접 적은 말도 앨리스의 말로 들어간다.
-//   - Start · Stop 과 running · stopped 가 없다. 어느 주제든 골라서 바로 이어 간다.
-//   - 새 말을 만드는 것은 여전히 오너만. 방문자가 조언자를 누르면 그가 이 주제에서 한 말을 차례로 들려준다.
+//   - **앨리스도 말한다** ("Alice would say something also"): 차례는 없고 끼고 싶을 때만이다 ("Alice don't need to participate to conversation every turn"). 누르면 모델이 앨리스의 말을 쓰고, 오너가 직접 적은 말도 앨리스의 말로 들어간다.
+//   - Start · Stop 과 running · stopped 가 없다. 어느 주제든 골라서 바로 이어 간다. 오너는 대화를 비우고 새로 시작할 수 있다 ("대화 리셋 버튼도 만들어줘"). 지난 대화는 표에 남고, 새 말이
+//     나오기 전까지는 되돌릴 수 있다 (engine.ts resetTopic).
+//   - 말마다 게시판에 그릴 작은 그림이 함께 온다 (sketch.ts).
+//   - 새 말을 만드는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다.
 //
 // 이 파일만 고치면 기본 참가자·간격·예산이 바뀐다.
 
@@ -43,28 +45,12 @@ export type Vendor = "claude" | "openai" | "qwen";
 export type Agent = { key: string; name: string; nameKo: string; desc: string; descKo?: string; by?: Vendor };
 
 // 회사마다 한 명. Gemini 는 키가 생기면 여기에 한 줄, Vendor 와 modelOf 에 한 줄씩 더한다 (jay: "We don't include the Gemini api key now").
+// 역할은 없다 (jay, 같은 날: "낙관론자, 조율자, 비관론자 필요없고, 그냥 목표를 위해서 함께 가는 에이전트로 설정해줘"). 무엇이 다른지는 어느 회사의 모델인가뿐이고,
+// 함께 일하는 법은 모두에게 같은 규칙이다 (engine.ts systemPrompt).
 export const DEFAULT_AGENTS: Agent[] = [
-  {
-    key: "coordinator", by: "claude",
-    name: "Claude Coordinator",
-    nameKo: "Claude 조율자",
-    desc: "Frames the question, keeps the discussion on track, weighs both sides against facts and limits, and proposes the practical next step.",
-    descKo: "질문을 세우고 이야기가 옆으로 새지 않게 잡아요. 양쪽 말을 사실과 제약에 비춰 보고, 실제로 할 수 있는 다음 걸음을 내놓아요.",
-  },
-  {
-    key: "optimist", by: "openai",
-    name: "OpenAI Optimist",
-    nameKo: "OpenAI 낙관론자",
-    desc: "Looks for the upside: what could go right, the opportunity, and the boldest plan that is still reasonable.",
-    descKo: "잘될 쪽을 봐요. 무엇이 잘 풀릴 수 있는지, 어떤 기회가 있는지, 무리하지 않는 선에서 가장 과감한 계획은 무엇인지.",
-  },
-  {
-    key: "pessimist", by: "qwen",
-    name: "Qwen Pessimist",
-    nameKo: "Qwen 비관론자",
-    desc: "Looks for what could go wrong: risks, costs, hidden assumptions and failure cases. Disagrees on purpose, but always with a reason.",
-    descKo: "잘못될 쪽을 봐요. 위험, 비용, 숨은 전제, 실패하는 경우. 일부러 반대하지만 늘 이유를 대요.",
-  },
+  { key: "claude", by: "claude", name: "Claude", nameKo: "Claude", desc: "A teammate, speaking through Anthropic's model.", descKo: "Anthropic의 모델로 말하는 동료예요." },
+  { key: "openai", by: "openai", name: "GPT", nameKo: "GPT", desc: "A teammate, speaking through OpenAI's model.", descKo: "OpenAI의 모델로 말하는 동료예요." },
+  { key: "qwen", by: "qwen", name: "Qwen", nameKo: "Qwen", desc: "A teammate, speaking through Qwen, an open model that runs on Jay's own computer.", descKo: "Jay의 컴퓨터에서 도는 공개 모델 Qwen으로 말하는 동료예요." },
 ];
 
 // 한영 전환 (jay, 2026-12-24: "한영 전환 가능하게 해줘"). 에이전트의 말은 처음부터 두 언어로 쓰지만, Jay 의 말과 주제 제목은 적은 그대로 한 언어뿐이다.
@@ -111,7 +97,7 @@ export const JAY = {
   desc: "The host. Joins in whenever he wants with information or a question, and can nudge the discussion in a new direction.",
   descKo: "이 자리의 주인. 아무 때나 끼어들어 정보나 질문을 보태고, 논의의 방향도 조금 바꿀 수 있어요.",
 };
-// 앨리스 (jay, 2026-12-30: "Alice would say something also"). 원더랜드에서 방문자가 움직이는 그 사람. Jay 처럼 모든 주제의 탁자에 늘 있고, 조언자처럼 누르면 말한다.
+// 앨리스 (jay, 2026-12-30: "Alice would say something also"). 원더랜드에서 방문자가 움직이는 그 사람. Jay 처럼 모든 주제의 탁자에 늘 있고, 에이전트처럼 누르면 말한다.
 export const ALICE: Agent = {
   key: "alice", by: "claude", name: "Alice", nameKo: "앨리스",
   desc: "A curious visitor who stopped at the table. Not an expert. Asks the short, plain question everyone skipped, or says in her own words what she takes from the talk and what she would try first.",
@@ -148,7 +134,7 @@ export function parseAgentLines(text: string): { agents: Agent[] } | { error: st
     if (name.length > NAME_MAX) return { error: `line ${i + 1}: name longer than ${NAME_MAX} characters` };
     if (agents.some((a) => a.name.toLowerCase() === name.toLowerCase())) return { error: `line ${i + 1}: "${name}" twice` };
     if ([JAY.name, ALICE.name].some((n) => n.toLowerCase() === name.toLowerCase())) return { error: `line ${i + 1}: ${name} already sits at every table` };
-    // 기본 참가자 이름이면 한국어 이름도 이어받는다 — 설명만 고쳐 쓴 경우 화면이 여전히 "조율자" 로 보이게.
+    // 기본 참가자 이름이면 한국어 이름도 이어받는다 — 설명만 고쳐 쓴 경우 화면의 이름이 바뀌지 않게.
     const known = DEFAULT_AGENTS.find((a) => a.name.toLowerCase() === name.toLowerCase()), by = vendorOf(name);
     if (/gemini/i.test(name)) return { error: `line ${i + 1}: Gemini has no key here yet` }; // 다른 회사의 모델이 그 이름으로 말하게 두지 않는다
     agents.push({ key: `a${i + 1}`, name, nameKo: known?.nameKo ?? name, desc: desc.slice(0, DESC_MAX), ...(by ? { by } : {}) });
@@ -164,7 +150,7 @@ export const TURNS_MAX = 2000; // 한 주제에서 화면이 받는 말의 상�
 // 고를 수 있는 모델과 effort (jay, 2026-12-15: "모델을 선택할 수 있도록 해줘" → "모델과 Effort를 따로 선택할 수 있게 해줘"). 주제마다 저장하고
 // (OfficeTopic.model · effort), 대화 중에도 바꿀 수 있다 — 다음 ▶ 부터. 무엇으로 한 말인지는 말마다 남는다(OfficeTurn.model · effort).
 //   usd: effort low 로 의견 하나에 든 값(2026-12-15 에 잰 것) — 고르는 칸에 "부터" 로 보인다. effort 를 올리거나 Jay 의 긴 글이 있으면 더 든다.
-//   openai: 같은 급의 OpenAI 모델. 한 번 고르면 두 회사의 조언자가 함께 바뀐다 (2026-12-30). 어느 급에서든 토큰 값이 Claude 와 같거나 싸다.
+//   openai: 같은 급의 OpenAI 모델. 한 번 고르면 두 회사의 에이전트가 함께 바뀐다 (2026-12-30). 어느 급에서든 토큰 값이 Claude 와 같거나 싸다.
 export type OfficeModel = { id: string; usd: number; openai: string };
 export const OFFICE_MODELS: OfficeModel[] = [
   { id: "claude-haiku-5-5", usd: 0.0003, openai: "gpt-6-luna" },
@@ -209,6 +195,13 @@ export const EST_INPUT = 3000; // 예약용 입력 추정치(Jay 의 긴 글은 
 export const TOKENS_PER_CHAR = 1.2; // Jay 의 글 한 글자의 토큰 추정(한국어 2만 자를 재 보니 1.1 안팎) — 예약에만 쓴다
 
 export const agentName = (a: Agent, lang: "ko" | "en") => (lang === "ko" ? a.nameKo : a.name);
+/** One of the site's own three, and not somebody the owner named. */
+export const isOwn = (a: Pick<Agent, "key" | "by">) => DEFAULT_AGENTS.some((d) => d.key === a.key && d.by === a.by);
+/** The name on screen. For the site's own agents it is the model that speaks for them (jay, 2026-12-30: "이제 역할을 이렇게 안나누기로 햇으니 이름을 그냥 모델명으로 해줘"):
+ *  the one a line came from, or the one that would write the next. Anybody the owner named keeps their name. */
+export const shownName = (a: Agent, lang: "ko" | "en", model?: string | null) => (model && isOwn(a) ? modelLabel(model) : agentName(a, lang));
+/** The model that speaks for `a` now. Qwen's is only known from what it said before: which open model runs on Jay's computer is up to that computer. */
+export const modelNow = (a: Agent, level: string, turns: { agent: string; model?: string | null }[]): string | null => modelOf(a, level) ?? turns.findLast((t) => t.agent === a.key && t.model)?.model ?? null;
 // 자리 색 — 회사마다 하나, 회사가 없는 참가자는 탁자 둘레 순서대로.
 export const VENDOR_COLORS: Record<Vendor, string> = { claude: "#c2603d", openai: "#0f8a6c", qwen: "#6d4ae0" };
 export const SEAT_COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#d97706", "#0891b2"];

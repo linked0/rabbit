@@ -26,7 +26,7 @@ Jayverse mixes working code with made-up money and made-up companies. This page 
 
 ## What you can try on this site
 
-- **You can use** the map, the docs, the chat, JYSE, Verex, the Wallet, the Exchange and DeFi. The last three need your own wallet to send anything.
+- **You can use** the map, the docs, the chat, JYSE, Verex, the Wallet, the Coin Exchange and DeFi. The last three need your own wallet to send anything.
 - **You can read about, but not run**, the newest demos: Bridge & Swap, jKRW, Hook Trap, Combo Vault, Weekend Price and JBacked. They need a test chain on the developer's own computer.
 
 ## Two cautions

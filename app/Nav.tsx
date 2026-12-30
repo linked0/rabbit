@@ -21,7 +21,7 @@ const MENU: NavItem[] = [
   // role 은 탭에 마우스를 올리면 아래에 뜨는 말이다 (jay, 2026-12-24: "when a mouse point is hovering over a topmenu it should show the role?
   // or general noun like Prediction Market for Verex"). 이름만으로는 무엇인지 알기 어려우니, 누구나 아는 말로 짧게 쓴다.
   // 탭 이름은 한 언어로만 (jay, 2026-12-21: "unify the top menu all Korean and all English"). 한국어 화면에서는 이름까지 한국어로 쓴다:
-  // 제이버스(홈 페이지의 "제이버스 생태계"), 베렉스(프로필), 토끼굴(JYSE 의 "토끼굴광업"). JYSE 는 옆의 거래소(토큰)와 갈리게 증권거래소.
+  // 제이버스(홈 페이지의 "제이버스 생태계"), 베렉스(프로필), 토끼굴(JYSE 의 "토끼굴광업"). JYSE 는 옆의 코인 거래소와 갈리게 증권거래소. 코인 거래소는 "거래소"였다가 jay 의 말로 분명히 했다 (2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지").
   // 홈 탭 제거 (2026-12-20, jay: "Top menu only have Jayverse, Agent Office, Store, JYSE, each site, each monitoring"). 홈으로 가는 길은
   // 메뉴 왼쪽의 로고(아래 nav-home)가 맡는다. 그래서 ALLOW_HOME 은 이제 아무 메뉴도 제어하지 않는다.
   // 지식(Knowledge) 카테고리는 일시 제거 — 콘텐츠는 docs/know.html (로컬 file:// 열람). 필요 시 복원.
@@ -127,7 +127,7 @@ const MENU: NavItem[] = [
   // which is the reason why I use "each" in the first requirement"). 데모와 콘솔 페이지는 왼쪽 패널의 Ecosystem 칸에 있다
   // (app/live/layout.tsx).
   site("wallet", "지갑", "Wallet", bi("Crypto wallet", "암호화폐 지갑")),
-  site("token", "거래소", "Exchange", bi("Token exchange", "토큰 거래소")),
+  site("token", "코인 거래소", "Coin Exchange", bi("Decentralized exchange (DEX) for JYVE and jUSD", "JYVE와 jUSD를 바꾸는 탈중앙 거래소(DEX)")),
   site("defi", "디파이", "DeFi", bi("Liquid staking", "유동 스테이킹")),
   site("verex", "베렉스", "Verex", bi("Prediction market", "예측 시장")),
   // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town") → J-Square → 원더랜드 (jay, 2026-12-30: "Our ecosystem is jverse but the game is worderland"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과

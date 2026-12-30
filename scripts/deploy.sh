@@ -99,11 +99,11 @@ upsert_secret rabbit-toss-secret   "${TOSS_SECRET_KEY:-}"
 # ANTHROPIC_API_KEY 는 노트북용 rabbit-local 키(30일 만료)라서, 그게 운영 시크릿을
 # 덮으면 운영이 jay 의 노트북 키로 조용히 돌다가 만료일에 죽는다.
 upsert_secret rabbit-anthropic-key "${CLOUD_ANTHROPIC_API_KEY:-}"
-# 아고라의 키 (jay, 2026-12-01 Faye 때 만들고 Agent Office 를 거쳐 2026-12-30 부터 아고라의 Claude 조언자와 앨리스가 쓴다). Jay Chat 과 따로 된 키 —
+# 아고라의 키 (jay, 2026-12-01 Faye 때 만들고 Agent Office 를 거쳐 2026-12-30 부터 아고라의 Claude 에이전트와 앨리스가 쓴다). Jay Chat 과 따로 된 키 —
 # 역시 **CLOUD_ 접두어만**. 로컬 .env 의 FAYE_ANTHROPIC_API_KEY 는 노트북용(rabbit-faye-local)이라 운영에 올리지 않는다.
 # 없으면 사이트의 ANTHROPIC_API_KEY 로 말한다. 테이블은 엔진이 처음 쓸 때 스스로 만든다(lib/office/engine.ts).
 upsert_secret rabbit-faye-key "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}"
-# OpenAI 조언자의 키 (jay, 2026-12-30: "key named \"cloud\" is used for the cloud"). 역시 **CLOUD_ 접두어만**. 없으면 그 조언자는 전에 한 말만 들려준다.
+# OpenAI 에이전트의 키 (jay, 2026-12-30: "key named \"cloud\" is used for the cloud"). 역시 **CLOUD_ 접두어만**. 없으면 그 에이전트는 전에 한 말만 들려준다.
 upsert_secret rabbit-openai-key "${CLOUD_OPENAI_API_KEY:-}"
 # Discord 봇 (T4, jay 2026-10-30). 토큰만 시크릿 — 공개 키와 애플리케이션 id 는 아래 PUBLIC_ENV.
 upsert_secret rabbit-discord-bot-token "${DISCORD_BOT_TOKEN:-}"

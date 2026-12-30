@@ -273,6 +273,8 @@ model OfficeTopic {
   effort    String?  // low | medium | high | xhigh (spec.ts EFFORT_OUT). 비었으면 low
   status    String   @default("running") // 2026-12-30 부터 쓰지 않는다: 모든 주제에서 말을 이어 갈 수 있다
   busyUntil DateTime @default(now()) // 만드는 중 잠금 — 이 시각까지 다른 요청이 같은 주제로 부르지 못한다
+  startSeq  Int      @default(0) // 지금 대화가 시작하는 seq. 대화를 새로 시작하면 여기만 옮기고 앞의 말은 남긴다 (2026-12-30, engine.ts resetTopic)
+  lastStart Int?     // 되돌릴 지난 대화가 시작하던 seq
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
 }
@@ -288,6 +290,7 @@ model OfficeTurn {
   textEn    String?  // Jay 가 한국어로 적은 말의 영어 (2026-12-24, 한영 전환 — engine.ts translate)
   model     String?  // 이 말을 쓴 모델 id (Jay 의 말과, 모델을 고르기 전의 말은 없음)
   effort    String?  // 이 말을 쓸 때의 effort
+  sketch    Json?    // 게시판에 그리는 작은 그림 { kind, title, items } (2026-12-30, lib/office/sketch.ts)
   source    String   @default("next") // start(새 주제의 첫 의견) | next(맨 끝에서 ▶ 로 청한 것) | jay(Jay 가 적은 말)
   createdAt DateTime @default(now())
 

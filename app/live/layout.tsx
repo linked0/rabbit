@@ -42,7 +42,7 @@ export default async function LiveLayout({ children }: { children: React.ReactNo
   const VEREX = { key: "verex", href: "/live/verex", label: "Verex" };
   // 저마다 다른 주소에 있던 서비스들 (2026-12-20, docs/features/one-site-others.md).
   const WALLET = { key: "wallet", href: "/live/wallet", label: "Wallet" };
-  const EXCHANGE = { key: "exchange", href: "/live/exchange", label: "Exchange" };
+  const EXCHANGE = { key: "exchange", href: "/live/exchange", label: "Coin Exchange" };
   const DEFI = { key: "defi", href: "/live/defi", label: "DeFi" };
   const STREETS = [{ key: "hole", href: "/live/hole", label: "Rabbit Hole" }, { key: "street", href: "/live/street", label: "3D street" }];
   // Autonomous Agent — PoCs 에서 옮겨 왔다 (jay, 2026-12-10: "we move the Autonomous Payment agent under JAYVERSE section").

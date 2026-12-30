@@ -47,7 +47,7 @@ const TINT: Record<Side, string> = { north: "#8d6aa6", west: "#3f9d97", east: "#
 
 /** How the stores connect. `arrow` draws the chain as steps, otherwise as a group. */
 const LINKS: { keys: string[]; arrow?: true; says: Bi }[] = [
-  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the dollar of Wonderland: it pays in the Store, swaps for JYVE in the Exchange, and settles bets on Verex.", "jUSD는 원더랜드의 달러입니다. 스토어에서 내고, 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
+  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the dollar of Wonderland: it pays in the Store, swaps for JYVE at the Coin Exchange, and settles bets on Verex.", "jUSD는 원더랜드의 달러입니다. 스토어에서 내고, 코인 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
   { keys: ["agent", "store"], arrow: true, says: bi("The shopping agent buys in the Store from your account, only inside the limit you gave it.", "쇼핑 에이전트는 내가 준 한도 안에서만 내 계정으로 스토어에서 삽니다.") },
   { keys: ["trader", "verex"], arrow: true, says: bi("The trading agent buys on Verex for you, up to a total and a deadline.", "트레이딩 에이전트는 정한 총액과 시각까지 베렉스에서 대신 삽니다.") },
   { keys: ["jyse", "jbroker", "jcustody", "jbacked"], arrow: true, says: bi("A share is bought, kept and reported to the chain. Then one jJAYX can be issued for it.", "주식을 사서 보관하고 체인에 알리면, 그만큼 jJAYX를 발행할 수 있습니다.") },

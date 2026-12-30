@@ -1,8 +1,8 @@
-/* 아고라 (/agora). Agent Office 의 화면(jay 의 손그림, 2026-12-15)을 옮겨 왔다: 왼쪽에 주제가 적힌 게시판, 그 옆에 고른 주제와 조언자들, 가운데 둥근 탁자와 말풍선, 아래 재생 버튼과
+/* 아고라 (/agora). Agent Office 의 화면(jay 의 손그림, 2026-12-15)을 옮겨 왔다: 왼쪽에 주제가 적힌 게시판, 그 옆에 고른 주제와 에이전트들, 가운데 둥근 탁자와 말풍선, 아래 재생 버튼과
    위치 막대. globals.css 의 .office-main(폭 1180px)만 함께 쓰고, 옛 Faye 의 .office-* 나머지는 쓰이지 않는다. */
 .office { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
 
-/* ── 위: 주제 게시판 | 고른 주제와 조언자들 ── */
+/* ── 위: 주제 게시판 | 고른 주제와 에이전트들 ── */
 .top { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
 .setup, .topics, .stage { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 14px 16px; min-width: 0; }
 .k { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
@@ -34,7 +34,7 @@
 .parts { list-style: none; margin: 8px 0 0; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .parts b { color: var(--text); }
 .area { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
-/* 탁자 위의 자료: 조언자들이 읽고 이야기하는 글 */
+/* 탁자 위의 자료: 에이전트들이 읽고 이야기하는 글 */
 .note { margin-top: 12px; font-size: 13.5px; line-height: 1.6; }
 .note summary { font-size: 13px; font-weight: 600; cursor: pointer; }
 .note p { margin: 8px 0 0; }

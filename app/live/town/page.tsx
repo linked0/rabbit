@@ -12,7 +12,7 @@ import { BOXES, RULES, CHECKED as RULES_CHECKED } from "../universe/universe";
 // 원더랜드 (jay, 2026-12-30: "the game site named JSquare is renamed to Wonder land … Our ecosystem is jverse but the game is worderland"). 2026-12-21 에 J-Town 이라는
 // 동네로 시작했고, 2026-12-26 부터는 둥근 광장 하나를 서비스마다 하나씩인 건물들이 둘러싼다. Unity 로 만든 토끼굴(/live/hole)과 3D 거리(/live/street)가 그 앞의 것이다.
 // 상단바와 게임만 보인다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없는 브라우저에서만 게임 대신 나온다. ?at=<건물> 은 그 건물 문 앞, ?in=<건물> 은 건물 안, ?at=agora 는
-// 조언자들 앞에서 시작한다. 그 밖에는 늘 분수 앞에서 시작한다.
+// 에이전트들 앞에서 시작한다. 그 밖에는 늘 분수 앞에서 시작한다.
 export const metadata = { title: "Wonderland — Jayverse" };
 
 /** What the rooms show from the site's own data: the first rules of the market map. */
@@ -28,7 +28,7 @@ function factsFor(lang: Lang): Facts {
 
 export default async function TownPage() {
   const lang = getLang();
-  const owner = isListedOwner((await auth())?.user?.email); // 아고라에서 조언자들이 새 말을 하게 할 수 있는지. 실제로 막는 것은 API 다
+  const owner = isListedOwner((await auth())?.user?.email); // 아고라에서 에이전트들이 새 말을 하게 할 수 있는지. 실제로 막는 것은 API 다
   const models = await chatModelsForViewer(); // 광장 사람들이 답할 모델. 떠 있는 토끼 채팅과 같다
   return (
     <>
@@ -40,10 +40,10 @@ export default async function TownPage() {
             <h2 id="jt-places-h">{pick(lang, "건물 목록", "Every building")}</h2>
             <p className="sub">{pick(
               lang,
-              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 배 모양 분수가 있고, 그 왼쪽에 카페, 오른쪽에 AI 조언자들이 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 분수를 보고 서 있습니다. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모여 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 문 앞이나 이 목록에서 바로 열 수 있습니다.",
-              "A square where every Jayverse service has a building. A boat-shaped fountain stands in the middle, with a café on its left and the Agora, where AI advisors talk, on its right. The glass buildings all face the fountain: money and shares on the east side, and the agents on the west. You can go inside every building, and open the real site at its door or from this list.",
+              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 배 모양 분수가 있고, 그 왼쪽에 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 분수를 보고 서 있습니다. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모여 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 문 앞이나 이 목록에서 바로 열 수 있습니다.",
+              "A square where every Jayverse service has a building. A boat-shaped fountain stands in the middle, with a café on its left and the Agora, where AI agents talk round a table, on its right. The glass buildings all face the fountain: money and shares on the east side, and the agents on the west. You can go inside every building, and open the real site at its door or from this list.",
             )}</p>
-            <p className="sub"><Link href="/agora">{pick(lang, "🗣️ 아고라: AI 조언자들의 대화 읽기", "🗣️ The Agora: read what the AI advisors say")}</Link></p>
+            <p className="sub"><Link href="/agora">{pick(lang, "🗣️ 아고라: AI 에이전트들의 대화 읽기", "🗣️ The Agora: read what the AI agents say")}</Link></p>
             <div className="jt-sides">
               {SIDES.map((s) => (
                 <div key={s.key}>
@@ -61,7 +61,7 @@ export default async function TownPage() {
                 </div>
               ))}
             </div>
-            <p className="sub">{pick(lang, "나무와 등, 소품 일부의 모델은 Midnight Misfit Studio 의 것이고, 그 밖의 모델은 Quaternius 와 Kay Lousberg 가 자유 이용(CC0)으로 내놓은 것입니다.", "The trees, lanterns and some of the props are models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg.")}</p>
+            <p className="sub">{pick(lang, "나무와 등, 소품 일부의 모델은 Midnight Misfit Studio 의 것이고, 그 밖의 모델은 Quaternius 와 Kay Lousberg 가 자유 이용(CC0)으로 내놓은 것입니다. 앨리스와 Jay, 아고라에 앉은 세 사람은 VRoid 의 CC0 견본 캐릭터를 고쳐 만들었습니다. 아고라의 세 사람은 에이다 러브레이스와 앨런 튜링과 찰스 배비지의 차림을 하고 있지만, 하는 말은 그 사람들이 아니라 AI 모델이 만든 것입니다.", "The trees, lanterns and some of the props are models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Alice, Jay and the three at the Agora are made from VRoid's CC0 sample characters. The three at the Agora are dressed as Ada Lovelace, Alan Turing and Charles Babbage, but what they say is written by AI models, not by those people.")}</p>
           </section>
         </TownLazy>
       </main>

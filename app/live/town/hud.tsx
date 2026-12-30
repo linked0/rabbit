@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type Dispatch, type MouseEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type MouseEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
-import { ALICE, agentName } from "@/lib/office/spec";
 import { AGORA, AGORA_ICON, AGORA_NAME, BOARD, CAFE, LANES, PLACES, POOL, SQUARE, frame, type Place } from "./places";
-import { COMPANY, toneOf } from "./agora";
-import type { Player, Talk } from "./talk";
+import { toneOf } from "./agora";
+import { drawSketch, sketchText } from "./sketch";
+import { controls, noteOf, waiting, type Key, type Line, type Player } from "./talk";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -25,14 +25,13 @@ function Typed({ text, calm }: { text: string; calm: boolean }) {
 }
 
 /** The game's talk box: who is speaking, what they say, and what you can do about it. */
-export function Say({ who, color, text, calm, live, read, children }: {
-  who: string; color?: string; text: string; calm: boolean; live?: boolean; read?: boolean; children?: ReactNode;
+export function Say({ who, color, text, calm, live, children }: {
+  who: string; color?: string; text: string; calm: boolean; live?: boolean; children?: ReactNode;
 }) {
   return (
     <div className="jt-say" style={{ borderColor: color }} aria-live={live ? "polite" : undefined}>
       <div className="jt-say-h" style={{ color }}><b>{who}</b></div>
-      {/* read: 길 수 있는 글. 한 자씩 찍지 않고 다 보이며, 넘치면 상자 안에서 넘긴다 */}
-      {read ? <p key={text} className="jt-read" data-scroll tabIndex={0}>{text}</p> : <p><Typed key={text} text={text} calm={calm} /></p>}
+      <p><Typed key={text} text={text} calm={calm} /></p>
       {children}
     </div>
   );
@@ -140,62 +139,36 @@ export function PlayBar({ play, set, lang }: { play: Play; set: Dispatch<SetStat
   );
 }
 
-/** Every topic of the Agora, for a phone or a low window: the board in the square is too small to read there. */
-export function Topics({ talk, onPick, lang }: { talk: Talk; onPick: (id: number) => void; lang: Lang }) {
-  return (
-    <ol className="jt-topics" data-scroll>
-      {talk.topics.map((t) => (
-        <li key={t.id}><button type="button" aria-pressed={t.id === talk.id} onClick={() => onPick(t.id)}>
-          <b>{t.no}.</b><span>{t.title}</span><small aria-label={pick(lang, `말 ${t.turns}개`, `${t.turns} lines`)}>{t.turns}</small>
-        </button></li>
-      ))}
-    </ol>
-  );
+/* ── the Agora in a small window ── */
+
+const PEN = 600; // 카드의 그림을 그리는 너비 (px). 화면에서는 카드의 너비에 맞춰 준다
+/** The diagram of a line on the card. It is drawn low and wide, as the card is. */
+function Drawing({ line, lang, tone }: { line: Line; lang: Lang; tone: string }) {
+  const at = useRef<HTMLCanvasElement>(null), { sketch } = line, tall = sketch && (sketch.kind === "loop" || sketch.items.length > 3) ? 230 : 170;
+  useEffect(() => {
+    const g = at.current?.getContext("2d"); if (!g || !sketch) return;
+    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, PEN, tall); drawSketch(g, { x: 3, y: 3, w: PEN - 6, h: tall - 6 }, sketch, lang, tone);
+  }, [sketch, lang, tone, tall]);
+  return sketch ? <canvas ref={at} width={PEN * 2} height={tall * 2} role="img" aria-label={sketchText(sketch, lang)} /> : null;
 }
-
-// 새 말이 나오지 않은 까닭 (API 의 reason 과 talk.ts 의 것). 모델이나 하루 한도를 바꾸는 일은 아고라 페이지에서 한다
-const WHY: Record<string, Bi> = {
-  busy: bi("Someone is already speaking. Try again in a moment.", "지금 다른 말을 만드는 중이에요. 잠시 뒤에 다시 눌러 주세요."),
-  budget: bi("Today's budget is used up. It starts again at midnight KST.", "오늘 쓸 수 있는 돈을 다 썼어요. 자정이 지나면 이어 갈 수 있어요."),
-  "over-cap": bi("One line from this model could cost more than a day's budget. Pick another model on the Agora page.", "이 모델은 한 마디가 하루 한도보다 비쌀 수 있어요. 아고라 페이지에서 다른 모델을 골라 주세요."),
-  refused: bi("The model declined to answer. Click somebody else, or pick another model on the Agora page.", "모델이 답을 거절했어요. 다른 조언자를 누르거나, 아고라 페이지에서 다른 모델을 골라 주세요."),
-  away: bi("This model can't be reached from here, so you are hearing what it said before.", "여기서는 이 모델을 부를 수 없어서, 전에 한 말을 들려줘요."),
-  silent: bi("They haven't said anything on this topic yet. Click somebody else.", "이 주제에서는 아직 한 말이 없어요. 다른 조언자를 눌러 보세요."),
-  error: bi("That didn't work. Try again in ten seconds or so.", "새 말을 만들지 못했어요. 10초쯤 뒤에 다시 눌러 주세요."),
-};
-/** 이 or 가, after a name. */
-const ga = (s: string) => { const c = s.charCodeAt(s.length - 1) - 0xac00; return `${s}${c >= 0 && c < 11172 && c % 28 ? "이" : "가"}`; };
-
-/** Under the advisors: a button for each of them and for Alice (the same as clicking them), how the talk stands, and its language. ◀ ▶ are on the board
- *  beside them (agora.tsx); on a small screen, where that can't be read, they are here as well. */
-export function TalkBar({ player, small, owner, lang, onSpeak }: { player: Player; small: boolean; owner: boolean; lang: Lang; onSpeak: (who: string) => void }) {
-  const { now, to, failed, thinking, why, lang: spoken, setLang } = player, talk = player.talk!, last = talk.lines.length - 1, left = last - now, all = [...talk.agents, ALICE];
-  const said = WHY[why] ?? (why ? WHY.error : undefined), name = (key: string) => agentName(all.find((a) => a.key === key) ?? ALICE, lang);
+/** What the board beside the table shows, on a phone or in a low window, where the board is too small to read or not on screen: the topics, or the line somebody is saying with
+ *  its diagram, and the same buttons (controls in talk.ts). It is the only box there, and the speech bubble stays away (jay, 2026-12-30: "너무 많은 정보창을 혼란을 주지"). */
+export function AgoraCard({ player, owner, lang, onTopic }: { player: Player; owner: boolean; lang: Lang; onTopic: (id: number) => void }) {
+  const { talk, now, open, picked, thinking } = player, { prev, next, count, list, again } = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
+  // 이야기 중에는 단추 넷이 한 줄에 선다. 그때 ◀ ▶ 는 화살표만 보인다
+  const key = ({ label, on, act }: Key, name: string, short = false) => <button key={name} type="button" data-key={name} disabled={!on} onClick={act} aria-label={label}>{short ? label.replace(/[^◀▶]/g, "") : label}</button>, tone = line ? toneOf(line.key, talk!.agents) : "#8ea2cc";
   return (
-    <div className="jt-player">
-      {small && <div className="jt-bar" role="group" aria-label={pick(lang, "대화 넘겨 보기", "Step through the talk")}>
-        <button type="button" aria-label={pick(lang, "이전", "Previous")} disabled={now <= 0} onClick={() => to(now - 1)}>◀</button>
-        <button type="button" aria-label={pick(lang, "다음", "Next")} disabled={!left} onClick={() => to(now + 1)}>▶</button>
-        <input type="range" min={0} max={Math.max(last, 0)} value={Math.max(now, 0)} disabled={last < 1} aria-label={pick(lang, "대화의 현재 위치", "Where you are in the talk")} onChange={(e) => to(Number(e.target.value))} />
-        <span>{now + 1} / {last + 1}</span>
-      </div>}
-      <div className="jt-voices" role="group" aria-label={pick(lang, "말할 이 고르기", "Choose who speaks")}>
-        {all.map((a, i) => <button key={a.key} type="button" data-who={a.key} aria-pressed={(thinking || talk.lines[now]?.key) === a.key} disabled={!!thinking} style={{ "--c": toneOf(a.key, talk.agents) } as CSSProperties} onClick={() => onSpeak(a.key)}><i aria-hidden />{small && a.by && a.key !== ALICE.key ? COMPANY[a.by] : agentName(a, lang)} <kbd>{i + 1}</kbd></button>)}
-      </div>
-      <div className="jt-foot">
-        <p role="status">{failed ? pick(lang, "그 주제를 불러오지 못했어요. 다시 골라 주세요.", "That topic didn't load. Pick it again.")
-          : thinking ? pick(lang, `${ga(name(thinking))} 생각하고 있어요…`, `${name(thinking)} is thinking…`)
-          : said ? pick(lang, said.ko, said.en)
-          : now < 0 ? pick(lang, "조언자나 앨리스를 누르면 그가 말해요.", "Click an advisor, or Alice, and they speak.")
-          : left ? pick(lang, `${left}마디 더 있어요.`, `${left} more to go.`)
-          : owner ? pick(lang, "맨 끝이에요. 누군가를 누르면 새로 말해요.", "This is the end. Click somebody and they say something new.")
-          : pick(lang, "맨 끝이에요. 다른 주제도 골라 보세요.", "This is the end. Try another topic.")}{" "}
-          {!small && left > 0 && now >= 0 && !failed && !thinking && !said && <span className="jt-keys">{pick(lang, "게시판의 ▶나 스페이스로 이어 들어요. ", "Use ▶ on the board, or Space. ")}</span>}
-          {!said && !thinking && <small>{pick(lang, "AI가 만든 말이라 사실과 다를 수 있어요.", "AI-generated. It may be wrong.")}</small>}</p>
-        <div className="jt-lang" role="group" aria-label={pick(lang, "대화의 언어", "Language of the talk")}>
-          {(["ko", "en"] as const).map((l) => <button key={l} type="button" lang={l} aria-pressed={spoken === l} onClick={() => setLang(l)}>{l === "ko" ? "한국어" : "English"}</button>)}
+    <section className="jt-agora" data-open={open || undefined} aria-label={pick(lang, "아고라의 게시판", "The Agora's board")}>
+      {!open ? <ol data-scroll>
+        {talk!.topics.map((t) => <li key={t.id}><button type="button" aria-pressed={t.id === picked} onClick={() => onTopic(t.id)}><b>{t.no}.</b><span>{t.title}</span><small>{pick(lang, `${t.turns}마디`, `${t.turns} lines`)}</small></button></li>)}
+      </ol> : <>
+        <h3>{talk!.no}. {talk!.title}</h3>
+        <div aria-live="polite">
+          {line ? <><b style={{ "--c": tone } as CSSProperties}><i aria-hidden />{line.who}</b><p key={now} data-scroll tabIndex={0}>{line.text}</p><Drawing line={line} lang={lang} tone={tone} /></> : <p>{waiting(player, lang)}</p>}
         </div>
-      </div>
-    </div>
+      </>}
+      <small role="status">{noteOf(player, owner, lang)}</small>
+      <nav>{list && key(list, "list")}{key(prev, "prev", open)}<span>{count}</span>{key(next, "next", open)}{again && key(again, "again")}</nav>
+    </section>
   );
 }

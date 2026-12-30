@@ -437,7 +437,7 @@ export const ROOMS: Record<string, Room> = {
     blocks: [...LINES.flatMap(({ x }): [number, number, number, number][] => [[x - 1.8, -4.5, x - 0.6, -3.3], [x + 0.4, -2.2, x + 1.8, -0.8]]), ...STANDS.chains],
     spots: [
       { key: "devnet", at: [-6.4, 1], r: 2, who: bi("🪐 Jayverse devnet", "🪐 제이버스 데브넷"), text: bi("Our own chain, a copy of Sepolia from one fixed block. Verex settles its trades here.", "Sepolia를 한 블록에서 본떠 만든 우리 체인이에요. 베렉스가 여기서 거래를 정산해요.") },
-      { key: "sepolia", at: [0, 1], r: 2, who: bi("🪐 Sepolia", "🪐 Sepolia"), text: bi("Ethereum's public testnet. The Exchange and the DeFi app live here. The block number is live.", "이더리움의 공개 테스트넷이에요. 거래소와 디파이가 여기 있어요. 블록 번호는 지금 값이에요.") },
+      { key: "sepolia", at: [0, 1], r: 2, who: bi("🪐 Sepolia", "🪐 Sepolia"), text: bi("Ethereum's public testnet. The Coin Exchange and the DeFi app live here. The block number is live.", "이더리움의 공개 테스트넷이에요. 코인 거래소와 디파이가 여기 있어요. 블록 번호는 지금 값이에요.") },
       { key: "local", at: [6.4, 1], r: 2, who: bi("🪐 Local chain", "🪐 로컬 체인"), text: bi("It runs on the developer's own computer. New demos run here first.", "개발자의 컴퓨터 안에서 도는 체인이에요. 새 데모는 여기서 먼저 돌려 봐요.") },
     ],
   },
