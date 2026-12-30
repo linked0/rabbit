@@ -53,16 +53,16 @@ test("only our own names are characters", () => {
   for (const bad of ["", "nobody", "constructor", "__proto__", "toString", "JAY", "in-nowhere", 1, null, undefined, {}, ["jay"]]) { assert.equal(npcOf(bad), undefined, String(bad)); assert.equal(sceneOf(bad, "ko"), null, String(bad)); }
 });
 
-test("how to reach Jay is one of the first four, and its answer is his own addresses, the ones on the home page", () => {
-  assert.equal(NPCS.jay.asks[0].ko, "당신은 누구인가요?"); const said = NPCS.jay.asks.slice(0, 4).filter((q) => q.say); assert.deepEqual(said.map((q) => q.en), ["How can I contact you?"]);
-  for (const l of LANGS) assert.deepEqual(addresses(said[0].say![l]).flatMap((x) => x.href ?? []), [`mailto:${PROFILE.email}`, ...["Telegram", "LinkedIn", "GitHub"].map((k) => PROFILE.links.find((x) => x.label === k)!.url)], l);
-  assert.equal(all.filter((n) => n.asks.some((q) => q.say)).length, 1, "everything else is answered by the model");
+test("how to reach Jay comes under his answer to who he is: his own addresses, the ones on the home page, and no question of its own", () => {
+  const { asks, ready } = NPCS.jay, [who] = asks; assert.equal(who.ko, "당신은 누구인가요?"); assert.deepEqual(asks.filter((q) => ASKS_REACH.test(q.ko) || ASKS_REACH.test(q.en)), []); assert.deepEqual(who.then, ready!.say);
+  for (const l of LANGS) assert.deepEqual(addresses(who.then![l]).flatMap((x) => x.href ?? []), [`mailto:${PROFILE.email}`, ...["Telegram", "LinkedIn", "GitHub"].map((k) => PROFILE.links.find((x) => x.label === k)!.url)], l);
+  assert.deepEqual(all.flatMap((n) => [...n.asks.filter((q) => q.then).map((q) => q.en), ...(n.ready ? [n.key] : [])]), ["Who are you?", "jay"], "everything else is the model's alone");
   const notes = ownerNotes("어떻게 연락하면 돼요?"); for (const r of REACH.slice(0, 3)) assert.ok(notes.includes(r.text), `the model's notes have ${r.text}`);
 });
 
 test("asked in a visitor's own words, how to reach Jay still gets the fixed answer, and other questions don't", () => {
   for (const q of ["어떻게 연락하면 돼요?", "연락처 알려 줘", "메일 주소 알려주세요", "이메일이 뭐예요?", "텔레그램 있어요?", "어디로 연락하는 게 제일 빨라요?", "링크드인 계정 있나요", "메일 보내도 돼요?", "How do I reach you?", "What's your email?", "can i message you", "How do I get in touch?", "What is Jay's email address?", "Do you have a LinkedIn account?"]) assert.match(q, ASKS_REACH, q);
-  for (const q of ["메일 프로그램도 만들었어요?", "경력을 요약해 주세요", "GitHub에 뭐가 있어요?", "텔레그램 봇을 만들어 봤어요?", "Did you build an email client?", "What do you reach for first when you debug?", "What is a smart contract?", ...NPCS.jay.asks.filter((x) => !x.say).flatMap((x) => [x.ko, x.en])]) assert.doesNotMatch(q, ASKS_REACH, q);
+  for (const q of ["메일 프로그램도 만들었어요?", "경력을 요약해 주세요", "GitHub에 뭐가 있어요?", "텔레그램 봇을 만들어 봤어요?", "Did you build an email client?", "What do you reach for first when you debug?", "What is a smart contract?", ...NPCS.jay.asks.flatMap((x) => [x.ko, x.en])]) assert.doesNotMatch(q, ASKS_REACH, q);
 });
 
 test("Nostra belongs to the years at Sapiens AI, not to the independent ones before", () => {

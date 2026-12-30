@@ -1944,9 +1944,11 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-ask[data-who="alice"] { border-color: #6fb1e8; } /* 앨리스의 옷 색 */
 .jt-ask-h { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; padding-right: 34px; }
 .jt-ask-h b { font-size: 18px; }
-.jt-jay { display: inline-block; vertical-align: middle; margin: -4px 9px -2px 0; border: 2px solid #f8a81c; border-radius: 50%; line-height: 0; }
-.jt-jay img { border-radius: 50%; }
-.jt-jay:hover, .jt-jay:focus-visible { border-color: #db2777; box-shadow: 0 0 0 3px #fbd3e5; outline: none; }
+/* 왼쪽 위의 홈 그림(.nav-home img)과 같은 크기, 같은 모서리 (jay, 2026-12-30). 작아서 누르는 자리는 그림보다 넓다 */
+.jt-jay { position: relative; display: inline-block; vertical-align: middle; margin: -4px 8px -2px 0; border-radius: 5px; line-height: 0; }
+.jt-jay::after { content: ""; position: absolute; inset: -8px; }
+.jt-jay img { border-radius: 5px; }
+.jt-jay:hover, .jt-jay:focus-visible { box-shadow: 0 0 0 3px #f7b3d2; outline: none; }
 .jt-ask-h span { font-size: 14px; color: #6d6275; }
 .jt-ask-x { position: absolute; right: 8px; top: 7px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6d6275; font-size: 16px; line-height: 1; cursor: pointer; }
 .jt-ask-x:hover { background: #f3e6cf; color: #2b2430; }
