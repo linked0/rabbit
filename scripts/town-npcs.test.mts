@@ -1,4 +1,4 @@
-// Tests for the people of J-Square who answer questions (jay, 2026-12-26: "각 캐릭터 npc로 만들기 … 네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함").
+// Tests for the people of Wonderland who answer questions (jay, 2026-12-26: "각 캐릭터 npc로 만들기 … 네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함").
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/town-npcs.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
 const prompt = (q: string, npc?: string) => buildChatSystemMessage(q, undefined, npc).content;
 
 test("everybody has four questions or more, each in Korean and in English, none twice", () => {
-  assert.ok(all.length >= 28, `${all.length} characters`);
+  assert.equal(all.length, PLACES.length + 9, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the payment agent and five robots
   for (const n of all) {
     assert.ok(n.asks.length >= 4, n.key);
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);
@@ -140,7 +140,7 @@ test("the rules, which are the part that is cached, are the same for everybody",
 });
 
 test("without a character the message has no scene", () => {
-  for (const q of ["What are you best at?", "제이버스가 뭐예요?"]) assert.doesNotMatch(prompt(q), /this scene\]|J-Square, the little 3D game square/);
+  for (const q of ["What are you best at?", "제이버스가 뭐예요?"]) assert.doesNotMatch(prompt(q), /this scene\]|in Wonderland, the little 3D game/);
 });
 
 test("Jay speaks as himself, from the same notes as Jay Chat, and says who answers", () => {

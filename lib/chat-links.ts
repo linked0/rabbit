@@ -1,7 +1,7 @@
 import { bi } from "./demo-scenarios";
 import { PROFILE } from "./home-content";
 
-// 채팅의 답에 나오는 주소들. 답을 보여 주는 네 곳(제이스퀘어의 대화, 토끼의 카드, 홈의 Jay Chat, 떠 있는 토끼)이 app/ChatText.tsx 로 함께 쓴다.
+// 채팅의 답에 나오는 주소들. 답을 보여 주는 네 곳(원더랜드의 대화, 토끼의 카드, 홈의 Jay Chat, 떠 있는 토끼)이 app/ChatText.tsx 로 함께 쓴다.
 //
 // ① Jay 에게 연락하는 길 (jay, 2026-12-28: "여기에 정확한 정보"). 모델은 주소 대신 "웹사이트에 있다"고 답했고, 한 번은 없는 메일 주소를 지어냈다. 그래서
 //    연락을 묻는 말의 답은 모델이 쓰지 않고, 홈의 연락 줄과 같은 값(lib/home-content.ts)으로 여기서 만든다.
@@ -31,7 +31,7 @@ export const ASKS_REACH = /연락(?!\S*\s*(앱|프로그램))|(메일|텔레그�
 
 /** The site's public pages that an answer may name. scripts/town-npcs.test.mts checks that each one exists and that no doc is missing. */
 export const PAGES = [
-  "/home", "/store", "/jbroker", "/jcustody", "/jyse", "/office", "/xyz",
+  "/home", "/store", "/jbroker", "/jcustody", "/jyse", "/agora", "/xyz",
   ...["stack", "stack?s=jayverse", "universe", "town", "hole", "street", "metaverse", "shan-shui", "wallet", "bridge", "chains", "chains/devnet", "defi", "hooks", "combo", "weekend", "exchange", "exchange/simulation",
     "jkrw", "jkrw/reserve", "jbacked", "jlex", "trader", "agent", "office", "auditor", "memory-poison", "7702", "aa", "ap2", "toss", "protocols/payments", "protocols/tokenization", "verex", "verex/portfolio", "verex/docs",
     ...["chain", "how-to", "hybrid-amm-clob", "resolution-uma", "name", "overview", "settlement"].map((d) => `verex/docs/${d}`),

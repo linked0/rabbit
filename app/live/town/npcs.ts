@@ -25,6 +25,10 @@ export type Npc = {
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
 const ENDS = bi("How a Verex market ends: who reports the result is chosen for each market when it is made. For most, the operator who runs Verex reports the winner after the event. For the others it is the UMA oracle: anyone can propose an answer with a deposit, and if somebody objects, UMA token holders vote. Then each winning token pays $1 and the losing ones pay nothing. It cannot be undone.",
   "베렉스 시장이 끝나는 법: 결과를 누가 알릴지는 시장마다, 시장을 만들 때 정해요. 대부분의 시장은 베렉스를 운영하는 쪽이 일이 끝난 뒤에 어느 쪽이 이겼는지 알려요. 나머지는 UMA 오라클이 맡아요. 누구나 보증금을 걸고 답을 낼 수 있고, 누가 이의를 내면 UMA 토큰을 가진 사람들이 투표로 정해요. 그다음 이긴 토큰은 하나에 1달러를 받고 진 토큰은 아무것도 못 받아요. 되돌릴 수는 없어요.");
+/** What anybody here knows about the Agora (agora.tsx). */
+const AGORA_FACT = "The Agora is the open round floor east of the fountain. Three advisors stand there, and each speaks with an AI model of a different company: Claude (Anthropic) is the coordinator, OpenAI the optimist, and Qwen, an open model by Alibaba, the pessimist. They talk one topic through, such as how a small team can use agents well. " +
+  "A click on an advisor makes them say something, and a click on Alice makes her join in. For a visitor they repeat what they said on that topic; only the site's owner can have them say something new. The board beside them lists the topics, and its ◀ and ▶ replay the talk. Everything they say is written by AI, so it can be wrong. The same talks are on the page /agora.";
+
 /** What the rabbit on Alice's shoulder knows in each building: what it says on its own there, and what it can be asked. */
 export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts?: (string | Bi)[] }> = {
   verex: {
@@ -42,58 +46,6 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
     ],
     topic: bi("What is Verex?", "Verex가 뭐예요?"),
     facts: [ENDS],
-  },
-  office: {
-    lines: [
-      bi("Welcome to the Agent Office! Shh, a meeting is going on.", "에이전트 오피스에 오신 걸 환영해요! 쉿, 지금 회의 중이에요."),
-      bi("Each agent takes one side of the topic, and a coordinator pulls it together.", "에이전트마다 한쪽 입장을 맡고, 조율자가 이야기를 모아요."),
-      bi("Press ▶ below to follow the talk one line at a time. To hear another topic, pick one from the list on the right wall.", "아래의 ▶를 누르면 이야기를 한 마디씩 따라갈 수 있어요. 다른 주제가 궁금하면 오른쪽 벽의 목록에서 골라 보세요."),
-    ],
-    asks: [
-      bi("What do the agents do in this office?", "에이전트들은 이 사무실에서 뭘 해요?"),
-      bi("How do I hear another topic?", "다른 주제의 대화는 어떻게 들어요?"),
-      bi("Can I start a new talk here?", "제가 새 대화를 시작할 수 있어요?"),
-      bi("Can I trust what the agents say?", "에이전트들이 하는 말은 믿어도 돼요?"),
-    ],
-    topic: bi("What is Agent Office?", "Agent Office가 뭐예요?"),
-    facts: [
-      "In this room the ▶ button under the talk plays it one line at a time, and the list on the right wall (or the ☰ button) changes the topic.",
-      "A visitor can read every past talk. Only the site's owner can start a talk or add a line.",
-      "Every line is written by an AI model, so it can be wrong. It is a discussion, not advice.",
-      "The same talks are on the page /office.",
-    ],
-  },
-  map: {
-    lines: [
-      bi("Welcome to Town Hall! This is where you see all of Jayverse at once.", "시청에 오신 걸 환영해요! 제이버스 전체를 한눈에 보는 곳이에요."),
-      bi("The screen counts what works now, what partly works and what is only planned.", "화면에는 지금 돌아가는 것, 일부만 되는 것, 아직 계획인 것이 나와요."),
-    ],
-    asks: [
-      bi("What is Jayverse?", "제이버스가 뭐예요?"),
-      bi("Which parts of Jayverse work now?", "제이버스에서 지금 돌아가는 건 뭐예요?"),
-      bi("Which parts of Jayverse are only plans?", "제이버스에서 아직 계획뿐인 건 뭐예요?"),
-      bi("How do the Jayverse services connect?", "제이버스 서비스들은 서로 어떻게 이어져요?"),
-    ],
-    topic: bi("What is Jayverse?", "Jayverse가 뭐예요?"),
-    facts: [
-      "The map itself is the page /live/stack?s=jayverse. Clicking a box there shows what the service calls and what calls it.",
-    ],
-  },
-  docs: {
-    lines: [
-      bi("Welcome to the Library! These books explain Jayverse and the ideas behind it.", "도서관에 오신 걸 환영해요! 이 책들이 제이버스와 그 바탕이 된 생각들을 설명해 줘요."),
-      bi("Stand at a book to open it. The chat rabbit reads these same pages before it answers.", "책 앞에 서면 펼칠 수 있어요. 채팅하는 토끼도 답하기 전에 이 글들을 읽어요."),
-    ],
-    asks: [
-      bi("Where should I start in Jayverse?", "제이버스는 어디부터 보면 좋아요?"),
-      bi("Why was Jayverse built?", "제이버스는 왜 만들었어요?"),
-      bi("Which parts of Jayverse are made up?", "제이버스에서 가짜인 부분은 뭐예요?"),
-      bi("What is Chainlink CRE?", "Chainlink CRE가 뭐예요?"),
-    ],
-    topic: bi("What is Jayverse and where do I start?", "Jayverse는 어디부터 보면 좋아요?"),
-    facts: [
-      "The books in this room are the pages under /live/docs.",
-    ],
   },
   jlex: {
     lines: [
@@ -127,7 +79,7 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   universe: {
     lines: [
-      bi("Welcome to the Observatory! From here you watch what moves the markets.", "전망대에 오신 걸 환영해요! 무엇이 시장을 움직이는지 내다보는 곳이에요."),
+      bi("Welcome to the Market Observatory! From here you watch what moves the markets.", "시장 전망대에 오신 걸 환영해요! 무엇이 시장을 움직이는지 내다보는 곳이에요."),
       bi("Pick a trigger and follow the push, step by step, down to stocks and coins.", "계기를 하나 고르면 그 힘이 주식과 코인까지 어떻게 내려가는지 따라갈 수 있어요."),
     ],
     asks: [
@@ -140,24 +92,6 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
       "The market map is the page /live/universe. You pick a trigger, such as a rate rise, and it lights up which way stocks, coins, bond yields and the dollar tend to be pushed.",
       "Each arrow says up or down, why, and when it does not hold. An arrow is a tendency, never a promise.",
       "It is a study aid. It is not investment advice, and you never tell anyone to buy or sell.",
-    ],
-  },
-  arcade: {
-    lines: [
-      bi("Welcome to the Arcade! Before J-Square there was one street, and you can still play it.", "오락실에 오신 걸 환영해요! 제이스퀘어가 생기기 전에는 거리가 하나뿐이었어요. 지금도 해 볼 수 있어요."),
-      bi("The left machine is the Unity version. The right one is the first 3D street.", "왼쪽은 Unity로 만든 것이고, 오른쪽은 처음 만든 3D 거리예요."),
-    ],
-    asks: [
-      bi("What is Rabbit Hole?", "토끼굴은 어떤 게임이에요?"),
-      bi("How are the two machines different?", "두 오락기는 뭐가 달라요?"),
-      bi("How did J-Square start?", "제이스퀘어는 어떻게 시작됐어요?"),
-      bi("Who made the houses and trees here?", "여기 집과 나무는 누가 만들었어요?"),
-    ],
-    topic: bi("What are the street game and Rabbit Hole?", "거리 게임과 Rabbit Hole이 뭐예요?"),
-    facts: [
-      "The left machine is Rabbit Hole, one street rebuilt in Unity (/live/hole). The right one is the first 3D street (/live/street). In both, a payment agent walks from price board to price board; it replays a saved, made-up sample.",
-      "That one street grew into a small town of five streets, J-Town, which opened in December 2026 with a building for every Jayverse service. At the end of that month it was rebuilt as one round square with a fountain in the middle, and got the name J-Square.",
-      "The village's houses, trees and lanterns are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
     ],
   },
   street: {
@@ -296,7 +230,7 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   chains: {
     lines: [
-      bi("Welcome to Chain Station! Jayverse runs on three test chains, one per platform.", "체인 역에 오신 걸 환영해요! 제이버스는 시험용 체인 세 개에서 돌아요. 승강장마다 하나씩이에요."),
+      bi("Welcome to the Chains Observatory! Jayverse runs on three test chains. Each telescope is pointed at one of them.", "체인 전망대에 오신 걸 환영해요! 제이버스는 시험용 체인 세 개에서 돌아요. 망원경 하나가 체인 하나를 보고 있어요."),
       bi("None of them carries real money.", "어느 체인에도 진짜 돈은 다니지 않아요."),
     ],
     asks: [
@@ -361,18 +295,21 @@ const JAY_ASKS: Bi[] = [
 const OUTSIDE: Npc[] = [
   { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS, ready: [{ like: ASKS_WHO, say: WHO_I_AM }, { like: ASKS_REACH, say: REACH_ME }], about: bi("The one who made Jayverse. Ask about the work or the career, and an AI answers for Jay.", "제이버스를 만든 사람이에요. 하는 일이나 경력을 물어보면 AI가 대신 답해요.") },
   { key: "rabbit", icon: "🐇", name: bi("The rabbit guide", "토끼 가이드"), color: "#f472b6",
-    asks: [bi("What can I do in J-Square?", "제이스퀘어에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
+    asks: [bi("What can I do in Wonderland?", "원더랜드에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
       "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. It comes along into every building too. A click on it, anywhere, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
-      "The visitor is Alice, and J-Square is her Wonderland: Jayverse seen as a storybook square, with a rabbit as her guide. All the buildings stand round one square with a boat-shaped fountain in the middle.",
+      "The visitor is Alice, and this game is called Wonderland: Jayverse, the ecosystem, seen as a storybook square, with a rabbit as her guide. All the buildings are glass shops round one square, and every door faces the boat-shaped fountain in the middle. West of the fountain is the café, and east of it is the Agora.",
+      AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
-      "Good first stops: Town Hall (all of Jayverse on one map), the Verex hall (the prediction market), and the open-air café on the west side of the square, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet.",
+      "Good first stops: the Agora east of the fountain (AI advisors who talk a topic through), the Verex hall (the prediction market), and the open-air café west of the fountain, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
+      "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
+      "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("Any quote for today?", "오늘의 명언 한마디 해 줘요")],
     facts: [
-      "This is the open-air Rabbit Hole Café on the west side of the square, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of the little pink cross-body bag she always wears, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
+      "This is the open-air Rabbit Hole Café on the west side of the fountain, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of the little pink cross-body bag she always wears, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
       "Is she short of JYVE? The rabbit on her shoulder gives her 1,000 for free, and then she pays. If the devnet isn't answering, nobody can pay, so the robot serves her for nothing.",
       bi("The robot keeps a quote of the day, but it never makes one up: it picks one from this list only, gives it word for word with who said it and where, then nods back to the menu. It copies the words between the quotation marks letter for letter, quotation marks included, and never rewords them. " +
         "The list: “Curiouser and curiouser!” (Alice, Lewis Carroll, Alice's Adventures in Wonderland). " +
@@ -397,11 +334,11 @@ const OUTSIDE: Npc[] = [
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
     about: bi("It knows how a prediction market works, and what buying Yes or No means on Verex.", "예측시장이 어떻게 돌아가는지, 베렉스에서 ‘예’와 ‘아니요’가 무슨 뜻인지 알려 줘요."), asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
   { key: "bot-agent", icon: "🤖", name: bi("The agent robot", "에이전트 로봇"), color: "#f8b62d", topic: bi("What do the autonomous agents in Jayverse do?", "Jayverse의 자율 에이전트가 뭐예요?"),
-    about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("What is an x402 payment?", "x402 결제가 뭐예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")] },
+    about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("Who are the advisors at the Agora?", "아고라의 조언자들은 누구예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")], facts: [AGORA_FACT] },
   { key: "bot-exchange", icon: "🤖", name: bi("The exchange robot", "거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
     about: bi("It knows the money side of the square: JYVE, jUSD, jKRW, and shares that become tokens.", "광장 동쪽의 돈 이야기를 잘 알아요. JYVE와 jUSD, jKRW, 그리고 주식이 토큰이 되는 과정이요."), asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
     facts: [
-      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange (JYVE and jUSD), the big guide board, JYSE, the make-believe stock exchange, and then three made-up companies: JBroker, JCustody and JBacked.",
+      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange (JYVE and jUSD), JYSE, the make-believe stock exchange, then the big guide board and JBroker. The two companies that work with JBroker, JCustody and JBacked, are next to it on the south side. All three are made up.",
       "A share becomes a token in that order: JBroker buys the JAYX share on JYSE, JCustody keeps it and reports the number of shares to the chain, and JBacked issues one jJAYX for each share.",
     ] },
   { key: "bot-defi", icon: "🤖", name: bi("The DeFi robot", "디파이 로봇"), color: "#22c55e", topic: bi("What is jeETH in the DeFi app?", "DeFi, jeETH가 뭐예요?"),

@@ -8,7 +8,7 @@ import { mealOf } from "@/app/live/town/menu";
 export const dynamic = "force-dynamic";
 
 // 카페에서 JYVE 로 값을 낸다 (jay, 2026-12-27: "처음으로 카페에서 돈이 지불되는 구조로 해줘", "메뉴를 선택하는 순간 돈이 자동적으로 에이전트 배로 들어가는 식").
-// 제이스퀘어에서 돈이 실제로 지불되는 첫 자리다. Jayverse devnet(313370)의 시험용 토큰이라 진짜 돈은 아니다.
+// 원더랜드에서 돈이 실제로 지불되는 첫 자리다. Jayverse devnet(313370)의 시험용 토큰이라 진짜 돈은 아니다.
 //
 //   GET  ?address=0x…&item=latte%2Bcroissant   → 계산서: 어느 토큰을 어디로 얼마나, 그리고 서명에 필요한 번호와 가스. 모자라면 enough: false.
 //   POST { item, raw }             → 방문자의 브라우저가 서명한 송금을 devnet 에 전하고, 블록에 들어갈 때까지 기다린다.

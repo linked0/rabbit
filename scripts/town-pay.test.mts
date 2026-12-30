@@ -55,8 +55,8 @@ test("three things to do, none twice, and none already done", () => {
   const spots = [at(...START), at(CAFE.order[0], CAFE.order[1]), at(JAY[0] + 1.5, JAY[1]), ...PLACES.map((p) => at(...toGround(...doorOf(p))))];
   for (const s of spots) { const l = ids(nearby(s, jay, null, none)); assert.equal(l.length, SHOWN); assert.equal(new Set(l).size, l.length); }
   assert.deepEqual(ids(nearby(at(...START), {}, null, none)), ["order", "ask:jay", "enter:verex"]);
-  assert.deepEqual(ids(nearby(at(...START), {}, null, new Set(["order", "ask:jay"]))), ["enter:verex", "enter:map", "enter:exchange"]);
-  const all = new Set(["order", "ask:jay", "board", "high", ...PLACES.map((p) => `enter:${p.key}`)]);
+  assert.deepEqual(ids(nearby(at(...START), {}, null, new Set(["order", "ask:jay"]))), ["enter:verex", "agora", "enter:exchange"]);
+  const all = new Set(["order", "ask:jay", "agora", "board", "high", ...PLACES.map((p) => `enter:${p.key}`)]);
   assert.deepEqual(ids(nearby(at(...START), {}, null, all)), []);
 });
 test("everybody out on the square but the barista and the rabbit says who they are, in both languages", () => { for (const k of ["jay", "bot-verex", "bot-agent", "bot-exchange", "bot-defi", "bot-wallet"]) { const a = npcOf(k)?.about; assert.ok(a?.ko && a.en, k); assert.match(a.ko, /[가-힣]/); assert.doesNotMatch(a.en, /[가-힣]/); } });

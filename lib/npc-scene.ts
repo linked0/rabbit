@@ -5,7 +5,7 @@ import { GUIDES, guideKey, npcOf, type Npc } from "@/app/live/town/npcs";
 import { PLACES, SIDES } from "@/app/live/town/places";
 import { BOXES, RULES } from "@/app/live/universe/universe";
 
-// 제이스퀘어의 누군가에게 말을 걸었을 때, 채팅의 시스템 메시지에 덧붙이는 장면 (jay, 2026-12-26: "각 캐릭터 npc로 만들기. 우리가 돌리는 모델과 연동").
+// 원더랜드의 누군가에게 말을 걸었을 때, 채팅의 시스템 메시지에 덧붙이는 장면 (jay, 2026-12-26: "각 캐릭터 npc로 만들기. 우리가 돌리는 모델과 연동").
 // 브라우저는 누구인지(key)만 보낸다. 그가 누구이고 무엇을 아는지는 여기서 정하므로, 방문자가 지시문을 넣을 길은 없다.
 //
 // Jay 는 Jay Chat 이다 (jay: "제이는 jaychat 기능"): 규칙과 글감은 Jay Chat 과 똑같고 말투만 다르다. 채팅창은 이현재를 3인칭으로 말하지만
@@ -33,7 +33,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
   const npc = npcOf(key);
   if (!npc) return null;
   const topic = npc.topic && pick(lang, npc.topic.ko, npc.topic.en), jay = npc.key === "jay", rides = PLACES.some((p) => guideKey(p.key) === npc.key);
-  const where = `this scene]\nThe visitor is in J-Square, the little 3D game square on this website. They play Alice, and ${rides ? "inside this building they have turned to the small rabbit that rides on their shoulder," : "they have walked up to"}`;
+  const where = `this scene]\nThe visitor is in Wonderland, the little 3D game on this website, a square with a fountain and shops around it. They play Alice, and ${rides ? "inside this building they have turned to the small rabbit that rides on their shoulder," : "they have walked up to"}`;
   if (jay) return {
     jay, topic,
     text: `${where} Jay, who is 이현재 himself. In this scene you play him. Speak AS him, in the first person: "I" and "my" in English, "저는" and "제가" in Korean, in polite 해요체. ` +

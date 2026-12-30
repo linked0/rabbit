@@ -6,64 +6,61 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { FONT, PLANE, Part, canvasTexture } from "./art";
 import { CAFE_NAME } from "./menu";
-import { BOARD, PLACES, SIDES, SQUARE_NAME, placeOf, type Place, type Side } from "./places";
+import { AGORA_ICON, AGORA_NAME, BOARD, PLACES, SIDES, SQUARE_NAME, placeOf, type Place, type Side } from "./places";
 
 // 광장 동쪽(분수를 보는 방문자의 오른쪽)의 큰 안내판 (jay, 2026-12-23: "Add a billboard on the grass in front of the gate, off to the right
 // from the user's view. It should explain what each store does and how the stores are connected. Make it as big as it needs to be to fit them all").
-// 가게 스무 곳과 카페를 광장의 네 면을 따라 한 줄씩, 오른쪽에는 가게들이 서로 이어지는 길을 적는다. 높이 세운 광고판이라 광장 어디서나
+// 가게 열여섯 곳과 분수 곁의 카페 · 아고라를 광장의 네 면을 따라 한 줄씩, 오른쪽에는 가게들이 서로 이어지는 길을 적는다. 높이 세운 광고판이라 광장 어디서나
 // 보인다. 누르면 카메라가 판 정면으로 다가가 판이 화면의 8할쯤을 채운다(TownScene 의 boardEye)
 // (jay, 2026-12-23: "the dashboard are closed up, taking up 80% of the screen not showing the popup"). 가까이 본 판은 눌러도 아무 일도 없고,
 // 오른쪽 위의 ✕ 나 판 밖을 누르면 닫힌다 (jay, 2026-12-23: "Don't do anything when clicking on bloated guide instead add an close button right
 // top of the guide. Of course clicking outside do as it does."). 판의 글씨가 작은 좁은 화면에서는
 // 같은 내용을 글로 펼칠 수 있다(GuideCard, "글로 읽기").
-// 이름과 아이콘은 places.ts 에서 가져온다. 하는 일은 가게 설명(blurb)을 한 줄로 줄인 것이고, 이어지는 길은 시청 지도(app/live/stack/jayverse.ts 의 EDGES)와
+// 이름과 아이콘은 places.ts 에서 가져온다. 하는 일은 가게 설명(blurb)을 한 줄로 줄인 것이고, 이어지는 길은 제이버스 지도(app/live/stack/jayverse.ts 의 EDGES)와
 // 가게 설명에 있는 것만 적는다.
 
 /** What each store does, in one line. */
 const DOES: Record<string, Bi> = {
   verex: bi("A prediction market. Bets settle on the chain.", "예측 시장입니다. 정산은 체인에서 합니다."),
-  map: bi("The map of how every service connects.", "모든 서비스가 이어진 모양을 그린 지도입니다."),
-  docs: bi("What each service is and how it works.", "서비스마다 무엇이고 어떻게 도는지 적었습니다."),
   jlex: bi("Sums up the laws on token securities and stablecoins.", "토큰증권과 스테이블코인의 법과 법안을 정리합니다."),
   store: bi("Collectibles you buy with jUSD.", "jUSD로 수집품을 사는 가게입니다."),
   universe: bi("Pick a trigger and see where markets move.", "계기를 고르면 시장이 움직이는 쪽을 봅니다."),
   street: bi("The old street. Its gate shows how a card payment settles.", "옛 거리입니다. 카드 결제가 정산되는 길을 보여 줍니다."),
-  arcade: bi("Verex Street rebuilt in Unity.", "Unity로 다시 만든 베렉스 거리입니다."),
   exchange: bi("Swap JYVE and jUSD in one pool.", "JYVE와 jUSD를 한 풀에서 바꿉니다."),
   jyse: bi("A make-believe stock exchange. JAYX trades here.", "지어낸 증권거래소입니다. JAYX가 여기서 거래됩니다."),
   jkrw: bi("What the bank holds, next to the jKRW on the chain.", "은행이 가진 돈과 체인 위 jKRW를 나란히 봅니다."),
   jbroker: bi("Buys JAYX on JYSE for JBacked.", "JBacked를 위해 JYSE에서 JAYX를 삽니다."),
   jcustody: bi("Keeps the shares and tells the chain how many.", "주식을 보관하고 그 수를 체인에 알립니다."),
   jbacked: bi("Issues one jJAYX for each share kept.", "보관된 주식 한 주에 jJAYX 하나를 발행합니다."),
-  office: bi("AI agents talk one topic through.", "AI 에이전트들이 한 주제를 끝까지 이야기합니다."),
   agent: bi("A shopping agent that buys in the Store for you.", "스토어에서 대신 사 주는 쇼핑 에이전트입니다."),
   wallet: bi("Shows what a transaction does before you sign.", "서명하기 전에 거래가 할 일을 보여 줍니다."),
   chains: bi("The networks Jayverse runs on.", "제이버스가 도는 네트워크들입니다."),
   defi: bi("Deposit ETH and it grows with staking.", "ETH를 맡기면 스테이킹으로 불어납니다."),
   trader: bi("Buys on Verex for you, up to a cap.", "정한 한도까지 베렉스에서 대신 삽니다."),
+  agora: bi("AI models from three companies talk a topic through. Click one to hear it.", "세 회사의 AI 모델이 한 주제를 두고 이야기합니다. 누르면 말합니다."),
   cafe: bi("Just for fun. Order, and the robot brings it.", "재미로 들르는 곳입니다. 주문하면 로봇이 가져다줍니다."),
 };
 
-/** The board's two columns of stores, side by side of the square, in the order you pass them. The café stands on the west side. */
-const COLUMNS: { side: Side; keys: string[] }[][] = (([["north", "west"], ["east", "south"]]) as Side[][]).map((col) => col.map((side) => ({ side, keys: [...PLACES.filter((p) => p.side === side).map((p) => p.key), ...(side === "west" ? ["cafe"] : [])] })));
+/** The board's two columns of stores, side by side of the square, in the order you pass them. The café is on the west side of the fountain and the Agora on the east. */
+const COLUMNS: { side: Side; keys: string[] }[][] = (([["north", "west"], ["east", "south"]]) as Side[][]).map((col) => col.map((side) => ({ side, keys: [...PLACES.filter((p) => p.side === side).map((p) => p.key), ...(side === "west" ? ["cafe"] : side === "east" ? ["agora"] : [])] })));
 const TINT: Record<Side, string> = { north: "#8d6aa6", west: "#3f9d97", east: "#d97706", south: "#5a7db3" };
 
 /** How the stores connect. `arrow` draws the chain as steps, otherwise as a group. */
 const LINKS: { keys: string[]; arrow?: true; says: Bi }[] = [
-  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the dollar of J-Square: it pays in the Store, swaps for JYVE in the Exchange, and settles bets on Verex.", "jUSD는 제이스퀘어의 달러입니다. 스토어에서 내고, 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
+  { keys: ["store", "exchange", "verex"], says: bi("jUSD is the dollar of Wonderland: it pays in the Store, swaps for JYVE in the Exchange, and settles bets on Verex.", "jUSD는 원더랜드의 달러입니다. 스토어에서 내고, 거래소에서 JYVE와 바꾸고, 베렉스에서 정산합니다.") },
   { keys: ["agent", "store"], arrow: true, says: bi("The shopping agent buys in the Store from your account, only inside the limit you gave it.", "쇼핑 에이전트는 내가 준 한도 안에서만 내 계정으로 스토어에서 삽니다.") },
   { keys: ["trader", "verex"], arrow: true, says: bi("The trading agent buys on Verex for you, up to a total and a deadline.", "트레이딩 에이전트는 정한 총액과 시각까지 베렉스에서 대신 삽니다.") },
   { keys: ["jyse", "jbroker", "jcustody", "jbacked"], arrow: true, says: bi("A share is bought, kept and reported to the chain. Then one jJAYX can be issued for it.", "주식을 사서 보관하고 체인에 알리면, 그만큼 jJAYX를 발행할 수 있습니다.") },
   { keys: ["jkrw", "jcustody"], says: bi("Each says what it holds. The coins on the chain should never be more than that.", "둘 다 가진 것을 알립니다. 체인 위 코인은 그보다 많으면 안 됩니다.") },
   { keys: ["wallet", "chains"], says: bi("Every step is a transaction: the Wallet shows it before you sign, and the networks carry it.", "모든 걸음은 거래입니다. 지갑이 서명 전에 보여 주고, 네트워크가 실어 나릅니다.") },
   { keys: ["jlex", "jbacked", "jkrw"], says: bi("jJAYX copies a token security and jKRW a stablecoin. JLex explains the real laws for both.", "jJAYX는 토큰증권을, jKRW는 스테이블코인을 흉내 냅니다. 둘의 실제 법은 제이렉스가 설명합니다.") },
-  { keys: ["map", "docs", "universe"], says: bi("For the whole picture: the map, the docs and the market map.", "전체 그림은 지도, 문서, 시장 지도에서 봅니다.") },
 ];
 
 const sideName = (k: Side): Bi => SIDES.find((s) => s.key === k)!.name;
-const iconOf = (k: string) => k === "cafe" ? "☕" : placeOf(k)?.icon ?? "";
-const nameOf = (k: string): Bi => k === "cafe" ? CAFE_NAME : placeOf(k)!.name;
-const signOf = (k: string): Bi => k === "cafe" ? CAFE_NAME : placeOf(k)!.sign;
+const OPEN: Record<string, { icon: string; name: Bi }> = { cafe: { icon: "☕", name: CAFE_NAME }, agora: { icon: AGORA_ICON, name: AGORA_NAME } }; // 건물이 아닌 두 곳
+const iconOf = (k: string) => OPEN[k]?.icon ?? placeOf(k)?.icon ?? "";
+const nameOf = (k: string): Bi => OPEN[k]?.name ?? placeOf(k)!.name;
+const signOf = (k: string): Bi => OPEN[k]?.name ?? placeOf(k)!.sign;
 
 const TITLE = bi(`${SQUARE_NAME.en} guide`, `${SQUARE_NAME.ko} 안내판`), SUB = bi("What each store does, and how they connect", "가게마다 하는 일과 서로 이어지는 길");
 const HOW = bi("How they connect", "서로 이어지는 길"), TAP = bi("Click the board to read it up close", "안내판을 누르면 가까이서 읽을 수 있어요");
@@ -199,7 +196,7 @@ export function GuideCard({ lang, onPick, onClose }: { lang: Lang; onPick: (p: P
             <ul>
               {keys.map((k) => (
                 <li key={k}>
-                  {k === "cafe" ? <b>{iconOf(k)} {t(nameOf(k))}</b> : <button type="button" onClick={() => go(k)}>{iconOf(k)} {t(nameOf(k))}</button>}
+                  {OPEN[k] ? <b>{iconOf(k)} {t(nameOf(k))}</b> : <button type="button" onClick={() => go(k)}>{iconOf(k)} {t(nameOf(k))}</button>}
                   <span>{t(DOES[k])}</span>
                 </li>
               ))}
@@ -218,7 +215,7 @@ export function GuideCard({ lang, onPick, onClose }: { lang: Lang; onPick: (p: P
           </ul>
         </section>
       </div>
-      <p className="jt-guide-foot">{pick(lang, "가게 이름을 누르면 그 문 앞으로 걸어가요. 마을의 집 · 나무 · 등은 Midnight Misfit Studio 의 모델이고, 나머지는 Quaternius 와 Kay Lousberg 의 자유 이용(CC0) 모델이에요.", "Click a store's name to walk to its door. The village's houses, trees and lanterns are models by Midnight Misfit Studio, and the rest are free (CC0) models by Quaternius and Kay Lousberg.")}</p>
+      <p className="jt-guide-foot">{pick(lang, "가게 이름을 누르면 그 문 앞으로 걸어가요. 나무와 등, 소품 일부는 Midnight Misfit Studio 의 모델이고, 나머지는 Quaternius 와 Kay Lousberg 의 자유 이용(CC0) 모델이에요.", "Click a store's name to walk to its door. The trees, lanterns and some of the props are models by Midnight Misfit Studio, and the rest are free (CC0) models by Quaternius and Kay Lousberg.")}</p>
     </div>
   );
 }

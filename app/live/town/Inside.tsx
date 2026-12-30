@@ -5,7 +5,6 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick } from "@/lib/i18n";
 import { NO_ROOM, boxRoom, type AskFollow, type BoxRoom } from "./ask";
-import type { Follow } from "./bubble";
 import type { BubbleFollow } from "./cafe";
 import { PLANE, Part, canvasTexture } from "./art";
 import { FURNITURE, walls } from "./furnish";
@@ -83,7 +82,7 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, an
       <Part c="#7d5638" at={[0, -0.32, 0]} s={[W + 0.6, 0.6, D + 0.6]} cast={false} />
       <mesh geometry={PLANE} material={floor} rotation={[-Math.PI / 2, 0, 0]} scale={[W, D, 1]} receiveShadow
         onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta <= 8) walkTo(e.point.x, e.point.z); }} />
-      <Kit id={`walls ${place.key}`} puts={() => walls(place, room.size, room.glass)} cast={false} />
+      <Kit id={`walls ${place.key}`} puts={() => walls(place, room.size)} cast={false} />
       <Kit id={`inside ${place.key}`} puts={FURNITURE[place.key]} />
       <Part c="#ef5148" at={[0, 0.04, D / 2 - 0.75]} s={[3, 0.08, 1.3]} cast={false} />
       <Words text={pick(lang, "나가는 곳 ↓", "WAY OUT ↓")} at={[0, 0.1, D / 2 - 0.75]} r={[-Math.PI / 2, 0, 0]} w={2.7} h={0.95} bg="#ef5148" />
@@ -94,20 +93,20 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, an
         </mesh>
       ))}
       <Stuff {...ctx} />
-      <Walk room={room} trader={place.key === "verex" ? ctx.trader : null} bubble={place.key === "office" ? ctx.bubble : null} calm={ctx.calm} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
+      <Walk room={room} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
   );
 }
 
 const probe = new THREE.PerspectiveCamera(); // 상자의 자리를 재 볼 때만 쓰는 카메라
-function Walk({ room, trader, bubble, calm, asking, answering, walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }: {
-  room: Room; trader: MutableRefObject<{ x: number; z: number }> | null; bubble: MutableRefObject<Follow | null> | null; calm: boolean; asking: string; answering: boolean;
+function Walk({ room, trader, calm, asking, answering, walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }: {
+  room: Room; trader: MutableRefObject<{ x: number; z: number }> | null; calm: boolean; asking: string; answering: boolean;
   walker: MutableRefObject<Walker>; view: MutableRefObject<{ yaw: number; lift: number; zoom: number }>; stage: MutableRefObject<HTMLDivElement | null>;
   follow: MutableRefObject<AskFollow | null>; cardAt: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void; onSpot: (k: string) => void; onLeave: () => void; onReady: () => void; onMove: () => void;
 }) {
   const { camera, size } = useThree(), [W, D, H] = room.size;
   const boxes = useRef<{ key: string; room: BoxRoom }>({ key: "", room: NO_ROOM });
-  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, aside: 0, zoom: 0, up: 0, frame: 0, spot: "?", frames: 0, gone: false, idle: 0, fresh: false }); // fresh: 걷고 나서 아직 누구에게도 말을 걸지 않았다
+  const body = useRef<THREE.Group>(null), at = useRef({ x: 0, z: 0, aside: 0, zoom: 0, frame: 0, spot: "?", frames: 0, gone: false, idle: 0, fresh: false }); // fresh: 걷고 나서 아직 누구에게도 말을 걸지 않았다
   useFrame((_, raw) => {
     const w = walker.current, v = view.current, c = at.current, dt = Math.min(raw, 0.1);
     const free = (x: number, z: number) => roomFree(room, x, z);
@@ -129,8 +128,8 @@ function Walk({ room, trader, bubble, calm, asking, answering, walker, view, sta
 
     const first = c.frames === 0, narrow = size.width / size.height < 0.9, k = calm || first ? 1 : 1 - Math.exp(-dt * 6);
     const side = Math.max(0, W / 2 - (narrow ? 4.5 : 9)), tx0 = Math.max(-side, Math.min(side, w.x * (narrow ? 1 : 0.75))), tz0 = w.z * 0.5;
-    const back = D / 2 + 6.2 + (H - 7) * 1.1 + (bubble && !narrow ? Math.max(0, 1.3 - size.width / size.height) * 11 : 0); // 오피스는 좁은 창에서 조금 물러나 두 벽의 판을 다 담는다
-    const lens = camera as THREE.PerspectiveCamera, fov = narrow ? 64 : 52, eye = { y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 - c.up };
+    const back = D / 2 + 6.2 + (H - 7) * 1.1;
+    const lens = camera as THREE.PerspectiveCamera, fov = narrow ? 64 : 52, eye = { y: 7 + (H - 7) * 0.8 + Math.max(-0.1, v.lift) * 8, back, tilt: 19 + Math.max(-0.1, v.lift) * 20 };
     // 묻고 답하는 상자가 들어갈 자리가 모자라면 옆으로 비켜 선다 (ask.tsx 의 boxRoom, 광장과 같다)
     const them = asking && trader ? { ...trader.current, h: 2.2, w: 0.5 } : undefined;
     if (them) {
@@ -146,7 +145,6 @@ function Walk({ room, trader, bubble, calm, asking, answering, walker, view, sta
     aim(camera, { x: c.x, z: c.z, ...eye }, v.yaw, c.zoom, w);
     camera.position.x += Math.cos(v.yaw) * c.aside; camera.position.z -= Math.sin(v.yaw) * c.aside;
     if (lens.fov !== fov) { lens.fov = fov; lens.updateProjectionMatrix(); }
-    if (bubble) c.up += ((bubble.current?.(lens, size, c.up) ?? 0) - c.up) * (calm ? 1 : 1 - Math.exp(-dt * 4)); // 긴 말이 들어갈 만큼 고개를 든다 (bubble.tsx)
 
     let spot = "", best = Infinity;
     for (const s of room.spots) { const d = Math.hypot(w.x - s.at[0], w.z - s.at[1]); if (d < (s.r ?? 2.4) && d < best) { best = d; spot = s.key; } }

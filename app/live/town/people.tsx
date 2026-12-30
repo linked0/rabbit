@@ -13,7 +13,7 @@ import { sit, walk, wave, type Turn } from "./body";
 import { Kit } from "./kit";
 import { wrap } from "./walk";
 
-// 제이스퀘어에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 어깨의 작은 토끼(genie.tsx), 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
+// 원더랜드에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 어깨의 작은 토끼(genie.tsx), 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
 // (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). Jay 와 로봇은 자유 이용(CC0) 모델이다
 // (jay, 2026-12-21: "can you find a good assets for other characters Jay, Rabbit, Agents"):
 //   Jay     VRoid 견본 HairSample_Male, 주황 후드로 물들였다            scripts/town-people.py

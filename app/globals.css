@@ -1870,8 +1870,8 @@ main.stack-main { max-width: none; }
 .doc-scn li strong { display: block; }
 .doc-next { margin-top: 28px; }
 
-/* /live/town — J-Square (jay, 2026-12-21). 게임이 상단바 아래 창을 다 쓴다: 위에 있는 곳의 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 이 화면에는 상단바와 게임만 있고 넘길 것이 없다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없을 때만 게임 자리에 나온다. */
-/* 제이스퀘어의 글꼴: Jua (The Jua Project Authors, SIL Open Font License 1.1 — public/live/town/jua-OFL.txt). 파일 하나라 마을이 다 올 때까지 기다릴 수 있다.
+/* /live/town — Wonderland (jay, 2026-12-21 에 시작, 이름은 2026-12-30 부터). 게임이 상단바 아래 창을 다 쓴다: 위에 있는 곳의 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 이 화면에는 상단바와 게임만 있고 넘길 것이 없다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없을 때만 게임 자리에 나온다. */
+/* 원더랜드의 글꼴: Jua (The Jua Project Authors, SIL Open Font License 1.1 — public/live/town/jua-OFL.txt). 파일 하나라 마을이 다 올 때까지 기다릴 수 있다.
    이미 굵은 글꼴이라 모든 굵기에 같은 파일을 쓰게 해서, 브라우저가 억지로 더 굵게 그리지 않는다 */
 @font-face { font-family: "JTown"; src: url("/live/town/jua.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 .live-shell:has(> .jt-main) { grid-template-rows: auto minmax(0, 1fr); min-height: 0; height: 100vh; height: 100dvh; }
@@ -1933,8 +1933,6 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-say-h { display: flex; align-items: center; gap: 8px; font-size: 15.5px; color: #f9a8d4; }
 .jt-say p { margin: 6px 0 0; font-size: 17.5px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
 .jt-say kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
-.jt-talk { margin-top: 7px; font-size: 13px; line-height: 1.5; }
-.jt-talk span { display: block; opacity: .75; font-size: 12px; }
 /* 물음판과 답 (jay, 2026-12-26 손그림, 2026-12-27): 앨리스 곁에 네 칸, 답하는 이 곁에 답. 자리와 꼬리의 자리(--tail)는 ask.tsx 가 적는다 */
 .jt-ask { position: absolute; z-index: 4; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; width: min(430px, 100% - 28px); max-height: calc(100% - 28px); padding: 12px 14px 13px; border: 3px solid #3b3340; border-radius: 16px; background: #fffaf0; color: #2b2430; box-shadow: 0 10px 28px rgb(43 36 48 / .28); }
 .jt-ask::before { content: ""; position: absolute; top: var(--tail, 50%); width: 16px; height: 16px; margin-top: -8px; border: solid; border-color: inherit; border-width: 0 0 3px 3px; background: #fffaf0; transform: rotate(45deg); display: none; }
@@ -1963,7 +1961,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-ask[data-npc="barista"] .jt-ask-a { flex-shrink: 4; } /* 자리가 모자라면 메뉴보다 답이 먼저 줄어 안에서 넘어간다 */
 .jt-ask-q { margin: 0; padding: 7px 11px; border-radius: 10px; background: #f3e6cf; font-size: 15.5px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .jt-ask-a { flex: 0 1 auto; min-height: 48px; max-height: min(46vh, 360px); overflow-y: auto; padding-right: 4px; font-size: 17px; line-height: 1.5; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-/* 채팅의 답에 나오는 주소 (app/ChatText.tsx). 제이스퀘어의 상자는 어두운 화면에서도 밝은 색이라 파란색이 그대로다 */
+/* 채팅의 답에 나오는 주소 (app/ChatText.tsx). 원더랜드의 상자는 어두운 화면에서도 밝은 색이라 파란색이 그대로다 */
 .chat-link, .jt-stage .chat-link { color: #1d5fa8; text-decoration: underline; text-underline-offset: 3px; }
 [data-theme="dark"] .chat-link { color: #8cc4f7; }
 [data-theme="dark"] .jt-stage .chat-link { color: #1d5fa8; }
@@ -2039,8 +2037,6 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-over { position: absolute; left: var(--x, -999px); top: var(--y, 0); width: var(--w, 340px); transform: translate(-50%, -100%); box-sizing: border-box; padding: .45em .85em .55em; border: 3px solid #3b3340; border-radius: .5em; background: #fffaf0; box-shadow: inset 0 0 0 4px #f0a35e; color: #2b2430; text-align: center; }
 .jt-over > b { font-size: 1.2em; line-height: 1.35; }
 .jt-over p { margin: .1em 0 0; font-weight: 600; line-height: 1.4; text-wrap: balance; word-break: keep-all; }
-.jt-over .jt-talk { font-size: .87em; }
-.jt-over .jt-talk span { font-size: .92em; opacity: .85; }
 .jt-door .jt-go { position: absolute; top: var(--by, 0); transform: translateY(-50%); flex-direction: column; justify-content: center; gap: .35em; box-sizing: border-box; padding: .5em .5em .55em; border: 3px solid #3b3340; border-radius: .7em; box-shadow: 0 4px 0 #3b3340; font-size: 1em; line-height: 1.25; text-align: center; word-break: keep-all; pointer-events: auto; }
 .jt-door .jt-go[data-kind="in"] { right: calc(100% - var(--x0, 0px)); width: min(8.7em, var(--x0, 0px) - 8px); }
 .jt-door .jt-go[data-kind="site"] { left: var(--x1, 100%); width: min(8.7em, 100% - var(--x1, 100%) - 8px); background: #fffaf0; color: #2b2430; }
@@ -2059,6 +2055,8 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-map .jt-mark[data-key="fountain"] { border-color: #e6dac6; border-radius: 50%; background: #8fd3ef; font-size: 6cqw; }
 /* 노천카페: 광장 위의 풀빛 자리에 찻잔 하나 */
 .jt-map [data-key="cafe"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; border-style: dashed; border-radius: 3cqw; background: #cbe5ae; font-size: 3.4cqw; }
+/* 아고라: 분수 오른쪽의 둥근 바닥 */
+.jt-map [data-key="agora"] { gap: .4cqw; border-radius: 50%; background: #f6d9a8; font-size: 3.6cqw; }
 /* 광장 동쪽의 안내판 */
 .jt-map [data-key="board"] { grid-auto-flow: column; justify-content: center; gap: .5cqw; background: #fff1c9; font-size: 3cqw; }
 .jt-map .jt-mark { pointer-events: none; } /* 분수 · 안내판은 표시만: 누르면 아래의 광장이나 풀밭이 받는다 (hud.tsx) */
@@ -2081,41 +2079,45 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-bar input { flex: 1; min-width: 60px; width: auto; margin: 0; padding: 0; accent-color: #4da3ff; }
 .jt-bar span { flex: none; min-width: 48px; text-align: right; }
 .jt-bar button:disabled { opacity: .4; cursor: default; background: #1e293b; }
-/* 에이전트 오피스의 대화 넘겨 보기 (hud.tsx 의 TalkBar) 와 주제 목록 (Topics) */
+/* 아고라의 말할 이 고르기와 넘겨 보기 (hud.tsx 의 TalkBar) 와 주제 목록 (Topics) */
 .jt-player { border-radius: 12px; background: rgb(18 24 38 / .9); color: #cbd5e1; }
 .jt-player .jt-bar { background: none; padding-bottom: 5px; }
 .jt-player .jt-bar button { font-size: 12px; font-family: system-ui, sans-serif; }
 .jt-player p { margin: 0; padding: 0 14px 9px; font-size: 13px; line-height: 1.4; }
 .jt-player small { margin-left: 6px; font-size: 12px; color: #9fb0cf; }
-.jt-player .jt-bar button[data-new] { border-color: #ffd84d; background: #ffd84d; color: #2b2430; font-weight: 700; }
-.jt-player .jt-bar button[data-new]:disabled { opacity: .5; }
+/* 아고라에서 말할 이를 고르는 단추. 색점은 그의 회사 색(--c)이고, 지금 말하는 이의 단추가 밝다 */
+.jt-voices { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px 12px 8px; }
+.jt-voices button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 5px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.25; cursor: pointer; }
+.jt-voices button:hover:not(:disabled) { background: #334155; }
+.jt-voices button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; opacity: 1; }
+.jt-voices button:disabled { opacity: .55; cursor: default; }
+.jt-voices i { flex: none; width: 11px; height: 11px; border: 1.5px solid #fff; border-radius: 50%; background: var(--c); }
+.jt-voices kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .16); }
 .jt-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 12px; }
 .jt-foot p { flex: 1; min-width: 0; }
 .jt-lang { flex: none; display: flex; margin-bottom: 9px; border: 1px solid #3d4b70; border-radius: 999px; overflow: hidden; }
 .jt-lang button { padding: 4px 11px; border: 0; background: transparent; color: #cbd5e1; font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; }
 .jt-lang button:hover { background: #334155; }
 .jt-lang button[aria-pressed="true"] { background: #ffd84d; color: #2b2430; }
-/* 말풍선이 높이 자랄 수 있게, 이 방에서는 왼쪽 위의 단추들이 한 줄에 선다 */
-.jt-stage[data-in="office"] .jt-top { flex-direction: row; flex-wrap: wrap; align-items: center; }
-/* 에이전트 오피스의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */
+/* 말풍선이 높이 자랄 수 있게, 아고라에서는 왼쪽 위의 단추들이 한 줄에 선다 */
+.jt-stage[data-agora] .jt-top { flex-direction: row; flex-wrap: wrap; align-items: center; }
+/* 아고라의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */
 .jt-bubble { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: .5em 17px .7em; border: 3px solid #3b3340; border-radius: 18px; background: #fff; color: #2b2430; font-size: 20px; line-height: 1.42; user-select: text; -webkit-user-select: text; }
 .jt-bubble b { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: .95em; line-height: 1.4; }
 .jt-bubble b small { font-size: 13px; font-weight: 400; color: #7b7184; }
 .jt-bubble:not([data-long]) .jt-bubble-more { display: none; }
-.jt-bubble[data-small] b { display: none; }
 .jt-bubble p { margin: 0; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
 .jt-bubble[data-long] p { overflow-y: auto; padding-right: 8px; }
 .jt-bubble svg { position: absolute; left: -3px; top: -3px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .jt-bubble path { fill: #fff; stroke: #3b3340; stroke-width: 3; stroke-linejoin: round; }
 .jt-say .jt-read { max-height: min(30vh, 250px); overflow-y: auto; font-size: 16px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .jt-topics { display: grid; gap: 7px; width: min(340px, 100vw - 32px); max-height: min(60vh, 460px); overflow-y: auto; margin: 0; padding: 10px; list-style: none; border-radius: 12px; background: rgb(18 24 38 / .94); box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
-.jt-topics button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.jt-topics button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
 .jt-topics button:hover { background: #2b3a55; }
 .jt-topics button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; }
 .jt-topics b { color: #9fb0cf; }
 .jt-topics button > span { flex: 1; min-width: 0; }
-.jt-topics small { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9fb0cf; font-variant-numeric: tabular-nums; }
-.jt-topics i { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+.jt-topics small { font-size: 13px; color: #9fb0cf; font-variant-numeric: tabular-nums; }
 .jt-pad { position: absolute; left: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
 .jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(18 24 38 / .62); color: #fff; font-size: 17px; touch-action: none; }
 .jt-pad button:first-child { grid-column: 2; }
@@ -2153,22 +2155,27 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-go[data-kind="text"] { display: inline-flex; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
-  .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-voices kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
   .jt-guide { top: 10px; max-height: calc(100% - 20px); }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
-  .jt-player { position: absolute; left: 10px; right: 84px; bottom: 10px; }
+  .jt-stage[data-agora] .jt-bottom { left: 10px; right: 10px; bottom: 10px; display: grid; gap: 8px; width: auto; transform: none; } /* 아고라에는 방향 단추가 없으니 대사와 단추가 아래에 함께 선다 */
+  .jt-stage[data-agora] .jt-say { position: static; padding: 8px 13px 10px; }
   .jt-player .jt-bar { position: static; gap: 5px; padding: 8px 9px 5px; }
   .jt-player .jt-bar button { min-width: 34px; padding: 0 4px; }
   .jt-player .jt-bar span { min-width: 38px; }
   .jt-player p { padding: 0 10px 8px; font-size: 12px; }
   .jt-player small { display: block; margin-left: 0; font-size: 11px; }
-  .jt-stage[data-in="office"] .jt-top { flex-direction: column; align-items: flex-start; }
+  /* 폰의 아고라에서는 게임 이름 자리에 지금의 주제가 선다. 조언자들의 얼굴이 단추와 대사 사이에 보이도록 위를 짧게 쓴다 */
+  .jt-main:has(.jt-stage[data-agora]) .jt-name { opacity: 0; }
+  .jt-stage[data-agora] .jt-top { top: 10px; left: 10px; right: 10px; }
+  .jt-stage[data-agora] .jt-where { max-width: calc(100% - 108px); border-radius: 14px; word-break: keep-all; }
+  .jt-voices { gap: 5px; padding: 3px 9px 6px; }
+  .jt-voices button { gap: 5px; min-height: 40px; padding: 4px 5px; font-size: 13px; }
   .jt-foot { gap: 4px; padding-right: 8px; }
   .jt-lang button { padding: 4px 8px; font-size: 12px; }
   .jt-keys { display: none; }
-  .jt-stage[data-in="office"] .jt-pad { bottom: 152px; }
-  .jt-say .jt-read { max-height: 118px; font-size: 15px; }
+  .jt-say .jt-read { max-height: clamp(72px, 100dvh - 540px, 170px); font-size: 15px; }
 }
 
 /* ── JLex 규제연구소 (/live/jlex, 2026-12-23): 나라마다 법과 법안, 상태 딱지, 출처 ── */
@@ -2207,7 +2214,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jlex .jlex-glance td[data-h]::before { content: attr(data-h) " · "; font-weight: 700; color: var(--muted); }
 }
 
-/* 제이스퀘어 지니 토끼의 카드 (app/live/town/genie.tsx). 작은 토끼 바로 옆에 뜨고 꼬리가 토끼를 가리킨다. 자리와 높이(--room), 꼬리의 자리(--tail)는 beside.ts 가 적는다. 넘치면 카드 안에서 굴린다 */
+/* 원더랜드 지니 토끼의 카드 (app/live/town/genie.tsx). 작은 토끼 바로 옆에 뜨고 꼬리가 토끼를 가리킨다. 자리와 높이(--room), 꼬리의 자리(--tail)는 beside.ts 가 적는다. 넘치면 카드 안에서 굴린다 */
 .jt-genie, .jt-tell { position: absolute; left: 0; top: 0; z-index: 6; width: min(340px, 100% - 28px); }
 .jt-tell { z-index: 4; width: min(270px, 100% - 28px); } /* 건물에 들어섰을 때 토끼가 하는 한마디 (jay, 2026-12-27) */
 .jt-tell .jt-genie-box { padding: 10px 14px 11px; font-size: 15px; }
