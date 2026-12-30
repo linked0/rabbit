@@ -319,12 +319,12 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
         }}
         style={{ display: "flex", gap: 8, marginTop: 12 }}
       >
+        {/* 홈을 열 때 커서를 여기 두지 않는다: 화면이 맨 위에서 시작하게 (jay, 2026-12-30: "I want the focus just on the top of the page") */}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={pick(lang, "질문을 입력하세요", "Type your question")}
           disabled={busy}
-          autoFocus
         />
         <button type="submit" disabled={busy}>
           {busy ? pick(lang, "응답 중…", "Responding…") : pick(lang, "보내기", "Send")}
