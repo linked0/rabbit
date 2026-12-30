@@ -63,9 +63,9 @@ test("how to reach Jay comes under his answer to who he is: his own addresses, t
 
 test("who Jay is: his career in two sentences, as the résumé has it, and no advice to look around the site", () => {
   const say = NPCS.jay.ready![0].say, notes = readFileSync(new URL("../content/profile/resume-career.md", import.meta.url), "utf8");
-  for (const [l, words] of [["ko", ["이현재", "1997년", "2019년", "사피엔스 AI", "블록체인 리드", "2026년 9월", "예측 시장"]], ["en", ["Hyunjae Lee", "1997", "2019", "Sapiens AI", "Blockchain Lead", "September 2026", "prediction market"]]] as const) {
+  for (const [l, words] of [["ko", ["이현재", "1997년", "사피엔스 AI", "블록체인 리드", "2026년 9월", "예측 시장"]], ["en", ["Hyunjae Lee", "1997", "Sapiens AI", "Blockchain Lead", "September 2026", "prediction market"]]] as const) {
     for (const w of words) { assert.ok(say[l].includes(w), `${l}: ${w}`); assert.ok(notes.includes(w), `the résumé has ${w}`); }
-    const career = say[l].split("\n")[1]; assert.equal(career.match(/[.](\s|$)/g)?.length, 2, `${l}: two sentences`); assert.doesNotMatch(say[l], /사이트|on this site|임금|Verex/);
+    const [who, then] = say[l].split("\n\n"); assert.equal(who.match(/[.](\s|$)/g)?.length, 2, `${l}: two sentences`); assert.ok(who.length < 220, `${l}: short enough to leave room for the addresses on a phone`); assert.match(then, /^(궁금한 게 있으면 아래로 연락|If you have any questions, contact me below)/); assert.doesNotMatch(say[l], /사이트|on this site|임금|Verex/);
   }
   for (const q of ["당신은 누구인가요?", "누구세요?", "너는 누구야", "자기소개 해 주세요", "Who are you?", "who are you", "Who is Jay?", "Tell me about yourself", "Can you introduce yourself?"]) assert.match(q, ASKS_WHO, q);
   for (const q of ["누구랑 일했어요?", "Verex는 누구를 위한 거예요?", "Who are your users?", "Who do you work with?", ...NPCS.jay.asks.slice(1).flatMap((x) => [x.ko, x.en])]) assert.doesNotMatch(q, ASKS_WHO, q);
