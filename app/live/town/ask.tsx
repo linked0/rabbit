@@ -56,12 +56,12 @@ const NONE: Turn[] = [];
 
 const answered = (t: Turn) => t.state === "done";
 const bare = (q: string) => q.replace(/[\s.!?？]/g, "").toLowerCase(); // 말로 물으면 물음표가 없다
-/** The answer that is already written for this question, if there is one (npcs.ts). */
-const readyFor = (key: string, q: string, lang: Lang) => { const say = npcOf(key)?.asks.find((x) => x.say && (bare(pick(lang, x.ko, x.en)) === bare(q) || x.like?.test(q)))?.say; return say && pick(lang, say.ko, say.en); };
-/** Jay's face: cut close from the character the site has as its icon (public/profile/hyunjae-lee-2.png). A photo came first, and jay liked this one
- *  more (jay, 2026-12-28: "this is better"). It is on his answers only; the questions are Alice's and keep their 💬.
- *  A click goes to the home page, as "Home" in the menu does (jay: "When clicking the image it could be good to go to the home page"). */
-const JayFace = ({ lang }: { lang: Lang }) => <Link href="/" className="jt-jay" title={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")} aria-label={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")}><img src="/live/town/jay-face.webp" alt="" width={34} height={34} draggable={false} /></Link>;
+/** What is already written for this question (npcs.ts): the whole answer, or what goes under the model's. */
+const readyFor = (key: string, q: string, lang: Lang) => { const r = npcOf(key)?.ready; return r?.like.test(q) ? pick(lang, r.say.ko, r.say.en) : ""; };
+const thenFor = (key: string, q: string, lang: Lang) => { const t = npcOf(key)?.asks.find((x) => x.then && bare(pick(lang, x.ko, x.en)) === bare(q))?.then; return t ? `\n\n${pick(lang, t.ko, t.en)}` : ""; };
+/** Jay's picture. A click goes to the home page, so it is the picture beside "Home" at the top left (Nav.tsx), in the same size and with the same
+ *  corners: a visitor can see that the two belong together (jay, 2026-12-30). It is on his answers only; the questions are Alice's and keep their 💬. */
+const JayFace = ({ lang }: { lang: Lang }) => <Link href="/" className="jt-jay" title={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")} aria-label={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")}><img src="/icon.png" alt="" width={24} height={24} draggable={false} /></Link>;
 /** Why there is no answer. The server's own words are Korean only, so in English a few plain ones stand in. */
 const whyOf = (status: number, said: string, lang: Lang) => (lang === "ko" && said ? said : status === 429 ? "That's a lot of questions at once. Please try again in a moment." : status === 403 ? "Please reload the page and try again." : "No answer came. Please try again.");
 
@@ -99,7 +99,7 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
         if (a.trim()) { const soFar = a.trimStart(); put(key, q, (t) => ({ ...t, a: soFar, state: "say", by })); }
       }
       if (!a.trim()) throw new Error("");
-      put(key, q, (t) => ({ ...t, a: a.trim(), state: "done", by }));
+      put(key, q, (t) => ({ ...t, a: a.trim() + thenFor(key, q, lang), state: "done", by }));
     } catch (e) {
       if (stop.signal.aborted) return;
       put(key, q, (t) => ({ ...t, a: "", state: "fail", why: whyOf(status, e instanceof Error && status >= 400 ? e.message : "", lang) || pick(lang, "답이 오지 않았어요. 다시 물어봐 주세요.", ""), claude: using === "jayi" && models.some((m) => m.id === "claude") }));
@@ -161,9 +161,9 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
     return () => { follow.current = null; };
   }, [follow, phone]);
   // 답이 상자보다 길어지면 끝을 따라간다. 위로 올려 읽는 중이면 그대로 둔다
-  const stick = useRef(true);
+  const stick = useRef(true), saying = useRef(false);
   useEffect(() => { stick.current = true; }, [now?.q]);
-  useEffect(() => { const e = said.current; if (e && stick.current && now?.state === "say") e.scrollTop = e.scrollHeight; }, [now?.a, now?.state]);
+  useEffect(() => { const e = said.current, on = now?.state === "say"; if (e && stick.current && (on || (saying.current && now?.state === "done"))) e.scrollTop = e.scrollHeight; saying.current = on; }, [now?.a, now?.state]); // 끝에 붙는 글(then)까지
   const send = (e: FormEvent) => { e.preventDefault(); const q = own.trim(); if (!q) return; setOwn(""); ask(q); };
   const other = models.find((m) => m.id === "claude")?.label ?? "Claude", claude = other.startsWith("Claude") ? "Claude" : other; // 로컬에서는 다른 모델이 그 자리에 있을 수 있다
   const runs = models[0]?.id === "jayi" ? "jayi" : models[0]?.id === "claude" ? claude : ""; // 비어 있으면 자동: 답이 온 뒤에야 누구였는지 안다
