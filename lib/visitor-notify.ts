@@ -6,15 +6,14 @@
 //
 // 방문 알림은 없앴다 (jay, 2026-12-10: "Remove the all the code to send a Telegram message for visiting the Rabbit site").
 // 홈 방문(notifyHomeVisit), Jay Chat 시작(notifyChatStart), Jay Chat 10문항(notifyChatMilestone) 셋과 그 디바운스가
-// 빠졌다. 남은 것은 "누가 왔다"가 아니라 "뭔가 멈췄다·돈이 나간다"는 알림뿐이다 — 한도·장애·데브넷·지출.
-// 방문 알림을 되살리고 싶어지면 git 이력과 정책 변천(rabbit docs/history/2026-09-10-rabbit-history.md,
-// alice docs/history/2026-10-09-rabbit-history.md)부터 볼 것.
-// (파일 이름은 그대로 둔다 — 부르는 곳 넷이 이 경로를 쓴다.)
+// 빠졌다. 그 가운데 **대화 시작 알림만 되살렸다** (jay, 2026-12-30: "홈에서 제이챗과 대화를 시작하거나 제이스퀘어에서 제이와 대화를
+// 시작한 경우 텔레그램 메시지를 날려줘") — 아래 notifyChatStart. 그냥 다녀간 방문은 여전히 알리지 않는다.
+// 나머지는 "뭔가 멈췄다·돈이 나간다"는 알림이다 — 한도·장애·데브넷·지출.
 
 // 프라미스를 돌려준다 — 대부분의 호출부는 무시하지만(fire-and-forget), 한도 점검
 // 프로브는 기다려야 한다. Cloud Run 은 응답을 보낸 뒤 CPU 를 거둬 가서, 기다리지 않은
 // 텔레그램 요청은 끝나지 못할 수 있다 (2026-10-09).
-function send(text: string): Promise<void> {
+function send(text: string, more: object = {}, ms = 10_000): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return Promise.resolve();
@@ -22,11 +21,41 @@ function send(text: string): Promise<void> {
   return fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
+    body: JSON.stringify({ chat_id: chatId, text, ...more }),
+    signal: AbortSignal.timeout(ms),
   })
     .then(() => undefined)
     .catch((e) => console.error("visitor-notify telegram error:", e));
 }
+
+// ── 대화 시작 (jay, 2026-12-30) ────────────────────────────────────────
+// 방문자가 홈의 Jay Chat 이나 원더랜드의 Jay 에게 첫 질문을 하면 한 번 알린다. 공개 사이트에서만이다: 로컬 서버에도 같은 봇이 연결돼 있어서,
+// 막지 않으면 개발하며 묻는 것까지 울린다. 오너는 부르는 쪽이 거른다.
+// 같은 사람은 자리마다 30분에 한 번, 전체는 한 시간에 20번까지. 누가 스크립트로 두드려도 알림이 쏟아지지 않는다.
+// 질문은 앞의 200자만 싣고 주소(IP)는 싣지 않는다. 방문자가 쓴 글이라 링크 미리보기도 끈다.
+export type ChatPlace = "home" | "town";
+const START_QUIET_MS = 30 * 60 * 1000, START_PER_HOUR = 20;
+const lastStart = new Map<string, number>();
+let startHour = { at: 0, n: 0 };
+const PLACE: Record<ChatPlace, string> = { home: "홈의 Jay Chat에서", town: "원더랜드에서 Jay와" };
+
+/** `who` tells one visitor from another (the ticket cookie, or the network they come from). It is only a key here and isn't sent. */
+export function notifyChatStart({ place, who, question }: { place: ChatPlace; who: string; question: string }, now = Date.now()): Promise<void> {
+  if (process.env.APP_MODE !== "cloud") return Promise.resolve();
+  const key = `${place}:${who}`, prev = lastStart.get(key);
+  if (prev !== undefined && now - prev < START_QUIET_MS) return Promise.resolve();
+  if (now - startHour.at >= 60 * 60 * 1000) startHour = { at: now, n: 0 };
+  if (startHour.n >= START_PER_HOUR) return Promise.resolve();
+  startHour.n++;
+  for (const [k, t] of lastStart) if (now - t >= START_QUIET_MS) lastStart.delete(k); // 오래된 것은 버린다
+  lastStart.set(key, now);
+  const q = question.replace(/\s+/g, " ").trim(), short = q.length > 200 ? `${q.slice(0, 200)}…` : q;
+  const last = startHour.n === START_PER_HOUR ? "\n(한 시간에 20번을 넘어서, 다음 한 시간이 될 때까지는 쉬어요.)" : "";
+  return send(`🐰 💬 방문자가 ${PLACE[place]} 대화를 시작했어요.\n“${short}”${last}`, { link_preview_options: { is_disabled: true } }, 3000);
+}
+
+/** For tests: forget who has been announced. */
+export function _resetChatStarts() { lastStart.clear(); startHour = { at: 0, n: 0 }; }
 
 // ── LLM 제공자 한도 (jay, 2026-08-28) ─────────────────────────────────
 // **왜 이것을 알리나.** 이건 **기능이 멈췄다**는 나쁜 소식이다(예전에 함께 있던 방문

@@ -16,8 +16,9 @@ const PUBLIC_PATHS = new Set([
   "/api/indices", // /market 의 지수 카드용 — 공개 시세, 업스트림 60초 캐시
   "/api/orderbook", // /market 의 Hyperliquid L2 북용 — 공개 info API
   "/chains", // 세 체인의 상태 + 온체인 주소록 — 읽기 전용(키·서명·트랜잭션 없음), Nav pub (2026-09-16)
-  "/office", // Agent Office 페이지 — 상단 메뉴로 옮기며 /live/office 에서 왔다 (2026-12-18). 방문자는 지난 대화 보기만
-  "/api/office", // Agent Office (2026-12-15 새로) — 읽기는 공개, 쓰기(POST)는 라우트가 오너 세션으로 막는다
+  "/agora", // 아고라 (2026-12-30, 예전 Agent Office). 방문자는 지난 대화 듣기만
+  "/office", // 옛 주소 — /agora 로 옮겨 준다
+  "/api/office", // 아고라의 대화 (2026-12-15) — 읽기는 공개, 쓰기(POST)는 라우트가 오너 세션으로 막는다
   "/store", // Jayverse Store — 구경은 누구나, 사는 일은 손님의 지갑이 한다 (Nav pub, 2026-12-15)
   "/api/store", // /store 가 읽는 가격·재고·내 아이템 — 읽기 전용(키·서명 없음)
   "/jyse", // 지어낸 증권거래소 — 가격이 모두 만든 것이라 누구나 본다 (Nav pub, 2026-12-19)
@@ -32,10 +33,11 @@ const PUBLIC_PATHS = new Set([
   "/api/jay-chat", // 홈에 통합된 Jay Chat 의 API — 시간당 토큰 예산 + 버스트 가드로 보호됨
   "/api/jay-chat/health", // 한도 점검 프로브 (Cloud Scheduler) — 로그인 대신 X-Health-Secret 헤더로 막힌다
   "/api/jay-chat/jayi-stats", // jayi 하루 횟수 (아침 리포트) — health 와 같은 X-Health-Secret 으로 막힌다
+  "/api/jay-chat/started", // 답이 미리 적힌 질문으로 대화를 시작했다는 알림 (텔레그램). 같은 출처와 입장권이 있어야 한다
   "/api/jay-chat/ticket", // 입장권 발급 (T1 §1.9 item 2) — 같은 출처에서만, 서명 쿠키를 심는다
   "/api/discord/interactions", // Discord 슬래시 명령 (T4) — 로그인 대신 Discord 의 Ed25519 서명으로 막힌다
   "/live/ap2", // AP2 — Stripe 정산 데모 (test mode) — 메뉴에선 PoCs 허브 카드로만 노출 (라우트는 공개)
-  "/api/town/fund", // J-Town 지니 토끼가 주는 devnet JYVE (2026-12-26) — 시험용 토큰, 라우트가 양과 IP·주소별 횟수를 막는다
+  "/api/town/fund", // 원더랜드 지니 토끼가 주는 devnet JYVE (2026-12-26) — 시험용 토큰, 라우트가 양과 IP·주소별 횟수를 막는다
   "/api/town/pay", // 카페에서 JYVE 로 내는 값 (2026-12-27) — 방문자가 서명한 것만 전달하고, 카페 값이 아닌 송금은 라우트가 거절한다
   "/api/ap2/checkout", // /live/ap2 용 Stripe Checkout 세션 생성 — 공개(로그인 불필요, 테스트 결제만)
   "/live/toss", // Toss Payments — KRW 정산 데모 (test mode) — /live/ap2와 동일하게 PoCs 허브 카드로만 노출
