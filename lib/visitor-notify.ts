@@ -10,6 +10,12 @@
 // 시작한 경우 텔레그램 메시지를 날려줘") — 아래 notifyChatStart. 그냥 다녀간 방문은 여전히 알리지 않는다.
 // 나머지는 "뭔가 멈췄다·돈이 나간다"는 알림이다 — 한도·장애·데브넷·지출.
 
+import net from "node:net";
+
+// Node 는 한 주소에 0.25초 안에 연결되지 않으면 다음 주소(IPv6)로 넘어간다. 텔레그램 서버는 유럽에 있어 한국에서 연결에 0.26~0.31초가 걸리고, IPv6 이 없는 곳에서는
+// 그대로 "fetch failed" 가 되어 알림이 사라졌다 (2026-12-30 에 찾음). 그래서 2초까지 기다린다. 프로세스 전체에 걸리는 값이지만, 느린 첫 주소를 더 기다리는 것뿐이다.
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
+
 // 프라미스를 돌려준다 — 대부분의 호출부는 무시하지만(fire-and-forget), 한도 점검
 // 프로브는 기다려야 한다. Cloud Run 은 응답을 보낸 뒤 CPU 를 거둬 가서, 기다리지 않은
 // 텔레그램 요청은 끝나지 못할 수 있다 (2026-10-09).
@@ -24,7 +30,7 @@ function send(text: string, more: object = {}, ms = 10_000): Promise<void> {
     body: JSON.stringify({ chat_id: chatId, text, ...more }),
     signal: AbortSignal.timeout(ms),
   })
-    .then(() => undefined)
+    .then((r) => { if (!r.ok) console.error("visitor-notify telegram answered", r.status); }) // 거절된 것도 로그에 남긴다
     .catch((e) => console.error("visitor-notify telegram error:", e));
 }
 

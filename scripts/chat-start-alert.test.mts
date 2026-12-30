@@ -4,16 +4,17 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import net from "node:net";
 import { _resetChatStarts, notifyChatStart } from "../lib/visitor-notify.ts";
 
 const MIN = 60_000, T0 = 1_800_000_000_000;
-let sent: { url: string; body: { chat_id: string; text: string; link_preview_options?: { is_disabled: boolean } } }[] = [], fail = false;
+let status = 200, sent: { url: string; body: { chat_id: string; text: string; link_preview_options?: { is_disabled: boolean } } }[] = [], fail = false;
 globalThis.fetch = (async (url: string, init: RequestInit) => {
   if (fail) throw new Error("no network");
   sent.push({ url: String(url), body: JSON.parse(String(init.body)) });
-  return new Response("{}");
+  return new Response("{}", { status });
 }) as typeof fetch;
-beforeEach(() => { sent = []; fail = false; _resetChatStarts(); Object.assign(process.env, { APP_MODE: "cloud", TELEGRAM_BOT_TOKEN: "made-up", TELEGRAM_CHAT_ID: "1" }); });
+beforeEach(() => { sent = []; fail = false; status = 200; _resetChatStarts(); Object.assign(process.env, { APP_MODE: "cloud", TELEGRAM_BOT_TOKEN: "made-up", TELEGRAM_CHAT_ID: "1" }); });
 const ask = (place: "home" | "town", who: string, question = "안녕하세요", at = T0) => notifyChatStart({ place, who, question }, at);
 
 test("each place says where the visitor is, with the question", async () => {
@@ -42,6 +43,12 @@ test("a long question is cut, a link in it shows no preview, and the visitor's k
   assert.doesNotMatch(JSON.stringify(sent[0].body), /203\.0\.113/);
 });
 test("a failure to send never reaches the chat", async () => { fail = true; const say = console.error; console.error = () => {}; try { await ask("home", "a"); } finally { console.error = say; } });
+test("Telegram is far away: the first address gets two seconds, not Node's quarter of one, and a refusal is logged", async () => {
+  assert.equal(net.getDefaultAutoSelectFamilyAttemptTimeout(), 2000);
+  const say = console.error, logged: unknown[][] = []; console.error = (...a) => { logged.push(a); }; status = 400;
+  try { await ask("home", "a"); } finally { console.error = say; }
+  assert.deepEqual(logged, [["visitor-notify telegram answered", 400]]);
+});
 test("the chat asks for it only on the first question, never for the owner, and the page says it is the home chat", () => {
   const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), route = read("app/api/jay-chat/route.ts");
   assert.match(route, /place && !owner && messages\.filter\(\(m\) => m\.role === "user"\)\.length === 1/);
