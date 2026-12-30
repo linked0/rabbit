@@ -2079,26 +2079,29 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-bar input { flex: 1; min-width: 60px; width: auto; margin: 0; padding: 0; accent-color: #4da3ff; }
 .jt-bar span { flex: none; min-width: 48px; text-align: right; }
 .jt-bar button:disabled { opacity: .4; cursor: default; background: #1e293b; }
-/* 아고라의 말할 이 고르기와 넘겨 보기 (hud.tsx 의 TalkBar) 와 주제 목록 (Topics) */
-.jt-player { border-radius: 12px; background: rgb(18 24 38 / .9); color: #cbd5e1; }
-.jt-player .jt-bar { background: none; padding-bottom: 5px; }
-.jt-player .jt-bar button { font-size: 12px; font-family: system-ui, sans-serif; }
-.jt-player p { margin: 0; padding: 0 14px 9px; font-size: 13px; line-height: 1.4; }
-.jt-player small { margin-left: 6px; font-size: 12px; color: #9fb0cf; }
-/* 아고라에서 말할 이를 고르는 단추. 색점은 그의 회사 색(--c)이고, 지금 말하는 이의 단추가 밝다 */
-.jt-voices { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px 12px 8px; }
-.jt-voices button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 5px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.25; cursor: pointer; }
-.jt-voices button:hover:not(:disabled) { background: #334155; }
-.jt-voices button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; opacity: 1; }
-.jt-voices button:disabled { opacity: .55; cursor: default; }
-.jt-voices i { flex: none; width: 11px; height: 11px; border: 1.5px solid #fff; border-radius: 50%; background: var(--c); }
-.jt-voices kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .16); }
-.jt-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 12px; }
-.jt-foot p { flex: 1; min-width: 0; }
-.jt-lang { flex: none; display: flex; margin-bottom: 9px; border: 1px solid #3d4b70; border-radius: 999px; overflow: hidden; }
-.jt-lang button { padding: 4px 11px; border: 0; background: transparent; color: #cbd5e1; font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer; }
-.jt-lang button:hover { background: #334155; }
-.jt-lang button[aria-pressed="true"] { background: #ffd84d; color: #2b2430; }
+/* 작은 화면의 아고라 카드 (hud.tsx 의 AgoraCard): 광장의 게시판이 하는 일을 화면 아래에서 한다. 낮고 넓은 창에서는 게시판이 있는 오른쪽에 선다 */
+.jt-agora { position: absolute; z-index: 1; right: 10px; top: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; width: min(400px, 46vw); box-sizing: border-box; padding: 11px 12px; border-radius: 14px; background: rgb(18 24 38 / .95); color: #e8eefb; box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
+.jt-agora h3 { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.35; color: #a9b8d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jt-agora > div { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.jt-agora > div > b { display: flex; align-items: center; gap: 7px; font-size: 17px; line-height: 1.2; color: #ffd84d; }
+.jt-agora i { flex: none; width: 12px; height: 12px; border: 1.5px solid #fff; border-radius: 50%; background: var(--c); }
+.jt-agora p { flex: 0 1 auto; min-height: 3.1em; overflow-y: auto; margin: 0; font-size: 15.5px; line-height: 1.5; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.jt-agora canvas { flex: none; display: block; width: 100%; height: auto; }
+.jt-agora > small { font-size: 12px; line-height: 1.35; color: #a9b8d6; }
+.jt-agora ol { flex: 1; min-height: 0; display: grid; align-content: start; gap: 7px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.jt-agora li button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 10px; background: #263150; color: #fff; font: inherit; font-size: 15px; line-height: 1.4; text-align: left; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.jt-agora li button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; }
+.jt-agora li span { flex: 1; min-width: 0; }
+.jt-agora li :is(b, small) { flex: none; color: #9fb0cf; font-variant-numeric: tabular-nums; }
+.jt-agora nav { display: flex; align-items: center; gap: 8px; }
+.jt-agora nav span { flex: none; min-width: 74px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.jt-agora nav button { flex: 1; min-height: 40px; padding: 4px 8px; border: 1px solid #5b6fa3; border-radius: 10px; background: #33456f; color: #fff; font: inherit; font-size: 15px; line-height: 1.2; cursor: pointer; }
+.jt-agora nav button:is([data-key="prev"], [data-key="next"]):not(:disabled) { border-color: #ffd84d; background: #ffd84d; color: #2b2430; }
+.jt-agora nav button:disabled { opacity: .45; cursor: default; }
+.jt-agora[data-open] nav { gap: 6px; }
+.jt-agora[data-open] nav span { min-width: 44px; }
+.jt-agora[data-open] nav button { flex: 0 0 44px; padding: 4px 2px; }
+.jt-agora[data-open] nav button:is([data-key="list"], [data-key="again"]) { flex: 1 1 0; padding: 4px; font-size: 13.5px; white-space: nowrap; }
 /* 말풍선이 높이 자랄 수 있게, 아고라에서는 왼쪽 위의 단추들이 한 줄에 선다 */
 .jt-stage[data-agora] .jt-top { flex-direction: row; flex-wrap: wrap; align-items: center; }
 /* 아고라의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */
@@ -2110,14 +2113,6 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-bubble[data-long] p { overflow-y: auto; padding-right: 8px; }
 .jt-bubble svg { position: absolute; left: -3px; top: -3px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .jt-bubble path { fill: #fff; stroke: #3b3340; stroke-width: 3; stroke-linejoin: round; }
-.jt-say .jt-read { max-height: min(30vh, 250px); overflow-y: auto; font-size: 16px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.jt-topics { display: grid; gap: 7px; width: min(340px, 100vw - 32px); max-height: min(60vh, 460px); overflow-y: auto; margin: 0; padding: 10px; list-style: none; border-radius: 12px; background: rgb(18 24 38 / .94); box-shadow: 0 8px 24px rgb(15 23 42 / .3); }
-.jt-topics button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; border: 1px solid #3d4b70; border-radius: 9px; background: #1e293b; color: #f1f5f9; font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
-.jt-topics button:hover { background: #2b3a55; }
-.jt-topics button[aria-pressed="true"] { border-color: #ffd84d; background: #33456f; }
-.jt-topics b { color: #9fb0cf; }
-.jt-topics button > span { flex: 1; min-width: 0; }
-.jt-topics small { font-size: 13px; color: #9fb0cf; font-variant-numeric: tabular-nums; }
 .jt-pad { position: absolute; left: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
 .jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(18 24 38 / .62); color: #fff; font-size: 17px; touch-action: none; }
 .jt-pad button:first-child { grid-column: 2; }
@@ -2155,27 +2150,13 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-go[data-kind="text"] { display: inline-flex; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
-  .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-voices kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
+  .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
   .jt-guide { top: 10px; max-height: calc(100% - 20px); }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
-  .jt-stage[data-agora] .jt-bottom { left: 10px; right: 10px; bottom: 10px; display: grid; gap: 8px; width: auto; transform: none; } /* 아고라에는 방향 단추가 없으니 대사와 단추가 아래에 함께 선다 */
-  .jt-stage[data-agora] .jt-say { position: static; padding: 8px 13px 10px; }
-  .jt-player .jt-bar { position: static; gap: 5px; padding: 8px 9px 5px; }
-  .jt-player .jt-bar button { min-width: 34px; padding: 0 4px; }
-  .jt-player .jt-bar span { min-width: 38px; }
-  .jt-player p { padding: 0 10px 8px; font-size: 12px; }
-  .jt-player small { display: block; margin-left: 0; font-size: 11px; }
-  /* 폰의 아고라에서는 게임 이름 자리에 지금의 주제가 선다. 조언자들의 얼굴이 단추와 대사 사이에 보이도록 위를 짧게 쓴다 */
-  .jt-main:has(.jt-stage[data-agora]) .jt-name { opacity: 0; }
+  .jt-main:has(.jt-stage[data-agora]) .jt-name { opacity: 0; } /* 폰의 아고라에서는 게임 이름 자리에 단추가 선다 */
+  .jt-agora { left: 10px; top: auto; bottom: 10px; width: auto; max-height: min(max(62%, 330px), 520px); }
   .jt-stage[data-agora] .jt-top { top: 10px; left: 10px; right: 10px; }
-  .jt-stage[data-agora] .jt-where { max-width: calc(100% - 108px); border-radius: 14px; word-break: keep-all; }
-  .jt-voices { gap: 5px; padding: 3px 9px 6px; }
-  .jt-voices button { gap: 5px; min-height: 40px; padding: 4px 5px; font-size: 13px; }
-  .jt-foot { gap: 4px; padding-right: 8px; }
-  .jt-lang button { padding: 4px 8px; font-size: 12px; }
-  .jt-keys { display: none; }
-  .jt-say .jt-read { max-height: clamp(72px, 100dvh - 540px, 170px); font-size: 15px; }
 }
 
 /* ── JLex 규제연구소 (/live/jlex, 2026-12-23): 나라마다 법과 법안, 상태 딱지, 출처 ── */

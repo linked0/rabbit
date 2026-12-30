@@ -1,17 +1,21 @@
-// Tests for the Agora's advisors (2026-12-30; Agent Office before that): whose model speaks for whom, OpenAI and the local model jayi, what a click plays, and the first topics.
+// Tests for the Agora's agents (2026-12-30; Agent Office before that): whose model speaks for whom, OpenAI and the local model jayi, what a click plays, and the first topics.
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/office-model.test.mts
 //
 // No model is called here: a fake fetch stands in for OpenAI and for the jayi server. That jayi stays local is in scripts/jayi-cloud.test.mts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import type { Player } from "../app/live/town/talk.ts";
 import type { Vendor } from "../lib/office/spec";
 
 if (!(globalThis as { __noEnv?: boolean }).__noEnv) {
   throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 }
 
-const { ALICE, DEFAULT_AGENTS, OFFICE_MODELS, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelOf, nextBy, parseAgentLines, vendorOf } = await import("../lib/office/spec.ts");
+const { controls, noteOf, topicPage } = await import("../app/live/town/talk.ts");
+const { words } = await import("../app/live/town/sketch.ts");
+const { sketchOf } = await import("../lib/office/sketch.ts");
+const { ALICE, DEFAULT_AGENTS, OFFICE_MODELS, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelNow, modelOf, nextBy, parseAgentLines, shownName, vendorOf } = await import("../lib/office/spec.ts");
 const { JSON_RULE, askLocal, parseOpinion } = await import("../lib/office/local-model.ts");
 const { askOpenAi } = await import("../lib/office/openai.ts");
 const { userPrompt } = await import("../lib/office/engine.ts");
@@ -21,7 +25,7 @@ const provider = { endpoint: "http://127.0.0.1:4300/v1/chat/completions", model:
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 const by = (v?: Vendor) => ({ by: v });
-test("each advisor speaks through the model of the company in its name, all of the same class", () => {
+test("each agent speaks through the model of the company in its name, all of the same class", () => {
   assert.deepEqual(DEFAULT_AGENTS.map((a) => a.by), ["claude", "openai", "qwen"]);
   for (const a of DEFAULT_AGENTS) { assert.equal(vendorOf(a.name), a.by, a.name); assert.equal(vendorOf(a.nameKo), a.by, a.nameKo); }
   assert.equal(ALICE.by, "claude");
@@ -37,26 +41,29 @@ test("model names read as names", () => {
   assert.deepEqual(["claude-haiku-5-5", "gpt-6-luna", "gpt-6.3-astra", "qwen3.8:27b", "jayi"].map(modelLabel), ["Claude Haiku 5.5", "GPT-6 Luna", "GPT-6.3 Astra", "Qwen3.8 27B", "jayi"]);
 });
 
-test("a hand-written advisor gets a company from its name, and Gemini is refused while there is no key", () => {
+test("a hand-written agent gets a company from its name, and Gemini is refused while there is no key", () => {
   const r = parseAgentLines("Claude Lawyer: reads the contract\nGPT Engineer: builds it\nThe Neighbour: lives next door");
   assert.ok("agents" in r); assert.deepEqual(r.agents.map((a) => a.by), ["claude", "openai", undefined]);
   for (const bad of ["Gemini Critic: x\nClaude A: y", "Alice: x\nClaude A: y", "Jay: x\nClaude A: y", "Only One: x"]) assert.ok("error" in parseAgentLines(bad), bad);
 });
 
 test("a click plays that person's next line, going round, and says so when there is none", () => {
-  const talk = ["coordinator", "optimist", "alice", "coordinator", "pessimist"].map((agent) => ({ agent }));
-  assert.equal(nextBy(talk, -1, "coordinator"), 0); // nobody clicked yet
-  assert.equal(nextBy(talk, 0, "coordinator"), 3);
-  assert.equal(nextBy(talk, 3, "coordinator"), 0); // round again
+  const talk = ["claude", "openai", "alice", "claude", "qwen"].map((agent) => ({ agent }));
+  assert.equal(nextBy(talk, -1, "claude"), 0); // nobody clicked yet
+  assert.equal(nextBy(talk, 0, "claude"), 3);
+  assert.equal(nextBy(talk, 3, "claude"), 0); // round again
   assert.equal(nextBy(talk, 2, "alice"), 2); // the only one they have
   assert.equal(nextBy(talk, 0, "jay"), -1); assert.equal(nextBy([], -1, "alice"), -1);
 });
 
 test("parseOpinion reads the JSON object, with or without fences and extra words", () => {
-  assert.deepEqual(parseOpinion('{"text":"Start small.","ko":"작게 시작해요."}'), { text: "Start small.", ko: "작게 시작해요." });
-  assert.deepEqual(parseOpinion('```json\n{"text": " A ", "ko": " 가 "}\n```'), { text: "A", ko: "가" });
-  assert.deepEqual(parseOpinion('Sure. {"text":"B","ko":"나"} Hope that helps.'), { text: "B", ko: "나" });
-  assert.deepEqual(parseOpinion('{"text":"Only English"}'), { text: "Only English", ko: null });
+  assert.deepEqual(parseOpinion('{"text":"Start small.","ko":"작게 시작해요."}'), { text: "Start small.", ko: "작게 시작해요.", sketch: null });
+  assert.deepEqual(parseOpinion('```json\n{"text": " A ", "ko": " 가 "}\n```'), { text: "A", ko: "가", sketch: null });
+  assert.deepEqual(parseOpinion('Sure. {"text":"B","ko":"나"} Hope that helps.'), { text: "B", ko: "나", sketch: null });
+  assert.deepEqual(parseOpinion('{"text":"Only English"}'), { text: "Only English", ko: null, sketch: null });
+  const drawn = { kind: "versus", title: { en: "Two", ko: "둘" }, items: [{ icon: "🎯", en: "A", ko: "가" }, { icon: "🔄", en: "B", ko: "나" }] };
+  assert.deepEqual(parseOpinion(JSON.stringify({ text: "C", ko: "다", sketch: drawn }))?.sketch, drawn);
+  assert.deepEqual(parseOpinion('{"text":"C","ko":"다","sketch":{"kind":"cloud"}}'), { text: "C", ko: "다", sketch: null }); // a bad drawing never costs the line
   assert.equal(parseOpinion("no json here"), null);
   assert.equal(parseOpinion('{"text": ""}'), null);
   assert.equal(parseOpinion('{"ko":"한국어만"}'), null);
@@ -79,7 +86,7 @@ function fakeJayi(answers: Array<string | number>) {
 test("askLocal: one call when the answer is right, with the JSON rule and no stream", async () => {
   const f = fakeJayi(['{"text":"Pilot it on Swap first.","ko":"먼저 Swap 에서 시험해요."}']);
   const op = await askLocal(provider, "SYSTEM", "USER", f.doFetch);
-  assert.deepEqual(op, { text: "Pilot it on Swap first.", ko: "먼저 Swap 에서 시험해요." });
+  assert.deepEqual(op, { text: "Pilot it on Swap first.", ko: "먼저 Swap 에서 시험해요.", sketch: null });
   assert.equal(f.bodies.length, 1);
   assert.equal(f.bodies[0].model, "qwen-test");
   assert.equal(f.bodies[0].stream, false);
@@ -114,7 +121,7 @@ const ASK = { model: "gpt-6-luna", effort: "low" as const, system: "SYSTEM", use
 
 test("askOpenAi: a strict form, nothing kept at OpenAI, and the tokens it used", async () => {
   const f = fakeOpenAi(200, said([{ type: "output_text", text: '{"text":"Go.","ko":"가요."}' }]));
-  assert.deepEqual(await askOpenAi("KEY", ASK, f.doFetch), { op: { text: "Go.", ko: "가요." }, usage: { input: 700, cacheRead: 300, cacheWrite: 0, output: 90 } });
+  assert.deepEqual(await askOpenAi("KEY", ASK, f.doFetch), { op: { text: "Go.", ko: "가요.", sketch: null }, usage: { input: 700, cacheRead: 300, cacheWrite: 0, output: 90 } });
   const { url, headers, body } = f.sent[0];
   assert.equal(url, "https://api.openai.com/v1/responses"); assert.equal(headers.authorization, "Bearer KEY");
   assert.equal(body.store, false); assert.equal(body.text.format.strict, true); assert.equal(body.max_output_tokens, 2000); assert.equal(body.reasoning.effort, "none");
@@ -131,8 +138,8 @@ test("askOpenAi: a refusal is no opinion, a cut-off answer and an HTTP error are
 });
 
 test("what is asked of the local model fits its 2,000-character last message, however long the talk is", () => {
-  const history = Array.from({ length: 12 }, (_, i) => ({ seq: i, agent: i % 2 ? "jay" : "pessimist", text: "word ".repeat(1500), ko: null, en: null, model: null, effort: null, at: "" }));
-  const claim = { id: 1, title: "t".repeat(200), note: SEEDS[0].note, agents: DEFAULT_AGENTS, model: "claude-haiku-5-5", effort: "low" as const, n: 40 };
+  const history = Array.from({ length: 12 }, (_, i) => ({ seq: i, agent: i % 2 ? "jay" : "qwen", text: "word ".repeat(1500), ko: null, en: null, model: null, effort: null, at: "", sketch: null }));
+  const claim = { id: 1, title: "t".repeat(200), note: SEEDS[0].note, agents: DEFAULT_AGENTS, model: "claude-haiku-5-5", effort: "low" as const, n: 40, count: 40, last: 39, start: 0, lastStart: null };
   for (const a of [...DEFAULT_AGENTS, ALICE]) for (const last of [history, history.slice(0, -1), []]) {
     const { talk, ask } = userPrompt(claim, a, last, ["earlier ".repeat(500)]);
     assert.ok(ask.length < 2000, `${a.key}: ${ask.length}`); assert.match(ask, new RegExp(`by ${a.name}\\.$`)); assert.match(talk, /^Topic: "t+"/);
@@ -144,8 +151,89 @@ test("the first three topics: real lines by all four, in both languages, short e
   for (const s of SEEDS) {
     assert.equal(langOf(s.title), "en"); assert.equal(langOf(s.titleKo), "ko"); assert.ok(s.note.ko && s.note.en, s.title);
     for (const k of [...DEFAULT_AGENTS, ALICE]) assert.ok(s.lines.some((l) => l.agent === k.key), `${k.key} says something on "${s.title}"`);
-    for (const l of s.lines) { assert.equal(langOf(l.text), "en"); assert.equal(langOf(l.ko ?? ""), "ko"); assert.ok(l.text.length < 600 && l.ko!.length < 360, l.text); assert.ok(modelLabel(l.model!) !== l.model, `${l.model}`); }
+    for (const l of s.lines) { assert.equal(langOf(l.text), "en"); assert.equal(langOf(l.ko ?? ""), "ko"); assert.ok(l.text.length < 600 && l.ko!.length < 360, l.text); assert.ok(modelLabel(l.model!) !== l.model, `${l.model}`); assert.deepEqual(sketchOf(l.sketch), l.sketch, `the sketch of "${l.text.slice(0, 40)}"`); assert.doesNotMatch(l.text + l.ko, /optimist|pessimist|낙관론자|비관론자/i); }
   }
+});
+
+test("Alice joins in once on a topic, not in every round, and nobody waits for her", () => {
+  for (const s of SEEDS) {
+    const by = (key: string) => s.lines.filter((l) => l.agent === key).length;
+    assert.equal(by("alice"), 1, s.title); for (const a of DEFAULT_AGENTS) assert.ok(by(a.key) >= 2, `${a.key} on "${s.title}"`);
+    assert.notEqual(s.lines.at(-1)!.agent, "alice", s.title); // an agent has the last word
+  }
+  assert.match(src("lib/office/engine.ts"), /Alice joins in only when she feels like it/);
+});
+
+const list = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 10 + i, no: i + 1, title: `T${i + 1}`, turns: 2 }));
+test("the list shows four topics at a time, and opens at the picked one", () => {
+  assert.deepEqual([0, 3, 4, 5, 9].map((n) => topicPage(list(n), undefined).pages), [1, 1, 1, 2, 3]);
+  assert.equal(topicPage(list(9), 10).page, 0); assert.equal(topicPage(list(9), 14).page, 1); assert.equal(topicPage(list(9), 18).page, 2);
+  assert.equal(topicPage(list(9), 999).page, 0);
+});
+
+/** What useTalk gives, without React. */
+function player(p: { open?: boolean; now?: number; picked?: number; lines?: number; past?: boolean; thinking?: string; why?: string; topics?: number }) {
+  const did: string[] = [], lines = Array.from({ length: p.lines ?? 3 }, (_, i) => ({ key: "claude", who: "Claude Haiku 5.5", text: `line ${i}`, other: false, sketch: null }));
+  return { did, talk: { id: 10, no: 1, title: "T1", lines, topics: list(p.topics ?? 3), agents: [], past: !!p.past }, now: p.now ?? (p.open ? 0 : -1), open: !!p.open, picked: p.picked ?? 10, thinking: p.thinking ?? "", failed: false, why: p.why ?? "", turning: false, step: (by: number) => did.push(`step ${by}`), back: () => did.push("list"), again: async () => { did.push("again"); }, to: () => {}, pick: () => {}, speak: async () => {} } as unknown as Player & { did: string[] };
+}
+test("one pair of ◀ ▶: topics while the list is on the board, lines once a talk has started, and each stops at its ends", () => {
+  const at = (p: Player, owner = false) => { const c = controls(p, owner, "en"); return [c.count, c.prev.on, c.next.on, !!c.list, !!c.again]; };
+  assert.deepEqual(at(player({ picked: 10 })), ["Topic 1 / 3", false, true, false, false]); assert.deepEqual(at(player({ picked: 12 })), ["Topic 3 / 3", true, false, false, false]);
+  assert.deepEqual(at(player({ open: true, now: 0 })), ["1 / 3", false, true, true, true]); assert.deepEqual(at(player({ open: true, now: 2 })), ["3 / 3", true, false, true, true]);
+  const p = player({ open: true, now: 1 }), c = controls(p, false, "ko"); c.next.act(); c.prev.act(); c.list!.act(); c.again!.act(); assert.deepEqual(p.did, ["step 1", "step -1", "list", "again"]);
+});
+test("starting over: a visitor hears it again from the first line, the owner clears it, and can bring it back while the new one is empty", () => {
+  const again = (p: Player, owner: boolean) => { const { label, on } = controls(p, owner, "ko").again!; return [label, on]; };
+  assert.deepEqual(again(player({ open: true, now: 2 }), false), ["↺ 처음부터", true]); assert.deepEqual(again(player({ open: true, now: 0 }), false), ["↺ 처음부터", false]); // already there
+  assert.deepEqual(again(player({ open: true, now: 0 }), true), ["↺ 새로 시작", true]); assert.deepEqual(again(player({ open: true, now: 2, thinking: "claude" }), true), ["↺ 새로 시작", false]); // not while somebody is speaking
+  assert.deepEqual(again(player({ open: true, now: -1, lines: 0, past: true }), true), ["↩ 지난 대화로", true]); assert.deepEqual(again(player({ open: true, now: -1, lines: 0 }), true), ["↺ 새로 시작", false]);
+  assert.deepEqual(again(player({ open: true, now: 1, past: true }), true), ["↺ 새로 시작", true]);
+});
+test("one line of help under the board, and what went wrong comes first", () => {
+  assert.match(noteOf(player({}), false, "en"), /^Click a topic/); assert.match(noteOf(player({ open: true, now: 0 }), false, "en"), /^AI-generated/); assert.match(noteOf(player({ open: true, now: 2 }), true, "en"), /^Click an agent/);
+  assert.match(noteOf(player({ open: true, now: 2, why: "budget" }), true, "en"), /budget/); assert.match(noteOf(player({ open: true, why: "something new" }), true, "en"), /^That didn't work/);
+});
+
+test("nobody plays a part, and the name on the card is the model that speaks", () => {
+  for (const a of DEFAULT_AGENTS) assert.doesNotMatch(`${a.key} ${a.name} ${a.desc} ${a.descKo}`, /optimis|pessimis|coordinat|critic|advis|낙관|비관|조율|조언/i, a.key);
+  const [claude, gpt, qwen] = DEFAULT_AGENTS, turns = [{ agent: "qwen", model: "qwen3.8:27b" }, { agent: "claude", model: "claude-haiku-5-5" }];
+  const now = (level: string) => [claude, gpt, qwen].map((a) => shownName(a, "ko", modelNow(a, level, turns)));
+  assert.deepEqual(now("claude-haiku-5-5"), ["Claude Haiku 5.5", "GPT-6 Luna", "Qwen3.8 27B"]); assert.deepEqual(now("claude-opus-5-5"), ["Claude Opus 5.5", "GPT-6.2 Sol", "Qwen3.8 27B"]);
+  assert.equal(shownName(qwen, "en", modelNow(qwen, "claude-haiku-5-5", [])), "Qwen"); // nothing said yet, and which model it is only its own computer knows
+  const own = parseAgentLines("Claude Lawyer: reads the contract\nGPT Engineer: builds it"); assert.ok("agents" in own); assert.equal(shownName(own.agents[0], "en", "claude-haiku-5-5"), "Claude Lawyer"); // a name somebody gave stays
+});
+
+test("a sketch is drawn only from what can be drawn", () => {
+  const item = (n: number) => ({ icon: "🎯", en: `Item ${n}`, ko: `항목 ${n}` }), make = (kind: string, n: number) => ({ kind, title: { en: "A title", ko: "제목" }, items: Array.from({ length: n }, (_, i) => item(i)) });
+  assert.deepEqual(sketchOf(make("steps", 3)), make("steps", 3));
+  assert.deepEqual([sketchOf(make("versus", 3)), sketchOf(make("loop", 2)), sketchOf(make("parts", 2))].map((s) => s!.kind), ["steps", "steps", "steps"]); // three can't be set against each other, and two can't go round
+  assert.equal(sketchOf(make("versus", 2))!.kind, "versus"); assert.equal(sketchOf(make("steps", 7))!.items.length, 4);
+  for (const bad of [null, "steps", {}, make("cloud", 3), make("steps", 1), { ...make("steps", 3), title: {} }, { ...make("steps", 3), items: "x" }]) assert.equal(sketchOf(bad), null, JSON.stringify(bad));
+  const odd = sketchOf({ kind: "steps", title: { en: "**Only** English" }, items: [{ icon: "go", en: "x".repeat(80), ko: "" }, { icon: "🏳️‍🌈🎯", en: "B", ko: "나" }] })!;
+  assert.equal(odd.title.ko, "Only English"); assert.equal(odd.items[0].icon, ""); assert.ok([...odd.items[0].en].length <= 36); assert.equal(odd.items[1].icon, "🏳️‍🌈");
+});
+/** A canvas that only measures: every sign is half as wide as the letters are high. It keeps what was written, and how large. */
+function pad() { const put: { s: string; size: number }[] = [], g = { font: "", fillStyle: "", textAlign: "", textBaseline: "", measureText: (s: string) => ({ width: [...s].length * Number(/(\d+)px/.exec(g.font)![1]) * 0.5 }), fillText: (s: string) => { put.push({ s, size: Number(/(\d+)px/.exec(g.font)![1]) }); } }; return { put, g: g as unknown as CanvasRenderingContext2D }; }
+test("words on the board get smaller before one of them is cut in two", () => {
+  const { put, g } = pad(); words(g, "Money paths", { x: 0, y: 0, w: 190, h: 110 }, 38); // at 38 px "Money path" fits on a line, which would leave the s behind
+  assert.deepEqual(put, [{ s: "Money", size: 38 }, { s: "paths", size: 38 }]);
+  const one = pad(); words(one.g, "Blockchains", { x: 0, y: 0, w: 190, h: 110 }, 38); assert.deepEqual(one.put, [{ s: "Blockchains", size: 34 }]); // too wide at 38 and 36
+  const two = pad(); words(two.g, "Short evidence", { x: 0, y: 0, w: 160, h: 80 }, 24); assert.deepEqual(two.put.map((p) => p.s), ["Short", "evidence"]); // a short first word stands alone
+  const long = pad(); words(long.g, "a word after a word after a word after a word", { x: 0, y: 0, w: 160, h: 40 }, 38); assert.equal(long.put.length, 1); assert.match(long.put[0].s, /…$/); assert.equal(long.put[0].size, 24);
+  const big = pad(); words(big.g, "One job", { x: 0, y: 0, w: 190, h: 80 }, 38); assert.equal(big.put[0].size, 38);
+});
+
+test("the owner's reset keeps the old talk: nothing is deleted, and the first talks with parts are replaced the same way", () => {
+  const engine = src("lib/office/engine.ts"), reset = engine.split("export async function resetTopic")[1].split("export async function translate")[0];
+  assert.match(reset, /"lastStart" = "startSeq", "startSeq" = /); assert.match(reset, /"startSeq" = "lastStart", "lastStart" = NULL/); assert.doesNotMatch(reset, /DELETE/);
+  assert.equal((engine.match(/DELETE FROM/g) ?? []).length, 1); assert.doesNotMatch(engine, /DELETE FROM "OfficeTurn"/); // only the empty default topic of before
+  assert.match(engine, /"agents" @> '\[\{"key": "optimist"\}\]'::jsonb/);
+});
+
+test("the board is the only panel at the Agora: no player bar and no topic box under it", () => {
+  const hud = src("app/live/town/hud.tsx"), scene = src("app/live/town/TownScene.tsx"), css = src("app/globals.css");
+  assert.doesNotMatch(hud + scene, /TalkBar|<Topics/); assert.doesNotMatch(css, /\.jt-player|\.jt-voices|\.jt-topics/);
+  assert.match(scene, /agora && small && talk && <AgoraCard/); assert.match(scene, /agora && !small && talk && voice && <Bubble/); // a phone has the card, a wide screen the bubble and the board
 });
 
 test("the Agora lives at /agora, both old addresses lead there, and it is not in the menus", () => {
@@ -160,5 +248,5 @@ test("the Agora lives at /agora, both old addresses lead there, and it is not in
 
 test("a new line costs money, so only the owner can ask for one: every POST is checked before anything is made", () => {
   const post = src("app/api/office/route.ts").split("export async function POST")[1];
-  assert.ok(post.search(/isListedOwner/) > 0 && post.search(/isListedOwner/) < post.search(/generate\(|createTopic\(|addLine\(|translate\(|setTopicModel\(/));
+  assert.ok(post.search(/isListedOwner/) > 0 && post.search(/isListedOwner/) < post.search(/generate\(|createTopic\(|addLine\(|translate\(|setTopicModel\(|resetTopic\(/));
 });

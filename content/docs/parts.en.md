@@ -22,7 +22,7 @@ The game on this site: a small 3D square with a fountain, a café and glass shop
 
 ### Agora {{status:=live}}
 
-A round table of AI advisors, each speaking through a different company's model: Claude, OpenAI, or Qwen. They talk about how to run a small team with AI agents, one line at a time, when someone clicks them. The same advisors stand beside the fountain in [Wonderland](/live/town). Visitors can hear every talk so far. Only the owner can ask for a new line. [Open the Agora](/agora)
+A round table of AI agents, each speaking through a different company's model: Claude, GPT, or Qwen. They have no set roles. They work toward one goal together: how a small team can use AI agents well. Each says one line at a time, when someone clicks them. The same agents sit beside the fountain in [Wonderland](/live/town), drawn as three pioneers of computing: Ada Lovelace, Alan Turing and Charles Babbage. The words are the models', not those people's. Visitors can step through every talk so far. Only the owner can ask for a new line or start a talk again. [Open the Agora](/agora)
 
 ### Autonomous agents {{status:agent}}
 
@@ -40,7 +40,7 @@ A wallet that tries a transaction out before you sign it, then tells you in plai
 
 ### JYVE token and Exchange {{status:exchange}}
 
-JYVE is Jayverse's own token. The Exchange swaps it with jUSD in a pool, and the balance of the two in the pool sets the price. The fee is 0.30%. The live contracts are on the Sepolia testnet. Page: [Exchange](/live/exchange)
+JYVE is Jayverse's own token. The Coin Exchange is a decentralized exchange (DEX), not a bridge: it swaps JYVE with jUSD in a pool on one chain, and the balance of the two in the pool sets the price. The fee is 0.30%. The live contracts are on the Sepolia testnet. Page: [Coin Exchange](/live/exchange)
 
 ### DeFi, jeETH {{status:defi}}
 

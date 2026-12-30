@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { useTownWallet } from "@/lib/town-wallet";
 import type { ChatModelChoice } from "@/lib/ai-provider";
-import { ALICE, agentName } from "@/lib/office/spec";
+import { ALICE } from "@/lib/office/spec";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { AskBoard, NO_ROOM, boxRoom, fourOf, useAsk, type AskFollow, type BoxRoom, type Folk } from "./ask";
 import { Building } from "./Buildings";
@@ -16,7 +16,7 @@ import { Fountain } from "./fountain";
 import { CROWNS, Land } from "./land";
 import { setNightGlass, useKit } from "./pieces";
 import { VILLAGE } from "./village";
-import { AGORA, AGORA_ICON, AGORA_NAME, BOARD, CAFE, JAY, ORDER_NEAR, PLACES, START, around, doorOf, frontOf, frame, inAgora, nearest, placeOf, route, seatAt, sill, toGround, walkable, type Place } from "./places";
+import { AGORA, BOARD, CAFE, JAY, ORDER_NEAR, PLACES, START, around, doorOf, frontOf, frame, inAgora, nearest, placeOf, route, seatAt, seatsOf, sill, toGround, walkable, type Place } from "./places";
 import { Agora, BETWEEN, agoraEye, headOf, toneOf } from "./agora";
 import { Billboard, GuideCard } from "./board";
 import { Cafe, CafeBubble, CafeMenu, ROBOT_HOME, cafeHello, settling, type BubbleFollow, type CafeAt, type Order } from "./cafe";
@@ -29,12 +29,12 @@ import { GeniePanel, GenieRabbit, GuideBubble, whyNot } from "./genie";
 import { nearby, readDone, within, writeDone, type Nearby, type Todo } from "./nearby";
 import type { Play } from "./trade";
 import { RUN } from "./run";
-import { DoorSigns, MiniMap, PlayBar, Say, TalkBar, TickCard, Topics, agentLine, pinOn } from "./hud";
+import { AgoraCard, DoorSigns, MiniMap, PlayBar, Say, TickCard, agentLine, pinOn } from "./hud";
 import { useTalk } from "./talk";
 import { Bubble, type Follow } from "./bubble";
 import Inside from "./Inside";
 import { ROOMS, type Facts } from "./rooms";
-import { ASK_NEAR, MOVES, SPEED, bag, entry, pose, pushed, stride, turnAround, wrap, type Walker } from "./walk";
+import { ASK_NEAR, MOVES, SPEED, bag, entry, pose, pushed, stride, turnAround, wrap, type Seat, type Walker } from "./walk";
 import { FAR, FAR_OUT, aim, onWheel } from "./zoom";
 
 // 원더랜드의 3D 화면 (jay, 2026-12-21 에 J-Town 으로 시작했고, 2026-12-26 에 거리들이 광장 하나로 바뀌었고, 2026-12-30 에 이름이 J-Square 에서 Wonderland 가 되었다. 자리는 places.ts). 방문자는 앨리스, 안내는 토끼가 한다. 그림체는 art.tsx, 건물은 Buildings.tsx, 사람은 people.tsx, 건물 안은 Inside.tsx 와
@@ -50,14 +50,14 @@ import { FAR, FAR_OUT, aim, onWheel } from "./zoom";
 //   물어볼 때만 말한다: 아래에 뜨던 그의 대화 상자는 뺐다 (jay, 2026-12-26: "이건 필요없어").
 // - 누구에게든 다가가면 그 머리 곁에 네 가지 물음이 뜨고, 고르면 우리가 돌리는 모델이 그 사람이 되어 답한다 (jay, 2026-12-26: "각 npc에 다가가면 저 그림처럼
 //   네가지 질문이 보이고 앨리스가 하나를 선택함. 그러면 npc가 대답함"). 판은 ask.tsx, 누가 무엇을 아는지는 npcs.ts, 답은 lib/npc-scene.ts 와 /api/jay-chat.
-// - 분수 오른쪽의 아고라에는 여러 회사의 AI 모델이 조언자로 서 있다. 그 바닥에 멈춰 서거나 조언자를 누르면 카메라가 앞에 서고, 누른 이가 말한다
-//   (jay, 2026-12-30: "The way advisor converse is for them to say with a user's click"). 그림은 agora.tsx, 대화는 talk.ts.
+// - 분수 오른쪽의 아고라에는 여러 회사의 AI 모델이 둥근 탁자에 앉아 있다. 그 바닥에 멈춰 서거나 누군가를 누르면 앨리스가 빈 의자에 앉고 카메라가 앞에 서고, 누른 이가 말한다
+//   (jay, 2026-12-30: "The way advisor converse is for them to say with a user's click", "탁자 같은데서 앉아서 하면 좋은데"). 그림은 agora.tsx, 대화는 talk.ts.
 // - 주소에 자리를 적어 둔다(?at=<건물> 은 문 앞, ?in=<건물> 은 안, ?at=agora 는 아고라). 진짜 화면을 보고 뒤로 가기를 하면 있던 자리로 돌아온다.
 // - 밝은 테마는 낮, 어두운 테마는 밤이다.
 
 /** Where the camera looks. `yaw` is now, `to` is where it is turning; 0 looks north. `front` means it stands in front of a building.
  *  `high` is the view from above the whole square, and `was` the way the camera looked before it went up. `wide` is the first look at the square.
- *  `board` is the guide board up close, and `before` the way the camera looked before it went there. `agora` is the view of the advisors, from the south. */
+ *  `board` is the guide board up close, and `before` the way the camera looked before it went there. `agora` is the view of the Agora's table, from the south. */
 type View = { yaw: number; to: number; lift: number; front: boolean; zoom: number; high?: boolean; was?: number; wide?: boolean; board?: boolean; before?: number; agora?: boolean };
 
 /* ── the frame loop: walking, the camera, what's nearby ───────────────────── */
@@ -113,13 +113,13 @@ function onDoorSigns(el: HTMLElement, p: Place, camera: THREE.Camera, size: { wi
 /** The way Jay and the rabbit stand: towards the spot where a visit starts. */
 const JAY_TURN = 0.55;
 
-/** The way Alice looks at the Agora: towards the advisors, or half way round to the camera while she is the one speaking. */
-const LISTENS = Math.atan2(AGORA.at[0] - AGORA.stand[0], AGORA.at[1] - 3.2 - AGORA.stand[1]), SPEAKS = 0.8;
+/** Alice's own chair at the Agora, and the way she looks while she stands beside it: over the table. */
+const [HERS] = seatsOf(3), LISTENS = Math.atan2(AGORA.table.at[0] - AGORA.stand[0], AGORA.table.at[1] - AGORA.stand[1]);
 
-function World({ walker, view, stage, signs, me, calm, folk, asking, answering, follow, robotSays, cardAt, bubble, speaking, onAsk, onAgora, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
+function World({ walker, view, stage, signs, me, calm, folk, asking, answering, follow, robotSays, cardAt, bubble, onAsk, onAgora, onFaced, onNear, onReady, onMove, onDoor, onShut }: {
   walker: MutableRefObject<Walker>; view: MutableRefObject<View>; stage: MutableRefObject<HTMLDivElement | null>; signs: RefObject<HTMLDivElement>; me: RefObject<HTMLDivElement>; calm: boolean;
   folk: MutableRefObject<Folk>; asking: string; answering: boolean; follow: MutableRefObject<AskFollow | null>; robotSays: MutableRefObject<BubbleFollow | null>; cardAt: MutableRefObject<BubbleFollow | null>; onAsk: (k: string) => void;
-  bubble: MutableRefObject<Follow | null>; speaking: boolean; onAgora: () => void;
+  bubble: MutableRefObject<Follow | null>; onAgora: () => void;
   onFaced: (on: boolean) => void; onNear: (k: string) => void; onReady: () => void; onMove: () => void; onDoor: (k: string) => void; onShut: () => boolean;
 }) {
   const { camera, size, scene } = useThree();
@@ -156,10 +156,10 @@ function World({ walker, view, stage, signs, me, calm, folk, asking, answering, 
       if (!w.path.length && w.face !== undefined) { v.to = w.face; v.front = !w.meet; w.heading = w.turn ?? w.face + Math.PI; met = w.meet; w.face = w.turn = w.meet = undefined; }
       if (!w.path.length && w.into) { const k = w.into; w.into = undefined; onDoor(k); }
     }
-    if (!go && !w.path.length && w.chair) { w.seat = w.chair; w.chair = undefined; } // 카페 의자 곁에 다 오면 앉는다
+    if (!go && !w.path.length && w.chair) { w.seat = w.chair; w.chair = undefined; } // 카페나 아고라의 의자 곁에 다 오면 앉는다
     if (high) { v.to = keep; v.front = false; } // 위에서 볼 때는 걷는 앨리스를 따라 돌지 않는다
     if (board) { v.to = BOARD.turn; v.front = false; } // 안내판 앞에서는 판만 본다
-    if (agora) { v.to = 0; v.front = false; if (!w.path.length && !go) w.heading = speaking ? SPEAKS : LISTENS; } // 아고라에서는 조언자들을 정면에서 본다
+    if (agora) { v.to = 0; v.front = false; if (!w.path.length && !go) w.heading = LISTENS; } // 아고라에서는 탁자를 정면에서 본다
     if (moved) v.wide = false;
     if (moved) { [w.x, w.z] = around(w.x, w.z); w.step += dt; onMove(); c.fresh = true; if (asking) onAsk(""); }
     if (agora) c.fresh = false; // 나온 뒤에는 다시 걷기 전까지 저절로 들어가지 않는다
@@ -281,8 +281,8 @@ function useNight() {
 }
 
 /** Where a visit starts: the square, a building's door (`into` false) or just inside it. The Settlement Gate and the rest all have a room. */
-function spotOf(key: string | null, into: boolean): { inside: Place | null; walker: { x: number; z: number; heading: number }; view: View } {
-  if (key === "agora" || key === "office") { const [x, z] = toGround(...AGORA.stand); return { inside: null, walker: { x, z, heading: LISTENS }, view: { yaw: 0, to: 0, lift: 0, front: false, zoom: 0, agora: true } }; } // office: 에이전트 오피스가 건물이던 때의 링크
+function spotOf(key: string | null, into: boolean): { inside: Place | null; walker: { x: number; z: number; heading: number; seat?: Seat }; view: View } {
+  if (key === "agora" || key === "office") { const [x, z] = toGround(...AGORA.stand); return { inside: null, walker: { x, z, heading: LISTENS, seat: { ...HERS } }, view: { yaw: 0, to: 0, lift: 0, front: false, zoom: 0, agora: true } }; } // office: 에이전트 오피스가 건물이던 때의 링크
   const p = placeOf(key);
   if (p && into && ROOMS[p.key]) { const [x, z] = entry(ROOMS[p.key].size); return { inside: p, walker: { x, z, heading: Math.PI }, view: { yaw: 0, to: 0, lift: 0, front: false, zoom: 0 } }; }
   const [x, z] = p ? toGround(...doorOf(p)) : START, yaw = p ? p.turn : 0;
@@ -353,12 +353,11 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const did = useCallback((id: string) => { if (done.current.has(id)) return; done.current = new Set(done.current).add(id); writeDone(done.current); }, []);
   const [high, setHigh] = useState(false); // 위에서 보기
   const [board, setBoard] = useState(false); // 안내판을 가까이서 보는지
-  const [agora, setAgora] = useState(!!begin.view.agora); // 아고라에서 조언자들 앞에 서 있는지
+  const [agora, setAgora] = useState(!!begin.view.agora); // 아고라의 탁자에 앉아 있는지
   const [text, setText] = useState(false); // 안내판을 글로 펼쳤는지 (판의 글씨가 작은 좁은 화면에서만)
-  const player = useTalk(lang, owner), { talk, now, to: toLine, pick: pickTopic, speak, thinking } = player, bubble = useRef<Follow | null>(null);
+  const player = useTalk(lang, owner), { talk, now, open: started, picked, step: onStep, back: toList, again, pick: pickTopic, speak, thinking } = player, bubble = useRef<Follow | null>(null);
   const [small, setSmall] = useState(() => matchMedia(SMALL).matches);
   useEffect(() => { const m = matchMedia(SMALL), on = () => setSmall(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
-  const [listed, setListed] = useState(false); // 주제 목록을 펼쳤는지
   const [asking, setAsking] = useState(""); // 물음판이 떠 있는 이 (npcs.ts 의 key)
   const folk = useRef<Folk>({ jay: { x: JAY[0], z: JAY[1], h: 2.6, w: 0.35 } }), askFollow = useRef<AskFollow | null>(null);
   const npc = npcOf(asking), asker = useAsk(asking, lang, models);
@@ -377,15 +376,15 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); }, []);
   const calls = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; }, []); // 예약해 둔 일을 모두 거둔다
   useEffect(() => calls, [calls]);
-  /** Away from the advisors. The camera goes back behind Alice, still looking north, so ▲ keeps its meaning. */
-  const offAgora = useCallback(() => { const v = view.current; if (v.agora) { v.agora = false; setAgora(false); } }, []);
+  /** Up from the table. The camera goes back behind Alice, still looking north, so ▲ keeps its meaning. */
+  const offAgora = useCallback(() => { const v = view.current, w = walker.current; if (v.agora) { v.agora = false; w.seat = w.chair = undefined; setAgora(false); } }, []);
   const swap = useCallback((p: Place, into: boolean) => {
     const s = spotOf(p.key, into);
     if (into) soon.current = false;
     Object.assign(walker.current, s.walker, { path: [], face: undefined, turn: undefined, into: undefined, meet: undefined, ask: undefined, chair: undefined, seat: undefined, busy: false, fresh: true }); view.current = { ...s.view };
     if (into) did(`enter:${p.key}`);
     setOrder((o) => (o && settling(o) ? { ...o, stage: "making" } : o)); // 값을 내다가 건물로 들어갔으면, 시킨 것은 그대로 만든다
-    setHigh(false); setBoard(false); setAgora(false); setText(false); setAsking(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setGenie(false); setListed(false); setReady(false); setOpen(into ? "" : p.key);
+    setHigh(false); setBoard(false); setAgora(false); setText(false); setAsking(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setGenie(false); setReady(false); setOpen(into ? "" : p.key);
   }, [did]);
   const leave = useCallback((p: Place) => {
     if (pass.current) { soon.current = true; return; } // 방이 나타나는 동안 누른 것은 다 나타난 뒤에 듣는다
@@ -432,19 +431,17 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (on) { toHigh(false); offAgora(); v.before = v.to; v.to = BOARD.turn; v.front = false; } else { v.to = v.before ?? v.to; setText(false); }
     v.board = on; setBoard(on); if (on) { setAsking(""); did("board"); }
   }, [toHigh, did, offAgora]);
-  /** In front of the advisors: the camera goes there at once, and Alice walks to her own place beside them. */
+  /** To the Agora: the camera goes there at once, and Alice walks to her own chair at the table and sits down. */
   const toAgora = useCallback(() => {
     const v = view.current, w = walker.current, [x, z] = toGround(...AGORA.stand);
     if (pass.current || v.agora) return;
     toBoard(false); toHigh(false);
     Object.assign(v, { agora: true, to: 0, front: false, lift: 0, zoom: 0, wide: false }); setAgora(true); setAsking(""); setGenie(false); did("agora");
-    w.path = Math.hypot(w.x - x, w.z - z) > 0.3 ? route([w.x, w.z], [x, z]) : []; w.face = w.turn = w.into = w.meet = w.ask = w.chair = w.seat = undefined;
+    w.path = Math.hypot(w.x - x, w.z - z) > 0.3 ? route([w.x, w.z], [x, z]) : []; w.face = w.turn = w.into = w.meet = w.ask = w.seat = undefined; w.chair = { ...HERS };
   }, [toBoard, toHigh, did]);
   /** Somebody at the Agora was clicked, from near or far: they speak. */
   const onSpeak = useCallback((who: string) => { toAgora(); void speak(who); }, [toAgora, speak]);
-  const onTopic = useCallback((id: number) => { toAgora(); pickTopic(id); if (matchMedia(SMALL).matches) setListed(false); }, [toAgora, pickTopic]);
-  const go = useCallback((i: number) => { toAgora(); toLine(i); }, [toAgora, toLine]);
-  const onStep = useCallback((by: number) => go(now + by), [go, now]);
+  const onTopic = useCallback((id: number) => { toAgora(); pickTopic(id); }, [toAgora, pickTopic]);
   // 건물이나 광장, 카페를 고르면 내려와 앨리스 뒤에서 걸어간다. 땅을 누르면 위에서 그대로 걷는 것을 본다
   const enter = useCallback((p: Place) => { toHigh(false); walkTo(...doorOf(p), p.turn, p.key); }, [walkTo, toHigh]);
   // 안내판을 가까이 보는 동안 판 밖을 누르면 (건물, 사람, 하늘, 땅 어디든) 카메라가 앨리스에게 돌아오기만 한다. 그 자리로 걸어가지는 않는다
@@ -484,8 +481,6 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const popped = genie && !asking && !board && !agora && !(phone && hello && (place || cafeAt)), shown = useRef(popped); shown.current = popped;
   /** What the rabbit has to say about the room she is in, a line at a time (`line`), while nothing else in it has her attention and its card is closed. */
   const told = inside ? GUIDES[inside.key].lines : [], telling = !spot && !asking && !popped && line < told.length;
-  /** An advisor's words in a box above the buttons, on a screen too small for the bubble. Whose they are shows in the colour of the box and the light under that advisor. */
-  const reading = agora && small && !!speaker && !thinking;
   const onGenie = useCallback(() => { if (shut()) return; offAgora(); setHello(false); setAsking(""); setGenie(!shown.current); }, [shut, offAgora]);
   const purse = useTownWallet(popped || !!cafeAt); // 카드를 열거나 카페에 들어설 때 지갑을 찾아 잔액을 읽는다
   const fairy = useMemo(() => new THREE.Vector3(), []), her = useMemo(() => new THREE.Vector3(), []), [gift, setGift] = useState<CoinRun | null>(null);
@@ -593,9 +588,11 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (e.target !== stage.current) return; // 단추에 초점이 있을 때는 단추가 받는다
     if (e.key === " ") { e.preventDefault(); if (!e.repeat) { if (agora && e.shiftKey) onStep(-1); else skip?.(); } return; }
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    const called = agora && talk ? [...talk.agents, ALICE][Number(e.key) - 1] : undefined; // 아고라에서는 숫자가 말할 이를 고른다
+    const called = agora && talk ? [ALICE, ...talk.agents][Number(e.key) - 1] : undefined; // 아고라에서는 숫자가 말할 이를 고른다. 앉은 차례대로 왼쪽부터다
     if (called) { e.preventDefault(); onSpeak(called.key); return; }
     if (agora && e.code === "KeyO") { e.preventDefault(); remember({ key: "agora" }, false); router.push("/agora"); return; }
+    if (agora && e.key === "Enter") { e.preventDefault(); if (started) toList(); else if (picked !== undefined) pickTopic(picked); return; } // 고른 주제를 시작하고, 이야기 중이면 목록으로 돌아간다
+    if (agora && e.code === "KeyR" && started) { e.preventDefault(); void again(); return; }
     const p = inside ?? place;
     if (e.key === "Enter" && place && !asking) { e.preventDefault(); enter(place); }
     else if (e.key === "Enter" && inside && exhibit?.href) { e.preventDefault(); remember(inside, true); router.push(exhibit.href); }
@@ -641,7 +638,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
   return (
     <div ref={stage} className="jt-stage" tabIndex={0} role="application" data-board={board || undefined} data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-open={open} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-high={high || undefined} data-asking={asking || undefined} data-order={order?.stage}
-      aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. V 를 누르면 광장 전체를 위에서 봅니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 숫자로 말할 조언자를 고르고, 스페이스로 다음 말을, Shift와 스페이스로 앞의 말을 봅니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. Press V to see the whole square from above. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora the number keys choose which advisor speaks, Space plays the next line, and Shift with Space the one before.")}
+      aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. V 를 누르면 광장 전체를 위에서 봅니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 Enter로 고른 주제를 시작하거나 목록으로 돌아가고, 스페이스로 다음 말이나 주제를, Shift와 스페이스로 앞의 것을 봅니다. 숫자로 말할 이를 고르고, R로 대화를 다시 시작합니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. Press V to see the whole square from above. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora, Enter starts the chosen topic or goes back to the list, Space moves to the next line or topic and Shift with Space to the one before, the number keys choose who speaks, and R starts the talk again.")}
       onKeyDown={down} onKeyUp={up} onPointerDown={look} onClick={backToGame} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) walker.current.keys.clear(); }}>
       <Canvas shadows flat dpr={[1, 2]} onPointerMissed={missed} camera={{ fov: 52, near: 0.5, far: 520, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}>
         <color attach="background" args={[sky]} />
@@ -661,7 +658,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} near={p.key === near} read={faced && p.key === near} open={p.key === open} calm={calm} onPick={onBuilding} onGate={gate} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "어서 오세요! 우리 대화를 시작해요!", "Welcome to Wonderland! Let's talk!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
           <Cafe lang={lang} walker={walker} order={order} still={calm} asked={asking === "barista"} folk={folk} robot={robot} onStage={onStage} onLanded={onLanded} onWhere={onCafeAt} onBarista={onCafe} />
-          <Agora player={player} lang={lang} close={agora} still={calm} onSpeak={onSpeak} onTopic={onTopic} onStep={onStep} />
+          <Agora player={player} owner={owner} lang={lang} close={agora} still={calm} onSpeak={onSpeak} onTopic={onTopic} onUse={toAgora} />
           <Billboard lang={lang} close={board} onOpen={openBoard} onClose={closeBoard} />
           <Stroller id="bot-verex" arc={[20, -3, -2.45]} color="#4da3ff" pace={2.6} still={calm} asked={asking === "bot-verex"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-agent" arc={[29, -2.55, -2]} color="#f8b62d" pace={2.2} still={calm} asked={asking === "bot-agent"} alice={walker} folk={folk} onPick={meet} />
@@ -669,7 +666,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Stroller id="bot-defi" arc={[29.5, -1.3, -0.9]} color="#22c55e" pace={2} still={calm} asked={asking === "bot-defi"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-wallet" arc={[21.5, -0.7, -0.12]} color="#a855f7" pace={2.7} still={calm} asked={asking === "bot-wallet"} alice={walker} folk={folk} onPick={meet} />
           <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={onHer} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk}
-            bubble={bubble} speaking={voice === ALICE.key} onAgora={toAgora} />
+            bubble={bubble} onAgora={toAgora} />
         </>)}
         {/* 토끼는 광장에서도 건물 안에서도 어깨에 타고 있다 */}
         {kit === "here" && <><GenieRabbit walker={walker} out={popped && hello} talking={!!asking} calm={calm} spot={fairy} onOver={onFairy} onPick={onGenie} /><Coins run={gift} calm={calm} onDone={() => setGift(null)} /></>}
@@ -684,15 +681,15 @@ function TownScene({ lang, facts, owner, models }: Props) {
       {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk}
         offer={npc.key === "barista" ? { text: cafeHello(lang, !!order, trouble), body: <CafeMenu has={purse.off ? undefined : purse.money?.jyve} lang={lang} onOrder={onOrder} /> } : undefined} />}
 
-      {agora && !small && talk && voice && <Bubble who={thinking ? agentName([...talk.agents, ALICE].find((a) => a.key === thinking) ?? ALICE, player.lang) : speaker!.who} text={thinking ? "…" : speaker!.text} color={toneOf(voice, talk.agents)} at={headOf(voice, talk.agents)} walls={BETWEEN} follow={bubble} lang={lang}
-        note={thinking || !speaker!.other ? undefined : player.turning ? pick(lang, "옮기는 중…", "Translating…") : player.lang === "en" ? pick(lang, "한국어 원문", "Written in Korean") : pick(lang, "영어 원문", "Written in English")} />}
+      {agora && !small && talk && voice && <Bubble who={!thinking ? speaker!.who : talk.agents.find((a) => a.key === thinking)?.shown ?? pick(lang, ALICE.nameKo, ALICE.name)} text={thinking ? "…" : speaker!.text} color={toneOf(voice, talk.agents)} at={headOf(voice, talk.agents)} walls={BETWEEN} follow={bubble} lang={lang}
+        note={thinking || !speaker!.other ? undefined : player.turning ? pick(lang, "옮기는 중…", "Translating…") : pick(lang, "영어 원문", "Written in Korean")} />}
 
       {!inside && !board && !high && !agora && <CafeBubble at={cafeAt} order={order} trouble={trouble} robot={robot} follow={robotSays} walker={walker} quiet={!!asking} onMenu={onCafe} lang={lang} />}
 
       {place && <DoorSigns at={signs} on={faced} place={place} lang={lang} enter={() => enter(place)} site={site(place, false)} />}
 
       <div className="jt-top">
-        {(inside || board || agora || cafeAt) && <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : board ? `📋 ${pick(lang, "원더랜드 안내판: ✕나 판 밖을 누르면 닫혀요", "Wonderland guide: click ✕ or outside the board to close it")}` : agora ? `${AGORA_ICON} ${small && talk ? `${talk.no}. ${talk.title}` : tx(AGORA_NAME)}` : `☕ ${tx(CAFE_NAME)}`}</span>}
+        {!agora && (inside || board || cafeAt) && <span className="jt-where">{inside ? `${inside.icon} ${tx(inside.name)}` : board ? `📋 ${pick(lang, "원더랜드 안내판: ✕나 판 밖을 누르면 닫혀요", "Wonderland guide: click ✕ or outside the board to close it")}` : `☕ ${tx(CAFE_NAME)}`}</span>}
         {!inside && board && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={() => toBoard(false)}>🚶 {pick(lang, "앨리스에게 돌아가기", "Back to Alice")} <kbd>Esc</kbd></button>
           <button type="button" className="jt-go" data-kind="text" onClick={() => setText(true)}>📄 {pick(lang, "글로 읽기", "Read as text")}</button>
@@ -721,15 +718,10 @@ function TownScene({ lang, facts, owner, models }: Props) {
         {card && <TickCard play={play} lang={lang} />}
       </div>}
 
-      {agora && small && !!talk?.topics.length && <div className="jt-side">
-        <button type="button" className="jt-tick-btn" aria-expanded={listed} onClick={() => setListed((l) => !l)}>☰ {pick(lang, `주제 ${talk.topics.length}개`, `Topics (${talk.topics.length})`)}</button>
-        {listed && <Topics talk={talk} onPick={onTopic} lang={lang} />}
-      </div>}
+      {agora && small && talk && <AgoraCard player={player} owner={owner} lang={lang} onTopic={onTopic} />}
 
-      <div className="jt-bottom" data-read={reading || undefined}>
-        {board || asking || (place && !asking) ? null : reading ? (
-          <Say who={`${AGORA_ICON} ${speaker!.who}`} color={toneOf(speaker!.key, talk!.agents)} text={speaker!.text} calm={calm} live read />
-        ) : exhibit ? (
+      <div className="jt-bottom">
+        {board || asking || (place && !asking) ? null : exhibit ? (
           <Say who={tx(exhibit.who)} text={tx(exhibit.text)} calm={calm} live>
             {exhibit.href && <div className="jt-choice"><Link href={exhibit.href} className="jt-go" data-kind="in" onClick={() => remember(inside!, true)}>{tx(exhibit.go!)} <kbd>Enter ↵</kbd></Link></div>}
           </Say>
@@ -737,7 +729,6 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Say who={`🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`} color="#4da3ff" text={agentLine(play, lang)} calm={calm}><AskButton onClick={meetPayer} lang={lang} /></Say>
         ) : null}
         {trading && <PlayBar play={play} set={setPlay} lang={lang} />}
-        {agora && talk && <TalkBar player={player} small={small} owner={owner} lang={lang} onSpeak={onSpeak} />}
       </div>
 
       {touch && !agora && <div className="jt-pad">{PAD.map(([code, face, ko, en]) => (

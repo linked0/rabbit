@@ -44,6 +44,20 @@ export function lap(turn: Turn, now: number) {
   for (const [side, k] of SIDES) { turn(`${side}UpperArm`, 0.15, 0, k * 1.3); turn(`${side}LowerArm`, 0, -k); turn(`${side}Hand`, 0, 0, k * 0.3); }
 }
 
+// 아고라의 탁자에 앉은 에이전트의 왼팔 (위팔 x y z, 아래팔 x y, 손 x y z). 에이다와 튜링의 뼈 길이로 풀었다: 손목이 탁자 위 0.08 m, 엉덩이에서 0.43 m 앞에 놓이고, 말할 때는 손이 가슴 앞까지 들린다
+const ON_TABLE = [0.556, 0.054, 1.061, -0.681, -1.521, 0.137, 0.179, 0.238], SPEAKS = [1.205, 0.344, 0.878, -0.328, -1.565, -0.616, 0.056, -0.145];
+/** An agent at the Agora's table: sitting, both hands on it. `say` (0 to 1) is how far their right hand is up: it moves with their words. `look` is how far the
+ *  head is turned to whoever is speaking (radians, + is to their own left), and `think` (0 to 1) tilts it back a little. */
+export function council(turn: Turn, now: number, say: number, look: number, think = 0) {
+  sit(turn, now);
+  for (const [side, k] of SIDES) {
+    const up = k < 0 ? say : 0, v = ON_TABLE.map((x, i) => x + (SPEAKS[i] - x) * up), beat = Math.sin(now * 2.6) * 0.14 * up, flick = Math.sin(now * 4.1 + 1) * 0.16 * up;
+    turn(`${side}UpperArm`, v[0] + beat, v[1] * k, v[2] * k); turn(`${side}LowerArm`, v[3] + flick, v[4] * k); turn(`${side}Hand`, v[5] + flick * 0.6, v[6] * k, v[7] * k);
+  }
+  const l = Math.min(1, Math.max(-1, look)), still = 1 - Math.max(say, think) * 0.5;
+  turn("spine", 0.05 * say, l * 0.12); turn("neck", -0.04 * think, l * 0.3); turn("head", -0.13 * think + Math.sin(now * 2.9) * 0.035 * say + Math.sin(now * 0.9) * 0.02, l * 0.45 + Math.sin(now * 0.5) * 0.05 * still, 0.07 * think);
+}
+
 // 왼팔 (위팔 x y z, 아래팔 x y, 손 x y z). Vivi 의 뼈 길이로 풀어서, 쥔 것의 꼭대기(빨대 끝, 잔의 테두리, 한 입)가 입에 닿는다.
 // 쉴 때는 컵 바닥이 탁자에 닿는다. 카메라 쪽 손이라 왼손으로 든다.
 const HOLD = {

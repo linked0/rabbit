@@ -1,5 +1,5 @@
 import { auth, isListedOwner } from "@/auth";
-import { addLine, createTopic, generate, setTopicModel, snapshot, translate } from "@/lib/office/engine";
+import { addLine, createTopic, generate, resetTopic, setTopicModel, snapshot, translate } from "@/lib/office/engine";
 import { ALICE, ALICE_MAX, DEFAULT_AGENTS, JAY_KEY, SAY_MAX, TITLE_MAX, isEffort, isOfficeModel, parseAgentLines } from "@/lib/office/spec";
 
 // 아고라의 API (2026-12-15 에 Agent Office 로 만들었고 2026-12-30 에 아고라가 되었다 — 명세는 lib/office/spec.ts). middleware PUBLIC_PATHS 에 있다: 읽기는 공개, 쓰기는
@@ -8,7 +8,8 @@ import { ALICE, ALICE_MAX, DEFAULT_AGENTS, JAY_KEY, SAY_MAX, TITLE_MAX, isEffort
 //   GET  /api/office?topic=<id>&after=<seq>   주제 목록 + 그 주제(없으면 마지막으로 누가 말한 주제)의 참가자·말(after 뒤만) + 급 + 오늘 쓴 돈. 모델을 부르지 않는다.
 //   POST /api/office {action:"start", title, useDefault, agentLines, model, effort}   새 주제. 아무도 말하지 않은 채로 만든다.
 //   POST /api/office {action:"model", topicId, model?, effort?}        이 주제의 급 · effort 를 바꾼다 (다음 말부터). 목록(spec)에 있는 것만.
-//   POST /api/office {action:"next", topicId, after, who}              who(조언자의 key 나 "alice")가 한 마디 한다.
+//   POST /api/office {action:"next", topicId, after, who}              who(에이전트의 key 나 "alice")가 한 마디 한다.
+//   POST /api/office {action:"reset", topicId}                         대화를 비우고 새로 시작한다. 빈 대화에서 한 번 더 부르면 지난 대화로 되돌린다. 답에는 그 대화의 말이 모두 온다.
 //   POST /api/office {action:"say", topicId, text, after, as?}         직접 적은 말 한 줄을 대화에: as 가 "alice" 면 앨리스의 말, 아니면 Jay 의 말. 모델을 부르지 않는다.
 //   POST /api/office {action:"translate", topicId, seq?, to}           그 말(seq 가 없으면 제목)을 to(ko|en) 로. 답은 { text, reason }.
 // POST 는 모두 오너만 (jay, 2026-12-15: 방문자는 지난 대화 보기만 — 토큰비 때문에. ALLOWED_EMAILS 가 비면 아무도 못 한다). 답은 그 주제의 GET 과 같은 스냅숏 + { result }.
@@ -65,6 +66,10 @@ export async function POST(req: Request) {
     } else if (action === "next") {
       if (topicId == null || typeof body.who !== "string") return Response.json({ error: "topicId and who" }, { status: 400 });
       result = await generate(topicId, intOf(body.after) ?? -1, body.who);
+    } else if (action === "reset") {
+      if (topicId == null) return Response.json({ error: "topicId" }, { status: 400 });
+      result = await resetTopic(topicId);
+      return Response.json({ ...(await snapshot(topicId, null)), result });
     } else if (action === "translate") {
       if (topicId == null || (body.to !== "ko" && body.to !== "en")) return Response.json({ error: "topicId, and to (ko or en)" }, { status: 400 });
       return Response.json(await translate(topicId, intOf(body.seq), body.to));

@@ -15,7 +15,7 @@ Jayverse started in September 2026, and there are three reasons for it.
 ## How it fits together
 
 - **The front door** is Rabbit, the site you are on. It has the map, the demos, the docs and the chat.
-- **The services** have pages here too, such as [Verex](/live/verex), the [Wallet](/live/wallet) and the [Exchange](/live/exchange).
+- **The services** have pages here too, such as [Verex](/live/verex), the [Wallet](/live/wallet) and the [Coin Exchange](/live/exchange).
 - **The chains** are test chains: the Jayverse devnet, which the cloud services share, the public Sepolia testnet, and a local chain where the newest demos run first.
 - **The money** is jUSD, a test dollar, and jKRW, a test won. JYVE is Jayverse's own token. None of them has any real value.
 

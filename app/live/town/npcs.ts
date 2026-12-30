@@ -26,8 +26,9 @@ export type Npc = {
 const ENDS = bi("How a Verex market ends: who reports the result is chosen for each market when it is made. For most, the operator who runs Verex reports the winner after the event. For the others it is the UMA oracle: anyone can propose an answer with a deposit, and if somebody objects, UMA token holders vote. Then each winning token pays $1 and the losing ones pay nothing. It cannot be undone.",
   "베렉스 시장이 끝나는 법: 결과를 누가 알릴지는 시장마다, 시장을 만들 때 정해요. 대부분의 시장은 베렉스를 운영하는 쪽이 일이 끝난 뒤에 어느 쪽이 이겼는지 알려요. 나머지는 UMA 오라클이 맡아요. 누구나 보증금을 걸고 답을 낼 수 있고, 누가 이의를 내면 UMA 토큰을 가진 사람들이 투표로 정해요. 그다음 이긴 토큰은 하나에 1달러를 받고 진 토큰은 아무것도 못 받아요. 되돌릴 수는 없어요.");
 /** What anybody here knows about the Agora (agora.tsx). */
-const AGORA_FACT = "The Agora is the open round floor east of the fountain. Three advisors stand there, and each speaks with an AI model of a different company: Claude (Anthropic) is the coordinator, OpenAI the optimist, and Qwen, an open model by Alibaba, the pessimist. They talk one topic through, such as how a small team can use agents well. " +
-  "A click on an advisor makes them say something, and a click on Alice makes her join in. For a visitor they repeat what they said on that topic; only the site's owner can have them say something new. The board beside them lists the topics, and its ◀ and ▶ replay the talk. Everything they say is written by AI, so it can be wrong. The same talks are on the page /agora.";
+const AGORA_FACT = "The Agora is the open round floor east of the fountain. Three AI agents sit there round a table with Alice, and each speaks with a model of a different company: Claude (Anthropic), GPT (OpenAI), and Qwen, an open model by Alibaba. The cards in front of them show the names of the models. They have no set roles: they work toward one goal together, such as how a small team can use agents well. " +
+  "They are drawn as three pioneers of computing, Ada Lovelace for Claude, Alan Turing for GPT and Charles Babbage for Qwen, but the words are the model's, not those people's. A click on an agent makes them say something, and a click on Alice makes her join in when she wants to; she has no fixed turn. For a visitor they repeat what they said on that topic; only the site's owner can have them say something new or clear a talk and start again. " +
+  "The board beside the table lists the topics, and once a talk starts it draws a small diagram of what is being said. Its ◀ and ▶ turn the topics in the list and the lines in a talk. Everything they say is written by AI, so it can be wrong. The same talks are on the page /agora.";
 
 /** What the rabbit on Alice's shoulder knows in each building: what it says on its own there, and what it can be asked. */
 export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts?: (string | Bi)[] }> = {
@@ -116,7 +117,7 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   exchange: {
     lines: [
-      bi("Welcome to the Exchange! Here you swap JYVE and jUSD.", "거래소에 오신 걸 환영해요! 여기서는 JYVE와 jUSD를 서로 바꿔요."),
+      bi("Welcome to the Coin Exchange! Here you swap two coins, JYVE and jUSD.", "코인 거래소에 오신 걸 환영해요! 여기서는 JYVE와 jUSD, 두 코인을 서로 바꿔요."),
       bi("There is no price tag. The balance of these two tanks is the price.", "정해진 가격표는 없어요. 이 두 통의 비율이 곧 가격이에요."),
       bi("Take JYVE out and put jUSD in, and JYVE gets dearer. Each swap leaves 0.30% in the tanks.", "JYVE를 꺼내고 jUSD를 넣으면 JYVE가 비싸져요. 바꿀 때마다 0.30%가 통에 남아요."),
     ],
@@ -302,7 +303,7 @@ const OUTSIDE: Npc[] = [
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
-      "Good first stops: the Agora east of the fountain (AI advisors who talk a topic through), the Verex hall (the prediction market), and the open-air café west of the fountain, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
+      "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market), and the open-air café west of the fountain, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
       "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
       "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
     ] },
@@ -334,11 +335,11 @@ const OUTSIDE: Npc[] = [
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
     about: bi("It knows how a prediction market works, and what buying Yes or No means on Verex.", "예측시장이 어떻게 돌아가는지, 베렉스에서 ‘예’와 ‘아니요’가 무슨 뜻인지 알려 줘요."), asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
   { key: "bot-agent", icon: "🤖", name: bi("The agent robot", "에이전트 로봇"), color: "#f8b62d", topic: bi("What do the autonomous agents in Jayverse do?", "Jayverse의 자율 에이전트가 뭐예요?"),
-    about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("Who are the advisors at the Agora?", "아고라의 조언자들은 누구예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")], facts: [AGORA_FACT] },
-  { key: "bot-exchange", icon: "🤖", name: bi("The exchange robot", "거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
+    about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("Who are the agents at the Agora?", "아고라의 에이전트들은 누구예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")], facts: [AGORA_FACT] },
+  { key: "bot-exchange", icon: "🤖", name: bi("The coin exchange robot", "코인 거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
     about: bi("It knows the money side of the square: JYVE, jUSD, jKRW, and shares that become tokens.", "광장 동쪽의 돈 이야기를 잘 알아요. JYVE와 jUSD, jKRW, 그리고 주식이 토큰이 되는 과정이요."), asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
     facts: [
-      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange (JYVE and jUSD), JYSE, the make-believe stock exchange, then the big guide board and JBroker. The two companies that work with JBroker, JCustody and JBacked, are next to it on the south side. All three are made up.",
+      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Coin Exchange (a DEX pool that swaps JYVE and jUSD on one chain, not a bridge), JYSE, the make-believe stock exchange, then the big guide board and JBroker. The two companies that work with JBroker, JCustody and JBacked, are next to it on the south side. All three are made up.",
       "A share becomes a token in that order: JBroker buys the JAYX share on JYSE, JCustody keeps it and reports the number of shares to the chain, and JBacked issues one jJAYX for each share.",
     ] },
   { key: "bot-defi", icon: "🤖", name: bi("The DeFi robot", "디파이 로봇"), color: "#22c55e", topic: bi("What is jeETH in the DeFi app?", "DeFi, jeETH가 뭐예요?"),

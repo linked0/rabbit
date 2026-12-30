@@ -8,17 +8,17 @@ import ServicePage from "../_sepolia/ServicePage";
 import Swap from "./Swap";
 
 // JYVE 거래소 (2026-12-20) — 다른 주소의 사이트였던 것을 이 사이트의 화면으로 옮겼다. 컨트랙트는 그대로 Sepolia 에 있다.
-export const metadata = { title: "JYVE Exchange — Jayverse" };
+export const metadata = { title: "JYVE Coin Exchange — Jayverse" };
 
 export default function ExchangePage() {
   const lang = getLang();
   const t = (ko: string, en: string) => pick(lang, ko, en);
   return (
     <ServicePage
-      title={bi("JYVE Exchange", "JYVE 거래소")}
+      title={bi("JYVE Coin Exchange", "JYVE 코인 거래소")}
       sub={bi(
-        "Trade JYVE and test jUSD in a pool. JYVE is a token made here, so no oracle reports a price for it. The ratio of the two piles in the pool is the price.",
-        "JYVE와 시험용 jUSD를 풀에서 맞바꿉니다. JYVE는 여기서 만든 토큰이라 가격을 알려 줄 오라클이 없습니다. 풀에 쌓인 두 토큰의 비율이 곧 가격입니다.",
+        "A decentralized exchange (DEX), not a bridge: trade JYVE and test jUSD in a pool. JYVE is a token made here, so no oracle reports a price for it. The ratio of the two piles in the pool is the price.",
+        "브리지가 아니라 탈중앙 거래소(DEX)입니다. JYVE와 시험용 jUSD를 풀에서 맞바꿉니다. JYVE는 여기서 만든 토큰이라 가격을 알려 줄 오라클이 없습니다. 풀에 쌓인 두 토큰의 비율이 곧 가격입니다.",
       )}
       scenarios={EXCHANGE_SCENARIOS} note={SEPOLIA_NOTE}
     >

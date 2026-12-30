@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AGORA, BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, START, around, beyond, doorOf, edgeAt, halfEdge, inAgora, inCafe, inPlace, nearest, route, seatAt, toGround, walkable } from "../app/live/town/places.ts";
+import { figures } from "../app/live/town/sitters.tsx";
+import { DEFAULT_AGENTS } from "../lib/office/spec.ts";
+import { AGORA, BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, START, around, beyond, doorOf, edgeAt, halfEdge, inAgora, inCafe, inPlace, nearest, route, seatAt, seatsOf, toGround, walkable } from "../app/live/town/places.ts";
 import { stride, type Walker } from "../app/live/town/walk.ts";
 
 type XZ = [number, number];
@@ -56,8 +58,8 @@ test("Alice can walk from the start to every door, and between any two doors, wi
   }
 });
 
-test("she can't walk through the fountain, the flower beds, the benches, a café table, or an advisor, a column or the topic board of the Agora", () => {
-  for (const [x, z] of [[0, 0], [POOL.a, 0], [0, -POOL.b], ...BEDS.map(([x, z]) => [x, z]), ...BENCHES.map((b) => b.at), ...AGORA.seats, ...AGORA.columns, AGORA.board.at, ...CAFE.tables, CAFE.counter]) assert.ok(!walkable(x, z), `${x}, ${z}`);
+test("she can't walk through the fountain, the flower beds, the benches, a café table, or the round table, a column or the board of the Agora", () => {
+  for (const [x, z] of [[0, 0], [POOL.a, 0], [0, -POOL.b], ...BEDS.map(([x, z]) => [x, z]), ...BENCHES.map((b) => b.at), AGORA.table.at, ...seatsOf(3).map(({ x, z }): XZ => [x, z]), ...AGORA.columns, AGORA.board.at, ...CAFE.tables, CAFE.counter]) assert.ok(!walkable(x, z), `${x}, ${z}`);
   for (const p of PLACES) assert.ok(!walkable(...p.at), p.key);
 });
 
@@ -73,7 +75,7 @@ test("the square's edge runs all the way round and closes", () => {
 test("what Alice sees first is in front of her: Jay, the café to the left of the fountain and the Agora to the right", () => {
   assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b); assert.ok(JAY[0] < 0); assert.ok(BOARD.at[0] > SQUARE.half);
   assert.ok(CAFE.rect[2] < -POOL.a && CAFE.rect[2] > -POOL.a - 6, "the café is beside the fountain"); assert.ok(AGORA.at[0] - AGORA.r > POOL.a && AGORA.at[0] - AGORA.r < POOL.a + 6, "the Agora is beside the fountain");
-  for (const at of [AGORA.stand, AGORA.board.at, ...AGORA.seats, ...AGORA.columns]) assert.ok(inAgora(...at), `${at} is in the Agora`);
+  for (const at of [AGORA.stand, AGORA.board.at, AGORA.table.at, ...seatsOf(4).map(({ x, z }): XZ => [x, z]), ...AGORA.columns]) assert.ok(inAgora(...at), `${at} is in the Agora`);
   for (const p of PLACES) { const [x, z] = doorOf(p); assert.ok(!inAgora(x, z, 2) && !inCafe(x, z), `${p.key}'s door is clear of the Agora and the café`); }
   assert.ok(inCafe(...CAFE.order)); assert.ok(LANES.every(([, z0, , z1]) => Math.abs(z1 - z0) <= 16), "the lanes are short");
 });
@@ -92,4 +94,33 @@ test("held straight at a bench or a flower bed she walks around it, and a wall s
   }
   assert.ok(tried > 80, `${tried}`); const w = push(-28, 0, [1, 0], 0); assert.ok(w.x === -28);
   const wall = push(14, 26, [0, 1], 3); assert.ok(near([wall.x, wall.z], [14, 26]) < 9 && beyond(wall.x, wall.z) < 0, `${wall.x}, ${wall.z}`);
+});
+
+test("everybody at the Agora's table has a chair of their own on its far side, looks over the middle, and Alice has the first", () => {
+  for (const n of [2, 3, 4]) {
+    const chairs = seatsOf(n), [x, z] = AGORA.table.at; assert.equal(chairs.length, n + 1);
+    for (const [i, c] of chairs.entries()) {
+      assert.ok(Math.abs(near([c.x, c.z], [x, z]) - AGORA.table.seat) < 1e-9); assert.ok(c.z < z, "the camera in the south sees every face");
+      const d = near([c.x, c.z], [x, z]); assert.ok(near([c.x + Math.sin(c.heading) * d, c.z + Math.cos(c.heading) * d], [x, z]) < 1e-6, "looks at the middle");
+      if (i) assert.ok(c.x > chairs[i - 1].x && near([c.x, c.z], [chairs[i - 1].x, chairs[i - 1].z]) > 1.3, "from left to right, an arm's length apart");
+    }
+    assert.equal(Math.min(...chairs.map((c) => c.x)), chairs[0].x);
+  }
+  assert.ok(near(AGORA.stand, AGORA.table.at) > AGORA.table.clear); assert.ok(near(AGORA.stand, [seatsOf(3)[0].x, seatsOf(3)[0].z]) < 2.5, "she stands next to her own chair");
+});
+
+test("each company's agent is a different figure, once, and anybody else is a robot", () => {
+  assert.deepEqual(figures(DEFAULT_AGENTS), ["ada", "turing", "babbage"]); assert.deepEqual(figures([{ by: "qwen" }, { by: "claude" }]), ["babbage", "ada"]);
+  assert.deepEqual(figures([{ by: "claude" }, { by: "claude" }, {}]), ["ada", null, null]);
+  const said = readFileSync(new URL("../app/live/town/pioneers.ts", import.meta.url), "utf8"); assert.doesNotMatch(said, /jobs|altman|잡스|올트먼/i, "nobody living, or gone only lately, speaks a machine's words here");
+});
+
+test("the café has two tables, each with its parasol", () => {
+  assert.equal(CAFE.tables.length, 2); assert.match(readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"), /CAFE\.tables\.map/);
+});
+
+test("the coin exchange says what it is, in the square, in the menu and on its page: an exchange for coins, not a bridge", () => {
+  const p = PLACES.find((x) => x.key === "exchange")!; assert.deepEqual([p.sign.ko, p.sign.en], ["코인 거래소", "Coin Exchange"]); assert.match(p.blurb.ko, /브리지[가는] 아/); assert.match(p.blurb.en, /not a bridge/);
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); assert.match(read("app/Nav.tsx"), /site\("token", "코인 거래소", "Coin Exchange"/); assert.match(read("app/live/exchange/page.tsx"), /코인 거래소/);
+  assert.notEqual(PLACES.find((x) => x.key === "jyse")!.sign.ko, p.sign.ko);
 });

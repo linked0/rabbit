@@ -10,7 +10,7 @@ import { ASK_NEAR } from "./walk";
 
 type Folk = Record<string, { x: number; z: number } | undefined>;
 type Order = { item: string; stage: OrderStage } | null;
-/** What a line of the to-do list does: go into a building, walk up to somebody and ask, order at the café, hear the advisors at the Agora, or look at the square another way. */
+/** What a line of the to-do list does: go into a building, walk up to somebody and ask, order at the café, hear the agents at the Agora, or look at the square another way. */
 export type Todo = { id: string; icon: string; text: Bi; act: "enter" | "ask" | "cafe" | "agora" | "board" | "high"; key?: string };
 export type Nearby = { key: string; icon: string; title: Bi; lines: Bi[]; todo: Todo[] };
 
@@ -27,8 +27,8 @@ const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string
   ["order", "☕", bi("Order a drink and a cake at the café", "카페에서 음료랑 케이크 시켜 보기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
-  ["agora", AGORA_ICON, bi("Hear the AI advisors at the Agora", "아고라에서 AI 조언자들의 말 들어 보기"), "agora"],
-  ["enter:exchange", "🔄", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
+  ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
+  ["enter:exchange", "🔄", bi("See what JYVE costs at the Coin Exchange", "코인 거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
   ["board", "📋", bi("Read the big guide board", "큰 안내판 읽어 보기"), "board"],
   ["high", "🦅", bi("Look at the square from above", "광장을 위에서 내려다보기"), "high"],
 ];
@@ -55,8 +55,8 @@ export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, d
       todo: todos([...(t ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Go to the counter and order", "카운터로 가서 주문하기"), act: "cafe" as const }])], done, "order") };
   }
   if (inAgora(at.x, at.z)) return { key: "agora", icon: AGORA_ICON, title: AGORA_NAME,
-    lines: [bi("Each advisor speaks with an AI model of a different company. Click one, and they say something.", "조언자마다 다른 회사의 AI 모델로 말해요. 누르면 한마디씩 해요."), bi("The board beside them has the topics, and ◀ ▶ to replay the talk.", "옆의 게시판에서 주제를 고르고, ◀ ▶로 지난 대화를 다시 볼 수 있어요.")],
-    todo: todos([{ id: "now:agora", icon: "💬", text: bi("Listen to the advisors", "조언자들의 말 들어 보기"), act: "agora" }, enter(placeOf("agent")!)], done, "agora") };
+    lines: [bi("Each agent at the table speaks with a model of a different company. Click one, and they say something.", "탁자의 에이전트마다 다른 회사의 모델로 말해요. 누르면 한마디씩 해요."), bi("Pick a topic on the board and step through the talk with its ◀ ▶. It draws what is being said.", "게시판에서 주제를 고르고 ◀ ▶로 대화를 넘겨 보세요. 하는 말이 그림으로도 나와요.")],
+    todo: todos([{ id: "now:agora", icon: "💬", text: bi("Listen to the agents", "에이전트들의 말 들어 보기"), act: "agora" }, enter(placeOf("agent")!)], done, "agora") };
   const door = nearest(at.x, at.z);
   const who = Object.entries(folk).flatMap(([k, p]) => (p && npcOf(k)?.about ? [{ k, d: Math.hypot(p.x - at.x, p.z - at.z) }] : [])).filter((o) => o.d < ASK_NEAR).sort((a, b) => a.d - b.d)[0];
   if (who) {

@@ -25,12 +25,12 @@ import { wrap } from "./walk";
 
 /* ── the files ── */
 
-/** Loads once. A failed load is tried again the next time somebody asks. */
-const once = <T,>(make: () => Promise<T>) => { let p: Promise<T> | null = null; const get = () => (p ??= make().catch((e) => { p = null; throw e; })); if (typeof window !== "undefined") get().catch(() => {}); return get; };
+/** Loads once, right away or (`later`) when somebody first asks. A failed load is tried again the next time somebody asks. */
+export const once = <T,>(make: () => Promise<T>, later = false) => { let p: Promise<T> | null = null; const get = () => (p ??= make().catch((e) => { p = null; throw e; })); if (!later && typeof window !== "undefined") get().catch(() => {}); return get; };
 /** What a file holds, or null until it is here. Somebody whose file never comes is simply not drawn. */
-function useFile<T>(get: () => Promise<T>) { const [x, set] = useState<T | null>(null); useEffect(() => { let on = true; get().then((v) => { if (on) set(() => v); }, () => {}); return () => { on = false; }; }, [get]); return x; }
-const shadows = (o: THREE.Object3D) => o.traverse((x) => { if (x instanceof THREE.Mesh) { x.castShadow = true; x.frustumCulled = false; } });
-const heightOf = (o: THREE.Object3D) => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return b.max.y - Math.min(0, b.min.y); };
+export function useFile<T>(get: () => Promise<T>) { const [x, set] = useState<T | null>(null); useEffect(() => { let on = true; get().then((v) => { if (on) set(() => v); }, () => {}); return () => { on = false; }; }, [get]); return x; }
+export const shadows = (o: THREE.Object3D) => o.traverse((x) => { if (x instanceof THREE.Mesh) { x.castShadow = true; x.frustumCulled = false; } });
+export const heightOf = (o: THREE.Object3D) => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return b.max.y - Math.min(0, b.min.y); };
 const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const packed = () => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; };
 
@@ -90,7 +90,8 @@ export function Jay({ at, turn = 0, still, seated, chatter, asked, saying, alice
     </group>
   );
 }
-const Seat = () => <Kit id="seat" puts={() => [{ p: "chair_A_wood", at: [0, 0, -0.1], s: 1.5 }]} />;
+/** The chair everybody sits on. */
+export const Seat = () => <Kit id="seat" puts={() => [{ p: "chair_A_wood", at: [0, 0, -0.1], s: 1.5 }]} />;
 
 /* ── the agents ── */
 
