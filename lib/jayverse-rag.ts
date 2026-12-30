@@ -25,7 +25,7 @@ const MIN_SCORE = 2;
 // 질문에서 뜻을 나르지 않는 말. STOPWORDS(이력 검색)에 없는 것만.
 const MORE_STOPWORDS = new Set([
   "can", "could", "would", "should", "will", "if", "just", "im", "m", "s", "t", "re", "there", "them", "they", "its", "as", "at", "by", "from", "has", "have", "had",
-  "we", "us", "our", "much", "many", "more", "most", "some", "any", "when", "where", "which", "please", "give", "explain", "not", "project", "projects", "site", "work", "works", "working", "style", "like", "these", "days", "now", "no", "so", "up", "out", "than", "then",
+  "we", "us", "our", "much", "many", "more", "most", "some", "any", "when", "where", "which", "here", "please", "give", "explain", "not", "project", "projects", "site", "work", "works", "working", "style", "like", "these", "days", "now", "no", "so", "up", "out", "than", "then",
   "뭐", "뭘", "뭐예요", "뭔가요", "뭐야", "무엇", "무엇인가요", "할", "수", "있나요", "있어요", "있는", "있다", "하나요", "해요", "하는", "주나요", "인가요", "예요", "건가요", "되나요", "돼요",
   "어떻게", "어떤", "무슨", "지금", "지금은", "요즘", "요즘은", "가장", "프로젝트", "작업", "사이트", "적이", "하나", "했나요", "좋아요",
   "알려주세요", "알려줘", "설명해줘", "설명해주세요", "보여", "부분", "부분은", "부분이", "어디", "어디서", "언제", "누가", "누구", "그럼", "정말", "좀", "것", "거", "때",
@@ -40,7 +40,7 @@ const SAME: Record<string, string[]> = {
 const ALIAS: Record<string, string> = { jverse: "jayverse", 제이버스: "jayverse", 베렉스: "verex" };
 // 이 이름이 나오면 Jayverse 이야기다 — 덮인 몫을 묻지 않는다.
 const NAMES =
-  /jay\s?verse|jverse|제이버스|verex|베렉스|jyve|jusd|jkrw|jyse|jayi|j?w?eeth|hook\s?trap|combo\s?vault|weekend\s?price|bridge\s?(&|and)\s?swap|x402|rabbit\s?hole|agent\s?(office|team)|golden carrot|황금 당근|chainlink|체인링크|\bcre\b|(harness|loop) engineering|하네스|루프 엔지니어링/i;
+  /jay\s?verse|jverse|제이버스|verex|베렉스|jyve|jusd|jkrw|jyse|jayi|j?w?eeth|hook\s?trap|combo\s?vault|weekend\s?price|bridge\s?(&|and)\s?swap|x402|rabbit\s?hole|agent\s?(office|team)|wonder\s?land|원더\s?랜드|\bagora\b|아고라|golden carrot|황금 당근|chainlink|체인링크|\bcre\b|(harness|loop) engineering|하네스|루프 엔지니어링/i;
 
 const undouble = (t: string) => (/([b-df-hj-np-tv-z])\1$/.test(t) ? t.slice(0, -1) : t); // planned → plann → plan
 const bare = (t: string) => (/^[가-힣]{3,}$/.test(t) ? t.replace(/(입니다|인가요|이에요|예요|인)$/, "") : t); // 가짜인 · 가짜입니다 → 가짜

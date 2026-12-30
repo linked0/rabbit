@@ -16,6 +16,10 @@ The site you are on, at www.jaylabs.xyz. It holds the map, the demos, these docs
 
 The chat answers questions about Hyunjae Lee and about Jayverse. jayi is an open AI model that runs on Jay's own computer, so its answers cost only electricity. When that computer is off or busy, Claude, from Anthropic, answers instead.
 
+### Wonderland {{status:=live}}
+
+The game on this site: a small 3D square with a fountain, a café and glass shops, one for each part of Jayverse. You play Alice, and the small rabbit beside her is your guide. Walk up to a shop to go inside, or click Jay, the café robot or the rabbit to ask a question. Everything is for trying out, with test tokens only. [Enter Wonderland](/live/town)
+
 ### Agora {{status:=live}}
 
 A round table of AI advisors, each speaking through a different company's model: Claude, OpenAI, or Qwen. They talk about how to run a small team with AI agents, one line at a time, when someone clicks them. The same advisors stand beside the fountain in [Wonderland](/live/town). Visitors can hear every talk so far. Only the owner can ask for a new line. [Open the Agora](/agora)
