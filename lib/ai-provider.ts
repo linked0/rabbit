@@ -182,8 +182,13 @@ const PRICES: Record<string, ModelPrice> = {
   // 공개: $4 / $20, 캐시 읽기 $0.20. cacheWrite 파생.
   "claude-opus-5-5": { input: 4.0, cacheWrite: 5.0, cacheRead: 0.2, output: 20.0 },
   "claude-opus-5": { input: 5.0, cacheWrite: 6.25, cacheRead: 0.5, output: 25.0 },
-  // 공개: $8 / $40, 캐시 쓰기 $10, 캐시 읽기 $0.20 (2026-12-15 요금 페이지에서 확인 — Agent Office 의 모델 고르기에 쓴다).
+  // 공개: $8 / $40, 캐시 쓰기 $10, 캐시 읽기 $0.20 (2026-12-15 요금 페이지에서 확인 — 아고라의 모델 고르기에 쓴다).
   "claude-fable-5-2": { input: 8.0, cacheWrite: 10.0, cacheRead: 0.2, output: 40.0 },
+  // OpenAI (2026-12-30 에 developers.openai.com 의 요금 페이지에서 확인 — 아고라의 OpenAI 조언자가 쓴다). 캐시 쓰기는 30분짜리 값.
+  "gpt-6-luna": { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 },
+  "gpt-6.1-terra": { input: 1.0, cacheWrite: 1.25, cacheRead: 0.05, output: 5.0 },
+  "gpt-6.2-sol": { input: 2.0, cacheWrite: 2.5, cacheRead: 0.1, output: 10.0 },
+  "gpt-6.3-astra": { input: 8.0, cacheWrite: 10.0, cacheRead: 0.4, output: 40.0 },
 };
 
 // 모르는 모델은 **가장 비싼 값**으로 친다. 모르는 쪽으로 틀릴 때 돈이 새지 않는 방향.
@@ -269,8 +274,8 @@ export function openModel(env: Env = process.env): AiProvider | null {
   return { endpoint, model, key, host, ...(proxy ? { proxy } : {}) };
 }
 
-/// Agent Office 의 jayi 는 **로컬 서버에서만**이다 (구조화된 출력과 긴 대화라 클라우드 경로에 싣지 않는다).
-/// Jay Chat 이 클라우드에서 jayi 를 쓰게 되어도 Agent Office 는 예전의 자물쇠를 그대로 둔다.
+/// 아고라의 jayi(Qwen 조언자)는 **로컬 서버에서만**이다 (구조화된 출력과 긴 대화라 클라우드 경로에 싣지 않는다).
+/// Jay Chat 이 클라우드에서 jayi 를 쓰게 되어도 아고라는 예전의 자물쇠를 그대로 둔다.
 export function localOpenModel(env: Env = process.env): AiProvider | null {
   return env.K_SERVICE ? null : openModel(env);
 }

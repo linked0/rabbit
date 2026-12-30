@@ -2,7 +2,7 @@
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/jayi-cloud.test.mts
 //
 // S3: on Cloud Run the open model opens only with all three of OPEN_MODEL_REMOTE=1, a key and a loopback proxy, and then
-//     every request to jayi carries the key and goes through the proxy. Locally nothing changes. Agent Office stays local.
+//     every request to jayi carries the key and goes through the proxy. Locally nothing changes. The Agora stays local.
 // S4: "auto" answers with jayi when it is healthy, free and quick, and otherwise says why and leaves it to Claude.
 // No DB here: the ChatSpend ledger falls back to memory, which is what these counts and caps run on.
 import { test, beforeEach } from "node:test";
@@ -56,7 +56,7 @@ test("on Cloud Run it stays shut unless the switch, a long enough key and a loop
   assert.equal(p.endpoint, "http://100.100.100.100:4301/v1/chat/completions");
 });
 
-test("Agent Office keeps jayi local even when Jay Chat may use it in the cloud", () => {
+test("the Agora keeps jayi local even when Jay Chat may use it in the cloud", () => {
   assert.equal(localOpenModel(CLOUD_ON), null);
   assert.ok(localOpenModel(LOCAL));
 });

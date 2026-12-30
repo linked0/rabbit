@@ -1,4 +1,4 @@
-// Tests for lib/office/transcript.ts — the text file Agent Office saves (2026-12-15).
+// Tests for lib/office/transcript.ts — the text file the Agora saves (2026-12-15, as Agent Office).
 //   node --test scripts/office-transcript.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,8 +44,8 @@ test("5 English file has no Korean labels", () => {
 });
 
 test("6 file name: no forbidden characters, short, dated", () => {
-  assert.equal(transcriptName(2, "과연 이더리엄은 언제까지 떨어질 것인가?", base.startedAt!), "agent-office-2-과연-이더리엄은-언제까지-떨어질-것인가-2026-12-15.txt");
-  assert.equal(transcriptName(3, "../a\\b:c*?\"<>|\n", base.startedAt!), "agent-office-3-a-b-c-2026-12-15.txt");
-  assert.equal(transcriptName(4, "???", base.startedAt!), "agent-office-4-2026-12-15.txt");
+  assert.equal(transcriptName(2, "과연 이더리엄은 언제까지 떨어질 것인가?", base.startedAt!), "agora-2-과연-이더리엄은-언제까지-떨어질-것인가-2026-12-15.txt");
+  assert.equal(transcriptName(3, "../a\\b:c*?\"<>|\n", base.startedAt!), "agora-3-a-b-c-2026-12-15.txt");
+  assert.equal(transcriptName(4, "???", base.startedAt!), "agora-4-2026-12-15.txt");
   assert.ok(Array.from(transcriptName(5, "가".repeat(200), base.startedAt!)).length < 85);
 });

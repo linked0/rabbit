@@ -7,7 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { TOWN_FONT, type V3 } from "./art";
 import { VILLAGE } from "./village";
 
-// 제이스퀘어를 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
+// 원더랜드를 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
 // completely"). 벽 · 문 · 지붕 · 나무 · 등불 · 가구는 모두 자유 이용(CC0) 모델이고, Quaternius 의 Medieval Village MegaKit 과 Stylized Nature, Kay
 // Lousberg 의 KayKit 에서 왔다. 출처와 만드는 법은 scripts/town-kit.mjs 에 있다. 파일은 하나(kit.glb)이고, 집은 여기서 부품을 합쳐 짓는다.
 // 마을을 동아시아 산골 마을처럼 바꾸면서(jay, 2026-12-23: "Can you apply this Naruto style to our town?") 산 모델을 더했다: Midnight Misfit Studio 의
@@ -23,6 +23,13 @@ export type Tint = Partial<Record<Slot, string>>;
 /** One piece, set down: `r` turns it about the vertical (or about all three axes), `s` scales it, `as` swaps one paint for another, `lift` makes it lighter, `over` paints the whole of it one colour. */
 export type Put = { p: string; at?: V3; r?: number | V3; s?: number | V3; tint?: Tint; as?: Partial<Record<Slot, Slot>>; lift?: number; over?: string };
 
+// 부품 상자에 없는 단순한 도형. 이름은 "@" 로 시작한다. 유리(@pane · @tube · @dome)는 pane 으로, 나머지는 flat 으로 칠한다. 다른 부품과 함께 합쳐지므로 아무리 많아도
+// 그리는 횟수는 물감 수만큼이다. 크기는 반지름이나 한 변이 1 이다.
+const UNITS: [name: string, slot: Slot, make: () => THREE.BufferGeometry][] = [
+  ["@pane", "pane", () => new THREE.PlaneGeometry(1, 1)], ["@tube", "pane", () => new THREE.CylinderGeometry(1, 1, 1, 40, 1, true)], ["@dome", "pane", () => new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)],
+  ["@box", "flat", () => new THREE.BoxGeometry(1, 1, 1)], ["@drum", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 32)], ["@hoop", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 40, 1, true)], ["@cone", "flat", () => new THREE.ConeGeometry(1, 1, 24)],
+  ["@ball", "flat", () => new THREE.SphereGeometry(1, 24, 16)], ["@ring", "flat", () => new THREE.TorusGeometry(1, 0.16, 10, 30)], ["@arch", "flat", () => new THREE.TorusGeometry(1, 0.022, 6, 30, Math.PI)],
+];
 const LEAFY = new Set<Slot>(["leaf", "needles", "blossom", "hedge", "grass", "jleaf"]); // 아래는 짙고 위는 밝게 물들인다
 const THIN = new Set<Slot>([...LEAFY, "vine", "plant", "petals"]); // 종이처럼 얇아 양면을 그린다
 let shapes: Map<string, Shape[]> | null = null, loading: Promise<void> | null = null;
@@ -30,11 +37,11 @@ const paints = new Map<Slot, THREE.Material>();
 
 const flat = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, n: number) => { const out = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i); out[i * n + 1] = a.getY(i); if (n > 2) out[i * n + 2] = a.getZ(i); } return out; };
 type JpIndex = Record<string, { lo: number[]; hi: number[]; parts: { slot: Slot; rgb: [number, number, number]; shade: number; v: number; n: number; wide: boolean; pos: number; nor: number; idx: number }[] }>;
-/** The bought models, unpacked from J-Square's own format (scripts/town-jp.mjs writes it). */
+/** The bought models, unpacked from Wonderland's own format (scripts/town-jp.mjs writes it). */
 async function loadJp(found: Map<string, Shape[]>) {
   const res = await fetch(JP_FILE); if (!res.ok) throw new Error(`${JP_FILE}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf);
-  if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a J-Square file`);
+  if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "JTW1") throw new Error(`${JP_FILE}: not a Wonderland file`);
   const jl = head.getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))) as JpIndex, body = new Uint8Array(buf, 8 + jl).slice();
   delete index["@models"]; // 하루 동안의 jp.bin 은 토끼와 고양이를 여기에 실었다. 이제는 쓰지 않는다
   for (let i = 0; i < body.length; i++) body[i] ^= JP_MASK[i % 4];
@@ -49,11 +56,11 @@ async function loadJp(found: Map<string, Shape[]>) {
   }
 }
 // 마을의 글꼴(Jua, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
-/** Wait for J-Square's font (globals.css loads it), at most a few seconds. */
-const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "제이스퀘어 J").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
+/** Wait for Wonderland's font (globals.css loads it), at most a few seconds. */
+const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "원더랜드 W").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("J-Square: the bought models are not here, so they are left out.", e); return false; });
+  const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("Wonderland: the bought models are not here, so they are left out.", e); return false; });
   const { scene } = await loader.loadAsync(FILE), found = new Map<string, Shape[]>(), c = new THREE.Color();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -74,12 +81,16 @@ const load = () => (loading ??= (async () => {
         : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THIN.has(slot) || slot === "flat" ? THREE.DoubleSide : THREE.FrontSide, alphaTest: THIN.has(slot) && map ? 0.45 : 0 }));
     }
   });
-  paints.set("pane", new THREE.MeshLambertMaterial({ color: "#d9f7ec", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+  paints.set("pane", new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })); // 가게의 유리. 색은 가게마다 다르다
   paints.set("cloud", new THREE.MeshLambertMaterial({ color: "#ffffff" }));
   const flatPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   for (const s of ["roof", "wall", "thatch", "jleaf", "jp"] as Slot[]) paints.set(s, flatPaint);
   paints.set("shoji", new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   if (await bought) { for (const [k, v] of jp) found.set(k, v); VILLAGE.on = true; }
+  for (const [name, slot, make] of UNITS) {
+    const g = make(), pos = g.attributes.position.array as Float32Array;
+    g.computeBoundingBox(); found.set(name, [{ slot, pos, nor: g.attributes.normal.array as Float32Array, uv: g.attributes.uv.array as Float32Array, col: null, idx: g.index!.array, low: g.boundingBox!.min.y, high: g.boundingBox!.max.y }]);
+  }
   await font;
   shapes = found;
 })().catch((e) => { loading = null; throw e; }));
@@ -91,9 +102,10 @@ export function useKit(): "wait" | "here" | "lost" {
   useEffect(() => { let on = true; load().then(() => { if (on) set("here"); }, () => { if (on) set("lost"); }); return () => { on = false; }; }, []);
   return at;
 }
-/** Windows shine at night, and clouds are white by day. */
+/** Windows and the glass shops shine at night, and clouds are white by day. */
 export const setNightGlass = (night: boolean) => {
   (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
+  (paints.get("pane") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#6a4a1c" : "#000000"); // 밤에는 가게마다 안에 불이 켜진 것처럼 보인다
   (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
 };
 /** True when the bought models came (jp.bin), so the town can be built with them. */
@@ -112,7 +124,7 @@ export type Built = { slot: Slot; geo: THREE.BufferGeometry }[];
 export function build(puts: Put[]): Built {
   const jobs = new Map<Slot, { s: Shape; put: Put }[]>();
   for (const put of puts) {
-    const list = shapes?.get(put.p); if (!list) { if (put.p.startsWith("jp:")) continue; throw new Error(`J-Square has no piece called ${put.p}`); } // 산 모델이 없으면 빼고 짓는다
+    const list = shapes?.get(put.p); if (!list) { if (put.p.startsWith("jp:")) continue; throw new Error(`Wonderland has no piece called ${put.p}`); } // 산 모델이 없으면 빼고 짓는다
     for (const s of list) { const slot = put.as?.[s.slot] ?? s.slot, l = jobs.get(slot); if (l) l.push({ s, put }); else jobs.set(slot, [{ s, put }]); }
   }
   return [...jobs].map(([slot, list]) => {

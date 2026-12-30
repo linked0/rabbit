@@ -28,12 +28,12 @@ export function aim(camera: Camera, eye: { x: number; z: number; y: number; back
 }
 
 /** Listen to the wheel over the game. Returns the way to stop listening. */
-export function onWheel(el: HTMLElement, view: { current: { zoom: number; board?: boolean } }, far: () => number) {
+export function onWheel(el: HTMLElement, view: { current: { zoom: number; board?: boolean; agora?: boolean } }, far: () => number) {
   const wheel = (e: WheelEvent) => {
     if (e.target instanceof Element && e.target.closest("[data-scroll]")) return; // 글이 넘치는 판(안내판 글) 위에서는 그 판이 넘어간다
     const pinch = e.ctrlKey, d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); // 터치패드로 벌리고 오므리면 ctrl 이 눌린 휠로 온다
     e.preventDefault();
-    if (view.current.board) return; // 안내판을 가까이서 읽는 동안에는 휠이 아무것도 하지 않는다
+    if (view.current.board || view.current.agora) return; // 안내판을 가까이서 읽거나 아고라에 서 있는 동안에는 휠이 아무것도 하지 않는다
     const v = view.current; v.zoom = Math.min(1, Math.max(far(), v.zoom - d * (pinch ? 0.01 : 0.0015)));
   };
   el.addEventListener("wheel", wheel, { passive: false });

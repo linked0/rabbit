@@ -1,4 +1,4 @@
-// Agent Office 의 대화 하나를 텍스트 파일로 (jay, 2026-12-15: "Agent Office의 대화 이력을 텍스트로 다운로드하는 기능 추가해줘").
+// 아고라(예전 Agent Office)의 대화 하나를 텍스트 파일로 (jay, 2026-12-15: "Agent Office의 대화 이력을 텍스트로 다운로드하는 기능 추가해줘").
 //
 // 이름·모델·언어는 화면이 이미 고른 글자로 넘겨받는다 — 여기서는 모양만 잡는다. 값 import 가 없어 node --test 가 이 파일을 그대로 읽는다
 // (scripts/office-transcript.test.mts).
@@ -8,7 +8,6 @@ export type Transcript = {
   lang: Lang;
   no: number;
   title: string;
-  running: boolean;
   startedAt: string | null; // ISO
   savedAt: string; // ISO
   people: Array<{ name: string; desc: string }>;
@@ -29,11 +28,11 @@ export function kst(iso: string): string {
 export function transcriptText(x: Transcript): string {
   const t = (ko: string, en: string) => (x.lang === "ko" ? ko : en);
   const head = [
-    t("Agent Office 대화 기록", "Agent Office conversation"),
+    t("아고라 대화 기록", "Agora conversation"),
     "",
     `${t("주제", "Topic")} #${x.no}: ${x.title}`,
     ...(x.startedAt ? [`${t("시작", "Started")}: ${kst(x.startedAt)} KST`] : []),
-    `${t("저장", "Saved")}: ${kst(x.savedAt)} KST (${x.running ? t("진행 중인 대화", "still running") : t("멈춘 대화", "stopped")})`,
+    `${t("저장", "Saved")}: ${kst(x.savedAt)} KST`,
     "",
     t("참가자", "Participants"),
     ...x.people.map((p) => `- ${p.name}: ${p.desc}`),
@@ -46,8 +45,8 @@ export function transcriptText(x: Transcript): string {
   return `${head.join("\n")}\n\n${RULE}\n\n${body.join("\n\n")}\n`;
 }
 
-/** "agent-office-2-과연-이더리엄은-…-2026-12-15.txt". 파일 이름에 못 쓰는 글자는 뺀다. */
+/** "agora-2-과연-이더리엄은-…-2026-12-15.txt". 파일 이름에 못 쓰는 글자는 뺀다. */
 export function transcriptName(no: number, title: string, savedAt: string): string {
   const slug = Array.from(title.replace(/[\\/:*?"<>|.\p{C}]+/gu, " ").trim().replace(/\s+/g, "-")).slice(0, 50).join("").replace(/-+$/, "");
-  return ["agent-office", no, slug, kst(savedAt).slice(0, 10)].filter(Boolean).join("-") + ".txt";
+  return ["agora", no, slug, kst(savedAt).slice(0, 10)].filter(Boolean).join("-") + ".txt";
 }

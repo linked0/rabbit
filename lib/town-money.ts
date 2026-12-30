@@ -2,7 +2,7 @@ import { concat, createPublicClient, decodeFunctionData, defineChain, erc20Abi, 
 import { privateKeyToAccount } from "viem/accounts";
 import { DEVNET_CHAIN_ID, DEVNET_RPC, devnetRead, fetchRegistry, fetchStatus } from "./devnet";
 
-// 제이스퀘어에서 JYVE 가 오가는 두 길이 같이 쓰는 것: 토끼가 주는 길(/api/town/fund)과 카페에서 내는 길(/api/town/pay). 서버에서만 쓴다.
+// 원더랜드에서 JYVE 가 오가는 두 길이 같이 쓰는 것: 토끼가 주는 길(/api/town/fund)과 카페에서 내는 길(/api/town/pay). 서버에서만 쓴다.
 // 모두 Jayverse devnet(313370)의 시험용 토큰이라 값이 없다.
 
 export const townChain = defineChain({

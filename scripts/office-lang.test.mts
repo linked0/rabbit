@@ -1,7 +1,8 @@
-// The Agent Office's talk in Korean and English (lib/office/spec.ts langOf, said). NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/office-lang.test.mts
+// The Agora's talk in Korean and English (lib/office/spec.ts langOf, said). NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/office-lang.test.mts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_TOPIC, DEFAULT_TOPIC_EN, langOf, said } from "../lib/office/spec";
+import { plain } from "../app/live/town/talk";
+import { langOf, said } from "../lib/office/spec";
 
 test("a text's language is the one it is mostly written in", () => {
   assert.equal(langOf("계획의 중심은 이거예요."), "ko");
@@ -31,7 +32,7 @@ test("a line with no words in it needs no translation", () => {
   assert.deepEqual(said({ text: "👍 100%" }, "ko"), { text: "👍 100%", missing: false });
 });
 
-test("the default topic has its title in both languages", () => {
-  assert.equal(langOf(DEFAULT_TOPIC_EN), "en");
-  assert.notEqual(langOf(DEFAULT_TOPIC), null);
+test("in the game a line loses its markdown marks, but not the signs inside its sentences", () => {
+  assert.equal(plain("Check Settings > Usage, and issue #12."), "Check Settings > Usage, and issue #12.");
+  assert.equal(plain("## Plan\n\n> **One** step, `claude -p` and done_when"), "Plan\nOne step, claude -p and done_when");
 });

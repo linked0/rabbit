@@ -257,7 +257,7 @@ model ChatSpend {
 }
 
 
-// Agent Office — 주제 하나를 두고 에이전트 몇과 Jay 가 탁자에 앉아, ▶ 를 누를 때마다 한 마디씩 (jay, 2026-12-15: "reset all the features of
+// 아고라(2026-12-30 전의 이름은 Agent Office) — 주제 하나를 두고 조언자 몇과 앨리스, Jay 가 둘러앉아, 누가 누른 사람이 한 마디씩 한다 (jay, 2026-12-15: "reset all the features of
 // Agent Office … implement as I described in the screenshot", 같은 날 "We don't need to background conversation"). 2026-12-01 의
 // Faye(FayeTurn · FayeState)는 이 날 지웠다 — 엔진이 그 두 표를 DROP 한다. 코드는 ChatSpend 처럼 raw SQL 로 읽고 쓴다
 // (lib/office/engine.ts): 돌고 있는 dev 서버가 새 클라이언트 없이도 쓰게. 엔진의 DDL 은 이 두 모델에서
@@ -267,22 +267,22 @@ model OfficeTopic {
   title     String   // jay 가 적은 주제 그대로 (언어 하나)
   titleKo   String?  // 다른 언어로 볼 때의 제목 (2026-12-24, 한영 전환 — engine.ts translate)
   titleEn   String?
-  agents    Json     // 시작할 때의 참가자 [{ key, name, nameKo, desc, descKo? }] — 나중에 기본값을 바꿔도 이 주제는 그대로. Jay 는 넣지 않는다(늘 앉아 있다)
-  model     String?  // 의견을 쓸 모델 id (lib/office/spec.ts OFFICE_MODELS). 비었으면 기본 모델 — 대화 중에도 바꿀 수 있다
+  agents    Json     // 시작할 때의 조언자 [{ key, name, nameKo, desc, descKo?, by? }] — 나중에 기본값을 바꿔도 이 주제는 그대로. Jay 와 앨리스는 넣지 않는다(늘 있다)
+  note      Json?    // 조언자들이 함께 읽는 글 { ko, en, from } (2026-12-30, engine.ts)
+  model     String?  // Claude 쪽 모델 id. 다른 회사는 같은 급으로 따라간다 (lib/office/spec.ts OFFICE_MODELS). 비었으면 기본 모델 — 대화 중에도 바꿀 수 있다
   effort    String?  // low | medium | high | xhigh (spec.ts EFFORT_OUT). 비었으면 low
-  status    String   @default("running") // running(▶ 로 이어 감) | stopped(다시 돌려 보기만) — running 인 주제는 한 번에 하나
+  status    String   @default("running") // 2026-12-30 부터 쓰지 않는다: 모든 주제에서 말을 이어 갈 수 있다
   busyUntil DateTime @default(now()) // 만드는 중 잠금 — 이 시각까지 다른 요청이 같은 주제로 부르지 못한다
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
 }
 
-// 말 한 마디. seq 는 주제 안의 순번(0 부터). 에이전트의 차례는 Jay 의 말을 뺀 에이전트 의견 수 k 로 agents[k % 참가자 수] —
-// Jay 가 끼어들어도 꼬이지 않는다.
+// 말 한 마디. seq 는 주제 안의 순번(0 부터). 정해진 차례는 없고, 누른 사람이 말한다.
 model OfficeTurn {
   id        Int      @id @default(autoincrement())
   topicId   Int
   seq       Int
-  agent     String   // OfficeTopic.agents 의 key, 또는 "jay" (사람 참가자)
+  agent     String   // OfficeTopic.agents 의 key, 또는 "alice", "jay"
   text      String   // 영어(Jay 의 말은 적은 그대로) — 다음 호출의 프롬프트에도 이것이 들어간다
   textKo    String?  // 같은 말의 한국어 (Jay 의 말은 영어로 적었을 때만, 번역한 뒤에)
   textEn    String?  // Jay 가 한국어로 적은 말의 영어 (2026-12-24, 한영 전환 — engine.ts translate)

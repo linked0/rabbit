@@ -17,7 +17,6 @@
 //   - **버튼**: New = 새 대화 설정(왼쪽 칸을 비움), Start = 새 대화를 시작하거나 멈춘 대화를 다시, Stop = 대화를 멈춤.
 //     running 인 주제만 ▶ 로 이어 가고 Jay 가 말을 보탤 수 있다. 멈춘 주제는 다시 돌려 보기만.
 //   - **의견은 ▶ 로만 생긴다.** 새 주제의 Start 가 첫 차례 한 명을 부르고, 그 뒤로는 맨 끝에서 누른 ▶ 마다 다음 차례 한 명.
-//   - **차례는 에이전트 의견 수로 정한다.** 에이전트 의견 k 번째의 화자는 agents[k % 참가자 수] (Jay 의 말은 세지 않는다).
 //   - **Jay 도 탁자에 앉는다** — 비관론자 옆자리(그런 이름이 없으면 맨 끝). 입력칸은 말을 보태고 싶을 때만 연다.
 //   - **running 인 주제는 하나.** Start 가 다른 주제를 멈춘다 — 화면은 한 대화만 본다.
 //   - **쓰기는 오너만** (Start · Stop · ▶ 로 청하기 · Jay 의 말). 페이지는 공개라 방문자도 다시 돌려 볼 수 있지만, 자유 입력
@@ -25,46 +24,48 @@
 //   - 키·모델·하루 상한은 Faye 의 환경 변수를 그대로 쓴다(FAYE_ANTHROPIC_API_KEY · FAYE_MODEL · FAYE_CAP_DAY) — deploy.sh 의
 //     rabbit-faye-key 시크릿이 그대로 이어지게. 장부 줄만 새 이름 office:day:<KST>.
 //
+// 2026-12-30 에 아고라가 되었다 (jay: "we create advisors for our team which is the team already we have as agent office but we upgrade that feature with
+// multiple different LLM models from various companies like OpenAI, Anthropic, and Qwen", "we name the place where advisors is called agora"). 표와 API 의
+// 이름(Office…, /api/office)은 그대로 둔다. 위의 설명과 달라진 것:
+//   - 참가자는 조언자이고, 저마다 다른 회사의 모델로 말한다. 손그림에 적힌 대로 회사 이름이 이름에 들어간다.
+//   - **차례가 없다. 누른 조언자가 말한다** ("The way advisor converse is for them to say with a user's click. I mean user click gemini advisor, and it say
+//     something"). ▶ 와 ◀ 는 지난 말을 넘겨 보기만 한다 ("the conversation the advisor talks could be replayed by prev/next button").
+//   - **앨리스도 말한다** ("Alice would say something also"): 누르면 모델이 앨리스의 말을 쓰고, 오너가 직접 적은 말도 앨리스의 말로 들어간다.
+//   - Start · Stop 과 running · stopped 가 없다. 어느 주제든 골라서 바로 이어 간다.
+//   - 새 말을 만드는 것은 여전히 오너만. 방문자가 조언자를 누르면 그가 이 주제에서 한 말을 차례로 들려준다.
+//
 // 이 파일만 고치면 기본 참가자·간격·예산이 바뀐다.
 
-/** desc 는 영어(프롬프트에 들어간다). descKo 는 기본 참가자의 화면용 한국어 — 직접 적은 참가자에는 없다. */
-export type Agent = { key: string; name: string; nameKo: string; desc: string; descKo?: string };
+/** The company whose model speaks for an advisor. */
+export type Vendor = "claude" | "openai" | "qwen";
+/** desc 는 영어(프롬프트에 들어간다). descKo 는 기본 참가자의 화면용 한국어 — 직접 적은 참가자에는 없다.
+ *  by 가 없으면(예전 주제, 회사 이름 없이 직접 적은 참가자) 주제의 모델로 말한다. */
+export type Agent = { key: string; name: string; nameKo: string; desc: string; descKo?: string; by?: Vendor };
 
+// 회사마다 한 명. Gemini 는 키가 생기면 여기에 한 줄, Vendor 와 modelOf 에 한 줄씩 더한다 (jay: "We don't include the Gemini api key now").
 export const DEFAULT_AGENTS: Agent[] = [
   {
-    key: "coordinator",
-    name: "Coordinator",
-    nameKo: "조율자",
-    desc: "Frames the question, keeps the discussion on track, sums up where the others agree and disagree, and names the next question.",
-    descKo: "질문을 세우고, 이야기가 옆으로 새지 않게 잡고, 어디서 같고 어디서 다른지 정리한 뒤 다음 질문을 던져요.",
+    key: "coordinator", by: "claude",
+    name: "Claude Coordinator",
+    nameKo: "Claude 조율자",
+    desc: "Frames the question, keeps the discussion on track, weighs both sides against facts and limits, and proposes the practical next step.",
+    descKo: "질문을 세우고 이야기가 옆으로 새지 않게 잡아요. 양쪽 말을 사실과 제약에 비춰 보고, 실제로 할 수 있는 다음 걸음을 내놓아요.",
   },
   {
-    key: "optimist",
-    name: "Optimist",
-    nameKo: "낙관론자",
+    key: "optimist", by: "openai",
+    name: "OpenAI Optimist",
+    nameKo: "OpenAI 낙관론자",
     desc: "Looks for the upside: what could go right, the opportunity, and the boldest plan that is still reasonable.",
     descKo: "잘될 쪽을 봐요. 무엇이 잘 풀릴 수 있는지, 어떤 기회가 있는지, 무리하지 않는 선에서 가장 과감한 계획은 무엇인지.",
   },
   {
-    key: "pessimist",
-    name: "Pessimist",
-    nameKo: "비관론자",
+    key: "pessimist", by: "qwen",
+    name: "Qwen Pessimist",
+    nameKo: "Qwen 비관론자",
     desc: "Looks for what could go wrong: risks, costs, hidden assumptions and failure cases. Disagrees on purpose, but always with a reason.",
     descKo: "잘못될 쪽을 봐요. 위험, 비용, 숨은 전제, 실패하는 경우. 일부러 반대하지만 늘 이유를 대요.",
   },
-  {
-    key: "realist",
-    name: "Realist",
-    nameKo: "현실론자",
-    desc: "Weighs both sides against facts and constraints, and proposes the practical next step.",
-    descKo: "양쪽 말을 사실과 제약에 비춰 보고, 실제로 할 수 있는 다음 걸음을 내놓아요.",
-  },
 ];
-
-// 기본 주제 (jay, 2026-12-15: "You can add one default topic like …"). 주제 표가 비어 있으면 엔진이 이것을 멈춘 채로 하나 넣는다 —
-// 페이지가 빈 채로 열리지 않게. 멈춘 채인 이유: 배포만으로 돈이 나가지 않게. 오너가 고르고 Start 를 누르면 그때 돈다.
-export const DEFAULT_TOPIC = "AI에 대한 과도한 투자는 향후 2년 동안 어떻게 전개될 것인가?";
-export const DEFAULT_TOPIC_EN = "How will the heavy investment in AI play out over the next two years?";
 
 // 한영 전환 (jay, 2026-12-24: "한영 전환 가능하게 해줘"). 에이전트의 말은 처음부터 두 언어로 쓰지만, Jay 의 말과 주제 제목은 적은 그대로 한 언어뿐이다.
 // 다른 언어로 처음 볼 때 오너의 화면이 번역을 청하고(engine.ts translate), 저장해 두어 방문자도 본다.
@@ -81,22 +82,28 @@ export function said(x: Said, lang: "ko" | "en"): { text: string; missing: boole
   return other ? { text: other, missing: false } : { text: x.text, missing: own !== null && own !== lang };
 }
 
+/** The next line `who` said after line `now`, going round to the start again. -1 when they haven't spoken on this topic. What a visitor hears when they click someone. */
+export function nextBy(lines: { agent: string }[], now: number, who: string): number {
+  for (let k = 1; k <= lines.length; k++) { const i = (now + k) % lines.length; if (lines[i].agent === who) return i; }
+  return -1;
+}
+
 /** 기본 참가자 그대로인가 — 왼쪽 칸의 "use default setting" 체크를 주제에 맞춰 보이려고. */
 export const isDefaultSet = (agents: Agent[]) =>
   agents.length === DEFAULT_AGENTS.length && agents.every((a, i) => a.key === DEFAULT_AGENTS[i].key);
 
-/** "claude-haiku-5-5" → "Claude Haiku 5.5". 모르는 꼴이면 그대로 — 로컬 모델 "jayi" 도 그대로 "jayi". */
+const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** "claude-haiku-5-5" → "Claude Haiku 5.5", "gpt-6.1-terra" → "GPT-6.1 Terra", "qwen3.8:27b" → "Qwen3.8 27B". 모르는 꼴이면 그대로 — 로컬 모델 "jayi" 도 그대로 "jayi". */
 export function modelLabel(id: string): string {
-  const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id);
-  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : id;
+  const c = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id), g = /^gpt-([\d.]+)-([a-z]+)$/.exec(id), q = /^qwen([\d.]+):([\w-]+)$/.exec(id);
+  return c ? `Claude ${cap1(c[1])} ${c[2]}.${c[3]}` : g ? `GPT-${g[1]} ${cap1(g[2])}` : q ? `Qwen${q[1]} ${q[2].toUpperCase()}` : id;
 }
 
 /** 기본 참가자를 "이름: 설명" 줄로 — 체크박스를 끄면 입력칸이 이것으로 시작한다. */
 export const DEFAULT_AGENT_LINES = DEFAULT_AGENTS.map((a) => `${a.name}: ${a.desc}`).join("\n");
 
 // Jay (jay, 2026-12-15: "add a new participant as Jay(me) that I can add some information or something", "Jay beside Pessimist").
-// 사람 참가자 — 모든 주제의 탁자에 늘 앉아 있고(agents 에 저장하지 않는다), 차례를 돌지 않는다. 자리는 비관론자 옆. 그가 적은 말은 대화에 끼어 들어가고, 에이전트들은 다음
-// 차례부터 그것을 읽고 답한다. 에이전트의 차례는 Jay 의 말을 빼고 센다(speakerOf 에 넘기는 수가 에이전트 의견 수).
+// 사람 참가자 — 모든 주제의 탁자에 늘 앉아 있다(agents 에 저장하지 않는다). 그가 적은 말은 대화에 끼어 들어가고, 그다음에 말하는 이가 읽고 받는다.
 export const JAY_KEY = "jay";
 export const JAY = {
   name: "Jay",
@@ -104,6 +111,13 @@ export const JAY = {
   desc: "The host. Joins in whenever he wants with information or a question, and can nudge the discussion in a new direction.",
   descKo: "이 자리의 주인. 아무 때나 끼어들어 정보나 질문을 보태고, 논의의 방향도 조금 바꿀 수 있어요.",
 };
+// 앨리스 (jay, 2026-12-30: "Alice would say something also"). 원더랜드에서 방문자가 움직이는 그 사람. Jay 처럼 모든 주제의 탁자에 늘 있고, 조언자처럼 누르면 말한다.
+export const ALICE: Agent = {
+  key: "alice", by: "claude", name: "Alice", nameKo: "앨리스",
+  desc: "A curious visitor who stopped at the table. Not an expert. Asks the short, plain question everyone skipped, or says in her own words what she takes from the talk and what she would try first.",
+  descKo: "탁자에 들른 방문자. 전문가는 아니에요. 모두가 지나친 짧고 쉬운 질문을 하거나, 들은 말을 자기 말로 옮기고 무엇부터 해 볼지 말해요.",
+};
+export const ALICE_MAX = 500; // 오너가 직접 적는 앨리스의 말
 export const SAY_MAX = 20000; // Jay 의 말 하나의 최대 글자 수 — 기사나 메모를 통째로 붙여 넣을 수 있게 (jay, 2026-12-15: "20000자까지")
 // 한 번 부를 때 프롬프트에 온전히 싣는 Jay 의 글자 합계. 새 말부터 채우므로 방금 한 말은 늘 전부 들어간다. 넘치는 옛말은 앞 JAY_STUB 자만.
 // 이 상한이 없으면 긴 글 열일곱 개(최근 12 + 옛말 5)가 ▶ 한 번마다 다시 실려 간다.
@@ -112,10 +126,13 @@ export const JAY_STUB = 400;
 export const JAY_KEEP = 5; // 최근 HISTORY_TURNS 밖으로 밀려나도 프롬프트에 남기는 Jay 의 말 수 — 그가 바꾼 방향을 잊지 않게
 
 export const MIN_AGENTS = 2;
-export const MAX_AGENTS = 5; // + Jay = 탁자의 여섯 자리
+export const MAX_AGENTS = 4; // + 앨리스 + Jay = 탁자의 여섯 자리
 export const NAME_MAX = 24;
 export const DESC_MAX = 200;
 export const TITLE_MAX = 200;
+
+/** The company named in a participant's name: that company's model speaks for them. */
+export const vendorOf = (name: string): Vendor | undefined => (/claude|anthropic/i.test(name) ? "claude" : /openai|\bgpt|chatgpt/i.test(name) ? "openai" : /qwen/i.test(name) ? "qwen" : undefined);
 
 /** "이름: 설명" 줄들을 참가자로. 빈 줄은 건너뛴다. 틀리면 이유(영어 한 줄)를 돌려준다 — 화면과 서버가 같은 규칙을 쓴다. */
 export function parseAgentLines(text: string): { agents: Agent[] } | { error: string } {
@@ -130,10 +147,11 @@ export function parseAgentLines(text: string): { agents: Agent[] } | { error: st
     if (!name) return { error: `line ${i + 1}: a name before ":"` };
     if (name.length > NAME_MAX) return { error: `line ${i + 1}: name longer than ${NAME_MAX} characters` };
     if (agents.some((a) => a.name.toLowerCase() === name.toLowerCase())) return { error: `line ${i + 1}: "${name}" twice` };
-    if (name.toLowerCase() === JAY.name.toLowerCase()) return { error: `line ${i + 1}: Jay already sits at every table` };
+    if ([JAY.name, ALICE.name].some((n) => n.toLowerCase() === name.toLowerCase())) return { error: `line ${i + 1}: ${name} already sits at every table` };
     // 기본 참가자 이름이면 한국어 이름도 이어받는다 — 설명만 고쳐 쓴 경우 화면이 여전히 "조율자" 로 보이게.
-    const known = DEFAULT_AGENTS.find((a) => a.name.toLowerCase() === name.toLowerCase());
-    agents.push({ key: `a${i + 1}`, name, nameKo: known?.nameKo ?? name, desc: desc.slice(0, DESC_MAX) });
+    const known = DEFAULT_AGENTS.find((a) => a.name.toLowerCase() === name.toLowerCase()), by = vendorOf(name);
+    if (/gemini/i.test(name)) return { error: `line ${i + 1}: Gemini has no key here yet` }; // 다른 회사의 모델이 그 이름으로 말하게 두지 않는다
+    agents.push({ key: `a${i + 1}`, name, nameKo: known?.nameKo ?? name, desc: desc.slice(0, DESC_MAX), ...(by ? { by } : {}) });
   }
   return { agents };
 }
@@ -146,21 +164,25 @@ export const TURNS_MAX = 2000; // 한 주제에서 화면이 받는 말의 상�
 // 고를 수 있는 모델과 effort (jay, 2026-12-15: "모델을 선택할 수 있도록 해줘" → "모델과 Effort를 따로 선택할 수 있게 해줘"). 주제마다 저장하고
 // (OfficeTopic.model · effort), 대화 중에도 바꿀 수 있다 — 다음 ▶ 부터. 무엇으로 한 말인지는 말마다 남는다(OfficeTurn.model · effort).
 //   usd: effort low 로 의견 하나에 든 값(2026-12-15 에 잰 것) — 고르는 칸에 "부터" 로 보인다. effort 를 올리거나 Jay 의 긴 글이 있으면 더 든다.
-export type OfficeModel = { id: string; usd: number };
+//   openai: 같은 급의 OpenAI 모델. 한 번 고르면 두 회사의 조언자가 함께 바뀐다 (2026-12-30). 어느 급에서든 토큰 값이 Claude 와 같거나 싸다.
+export type OfficeModel = { id: string; usd: number; openai: string };
 export const OFFICE_MODELS: OfficeModel[] = [
-  { id: "claude-haiku-5-5", usd: 0.0003 },
-  { id: "claude-sonnet-5-5", usd: 0.005 },
-  { id: "claude-opus-5-5", usd: 0.013 },
-  { id: "claude-fable-5-2", usd: 0.027 },
+  { id: "claude-haiku-5-5", usd: 0.0003, openai: "gpt-6-luna" },
+  { id: "claude-sonnet-5-5", usd: 0.005, openai: "gpt-6.1-terra" },
+  { id: "claude-opus-5-5", usd: 0.013, openai: "gpt-6.2-sol" },
+  { id: "claude-fable-5-2", usd: 0.027, openai: "gpt-6.3-astra" },
 ];
 export const isOfficeModel = (id: unknown): id is string => OFFICE_MODELS.some((m) => m.id === id);
 
-// 로컬 모델 jayi (jay, 2026-12-18: "Add selection for the LLM model in Agent Office" — 12-18 의 "we can apply the LLM model selection in
-// Agent Office also that only runs in the local server" 를 잇는다). Jay Chat 과 같은 오픈 모델(lib/ai-provider.ts openModel)을 부른다:
-// 오너의 Mac 에서만, 키도 요금도 없이. 그래서 OFFICE_MODELS(Claude, 하루 상한과 effort 가 있는 목록)에는 넣지 않고 따로 둔다 —
-// isOfficeModel 은 계속 "Claude 이고 effort 를 받는다" 는 뜻이다. 서버가 jayi 를 받는 것은 openModel() 이 있을 때뿐(lib/office/local-model.ts).
-export const LOCAL_MODEL_ID = "jayi";
-export const isLocalModel = (id: unknown): id is typeof LOCAL_MODEL_ID => id === LOCAL_MODEL_ID;
+export const isOpenAiModel = (id: unknown): id is string => OFFICE_MODELS.some((m) => m.openai === id);
+
+/** The model that speaks for one participant in a topic set to `level`: their own company's, of the same class. Someone without a company is on Claude.
+ *  null for Qwen: that is jayi, the open model on Jay's own computer (lib/ai-provider.ts), which is free and has no classes. */
+export function modelOf(a: Pick<Agent, "by">, level: string): string | null {
+  if (a.by === "qwen") return null;
+  const m = OFFICE_MODELS.find((x) => x.id === level);
+  return a.by === "openai" ? (m ?? OFFICE_MODELS[0]).openai : level;
+}
 
 // effort = 답하기 전에 얼마나 생각하나. 이름은 화면 언어와 상관없이 영어 그대로 (jay: "Effort 부분은 영어로 써줘. 헤깔리거든").
 // 값 = 그 effort 의 max_tokens. 생각도 여기에 들어가므로 높을수록 넉넉히 — 예약도 이 값으로 하니, 크게 잡으면 비싼 모델이 하루 상한에 먼저 막힌다.
@@ -174,6 +196,8 @@ export const DEFAULT_EFFORT: Effort = "low"; // 한 마디는 60단어 안팎이
  *  든 대화에서 low 로도 생각만 하다 잘린다 (2026-12-15). */
 export const noThinking = (model: string, effort: Effort): { type: "disabled" } | { type: "between_tools" } | null =>
   effort !== "low" ? null : model === "claude-haiku-5-5" ? { type: "disabled" } : model === "claude-sonnet-5-5" ? { type: "between_tools" } : null;
+/** OpenAI 에 보내는 effort. low 는 Claude 처럼 생각을 끄는데, Sol 과 Astra 는 끌 수 없어 low 그대로 보낸다. */
+export const openAiEffort = (model: string, effort: Effort): "none" | Effort => (effort === "low" && !/-(sol|astra)$/.test(model) ? "none" : effort);
 export const isEffort = (x: unknown): x is Effort => typeof x === "string" && Object.hasOwn(EFFORT_OUT, x);
 
 /** 기본 모델 — 모델을 고르지 않은 주제가 쓴다. */
@@ -185,8 +209,8 @@ export const EST_INPUT = 3000; // 예약용 입력 추정치(Jay 의 긴 글은 
 export const TOKENS_PER_CHAR = 1.2; // Jay 의 글 한 글자의 토큰 추정(한국어 2만 자를 재 보니 1.1 안팎) — 예약에만 쓴다
 
 export const agentName = (a: Agent, lang: "ko" | "en") => (lang === "ko" ? a.nameKo : a.name);
-/** k = 지금까지의 **에이전트** 의견 수(Jay 의 말은 빼고). 다음 차례는 agents[k % 참가자 수]. */
-export const speakerOf = (agents: Agent[], k: number) => agents[k % agents.length];
-
-// 자리 색 — 탁자 둘레 순서대로.
+// 자리 색 — 회사마다 하나, 회사가 없는 참가자는 탁자 둘레 순서대로.
+export const VENDOR_COLORS: Record<Vendor, string> = { claude: "#c2603d", openai: "#0f8a6c", qwen: "#6d4ae0" };
 export const SEAT_COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#d97706", "#0891b2"];
+export const ALICE_COLOR = "#2f7fd6";
+export const colorOf = (a: Pick<Agent, "by" | "key">, i: number) => (a.key === ALICE.key ? ALICE_COLOR : a.by ? VENDOR_COLORS[a.by] : SEAT_COLORS[i % SEAT_COLORS.length]);

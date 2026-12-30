@@ -9,15 +9,11 @@ import { STOCKS, officialAt, sessionAt, type Session } from "@/lib/jyse";
 import { tok } from "@/lib/jbacked-scenarios";
 import { AS_OF, REGIONS, type Region } from "@/lib/jlex";
 import { BALL, DOME, Part, Pill, TUBE, lit, type V3 } from "./art";
-import { shopOf } from "./houses";
 import { STANDS, STAND_X } from "./furnish";
-import type { Follow } from "./bubble";
-import { Cabinet, Heard, Kit, Monitor, Screen, Tank, Train, Turning, Words, type Row } from "./kit";
+import { Kit, Monitor, Screen, Tank, Turning, Words, type Row } from "./kit";
 import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
-import { Bot, Jay } from "./people";
-import { LANES, PLACES, POOL, SQUARE } from "./places";
+import { Bot } from "./people";
 import { Trade, type Play } from "./trade";
-import type { Talk } from "./talk";
 import type { Floor } from "./walk";
 
 // 건물 안 (jay, 2026-12-21: "for the rabbit to enter the house and see the space where what the venue provides like prediction market or
@@ -27,20 +23,17 @@ import type { Floor } from "./walk";
 
 /** Facts the page hands over from the site's own data, so the rooms don't repeat them by hand. */
 export type Facts = {
-  map: { status: string; n: number; names: string }[]; mapNote: string;
-  docs: { title: string; href: string }[];
   rules: { a: string; up: boolean }[]; rulesNote: string;
 };
 export type Ctx = {
   lang: Lang; night: boolean; calm: boolean; facts: Facts;
-  talk: Talk | null; now: number; onTopic: (id: number) => void; onLine: (i: number) => void; bubble: MutableRefObject<Follow | null>;
   play: Play; trader: MutableRefObject<{ x: number; z: number }>; onThere: () => void; onNext: () => void;
   /** Whose questions are open (a key of npcs.ts), and where Alice is, so whoever she asks can look at her. */
   asking: string; alice: MutableRefObject<{ x: number; z: number; ask?: string }>; onPayer: () => void;
 };
 /** A place to stand and read. `href` opens something other than the building's own page. */
 export type Spot = { key: string; at: [number, number]; r?: number; who: Bi; text: Bi; href?: string; go?: Bi };
-export type Room = Floor & { floor: "wood" | "tile"; tint: string; glass?: boolean; spots: Spot[]; Stuff: ComponentType<Ctx> };
+export type Room = Floor & { floor: "wood" | "tile"; tint: string; spots: Spot[]; Stuff: ComponentType<Ctx> };
 
 const QUIET = bi("No answer right now.", "지금은 답이 없습니다.");
 const tx = (lang: Lang) => (b: Bi) => pick(lang, b.ko, b.en);
@@ -59,96 +52,6 @@ function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPay
     <Trade play={play} spot={trader} lang={lang} calm={calm} asked={asking === "payer"} alice={alice} onPick={onPayer} onThere={onThere} onNext={onNext} />
     <Monitor at={[8.5, 1.15, 1.1]} /><Monitor at={[10.2, 1.15, 1.1]} c="#fb7185" />
     <group position={[9.4, 0, -0.5]}><Bot color="#f08a3a" seated /></group>
-  </>);
-}
-
-const SEATS: Record<string, { at: V3; turn: number; color: string }> = {
-  optimist: { at: [-3.7, 0, -3], turn: 0, color: "#f8b62d" },
-  coordinator: { at: [-1.2, 0, -3], turn: 0, color: "#7c7cf0" },
-  jay: { at: [1.3, 0, -3], turn: 0, color: "#ef5148" },
-  pessimist: { at: [3.7, 0, -0.9], turn: -1.1, color: "#7d93ad" },
-  realist: { at: [-6.1, 0, -0.9], turn: 1.1, color: "#3fbf8f" },
-};
-export const seatOf = (key: string) => SEATS[key] ?? SEATS.coordinator;
-
-/** Over a speaker's head, where the tail of the bubble points. */
-export const headOf = (key: string): V3 => HEADS[key] ?? HEADS.coordinator;
-const HEADS = Object.fromEntries(Object.entries(SEATS).map(([k, s]) => [k, [s.at[0], 2.75, s.at[2]] as V3]));
-
-// 두 벽의 판 (jay, 2026-12-24: "토픽 리스트를 오른쪽 벽으로 보내고", "왼쪽에 벽에 최신 3명정도의 대화를 보여주는걸로"). 옆벽에 납작하게 붙이면 카메라에서는 거의
-// 옆으로 보여 읽을 수 없다. 그래서 한쪽 끝을 옆벽에 대고 방 안쪽으로 비스듬히 돌려 건다. 가운데 벽은 말풍선 자리로 비워 둔다.
-const WALL = { x: 8.05, y: 5.95, z: -3.2, w: 7, h: 6, turn: 0.88 };
-const inner = WALL.x - (WALL.w / 2 + 0.22) * Math.cos(WALL.turn), deep = WALL.z - (WALL.w / 2 + 0.22) * Math.sin(WALL.turn);
-/** The inner edges of the two boards: the speech bubble stays between them when it can. */
-export const BETWEEN: [V3, V3] = [[-inner, WALL.y, deep], [inner, WALL.y, deep]];
-
-const SHOWN = 4; // 칠판에 한꺼번에 적는 주제 수. 전부는 화면 위의 목록에 있다 (hud.tsx 의 Topics)
-/** The latest topics, or the ones from the picked topic on when it is older than those. */
-const onBoard = ({ topics, id }: Talk) => { const at = topics.findIndex((t) => t.id === id), from = Math.max(0, topics.length - SHOWN); return topics.slice(at < 0 ? from : Math.min(from, at)).slice(0, SHOWN); };
-
-function Office({ lang, calm, talk, now, onTopic, onLine }: Ctx) {
-  const t = tx(lang), topics = talk ? onBoard(talk) : [], from = Math.max(0, now - 2);
-  const note = !talk || talk.live ? undefined : t(talk.quiet ? bi("Nobody has spoken on this yet. These are sample lines.", "아직 아무도 말하지 않아 예시 대화를 보여 줍니다.")
-    : bi("Agent Office isn't answering, so these are sample lines.", "에이전트 오피스가 답하지 않아 예시 대화를 보여 줍니다."));
-  return (<>
-    <Heard at={[-WALL.x, WALL.y, WALL.z]} turn={WALL.turn} w={WALL.w} h={WALL.h} title={t(bi("Just said", "방금 나눈 대화"))} onPick={(i) => onLine(from + i)}
-      lines={(talk?.lines.slice(from, now + 1) ?? []).map((l, i) => ({ who: l.who, text: l.text, c: seatOf(l.key).color, on: from + i === now }))} />
-    <Screen two at={[WALL.x, WALL.y, WALL.z]} turn={-WALL.turn} w={WALL.w} h={WALL.h} title={t(topics.length ? bi("Topics (click to listen)", "주제 (눌러서 듣기)") : bi("On the table today", "오늘의 주제"))} off={t(QUIET)} note={note}
-      onPick={topics.length ? (i) => onTopic(topics[i].id) : undefined}
-      rows={!talk ? null : topics.length ? topics.map((p) => ({ a: `${p.no}. ${p.title}`, b: String(p.turns), c: "#9fb0cf", dot: p.status === "running", on: p.id === talk.id })) : [{ a: talk.title }]} />
-    {Object.entries(SEATS).filter(([k]) => k !== "jay").map(([k, s]) => <group key={k} position={s.at} rotation={[0, s.turn, 0]}><Bot color={s.color} seated /></group>)}
-    {talk?.lines.some((l) => l.key === "jay") && <Jay at={SEATS.jay.at} turn={0} still={calm} seated />}
-    {[-3.6, 0].map((z, i) => <group key={z}><Monitor at={[8.2, 1.15, z]} turn={RIGHT} c={i ? "#f8b62d" : "#4da3ff"} /><group position={[6.5, 0, z]} rotation={[0, Math.PI / 2, 0]}><Bot color={i ? "#e8506e" : "#22c55e"} seated /></group></group>)}
-  </>);
-}
-
-function TownHall({ lang, facts }: Ctx) {
-  const t = tx(lang);
-  return (<>
-    <Screen at={[0, 4.5, -5.7]} w={11} h={3.9} title={t(bi("What is running", "무엇이 돌고 있나"))} off="" note={facts.mapNote}
-      rows={facts.map.map((m, i) => ({ a: m.status, b: String(m.n), sub: m.names, c: ["#4ade80", "#f8d648", "#9fb0cf"][i] }))} />
-    <Model />
-  </>);
-}
-
-/** The square itself, small enough for a table: the same buildings round the same fountain. */
-const Model = () => (
-  <group position={[0, 1.03, -0.6]} scale={0.053}>
-    <Part c="#8fce63" at={[0, -0.1, 0]} s={[104, 0.8, 104]} />
-    <group position={[0, 0.35, 0]}>
-      {LANES.map(([x0, z0, x1, z1]) => <Part key={z0} c="#f1dcc0" at={[(x0 + x1) / 2, 0, (z0 + z1) / 2]} s={[x1 - x0 + 2, 0.3, z1 - z0]} cast={false} />)}
-      <Part g={PLAZA} c="#f1dcc0" at={[0, -0.15, 0]} s={[1, 1, 1]} cast={false} />
-      <Part g={TUBE} c="#e6dac6" at={[0, 0.5, 0]} s={[POOL.a, 0.9, POOL.b]} /><Part g={TUBE} c="#62bfe6" at={[0, 0.7, 0]} s={[POOL.a - 1, 0.9, POOL.b - 1]} /><Part c="#b5532f" at={[0, 1.8, 0]} s={[11, 1.6, 3.4]} />
-      {PLACES.map((p) => <group key={p.key} position={[p.at[0], 0, p.at[1]]} rotation={[0, p.turn, 0]}><Kit id={p.key} puts={() => shopOf(p)} cast={false} /></group>)}
-      <Kit id="model trees" cast={false} puts={() => [[-46, -10], [-46, 26], [46, 24], [47, -14], [-42, -40], [43, -38], [-44, 42], [40, 42], [-18, 46], [20, 46], [-8, -47], [9, -47], [-46, 4], [47, 6]].map(([x, z], i) => ({ p: i % 2 ? "pine1" : "tree1", at: [x, 0, z], r: i, s: 1.1, tint: i % 2 ? { needles: "#4f9e5c" } : { leaf: "#7cc653" } }))} />
-    </group>
-  </group>
-);
-/** The square's paving with its round corners, 0.35 m thick. */
-const PLAZA = (() => { const h = SQUARE.half + 1, r = SQUARE.round + 1, s = new THREE.Shape(); s.moveTo(-h + r, -h); s.lineTo(h - r, -h); s.absarc(h - r, -h + r, r, -Math.PI / 2, 0, false); s.lineTo(h, h - r); s.absarc(h - r, h - r, r, 0, Math.PI / 2, false); s.lineTo(-h + r, h); s.absarc(-h + r, h - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-h, -h + r); s.absarc(-h + r, -h + r, r, Math.PI, Math.PI * 1.5, false); return new THREE.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: false }).rotateX(-Math.PI / 2); })();
-
-/** The books of the docs, in the order of the docs pages (lib/jayverse-docs.ts). The room has a stand for each. */
-const BOOKS: { icon: string; c: string; name: Bi; text: Bi }[] = [
-  { icon: "📘", c: "#5b9fe3", name: bi("What is Jayverse?", "제이버스란?"), text: bi("What Jayverse is and what it is made of.", "제이버스가 무엇이고 무엇으로 이루어졌는지.") },
-  { icon: "📗", c: "#6fcb84", name: bi("The parts", "구성 요소"), text: bi("Every service, one by one, with whether it runs today.", "서비스를 하나씩, 지금 돌아가는지까지.") },
-  { icon: "📙", c: "#f8b62d", name: bi("Real or not", "진짜와 가짜"), text: bi("Which parts are working code, and which money and companies are made up.", "무엇이 실제로 도는 코드이고, 어떤 돈과 회사가 지어낸 것인지.") },
-  { icon: "📕", c: "#e8506e", name: bi("Scenarios", "시나리오"), text: bi("Step-by-step stories of what happens when someone uses it.", "누군가 쓸 때 무슨 일이 일어나는지, 단계별 이야기.") },
-  { icon: "📓", c: "#8f7fdc", name: bi("Chainlink CRE", "Chainlink CRE"), text: bi("How Chainlink CRE works, in code. In Jayverse it is still a design.", "Chainlink CRE가 어떻게 움직이는지 코드로 봐요. 제이버스에서는 아직 설계예요.") },
-  { icon: "📔", c: "#f07059", name: bi("Harness and loop", "하네스와 루프"), text: bi("How an AI agent is held to its task: the harness around it and the loop it runs in.", "AI 에이전트가 맡은 일을 해내게 하는 틀인 하네스와, 그 안에서 도는 루프 이야기예요.") },
-];
-
-function Library({ lang, facts }: Ctx) {
-  return (<>
-    <Words text={pick(lang, "제이버스를 설명하는 책들", "The books that explain Jayverse")} at={[0, 5.5, -5.75]} w={8} h={0.8} bg="#7a4a2c" />
-    {BOOKS.slice(0, facts.docs.length).map((d, i) => (
-      <group key={d.c} position={[STAND_X[i], 0, -1.2]}>
-        <group position={[0, 1.5, 0.05]} rotation={[0.5, 0, 0]} scale={0.86}>
-          <Part c={d.c} at={[0, 0, 0]} s={[1.7, 0.12, 1.15]} />
-          {[-1, 1].map((k) => <Part key={k} c="#fffaf0" at={[k * 0.4, 0.1, 0]} s={[0.74, 0.1, 0.98]} />)}
-        </group>
-        <Pill text={pick(lang, d.name.ko, d.name.en)} at={[0, i % 2 ? 3.3 : 2.65, 0]} h={0.54} />
-      </group>
-    ))}
   </>);
 }
 
@@ -187,30 +90,26 @@ function Shop({ lang, calm }: Ctx) {
   </>);
 }
 
-function Observatory({ lang, calm, facts }: Ctx) {
+/** A telescope on three legs that looks up over the back wall. `rim` is the colour round its glass. */
+const Telescope = ({ at, turn, rim, scale = 1 }: { at: V3; turn: number; rim: string; scale?: number }) => (
+  <group position={at} scale={scale}>
+    {[0, 2.1, 4.2].map((a) => <Part key={a} g={TUBE} c="#8a5a36" at={[Math.sin(a) * 0.6, 0.9, Math.cos(a) * 0.6]} s={[0.09, 1.9, 0.09]} r={[-Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35]} />)}
+    <group position={[0, 2.2, 0]} rotation={[-0.75, turn, 0]}><Part g={TUBE} c="#ffd84d" at={[0, 0, -0.4]} s={[0.42, 3.6, 0.42]} r={[Math.PI / 2, 0, 0]} /><Part g={TUBE} c={rim} at={[0, 0, -2.2]} s={[0.55, 0.4, 0.55]} r={[Math.PI / 2, 0, 0]} /></group>
+  </group>
+);
+
+function MarketView({ lang, calm, facts }: Ctx) {
   const t = tx(lang);
   return (<>
     <Screen at={[-2.4, 4.5, -5.7]} w={9.6} h={3.9} title={t(bi("If the Fed raises rates…", "연준이 금리를 올리면…"))} off="" note={facts.rulesNote}
       rows={facts.rules.map((r) => ({ a: r.a, b: r.up ? t(bi("▲ up", "▲ 오름")) : t(bi("▼ down", "▼ 내림")), c: r.up ? "#4ade80" : "#fb7185" }))} />
-    <group position={[5.8, 0, -1.6]}>
-      {[0, 2.1, 4.2].map((a) => <Part key={a} g={TUBE} c="#8a5a36" at={[Math.sin(a) * 0.6, 0.9, Math.cos(a) * 0.6]} s={[0.09, 1.9, 0.09]} r={[-Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35]} />)}
-      <group position={[0, 2.2, 0]} rotation={[-0.75, 0.5, 0]}><Part g={TUBE} c="#ffd84d" at={[0, 0, -0.4]} s={[0.42, 3.6, 0.42]} r={[Math.PI / 2, 0, 0]} /><Part g={TUBE} c="#5b8fe8" at={[0, 0, -2.2]} s={[0.55, 0.4, 0.55]} r={[Math.PI / 2, 0, 0]} /></group>
-    </group>
+    <Telescope at={[5.8, 0, -1.6]} turn={0.5} rim="#5b8fe8" />
     <group position={[-2.4, 0.9, -1]}>
       <Turning still={calm} speed={0.5} bob={0}>
         <Part g={BALL} mat={lit("#ffd84d")} at={[0, 1.1, 0]} s={[0.55, 0.55, 0.55]} />
         {[["#5b9fe3", 1.2, 0.26], ["#ee5a72", 1.9, 0.34], ["#6fcb84", 2.5, 0.22]].map(([c, r, s], i) => <Part key={i} g={BALL} c={String(c)} at={[Math.sin(i * 2.2) * Number(r), 1.1, Math.cos(i * 2.2) * Number(r)]} s={[Number(s), Number(s), Number(s)]} />)}
       </Turning>
     </group>
-  </>);
-}
-
-function Arcade({ lang }: Ctx) {
-  return (<>
-    <Words text={pick(lang, "제이스퀘어가 자라난 게임들", "The games J-Square grew from")} at={[0, 5.3, -5.75]} w={9} h={0.95} bg="#e8506e" />
-    <Cabinet at={[-2.4, 0, -3.6]} c="#a99be3" screen="#7df3e6" /><Cabinet at={[2.4, 0, -3.6]} c="#5b9fe3" screen="#ffd97a" />
-    <Pill text={pick(lang, "토끼굴 (Unity)", "Rabbit Hole (Unity)")} at={[-2.4, 4.3, -3.4]} h={0.6} /><Pill text={pick(lang, "3D 거리", "3D street")} at={[2.4, 4.3, -3.4]} h={0.6} />
-    {[-6.6, 6.6].map((x, i) => <Cabinet key={x} at={[x, 0, -3.2]} turn={x < 0 ? 0.5 : -0.5} c={i ? "#6fcb84" : "#f07059"} screen="#33405e" />)}
   </>);
 }
 
@@ -298,12 +197,14 @@ function WalletShop({ lang }: Ctx) {
   </>);
 }
 
+// 체인 전망대의 세 행성: 시험용 체인 하나에 하나씩
 const LINES: { x: number; c: string; name: Bi; id: string; what: Bi }[] = [
   { x: -6.4, c: "#6fcb84", name: bi("Jayverse devnet", "제이버스 데브넷"), id: "313370", what: bi("the cloud services share it", "클라우드 서비스들이 함께 쓴다") },
   { x: 0, c: "#5b8fe8", name: bi("Sepolia", "Sepolia"), id: "11155111", what: bi("Ethereum's public testnet", "이더리움의 공개 테스트넷") },
   { x: 6.4, c: "#f08a3a", name: bi("Local chain", "로컬 체인"), id: "11155111", what: bi("on the developer's computer", "개발자의 컴퓨터 안") },
 ];
-function Station({ lang }: Ctx) {
+/** The Chains Observatory: each test chain is a planet with a telescope pointed at it. */
+function ChainsView({ lang, calm }: Ctx) {
   const t = tx(lang), block = useBlock();
   return (<>
     {LINES.map((l, i) => (
@@ -312,7 +213,12 @@ function Station({ lang }: Ctx) {
           i === 1 ? { a: t(bi("Block now", "지금 블록")), b: block === null ? "…" : block === "off" ? "–" : block.toLocaleString("en-US") } : { a: t(l.what), sub: undefined },
           { a: t(bi("Chain ID", "체인 ID")), b: l.id, c: "#f8d648" },
         ]} />
-        <Train at={[l.x, 0, -3.9]} c={l.c} />
+        <Part g={TUBE} c="#8a5a36" at={[l.x - 1.2, 0.5, -3.9]} s={[0.55, 1, 0.55]} /><Part g={TUBE} c="#ffd84d" at={[l.x - 1.2, 1.03, -3.9]} s={[0.62, 0.08, 0.62]} />
+        <group position={[l.x - 1.2, 2.15, -3.9]}>
+          <Turning still={calm} speed={0.35 + i * 0.1} bob={0.08}><Part g={BALL} c={l.c} at={[0, 0, 0]} s={[0.78, 0.78, 0.78]} /><Part g={BALL} mat={lit("#fff1bf")} at={[1.15, 0.25, 0]} s={[0.13, 0.13, 0.13]} /></Turning>
+          <Part g={TUBE} c="#fff1c9" at={[0, 0.08, 0]} s={[1.18, 0.04, 1.18]} r={[0.35, 0, 0.2]} />
+        </group>
+        <Telescope at={[l.x + 1.1, 0, -1.5]} turn={0.42} rim={l.c} scale={0.8} />
       </group>
     ))}
   </>);
@@ -457,21 +363,6 @@ export const ROOMS: Record<string, Room> = {
     blocks: [[-14, -7, 14, -5.4], [7.3, -1.2, 11.5, 1.9], ...STANDS.verex],
     spots: [{ key: "maker", at: [9.4, 3.2], who: bi("🤖 Market maker", "🤖 마켓메이커"), text: bi("I always have a price ready, so you never wait for someone to trade with. After every trade I set new prices.", "저는 늘 가격을 내놓고 있어요. 그래서 거래할 상대를 기다리지 않아도 돼요. 거래가 끝날 때마다 가격을 새로 내요.") }],
   },
-  office: {
-    size: [21, 13, 9.4], floor: "wood", tint: "#b9cbe8", Stuff: Office, // 판과 말풍선이 들어가게 천장이 높다
-    blocks: [[-4.8, -3.7, 2.4, 0.5], [-6.7, -1.6, -5.5, -0.2], [3.1, -1.6, 4.3, -0.2], [5.9, -5, 8.8, 1.4], [-9.8, -5.2, -8.6, -4], ...STANDS.office],
-    spots: [{ key: "table", at: [-1.2, 1.8], r: 2, who: bi("The meeting", "회의"), text: bi("The agents are getting ready.", "에이전트들이 준비하고 있어요.") }],
-  },
-  map: {
-    size: [19, 12, 7.2], floor: "wood", tint: "#f0c08c", Stuff: TownHall,
-    blocks: [[-2.9, -3.5, 2.9, 2.3], ...STANDS.map],
-    spots: [{ key: "model", at: [4.1, 0.4], r: 2, who: bi("🗺️ The model town", "🗺️ 동네 모형"), text: bi("On the real map you can click a service and see what it calls and what calls it.", "실제 지도에서는 서비스를 누르면 무엇을 부르고 무엇이 그것을 부르는지 볼 수 있어요.") }],
-  },
-  docs: {
-    size: [19, 12, 7], floor: "wood", tint: "#e9b48a", Stuff: Library,
-    blocks: [[-9, -6, 9, -4.8], [-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.docs],
-    spots: BOOKS.map((d, i) => ({ key: `book${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `docs:${i}`, go: bi("Read it", "읽기"), who: bi(`${d.icon} ${d.name.en}`, `${d.icon} ${d.name.ko}`), text: d.text })),
-  },
   jlex: {
     size: [19, 12, 7.2], floor: "wood", tint: "#d9c9a3", Stuff: Institute,
     blocks: [[-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.jlex],
@@ -483,17 +374,9 @@ export const ROOMS: Record<string, Room> = {
     spots: [{ key: "carrot", at: [0, 0.9], who: bi("🥕 Golden Carrot", "🥕 황금 당근"), text: bi("A collectible in limited supply. The price drops when the Store runs a sale.", "수량이 정해진 수집품이에요. 스토어가 할인하면 가격이 내려가요.") }],
   },
   universe: {
-    size: [18, 12, 7.2], floor: "wood", tint: "#8fa7e0", Stuff: Observatory,
+    size: [18, 12, 7.2], floor: "wood", tint: "#8fa7e0", Stuff: MarketView,
     blocks: [[-3.8, -2.4, -1, 0.4], [4.8, -2.8, 6.8, -0.6], ...STANDS.universe],
     spots: [{ key: "scope", at: [5.4, 0.6], who: bi("🔭 The telescope", "🔭 망원경"), text: bi("Every arrow on the market map also says when it does not hold. It is a study aid, not advice.", "시장 지도의 화살표마다 맞지 않는 때도 적혀 있어요. 공부하려고 만든 것이지 투자 조언은 아니에요.") }],
-  },
-  arcade: {
-    size: [18, 12, 6.8], floor: "wood", tint: "#7a6bb8", Stuff: Arcade,
-    blocks: [[-3.5, -4.4, -1.3, -2.4], [1.3, -4.4, 3.5, -2.4], [-7.8, -4.4, -5.4, -2], [5.4, -4.4, 7.8, -2], [4, 0.4, 6.4, 2.8], ...STANDS.arcade],
-    spots: [
-      { key: "hole", at: [-2.4, -1.4], r: 1.9, href: "/live/hole", go: bi("Play", "해 보기"), who: bi("🐇 Rabbit Hole", "🐇 토끼굴"), text: bi("Verex Street rebuilt in Unity.", "베렉스 거리를 Unity로 다시 만든 것이에요.") },
-      { key: "old", at: [2.4, -1.4], r: 1.9, href: "/live/street", go: bi("Play", "해 보기"), who: bi("🕹️ 3D street", "🕹️ 3D 거리"), text: bi("The first street, where the payment agent walked from board to board.", "결제 에이전트가 가격판 사이를 걸어 다니던 첫 거리예요.") },
-    ],
   },
   street: {
     size: [22, 12, 7.2], floor: "tile", tint: "#f5e3a4", Stuff: Settlement,
@@ -550,16 +433,16 @@ export const ROOMS: Record<string, Room> = {
     spots: [{ key: "counter", at: [0.8, 0.8], who: bi("👛 The counter", "👛 진열대"), text: bi("One wallet lives inside the page, and one is a browser extension.", "하나는 페이지 안에 있는 지갑이고, 하나는 브라우저 확장이에요.") }],
   },
   chains: {
-    size: [21, 12, 7], floor: "tile", tint: "#cfdcf2", Stuff: Station,
-    blocks: [[-7.8, -5.2, -5, -0.3], [-1.4, -5.2, 1.4, -0.3], [5, -5.2, 7.8, -0.3], [-3.7, -3.1, -2.7, -0.1], [2.7, -3.1, 3.7, -0.1], ...STANDS.chains],
+    size: [21, 12, 7], floor: "tile", tint: "#cfdcf2", Stuff: ChainsView,
+    blocks: [...LINES.flatMap(({ x }): [number, number, number, number][] => [[x - 1.8, -4.5, x - 0.6, -3.3], [x + 0.4, -2.2, x + 1.8, -0.8]]), ...STANDS.chains],
     spots: [
-      { key: "devnet", at: [-6.4, 1], r: 2, who: bi("🚆 Jayverse devnet", "🚆 제이버스 데브넷"), text: bi("Our own chain, a copy of Sepolia from one fixed block. Verex settles its trades here.", "Sepolia를 한 블록에서 본떠 만든 우리 체인이에요. 베렉스가 여기서 거래를 정산해요.") },
-      { key: "sepolia", at: [0, 1], r: 2, who: bi("🚆 Sepolia", "🚆 Sepolia"), text: bi("Ethereum's public testnet. The Exchange and the DeFi app live here. The block number is live.", "이더리움의 공개 테스트넷이에요. 거래소와 디파이가 여기 있어요. 블록 번호는 지금 값이에요.") },
-      { key: "local", at: [6.4, 1], r: 2, who: bi("🚆 Local chain", "🚆 로컬 체인"), text: bi("It runs on the developer's own computer. New demos run here first.", "개발자의 컴퓨터 안에서 도는 체인이에요. 새 데모는 여기서 먼저 돌려 봐요.") },
+      { key: "devnet", at: [-6.4, 1], r: 2, who: bi("🪐 Jayverse devnet", "🪐 제이버스 데브넷"), text: bi("Our own chain, a copy of Sepolia from one fixed block. Verex settles its trades here.", "Sepolia를 한 블록에서 본떠 만든 우리 체인이에요. 베렉스가 여기서 거래를 정산해요.") },
+      { key: "sepolia", at: [0, 1], r: 2, who: bi("🪐 Sepolia", "🪐 Sepolia"), text: bi("Ethereum's public testnet. The Exchange and the DeFi app live here. The block number is live.", "이더리움의 공개 테스트넷이에요. 거래소와 디파이가 여기 있어요. 블록 번호는 지금 값이에요.") },
+      { key: "local", at: [6.4, 1], r: 2, who: bi("🪐 Local chain", "🪐 로컬 체인"), text: bi("It runs on the developer's own computer. New demos run here first.", "개발자의 컴퓨터 안에서 도는 체인이에요. 새 데모는 여기서 먼저 돌려 봐요.") },
     ],
   },
   defi: {
-    size: [18, 12, 7.4], floor: "wood", tint: "#c9e4a8", glass: true, Stuff: Greenhouse,
+    size: [18, 12, 7.4], floor: "wood", tint: "#c9e4a8", Stuff: Greenhouse,
     blocks: [[-1.7, -3.6, 1.7, -0.2], [-7.6, -4.6, -5.6, 1], [5.6, -4.6, 7.6, 1], ...STANDS.defi],
     spots: [{ key: "tree", at: [0, 1], who: bi("🌳 The staking tree", "🌳 스테이킹 나무"), text: bi("A reward makes each share worth more. A loss makes it worth less. A new deposit changes nothing for the others.", "보상이 오면 지분 하나의 값이 오르고, 손실이 나면 내려요. 새로 맡기는 사람이 있어도 다른 사람의 값은 그대로예요.") }],
   },

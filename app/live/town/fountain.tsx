@@ -62,7 +62,7 @@ const boat = () => {
   };
 };
 /** The name on the boat's side. */
-const nameplate = () => canvasTexture(560, 110, (g) => { g.font = `800 84px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff6e2"; g.fillText("J-Square", 280, 58); });
+const nameplate = () => canvasTexture(560, 110, (g) => { g.font = `800 84px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff6e2"; g.fillText("Wonderland", 280, 58); });
 
 /* ── the water it throws ── */
 
@@ -101,7 +101,7 @@ const streaks = () => {
 const DROP = new THREE.IcosahedronGeometry(1, 1), RING = lying(new THREE.RingGeometry(0.72, 1, 28)), DROPS = 26, WAVES = 2;
 const o = new THREE.Object3D();
 
-/** The boat fountain in the middle of J-Square. `still` keeps the water in the air without moving it. */
+/** The boat fountain in the middle of Wonderland. `still` keeps the water in the air without moving it. */
 export function Fountain({ night, still }: { night: boolean; still: boolean }) {
   const made = useMemo(() => ({
     ...boat(), curb: band(POOL.a - RIM, POOL.b - RIM, POOL.a - 0.06, POOL.b - 0.06, 0.62), wall: band(POOL.a - RIM - 0.1, POOL.b - RIM - 0.1, POOL.a - RIM + 0.06, POOL.b - RIM + 0.06, 0.5),

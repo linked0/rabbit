@@ -12,10 +12,10 @@ cd "$(dirname "$0")/.."
   echo "❌ scripts/deploy.env 가 없습니다. scripts/deploy.env.example 을 복사해 작성하세요."
   exit 1
 }
-# J-Town 의 산 모델(public/live/town/jp.bin)은 라이선스 때문에 git 에 없다(scripts/town-jp.mjs). 없이 배포하면 마을이 예전 모습으로 돌아가니 멈춘다.
+# 원더랜드의 산 모델(public/live/town/jp.bin)은 라이선스 때문에 git 에 없다(scripts/town-jp.mjs). 없이 배포하면 마을이 예전 모습으로 돌아가니 멈춘다.
 if [ ! -s public/live/town/jp.bin ] && [ "${TOWN_WITHOUT_JP:-}" != "1" ]; then
   echo "❌ public/live/town/jp.bin 이 없습니다. 이 파일이 있는 체크아웃에서 복사하거나 scripts/town-jp.mjs 로 만드세요."
-  echo "   그래도 배포하려면 TOWN_WITHOUT_JP=1 ./scripts/deploy.sh (J-Town 이 예전 모델로 그려집니다)."
+  echo "   그래도 배포하려면 TOWN_WITHOUT_JP=1 ./scripts/deploy.sh (원더랜드가 예전 모델로 그려집니다)."
   exit 1
 fi
 source scripts/deploy.env # PROJECT_ID / REGION / SERVICE
@@ -99,11 +99,12 @@ upsert_secret rabbit-toss-secret   "${TOSS_SECRET_KEY:-}"
 # ANTHROPIC_API_KEY 는 노트북용 rabbit-local 키(30일 만료)라서, 그게 운영 시크릿을
 # 덮으면 운영이 jay 의 노트북 키로 조용히 돌다가 만료일에 죽는다.
 upsert_secret rabbit-anthropic-key "${CLOUD_ANTHROPIC_API_KEY:-}"
-# Agent Office 의 키 (jay, 2026-12-01 Faye 때 만들고 2026-12-15 새 Agent Office 가 그대로 쓴다). Jay Chat 과 따로 된 키 —
+# 아고라의 키 (jay, 2026-12-01 Faye 때 만들고 Agent Office 를 거쳐 2026-12-30 부터 아고라의 Claude 조언자와 앨리스가 쓴다). Jay Chat 과 따로 된 키 —
 # 역시 **CLOUD_ 접두어만**. 로컬 .env 의 FAYE_ANTHROPIC_API_KEY 는 노트북용(rabbit-faye-local)이라 운영에 올리지 않는다.
-# 없으면 운영 페이지는 "API 키가 설정되지 않았습니다" 만 보이고 돈은 들지 않는다. 테이블은 엔진이 처음 쓸 때 스스로
-# 만든다(lib/office/engine.ts) — 그때 옛 Faye 의 두 표(FayeTurn · FayeState)를 지운다(jay: "you can reset all data").
+# 없으면 사이트의 ANTHROPIC_API_KEY 로 말한다. 테이블은 엔진이 처음 쓸 때 스스로 만든다(lib/office/engine.ts).
 upsert_secret rabbit-faye-key "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}"
+# OpenAI 조언자의 키 (jay, 2026-12-30: "key named \"cloud\" is used for the cloud"). 역시 **CLOUD_ 접두어만**. 없으면 그 조언자는 전에 한 말만 들려준다.
+upsert_secret rabbit-openai-key "${CLOUD_OPENAI_API_KEY:-}"
 # Discord 봇 (T4, jay 2026-10-30). 토큰만 시크릿 — 공개 키와 애플리케이션 id 는 아래 PUBLIC_ENV.
 upsert_secret rabbit-discord-bot-token "${DISCORD_BOT_TOKEN:-}"
 
@@ -141,6 +142,7 @@ fi
 SECRETS="$SECRETS,HEALTH_CHECK_SECRET=rabbit-health-secret:latest"
 [ -n "${CLOUD_ANTHROPIC_API_KEY:-}" ] && SECRETS="$SECRETS,ANTHROPIC_API_KEY=rabbit-anthropic-key:latest"
 [ -n "${CLOUD_FAYE_ANTHROPIC_API_KEY:-}" ] && SECRETS="$SECRETS,FAYE_ANTHROPIC_API_KEY=rabbit-faye-key:latest"
+[ -n "${CLOUD_OPENAI_API_KEY:-}" ] && SECRETS="$SECRETS,AGORA_OPENAI_API_KEY=rabbit-openai-key:latest"
 [ -n "${DISCORD_BOT_TOKEN:-}" ] && SECRETS="$SECRETS,DISCORD_BOT_TOKEN=rabbit-discord-bot-token:latest"
 
 # 공개 클라이언트 키는 시크릿이 아니라 평범한 env 로 넘긴다 — 어차피 브라우저로 전달되는 값이다.

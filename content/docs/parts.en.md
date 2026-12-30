@@ -16,9 +16,9 @@ The site you are on, at www.jaylabs.xyz. It holds the map, the demos, these docs
 
 The chat answers questions about Hyunjae Lee and about Jayverse. jayi is an open AI model that runs on Jay's own computer, so its answers cost only electricity. When that computer is off or busy, Claude, from Anthropic, answers instead.
 
-### Agent Office {{status:=live}}
+### Agora {{status:=live}}
 
-A page where several AI agents talk a question through and reach a conclusion. Visitors can read past conversations. Only the owner can start a new one.
+A round table of AI advisors, each speaking through a different company's model: Claude, OpenAI, or Qwen. They talk about how to run a small team with AI agents, one line at a time, when someone clicks them. The same advisors stand beside the fountain in [Wonderland](/live/town). Visitors can hear every talk so far. Only the owner can ask for a new line. [Open the Agora](/agora)
 
 ### Autonomous agents {{status:agent}}
 

@@ -1,14 +1,12 @@
-// Agent Office 의 로컬 모델(jayi) — 서버 전용. 명세는 ./spec.ts 의 LOCAL_MODEL_ID.
+// 아고라의 Qwen 조언자가 쓰는 로컬 모델(jayi) — 서버 전용. 명세는 ./spec.ts 의 modelOf.
 //
 // Claude 는 답의 꼴을 스키마로 강제한다(engine.ts 의 OPINION, output_config.format). jayi 서버는 그런 칸을 받지 않는다 —
 // messages · stream · max_tokens · temperature 만 넘긴다. 그래서 여기서는 꼴을 프롬프트로 청하고(JSON_RULE), 받은 글에서
 // JSON 하나를 꺼내 검사한다(parseOpinion). 꼴이 틀리거나 한국어 줄에 한자가 섞이면 한 번만 다시 묻는다. 그래도 안 되면 던진다 —
-// 화면은 실패를 그대로 알리고 Claude 모델로 바꿔 보라고 권한다. 몰래 Claude 로 넘기지 않는다 (plan-jayi-local-chat.md §6:
-// "If the open model fails, say so and offer Claude. Do not switch silently.").
+// 화면은 실패를 그대로 알린다. 몰래 Claude 로 넘기지 않는다 (plan-jayi-local-chat.md §6: "Do not switch silently.").
 //
 // 돈이 들지 않으므로 하루 상한(장부)에 예약도 정산도 하지 않는다. effort 도 없다 — jayi 는 생각을 끈 채로 돈다.
-import { localOpenModel, type AiProvider } from "../ai-provider";
-import { LOCAL_MODEL_ID, isLocalModel, isOfficeModel } from "./spec";
+import type { AiProvider } from "../ai-provider";
 
 /** 한 번 묻는 시간. 두 번 물어도 주제 잠금(LOCK_S, 200초) 안에 끝나게. */
 export const LOCAL_TIMEOUT_MS = 90_000;
@@ -45,25 +43,12 @@ export function parseOpinion(raw: string): Opinion | null {
   return { text: text.trim(), ko: typeof ko === "string" && ko.trim() ? ko.trim() : null };
 }
 
-/** 요청 본문의 model 을 가른다: 없으면 null(그대로), Claude 목록의 것, 또는 이 서버에 오픈 모델이 있을 때만 jayi. */
-export function pickOfficeModel(
-  requested: unknown,
-  env: Record<string, string | undefined> = process.env,
-): { ok: true; model: string | null } | { ok: false; error: string } {
-  if (requested == null) return { ok: true, model: null };
-  if (isOfficeModel(requested)) return { ok: true, model: requested };
-  if (isLocalModel(requested)) {
-    return localOpenModel(env) ? { ok: true, model: LOCAL_MODEL_ID } : { ok: false, error: "the local model (jayi) is not available on this server" };
-  }
-  return { ok: false, error: "unknown model" };
-}
-
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 /** jayi 에게 의견 하나를 청한다. 꼴이 틀리면(또는 한국어 줄에 한자가 있으면) 한 번만 다시 묻는다. 실패하면 던진다. */
 export async function askLocal(provider: AiProvider, system: string, user: string, doFetch: FetchLike = fetch): Promise<Opinion> {
   const sys = system + JSON_RULE;
-  if (sys.length > MESSAGE_MAX || user.length > MESSAGE_MAX) throw new Error("the conversation is too long for the local model; pick a Claude model");
+  if (sys.length > MESSAGE_MAX || user.length > MESSAGE_MAX) throw new Error("the conversation is too long for the local model");
   const messages = [
     { role: "system", content: sys },
     { role: "user", content: user },
