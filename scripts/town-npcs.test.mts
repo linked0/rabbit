@@ -11,7 +11,7 @@ const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf } = await import("../app/live/town/ask.tsx");
-const { ASKS_REACH, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
+const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
 const { existsSync, readdirSync, readFileSync } = await import("node:fs");
 const { PROFILE } = await import("../lib/home-content.ts");
@@ -54,10 +54,21 @@ test("only our own names are characters", () => {
 });
 
 test("how to reach Jay comes under his answer to who he is: his own addresses, the ones on the home page, and no question of its own", () => {
-  const { asks, ready } = NPCS.jay, [who] = asks; assert.equal(who.ko, "당신은 누구인가요?"); assert.deepEqual(asks.filter((q) => ASKS_REACH.test(q.ko) || ASKS_REACH.test(q.en)), []); assert.deepEqual(who.then, ready!.say);
-  for (const l of LANGS) assert.deepEqual(addresses(who.then![l]).flatMap((x) => x.href ?? []), [`mailto:${PROFILE.email}`, ...["Telegram", "LinkedIn", "GitHub"].map((k) => PROFILE.links.find((x) => x.label === k)!.url)], l);
-  assert.deepEqual(all.flatMap((n) => [...n.asks.filter((q) => q.then).map((q) => q.en), ...(n.ready ? [n.key] : [])]), ["Who are you?", "jay"], "everything else is the model's alone");
+  const { asks, ready } = NPCS.jay, [who] = asks; assert.equal(who.ko, "당신은 누구인가요?"); assert.deepEqual(asks.filter((q) => ASKS_REACH.test(q.ko) || ASKS_REACH.test(q.en)), []); 
+  for (const l of LANGS) assert.equal(ready!.find((r) => r.like.test(who[l]))!.say, ready![0].say, l);
+  for (const l of LANGS) assert.deepEqual(addresses(ready![0].say[l]).flatMap((x) => x.href ?? []), [`mailto:${PROFILE.email}`, ...["Telegram", "LinkedIn", "GitHub"].map((k) => PROFILE.links.find((x) => x.label === k)!.url)], l);
+  assert.deepEqual(all.filter((n) => n.ready).map((n) => n.key), ["jay"], "everything else is answered by the model");
   const notes = ownerNotes("어떻게 연락하면 돼요?"); for (const r of REACH.slice(0, 3)) assert.ok(notes.includes(r.text), `the model's notes have ${r.text}`);
+});
+
+test("who Jay is: his career in two sentences, as the résumé has it, and no advice to look around the site", () => {
+  const say = NPCS.jay.ready![0].say, notes = readFileSync(new URL("../content/profile/resume-career.md", import.meta.url), "utf8");
+  for (const [l, words] of [["ko", ["이현재", "1997년", "2019년", "사피엔스 AI", "블록체인 리드", "2026년 9월", "예측 시장"]], ["en", ["Hyunjae Lee", "1997", "2019", "Sapiens AI", "Blockchain Lead", "September 2026", "prediction market"]]] as const) {
+    for (const w of words) { assert.ok(say[l].includes(w), `${l}: ${w}`); assert.ok(notes.includes(w), `the résumé has ${w}`); }
+    const career = say[l].split("\n")[1]; assert.equal(career.match(/[.](\s|$)/g)?.length, 2, `${l}: two sentences`); assert.doesNotMatch(say[l], /사이트|on this site|임금|Verex/);
+  }
+  for (const q of ["당신은 누구인가요?", "누구세요?", "너는 누구야", "자기소개 해 주세요", "Who are you?", "who are you", "Who is Jay?", "Tell me about yourself", "Can you introduce yourself?"]) assert.match(q, ASKS_WHO, q);
+  for (const q of ["누구랑 일했어요?", "Verex는 누구를 위한 거예요?", "Who are your users?", "Who do you work with?", ...NPCS.jay.asks.slice(1).flatMap((x) => [x.ko, x.en])]) assert.doesNotMatch(q, ASKS_WHO, q);
 });
 
 test("asked in a visitor's own words, how to reach Jay still gets the fixed answer, and other questions don't", () => {
