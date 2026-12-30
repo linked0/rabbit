@@ -82,6 +82,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
         // 역할과 내용만 보낸다. 선택지가 하나면 model 도 보내지 않는다 — 예전과 똑같은 요청.
         body: JSON.stringify({
           messages: history.map(({ role, content }) => ({ role, content })),
+          from: "home", // 첫 질문이면 서버가 jay 에게 알린다 (lib/visitor-notify.ts). 떠 있는 토끼는 보내지 않는다
           ...(choosing ? { model: using } : {}),
         }),
       });

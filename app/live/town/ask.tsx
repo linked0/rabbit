@@ -79,6 +79,7 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
     if (same && ((answered(same) && !aside) || (live.current?.key === key && live.current.q === q))) return; // 들은 답이거나, 지금 답하는 중
     if (live.current) { const l = live.current; l.stop.abort(); put(l.key, l.q, () => null); live.current = null; }
     const ready = readyFor(key, q, lang);
+    if (ready && key === "jay" && !before.length) void fetch("/api/jay-chat/started", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }), keepalive: true }).catch(() => {}); // 모델을 부르지 않는 답이라, 대화를 시작했다고 따로 알린다
     if (ready) { setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: ready, state: "done" }] })); return; }
     const stop = new AbortController(), me = { key, q, stop }; live.current = me;
     const said = follow ? before.filter((t) => answered(t) && t.q !== q).slice(-3).flatMap((t) => [{ role: "user", content: t.q }, { role: "assistant", content: t.a }]) : [];

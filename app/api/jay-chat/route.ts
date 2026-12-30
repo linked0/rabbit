@@ -9,13 +9,14 @@ import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
 import { autoJayi, type FallbackReason } from "@/lib/jayi-auto";
 import { auth } from "@/auth";
 import { npcOf } from "@/app/live/town/npcs";
-import { clientIp, foreignOrigin } from "@/lib/client-ip";
+import { clientIp, foreignOrigin, ipPrefix } from "@/lib/client-ip";
+import { notifyChatStart, type ChatPlace } from "@/lib/visitor-notify";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
 // Jay Chat on the home page and the floating rabbit both call this and get the same answers: one system
 // prompt (lib/jay-chat-prompt.ts) with his résumé, the Jayverse docs and everyday questions (2026-12-20).
 // The client never supplies the system prompt. A `mode` field from a tab opened before that is ignored.
-// J-Square's characters ask here too (2026-12-26): `npc` names one of them, and the server adds who that is and what it knows
+// Wonderland's characters ask here too (2026-12-26): `npc` names one of them, and the server adds who that is and what it knows
 // (lib/npc-scene.ts). Everything else, the limits and the budget included, is the same.
 export const dynamic = "force-dynamic";
 
@@ -51,11 +52,13 @@ export async function POST(req: Request) {
   let messages: ChatMessage[];
   let requestedModel: unknown;
   let npc: unknown;
+  let from: unknown;
   try {
     const body = await req.json();
     messages = body?.messages;
     requestedModel = body?.model;
     npc = body?.npc;
+    from = body?.from;
   } catch {
     messages = undefined as never;
   }
@@ -138,6 +141,12 @@ export async function POST(req: Request) {
   const session = await auth();
   const owner = Boolean(session?.user);
 
+  // 대화의 첫 질문이면 jay 에게 텔레그램으로 알린다 (lib/visitor-notify.ts). 답을 부르는 동안 함께 보내고, 응답을 돌려주기 전에 끝을 본다:
+  // Cloud Run 은 응답이 끝나면 CPU 를 거둬 간다. 실패해도 던지지 않고 3초 안에 끝난다. 한도에 걸려 답하지 못하는 질문도 알린다.
+  const place: ChatPlace | null = npc === "jay" ? "town" : npc === undefined && from === "home" ? "home" : null;
+  const told = place && !owner && messages.filter((m) => m.role === "user").length === 1
+    ? notifyChatStart({ place, who: ticket?.id ?? ipPrefix(ip), question: question ?? "" }) : Promise.resolve();
+
   // ── 자동: jayi 먼저, 안 되면 Claude (2026-12-19, lib/jayi-auto.ts) ────────────────────
   // 공개 사이트의 기본값(D4). jayi 가 첫 글자를 내면 jayi 의 답을 그대로 보내고, 못 하면 아래의 Claude 길로
   // 그대로 내려간다 — 그 길의 지출 게이트와 시간 예산을 모두 받는다. 어느 쪽이 썼는지는 헤더로 알린다.
@@ -150,6 +159,7 @@ export async function POST(req: Request) {
       { signal: req.signal }
     );
     if (tried.ok) {
+      await told;
       return new Response(tried.stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi" } });
     }
     if (req.signal.aborted) return new Response(null, { status: 499 }); // 방문자가 이미 나갔다: Claude 를 부르지 않는다
@@ -162,7 +172,7 @@ export async function POST(req: Request) {
     { ip, cookieId: ticket?.id ?? null, returning: Boolean(ticket?.returning), owner },
     estInput
   );
-  if (!gate.ok) return Response.json({ error: gate.message }, { status: gate.status });
+  if (!gate.ok) { await told; return Response.json({ error: gate.message }, { status: gate.status }); }
 
   // 시간 상한(인메모리)은 그 안쪽 층이다 — 게이트를 통과한 뒤에 잡는다.
   const estCost = worstCaseCost(gate.model, estInput, gate.maxTokens);
@@ -170,6 +180,7 @@ export async function POST(req: Request) {
   try {
     hourLease = acquire(estCost);
   } catch (e) {
+    await told;
     await gate.settle(0); // 게이트에서 잡은 예약을 돌려준다 — 안 그러면 거절된 요청이 남의 몫을 먹는다
     if (e instanceof Overloaded) {
       return Response.json({ error: "지금 처리 중인 요청이 많습니다 — 잠시 후 다시 시도해주세요." }, { status: 429 });
@@ -195,11 +206,12 @@ export async function POST(req: Request) {
   };
 
   try {
-    const stream = await streamJayChat(outgoing, lease, { model: gate.model, maxTokens: gate.maxTokens });
+    const [stream] = await Promise.all([streamJayChat(outgoing, lease, { model: gate.model, maxTokens: gate.maxTokens }), told]);
     return new Response(stream, {
       headers: { "Content-Type": "text/plain; charset=utf-8", ...answeredBy },
     });
   } catch (e) {
+    await told;
     lease.settle(); // 업스트림이 이미 과금했을 수 있다 — 추정치로 물고 자리를 돌려준다
     return Response.json({ error: String(e) }, { status: 502 });
   }
