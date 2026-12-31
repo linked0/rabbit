@@ -279,6 +279,19 @@ model OfficeTopic {
   updatedAt DateTime @default(now())
 }
 
+// 카페의 네 사람에게 물어볼 새 질문. 모델이 한 번에 여럿 지어 두고, 한 번 보인 것은 다시 내주지 않는다 (2026-12-31, lib/town-questions.ts 가 스스로 만든다)
+model TownQuestion {
+  id        Int       @id @default(autoincrement())
+  npc       String    // guests.ts 의 key
+  ko        String
+  en        String
+  model     String
+  shownAt   DateTime? // 누군가의 물음판에 오른 때. 비었으면 아직 아무도 못 봤다
+  createdAt DateTime  @default(now())
+
+  @@index([npc, shownAt])
+}
+
 // 말 한 마디. seq 는 주제 안의 순번(0 부터). 정해진 차례는 없고, 누른 사람이 말한다.
 model OfficeTurn {
   id        Int      @id @default(autoincrement())

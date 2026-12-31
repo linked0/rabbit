@@ -15,7 +15,7 @@ import { Coins, type CoinRun } from "./coins";
 import { biteOf } from "./body";
 import { CAFE_NAME, CAKES, DRINKS, mealKey, mealOf, priced, type OrderStage, type Treat } from "./menu";
 import type { Put } from "./pieces";
-import { GUESTS, tableOf, type GuestKey } from "./guests";
+import { GUESTS, cardOf, tableOf, type GuestKey } from "./guests";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
 import { Bot, Handle } from "./people";
 import { Person } from "./sitters";
@@ -320,11 +320,11 @@ function TreatModel({ t, left, part = "all", full }: { t: Treat; left?: MutableR
 
 /* ── the café on its lawn ── */
 
-/** Tables with a chair west (hers) and east (the guest's) on the grass, and the stall the robot works at, its counter facing the square. */
+/** Tables on the grass with a chair on either side (seatAt), and the stall the robot works at, its counter facing the square. */
 const furniture = (jp: boolean): Put[] => [
-  ...CAFE.tables.flatMap(([x, z]): Put[] => [
+  ...CAFE.tables.flatMap(([x, z], i): Put[] => [
     jp ? { p: "jp:cafetable", at: [x, 0, z], s: 2.4 } : { p: "table_small", at: [x, 0, z], s: [1.3, 1.25, 1.3] },
-    ...[-1, 1].map((k): Put => (jp ? { p: "jp:cafechair", at: [x + k * 1.05, 0, z], r: -k * Math.PI / 2, s: 1.9 } : { p: "chair_A_wood", at: [x + k * 1.05, 0, z], r: -k * Math.PI / 2, s: 1.5 })),
+    ...[seatAt(i).chair, seatAt(i).guest].map((c): Put => ({ ...(jp ? { p: "jp:cafechair", s: 1.9 } : { p: "chair_A_wood", s: 1.5 }), at: [c.x + Math.sin(c.heading) * 0.05, 0, c.z + Math.cos(c.heading) * 0.05], r: c.heading })),
   ]),
   { p: "jp:stall", at: [CAFE.counter[0], 0, CAFE.counter[1]], r: Math.PI / 2, s: 1.7 },
 ];
@@ -361,7 +361,7 @@ function Guest({ i, lang, here, saying, waiting, still, quiet, onPick }: { i: nu
     <group position={[at.x, 0, at.z]} rotation={[0, at.heading, 0]}>
       <Person who={g.key as GuestKey} chair={at} toward={here ? chair : front} speaking={saying} thinking={waiting} still={still} />
       <group position={[0.42, TOP, 0.66]} rotation={[0, 0.6, 0]} scale={K}><TreatModel t={drink} />{TEA[i] && <mesh geometry={fill.tea} material={solid(TEA[i])} position={[0, drink.key === "latte" ? 0.176 : 0.279, 0]} scale={drink.key === "latte" ? 1.31 : 1} />}</group>
-      {!quiet && <Pill text={`${g.icon} ${pick(lang, g.name.ko, g.name.en.replace(/^The café's host$/, "The host"))}`} at={[0, 2.75, 0]} h={0.5} bg="#fffdf6" near={3} />}
+      {!quiet && <Pill text={`${g.icon} ${cardOf(i).map((b) => b && pick(lang, b.ko, b.en)).join("")}`} at={[0, 2.75, 0]} h={0.5} bg="#fffdf6" near={3} />}
       <Handle onPick={() => onPick(i)} w={1.25} h={2.4} />
     </group>
   );
@@ -516,7 +516,7 @@ export function Cafe({ lang, walker, order, still, asking, answer, sitting: with
 
       {t && seat && <>
         <group ref={plate} visible={false}>
-          <group position={spot(SPOT.drink)} rotation={[0, Math.PI / 2, 0]} scale={K}><TreatModel t={t.drink} left={left} part={holding ? "table" : "all"} /></group>
+          <group position={spot(SPOT.drink)} rotation={[0, h0, 0]} scale={K}><TreatModel t={t.drink} left={left} part={holding ? "table" : "all"} /></group>
           <group position={spot(SPOT.plate)} rotation={[0, h0 + (t.cake.kind === "cake" ? 0 : Math.PI / 2), 0]} scale={K}><TreatModel t={t.cake} left={left} part={eating ? "table" : "all"} /></group>
         </group>
         <group ref={hand} visible={false}><group ref={inner} scale={K}><TreatModel t={t.drink} left={left} part="hand" /></group></group>
@@ -611,7 +611,7 @@ export function CafeMenu({ has, guest, lang, onGuest, onOrder }: { has?: string;
     <div className="jt-menu" data-scroll role="group" aria-label={pick(lang, "카페 메뉴", "Café menu")}>
       <div className="jt-menu-with" role="radiogroup" aria-label={pick(lang, "누구와 앉을까요?", "Whom to sit with")}>
         <b>{pick(lang, "누구와 앉을까요?", "Sit with")}</b>
-        {GUESTS.map((g, i) => <button key={g.key} type="button" role="radio" aria-checked={guest === i} onClick={() => onGuest(i)}><span aria-hidden>{g.icon}</span> {pick(lang, g.name.ko, i ? g.name.en : "The host")}</button>)}
+        {GUESTS.map((g, i) => <button key={g.key} type="button" role="radio" aria-checked={guest === i} onClick={() => onGuest(i)}><span aria-hidden>{g.icon}</span> {cardOf(i).map((b, k) => b && <span key={k} data-more={k || undefined}>{pick(lang, b.ko, b.en)}</span>)}</button>)}
       </div>
       <div className="jt-menu-tabs" role="tablist" aria-label={pick(lang, "메뉴", "Menu")}>
         {(["drinks", "cakes"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k === "drinks" ? `🥤 ${pick(lang, "음료", "Drinks")}` : `🍰 ${pick(lang, "케이크와 빵", "Cakes & bakes")}`}{got[k] && " ✓"}</button>)}

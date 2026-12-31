@@ -12,7 +12,7 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) {
   throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 }
 
-const { controls, noteOf, topicPage } = await import("../app/live/town/talk.ts");
+const { before, controls, noteOf, topicPage } = await import("../app/live/town/talk.ts");
 const { words } = await import("../app/live/town/sketch.ts");
 const { sketchOf } = await import("../lib/office/sketch.ts");
 const { ALICE, ALICE_MAX, DEFAULT_AGENTS, LINE_MAX, OFFICE_MODELS, VISIT_LINES, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelNow, modelOf, nextBy, parseAgentLines, shownName, vendorOf, visitLines } = await import("../lib/office/spec.ts");
@@ -35,6 +35,16 @@ test("each agent speaks through the model of the company in its name, all of the
     assert.equal(modelOf(by("qwen"), m.id), null); // jayi, whatever the class
   }
   assert.equal(modelOf(by("openai"), "claude-something-old"), OFFICE_MODELS[0].openai); // a topic from before keeps working, on the cheapest
+});
+
+test("the turn before is shown over the one that goes on now, and never the same one twice", () => {
+  const lines = ["a", "b", "c"].map((text) => ({ key: text, who: text, text, other: false, sketch: null })), talk = { lines } as unknown as Player["talk"];
+  const at = (now: number, typing = false, thinking = "") => before({ talk, now, typing, thinking })?.text;
+  assert.equal(at(0), undefined, "nothing comes before the first line"); assert.equal(at(1), "a"); assert.equal(at(2), "b");
+  assert.equal(at(1, true), "b", "while Alice types, it is the line she has just heard"); assert.equal(at(-1, true), undefined);
+  assert.equal(at(0, false, "claude"), "c", "while somebody thinks, it is the last one: their line goes to the end"); assert.equal(before({ talk: null, now: 0, typing: false, thinking: "" }), undefined);
+  const src2 = src("app/live/town/bubble.tsx"), alice = src2.slice(src2.indexOf("export function AliceBubble")); assert.ok(alice.indexOf("<Before") < alice.indexOf("ALICE.nameKo"), "what she heard stands over her name, not under it");
+  const hud = src("app/live/town/hud.tsx"), card = hud.slice(hud.indexOf("export function AgoraCard")); assert.match(card, /\{last && !mine && <Before /, "a phone's card shows it too"); assert.ok(card.indexOf("<Before") < card.indexOf("{line.who}") && card.indexOf("{line.text}") < card.indexOf("ALICE.nameKo"), "over the speaker, and while Alice types her name comes after what she heard");
 });
 
 test("model names read as names", () => {

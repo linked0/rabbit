@@ -1,4 +1,4 @@
-import { bi } from "@/lib/demo-scenarios";
+import { bi, type Bi } from "@/lib/demo-scenarios";
 import type { Npc } from "./npcs";
 
 // 카페의 네 탁자에 앉아 있는 이들 (jay, 2026-12-31: "소크라테스, 니체, 공자, 장자를 각각의 테이블에 앉아 있고, 내가 그 캐릭터와 대화를 하는데, 그의 철학에 맞게 대화할 수 있도록 해줘.
@@ -10,13 +10,16 @@ import type { Npc } from "./npcs";
 
 const made = (en: string, ko: string) => bi(`An AI makes up these words from ${en}'s ideas. They aren't real quotes, and they can be wrong.`, `AI가 ${ko}의 생각을 바탕으로 지어내는 말이에요. 실제로 남긴 말이 아니고, 틀릴 수 있어요.`);
 
+/** What the card over each of them and the menu's four buttons say: the name, and for the host also whose ideas he talks about (jay, 2026-12-31: the café's owner is Alain de Botton). */
+export const cardOf = (i: number): [Bi, Bi?] => (i ? [GUESTS[i].name] : [bi("The host", "카페 주인"), bi(" · on de Botton", " · 드 보통의 생각")]);
+
 /** In the order of the café's tables (places.ts CAFE.tables): north-west by the counter, north-east, south-west, south-east. */
 export const GUESTS: Npc[] = [
   {
     key: "host", icon: "📚", name: bi("The café's host", "카페 주인"), color: "#dba32a", guest: true, free: true,
     note: bi("The host is made up. An AI speaks for him about the ideas in Alain de Botton's books, and these are not his words. It can be wrong.", "카페 주인은 지어낸 인물이에요. AI가 알랭 드 보통의 책에 담긴 생각을 소개하는 것이고, 그가 한 말은 아니에요. 틀릴 수 있어요."),
     about: bi("He runs this café and loves Alain de Botton's books. Order something, and he'll sit and talk about love, work and worry.", "이 카페의 주인이고 알랭 드 보통의 책을 좋아해요. 주문하고 앉으면 사랑과 일과 불안에 대해 같이 이야기해요."),
-    hello: bi("Hello, I'm the owner here. I read Alain de Botton's books, and ended up opening a café to talk about them. Is anything weighing on you these days?", "어서 와요, 여기 주인이에요. 알랭 드 보통의 책을 읽다가, 그런 이야기를 나누고 싶어서 카페를 차렸죠. 요즘 마음에 걸리는 일 있어요?"),
+    hello: bi("Hello, I own this café and run it myself. I read Alain de Botton's books, and ended up opening a place to talk about them. Is anything weighing on you these days?", "어서 와요, 이 카페를 직접 꾸리는 주인이에요. 알랭 드 보통의 책을 읽다가, 그런 이야기를 나누고 싶어서 차렸죠. 요즘 마음에 걸리는 일 있어요?"),
     asks: [
       bi("Who is Alain de Botton?", "알랭 드 보통은 어떤 사람이에요?"),
       bi("Why do I feel anxious when I compare myself with others?", "남과 비교하면 왜 불안해질까요?"),

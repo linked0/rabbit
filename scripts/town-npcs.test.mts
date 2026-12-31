@@ -11,7 +11,8 @@ const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
-const { boxRoom, fourOf } = await import("../app/live/town/ask.tsx");
+const { boxRoom, fourOf, needed, placesOf } = await import("../app/live/town/ask.tsx");
+const { BATCH, DAY_CAP, guestOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
 const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
 const { existsSync, readdirSync, readFileSync } = await import("node:fs");
@@ -19,6 +20,7 @@ const { PROFILE } = await import("../lib/home-content.ts");
 const THREE = await import("three");
 const { buildChatSystemMessage, NOTES_MARK } = await import("../lib/jay-chat-prompt.ts");
 const { sceneOf } = await import("../lib/npc-scene.ts");
+const { bi } = await import("../lib/demo-scenarios.ts");
 const { ownerNotes } = await import("../lib/about-me.ts");
 
 const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
@@ -130,6 +132,45 @@ test("four questions show at a time; for Jay an answered one makes room for the 
   assert.equal(fourOf(jay, jay.asks.map((q) => heard(q.ko)), "ko").length, 4, "and when all are answered there are still four");
   assert.deepEqual(fourOf(jay, [{ q: first[0], a: "", state: "fail" }], "ko"), first, "one that failed stays");
   assert.deepEqual(fourOf(NPCS.barista, [heard(NPCS.barista.asks[0].en)], "en"), NPCS.barista.asks.map((q) => q.en));
+});
+
+// The café's four: the first two questions are always the same, the last two are new on every visit (jay, 2026-12-31)
+test("at the café the first two questions stay, and the last two are what the model wrote for this visit", () => {
+  const g = GUESTS[1], ko = g.asks.map((q) => q.ko), news = [1, 2, 3, 4].map((n) => bi(`New ${n}?`, `새로 ${n}?`)), heard = (q: string) => ({ q, a: "…", state: "done" as const });
+  const say = (x: { q: string; made?: true }[]) => x.map((p) => (p.made ? "*" : "") + p.q);
+  assert.deepEqual(say(placesOf(g, [], true, [], "ko")), [ko[0], ko[1], "*", "*"], "while they are on the way the places are empty, and marked");
+  assert.deepEqual(say(placesOf(g, [], false, [], "ko")), ko, "and if none come, the written ones are there, without the mark");
+  const two = news.slice(0, 2); assert.deepEqual(say(placesOf(g, two, true, [], "ko")), [ko[0], ko[1], "*새로 1?", "*새로 2?"]);
+  assert.deepEqual(say(placesOf(g, two, true, [], "en")), [g.asks[0].en, g.asks[1].en, "*New 1?", "*New 2?"], "in the other language they are the same questions");
+  assert.deepEqual(say(placesOf(g, news, true, [heard("새로 1?")], "ko", "새로 1?")), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "while its answer shows, the question stays");
+  assert.deepEqual(say(placesOf(g, news, true, [heard("새로 1?"), heard("새로 3?")], "ko")), [ko[0], ko[1], "*새로 4?", "*새로 2?"], "after that the next one takes its place, again and again");
+  assert.deepEqual(say(placesOf(g, two, true, [heard(ko[0]), heard("새로 2?")], "ko")), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "the first two are never replaced, and with no other one a new one stays");
+  assert.equal(needed([], []), 2); assert.equal(needed(two, []), 2); assert.equal(needed(two, [heard(ko[0]), heard("내가 쓴 말")]), 2, "only a new one that was picked asks for another");
+  assert.equal(needed(two, [{ q: "새로 2?", a: "", state: "wait" }]), 3, "as soon as it is picked"); assert.equal(needed(two, [heard("New 1?"), heard("새로 2?")]), 4);
+});
+
+test("what the model writes is checked before it goes on the board", () => {
+  const known = [bi("Is it late?", "늦었을까요?")], ok = { ko: "요즘 뭐가 제일 즐거워요?", en: "What do you enjoy most these days?" };
+  assert.deepEqual(usable([ok], known), [ok]);
+  for (const [why, bad] of [["the same as one before", { ko: "늦었을까요 ?", en: "Is it too late?" }], ["the same in English", { ko: "늦은 걸까요?", en: "Is it late" }], ["Chinese characters", { ko: "인(仁)이 뭐예요?", en: "What is ren?" }], ["no Korean", { ko: "What?", en: "What?" }], ["Korean in the English", { ko: "뭐예요?", en: "What is 인?" }],
+    ["too long", { ko: "가".repeat(40) + "?", en: "Long?" }], ["too long in English", { ko: "길어요?", en: `${"long ".repeat(20)}?` }], ["two lines", { ko: "하나?\n둘?", en: "One?" }], ["not a sentence", { ko: "행복", en: "Happiness" }], ["half", { ko: "뭐예요?" }], ["nothing", null]] as const) assert.deepEqual(usable([bad], known), [], why);
+  assert.deepEqual(usable([ok, { ...ok }], []), [ok], "twice in one batch counts once"); for (const x of [undefined, null, "x", {}]) assert.deepEqual(usable(x, []), []);
+});
+
+test("new questions are only for the four at the café, and the model is told who sits there and what was asked before", () => {
+  for (const g of GUESTS) { assert.equal(guestOf(g.key), g); const { system, user } = questionPrompt(g, g.asks); for (const f of g.facts as { en: string }[]) assert.ok(system.includes(f.en)); for (const q of g.asks) assert.ok(user.includes(q.ko) && user.includes(q.en)); assert.ok(user.includes(`${BATCH} new`));
+    assert.equal(/Never speak to him as if he were de Botton/.test(system), g.key === "host", g.key); assert.match(system, /nothing about suicide/); }
+  for (const x of ["jay", "barista", "rabbit", "toString", "", undefined, 3]) assert.equal(guestOf(x), undefined, String(x));
+  // 두 개씩 꺼내 주므로, 짝마다 하루살이의 물음 하나와 그 사람에 대한 물음 하나다
+  assert.deepEqual(paired([1, 2, 3], ["a", "b", "c"]), [1, "a", 2, "b", 3, "c"]); assert.deepEqual(paired([1, 2, 3], ["a"]), [1, "a", 2, 3], "none is lost when one of the lists is shorter"); assert.deepEqual(paired([], []), []);
+  assert.ok(DAY_CAP <= 0.1, "a day's new questions cost ten cents at most");
+});
+
+test("the address for new questions is public, and refuses anybody who isn't at a table before it looks for any", async () => {
+  const { POST } = await import("../app/api/town/questions/route.ts"), call = (b: unknown, h: Record<string, string> = {}) => POST(new Request("http://localhost/api/town/questions", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) }));
+  for (const b of [{ npc: "jay", n: 2 }, { npc: "nietzsche", n: 3 }, { npc: "nietzsche", n: 0 }, { npc: "nietzsche", n: 1.5 }, {}, null]) assert.equal((await call(b)).status, 400, JSON.stringify(b));
+  assert.equal((await call({ npc: "nietzsche", n: 2 }, { origin: "https://example.com" })).status, 403);
+  assert.match(readFileSync(new URL("../middleware.ts", import.meta.url), "utf8"), /"\/api\/town\/questions"/);
 });
 
 // Alice's questions are beside her and the answer is beside the one who gives it (jay, 2026-12-27)

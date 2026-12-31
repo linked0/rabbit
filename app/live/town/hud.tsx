@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type MouseEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
+import { ALICE } from "@/lib/office/spec";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
 import { CAFE_NAME } from "./menu";
 import { AGORA, AGORA_ICON, AGORA_NAME, BOARD, CAFE, LANES, PLACES, POOL, SQUARE, frame, type Place } from "./places";
 import { toneOf } from "./agora";
 import { drawSketch, sketchText } from "./sketch";
-import { controls, noteOf, typingNote, waiting, type Key, type Line, type Player } from "./talk";
-import { AliceForm } from "./bubble";
+import { before, controls, noteOf, typingNote, waiting, type Key, type Line, type Player } from "./talk";
+import { AliceForm, Before } from "./bubble";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -155,21 +156,24 @@ function Drawing({ line, lang, tone }: { line: Line; lang: Lang; tone: string })
 /** What the board beside the table shows, on a phone or in a low window, where the board is too small to read or not on screen: the topics, or the line somebody is saying with
  *  its diagram, and the same buttons (controls in talk.ts). It is the only box there, and the speech bubble stays away (jay, 2026-12-30: "너무 많은 정보창을 혼란을 주지"). */
 export function AgoraCard({ player, owner, lang, onTopic, onDone }: { player: Player; owner: boolean; lang: Lang; onTopic: (id: number) => void; onDone: () => void }) {
-  const { talk, now, open, picked, thinking } = player, { prev, next, count, list, again } = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
+  const { talk, now, open, picked, thinking, typing } = player, { prev, next, count, list, again } = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
+  const [mine, setMine] = useState(false), last = before({ talk, now, thinking, typing: false }); // mine: 적는 칸에 커서가 있다. 그동안에는 들리던 말이 앞의 말이라 흐려지고, 칸 위에 앨리스의 이름이 선다
   // 이야기 중에는 단추 넷이 한 줄에 선다. 그때 ◀ ▶ 는 화살표만 보인다
   const key = ({ label, on, act }: Key, name: string, short = false) => <button key={name} type="button" data-key={name} disabled={!on} onClick={act} aria-label={label}>{short ? label.replace(/[^◀▶]/g, "") : label}</button>, tone = line ? toneOf(line.key, talk!.agents) : "#8ea2cc";
   return (
-    <section className="jt-agora" data-open={open || undefined} aria-label={pick(lang, "아고라의 게시판", "The Agora's board")}>
+    <section className="jt-agora" data-open={open || undefined} data-typing={(open && mine) || undefined} aria-label={pick(lang, "아고라의 게시판", "The Agora's board")}>
       {!open ? <ol data-scroll>
         {talk!.topics.map((t) => <li key={t.id}><button type="button" aria-pressed={t.id === picked} onClick={() => onTopic(t.id)}><b>{t.no}.</b><span>{t.title}</span><small>{pick(lang, `${t.turns}마디`, `${t.turns} lines`)}</small></button></li>)}
       </ol> : <>
         <h3>{talk!.no}. {talk!.title}</h3>
         <div aria-live="polite">
+          {last && !mine && <Before line={last} lang={lang} />}
           {line ? <><b style={{ "--c": tone } as CSSProperties}><i aria-hidden />{line.who}</b><p key={now} data-scroll tabIndex={0}>{line.text}</p><Drawing line={line} lang={lang} tone={tone} /></> : <p>{waiting(player, lang)}</p>}
         </div>
       </>}
-      {talk!.id === picked && <AliceForm player={player} owner={owner} lang={lang} open={player.typing} onClose={onDone} />}
-      <small role="status">{player.typing || player.draft ? typingNote(owner, lang) : noteOf(player, owner, lang)}</small>
+      {open && mine && <b className="jt-agora-me">{pick(lang, ALICE.nameKo, ALICE.name)}</b>}
+      {talk!.id === picked && <AliceForm player={player} owner={owner} lang={lang} open={typing} onClose={onDone} onCursor={setMine} />}
+      <small role="status">{typing || player.draft ? typingNote(owner, lang) : noteOf(player, owner, lang)}</small>
       <nav>{list && key(list, "list")}{key(prev, "prev", open)}<span>{count}</span>{key(next, "next", open)}{again && key(again, "again")}</nav>
     </section>
   );

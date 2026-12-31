@@ -84,7 +84,8 @@ export const inAgora = (x: number, z: number, m = 0) => Math.hypot(x - AX, z - A
 // from where I'm looking"). 처음 자리에서 분수를 보는 방문자의 왼쪽, Jay 가 선 쪽이다. 광장에 잔디를 깔았고, 그 서쪽 끝에 가판대가 선다. 돌길이 분수 쪽에서 카운터(가판대, 앞이 동쪽)에 닿는다.
 // 2026-12-31 에 잔디를 분수 쪽에서 반으로 줄이고 (jay: "shorten the area which mean the grass takes the stree less like half of the current space in length"), 탁자를 넷으로 늘려
 // 탁자마다 한 사람씩 앉혔다 (jay: "각각의 테이블에 앉아 있고, 내가 그 캐릭터와 대화를 하는데", "테이블의 4개가 되어야 겠네"). 누가 어디에 앉는지는 guests.ts 의 차례다.
-// 탁자는 돌길의 북쪽과 남쪽에 둘씩이고, 의자는 탁자의 동쪽(손님)과 서쪽(앨리스)에 있다. 그래서 남쪽에서 보는 카메라에 네 탁자 모두 두 사람의 옆얼굴이 들어오고, 다른 탁자가 앞을 가리지 않는다.
+// 탁자는 돌길의 북쪽과 남쪽에 둘씩이다. 손님은 탁자의 서쪽에 앉아 광장 한가운데(CAFE.face)를 바라보고, 앨리스는 그 맞은편에 앉는다. 그래서 처음 자리에서도 네 사람의 얼굴이 보인다
+// (jay, 2026-12-31: 처음에 철학자들의 등만 보여서 이상하다). 마주 앉으면 카메라는 남쪽에서 두 사람을 옆에서 본다.
 // 파라솔은 둘뿐이라 (jay, 2026-12-30: "두개 파라솔만 유지해줘") 나란한 두 탁자 사이에 하나씩 서서 둘을 같이 덮는다. 그림과 주문은 cafe.tsx.
 const CAFE_X = -29.8, CAFE_Z = -1; // 가판대의 가운데
 export const CAFE = {
@@ -98,17 +99,18 @@ export const CAFE = {
   path: [CAFE_X + 1.3, CAFE_Z - 1.4, CAFE_X + 8.6, CAFE_Z + 1.4] as Rect, // 분수 쪽에서 카운터까지의 돌길
   tables: [[3.2, -4.9], [6.8, -4.9], [3.2, 4.9], [6.8, 4.9]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
   parasols: [-4.9, 4.9].map((z): XZ => [CAFE_X + 5, CAFE_Z + z]),
+  face: [0, 8] as XZ, // 손님들이 바라보는 곳: 분수 앞, Jay와 처음의 앨리스 사이
 };
 export const ORDER_NEAR = 2.6;
-/** The two places at a table: Alice's chair on the west side, looking east across it (`chair`), the guest's opposite (`guest`), and the open ground
+/** The two places at a table: the guest's behind it, looking over it at the middle of the square (`guest`), Alice's opposite (`chair`), and the open ground
  *  beside her chair, on the path's side, where she walks to and stands up again (`at`). */
 export const seatAt = (i: number): { at: XZ; chair: { x: number; z: number; heading: number }; guest: { x: number; z: number; heading: number } } => {
-  const [x, z] = CAFE.tables[i];
-  return { at: [x - 1.1, z + (z < CAFE_Z ? 1.45 : -1.45)], chair: { x: x - 1.1, z, heading: Math.PI / 2 }, guest: { x: x + 1.1, z, heading: -Math.PI / 2 } };
+  const [x, z] = CAFE.tables[i], look = Math.atan2(CAFE.face[0] - x, CAFE.face[1] - z), dx = Math.sin(look) * 1.1, dz = Math.cos(look) * 1.1;
+  return { at: [x + dx, z + dz + (z < CAFE_Z ? 1.45 : -1.45)], chair: { x: x + dx, z: z + dz, heading: look - Math.PI }, guest: { x: x - dx, z: z - dz, heading: look } };
 };
-// 탁자와 의자 둘(동 · 서), 파라솔 기둥, 그리고 가판대는 밟지 않는다
+// 탁자와 그 양쪽의 의자, 파라솔 기둥, 그리고 가판대는 밟지 않는다
 const CAFE_BLOCKS: Rect[] = [
-  ...CAFE.tables.map(([x, z]): Rect => [x - 1.55, z - 0.75, x + 1.55, z + 0.75]), ...CAFE.parasols.map(([x, z]): Rect => [x - 0.3, z - 0.3, x + 0.3, z + 0.3]),
+  ...CAFE.tables.flatMap(([x, z], i): Rect[] => { const { chair: a, guest: b } = seatAt(i); return [[x - 0.75, z - 0.75, x + 0.75, z + 0.75], ...[a, b].map((c): Rect => [c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5])]; }), ...CAFE.parasols.map(([x, z]): Rect => [x - 0.3, z - 0.3, x + 0.3, z + 0.3]),
   [CAFE.counter[0] - 2, CAFE.counter[1] - 2.6, CAFE.counter[0] + 1.5, CAFE.counter[1] + 2.6],
 ];
 /** What a building is: a glass shop of one storey, one with an upper storey, one under a glass dome, the greenhouse, or the Settlement Gate (houses.ts). */
