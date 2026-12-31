@@ -113,18 +113,6 @@ function MarketView({ lang, calm, facts }: Ctx) {
   </>);
 }
 
-function ExchangeHall({ lang }: Ctx) {
-  const t = tx(lang), pool = usePool(), live = pool !== null && pool !== "off" ? pool : null;
-  return (<>
-    <Screen at={[0, 4.9, -5.7]} w={9} h={2.9} title={t(bi("The pool, live from Sepolia", "Sepolia에서 읽은 지금의 풀"))} off={t(bi("Sepolia isn't answering.", "Sepolia가 답하지 않습니다."))}
-      rows={rowsOf(pool, (p) => [{ a: t(bi("Price of 1 JYVE", "JYVE 하나의 값")), b: `${p.price} jUSD` }])} note={t(bi("Test tokens, with no real value", "값이 없는 시험용 토큰입니다"))} />
-    {/* 풀의 두 쪽은 값으로 치면 늘 같다. 그래서 높이도 같다 */}
-    <Tank at={[-3.4, 0, -2.4]} c="#f8b62d" level={0.92} /><Tank at={[3.4, 0, -2.4]} c="#4ade80" level={0.92} />
-    <Part g={TUBE} c="#9aa7b8" at={[0, 0.7, -2.4]} s={[0.24, 3.9, 0.24]} r={[0, 0, Math.PI / 2]} />
-    <Pill text={`${live ? live.jyve : "…"} JYVE`} at={[-3.4, 2.9, -0.6]} h={0.62} /><Pill text={`${live ? live.jusd : "…"} jUSD`} at={[3.4, 2.9, -0.6]} h={0.62} />
-  </>);
-}
-
 const SESSION: Record<Session, Bi> = {
   pre: bi("Pre-market", "개장 전 거래"), regular: bi("Market open", "정규장"), post: bi("After hours", "마감 후 거래"), overnight: bi("Overnight", "야간 거래"), weekend: bi("Closed for the weekend", "주말 휴장"),
 };
@@ -132,14 +120,22 @@ const Bell = () => (<>
   <Part g={DOME} c="#f2b632" at={[0, 0.28, 0]} s={[0.4, 0.5, 0.4]} /><Part g={TUBE} c="#f2b632" at={[0, 0.2, 0]} s={[0.42, 0.2, 0.42]} /><Part g={TUBE} c="#ffd45a" at={[0, 0.1, 0]} s={[0.52, 0.09, 0.52]} />
   <Part g={BALL} c="#d99a1e" at={[0, 0.84, 0]} s={[0.1, 0.1, 0.1]} /><Part g={BALL} c="#a8693c" at={[0, 0.05, 0]} s={[0.13, 0.13, 0.13]} />
 </>);
-function StockFloor({ lang, calm }: Ctx) {
-  const t = tx(lang), [now, setNow] = useState(() => new Date());
+/** The two counters of the Exchange: stocks on the left (JYSE, which only tells prices), coins on the right (the pool, where JYVE and jUSD are swapped). */
+const STOCK_X = -6.8, COIN_X = 6.8;
+function ExchangeHall({ lang, calm }: Ctx) {
+  const t = tx(lang), pool = usePool(), live = pool !== null && pool !== "off" ? pool : null, [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(id); }, []);
   return (<>
-    <Screen at={[0, 4.6, -5.7]} w={10.4} h={3.9} title={`JYSE · ${t(SESSION[sessionAt(now)])}`} off="" note={t(bi("Every company and price here is made up", "회사도 값도 모두 지어낸 것입니다"))}
+    <Screen at={[STOCK_X, 4.6, -5.7]} w={10} h={3.9} title={`${t(bi("📈 Stocks · JYSE", "📈 주식 창구 · JYSE"))} · ${t(SESSION[sessionAt(now)])}`} off="" note={t(bi("Every company and price here is made up", "회사도 값도 모두 지어낸 것입니다"))}
       rows={STOCKS.map((s) => ({ a: `${s.symbol}  ${t(s.name)}`, b: `$${officialAt(s, now).price.toFixed(2)}` }))} />
-    {[-4.8, 0, 4.8].map((x, i) => <group key={x}><Monitor at={[x - 1, 1.15, -1.7]} turn={0.2} c={["#4ade80", "#fb7185", "#4da3ff"][i]} /><Monitor at={[x + 1, 1.15, -1.7]} turn={-0.2} c="#f8d648" /><group position={[x, 0, -3.1]}><Bot color={["#e8506e", "#5b9fe3", "#6fcb84"][i]} seated /></group></group>)}
-    <group position={[6.4, 1.2, 2.2]}><Turning still={calm} speed={0} bob={0.03}><Bell /></Turning></group>
+    {[-2.6, 2.6].map((dx, i) => { const x = STOCK_X + dx; return <group key={dx}><Monitor at={[x - 1, 1.15, -1.7]} turn={0.2} c={["#4ade80", "#fb7185"][i]} /><Monitor at={[x + 1, 1.15, -1.7]} turn={-0.2} c="#f8d648" /><group position={[x, 0, -3.1]}><Bot color={["#e8506e", "#5b9fe3"][i]} seated /></group></group>; })}
+    <group position={[-11.8, 1.2, 2.2]}><Turning still={calm} speed={0} bob={0.03}><Bell /></Turning></group>
+    <Screen at={[COIN_X, 4.6, -5.7]} w={10} h={3.9} title={t(bi("🔄 Coins · the pool, live from Sepolia", "🔄 코인 창구 · Sepolia에서 읽은 풀"))} off={t(bi("Sepolia isn't answering.", "Sepolia가 답하지 않습니다."))} note={t(bi("Test tokens, with no real value", "값이 없는 시험용 토큰입니다"))}
+      rows={rowsOf(pool, (p) => [{ a: t(bi("Price of 1 JYVE", "JYVE 하나의 값")), b: `${p.price} jUSD` }, { a: t(bi("Fee for a swap", "바꿀 때 수수료")), b: "0.30%" }])} />
+    {/* 풀의 두 쪽은 값으로 치면 늘 같다. 그래서 높이도 같다 */}
+    <Tank at={[COIN_X - 3, 0, -2.4]} c="#f8b62d" level={0.62} h={2.1} r={1.25} /><Tank at={[COIN_X + 3, 0, -2.4]} c="#4ade80" level={0.62} h={2.1} r={1.25} />
+    <Part g={TUBE} c="#9aa7b8" at={[COIN_X, 0.7, -2.4]} s={[0.24, 3.5, 0.24]} r={[0, 0, Math.PI / 2]} />
+    <Pill text={`${live ? live.jyve : "…"} JYVE`} at={[COIN_X - 3, 1.5, -0.7]} h={0.56} /><Pill text={`${live ? live.jusd : "…"} jUSD`} at={[COIN_X + 3, 1.5, -0.7]} h={0.56} />
   </>);
 }
 
@@ -393,14 +389,12 @@ export const ROOMS: Record<string, Room> = {
     })),
   },
   exchange: {
-    size: [18, 12, 7.2], floor: "tile", tint: "#cdeedd", Stuff: ExchangeHall,
-    blocks: [[-5, -4, -1.8, -0.8], [1.8, -4, 5, -0.8], [-1.8, -2.8, 1.8, -2], ...STANDS.exchange],
-    spots: [{ key: "pool", at: [0, 0.4], who: bi("🔄 The two tanks", "🔄 두 개의 통"), text: bi("Measured in money, both sides are always worth the same, so they stand level.", "돈으로 치면 양쪽의 값은 늘 같아요. 그래서 높이도 같아요.") }],
-  },
-  jyse: {
-    size: [19, 12, 7.4], floor: "tile", tint: "#f4cdd2", Stuff: StockFloor,
-    blocks: [[-6.4, -3.7, -3.2, -0.9], [-1.6, -3.7, 1.6, -0.9], [3.2, -3.7, 6.4, -0.9], [6, 1.8, 6.8, 2.6], ...STANDS.jyse],
-    spots: [{ key: "bell", at: [6.4, 3.7], who: bi("🔔 The bell", "🔔 종"), text: bi("Other demos ask this exchange for a stock's official price. Nothing can be bought here.", "다른 데모들이 주식의 공식 가격을 여기에 물어봐요. 여기서 살 수 있는 것은 없어요.") }],
+    size: [27, 12, 7.4], floor: "tile", tint: "#dcebdc", Stuff: ExchangeHall,
+    blocks: [...[-2.6, 2.6].map((dx): [number, number, number, number] => [STOCK_X + dx - 1.6, -3.7, STOCK_X + dx + 1.6, -0.9]), [-12.2, 1.8, -11.4, 2.6], ...[-3, 3].map((dx): [number, number, number, number] => [COIN_X + dx - 1.45, -3.9, COIN_X + dx + 1.45, -0.9]), [COIN_X - 1.6, -2.8, COIN_X + 1.6, -2], ...STANDS.exchange],
+    spots: [
+      { key: "stocks", at: [STOCK_X, 0.5], r: 2.4, who: bi("📈 The stock counter", "📈 주식 창구"), text: bi("This is JYSE, a make-believe stock exchange. Other demos ask it for a stock's official price. Nothing can be bought here, and prices stop on weekends.", "여기는 지어낸 증권거래소 JYSE예요. 다른 데모들이 주식의 공식 가격을 여기에 물어봐요. 여기서 살 수 있는 것은 없고, 주말에는 가격이 멈춰요."), href: "/jyse", go: bi("See JYSE's prices", "JYSE 가격 보기") },
+      { key: "coins", at: [COIN_X, 0.5], r: 2.4, who: bi("🔄 The coin counter", "🔄 코인 창구"), text: bi("Here you swap JYVE and jUSD, day and night. Measured in money, both tanks are always worth the same, so they stand level.", "여기서는 JYVE와 jUSD를 밤낮없이 바꿔요. 돈으로 치면 두 통의 값은 늘 같아서 높이도 같아요."), href: "/live/exchange", go: bi("Swap coins", "코인 바꾸러 가기") },
+    ],
   },
   jkrw: {
     size: [18, 12, 7.2], floor: "tile", tint: "#f3e6b0", Stuff: Bank,

@@ -18,16 +18,16 @@ const both = (f: (l: "ko" | "en") => string): Bi => bi(f("en"), f("ko"));
 const range = (l: Treat[]) => { const p = l.map((x) => x.price); return `${Math.min(...p)}~${priced(Math.max(...p))}`; };
 
 /** The line of a building's own guide worth hearing at its door, where there is one that makes sense from outside. */
-const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 2, jyse: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1, trader: 1 };
+const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1, trader: 1 };
 /** Where to go after a building: the one its story goes on in. */
-const THEN: Record<string, string> = { verex: "trader", trader: "verex", agent: "store", store: "agent", jlex: "jbacked", universe: "verex", street: "exchange", exchange: "jkrw", jkrw: "exchange", jyse: "jbroker", jbroker: "jcustody", jcustody: "jbacked", jbacked: "jyse", wallet: "chains", chains: "wallet", defi: "exchange" };
+const THEN: Record<string, string> = { verex: "trader", trader: "verex", agent: "store", store: "agent", jlex: "jbacked", universe: "verex", street: "exchange", exchange: "jbroker", jkrw: "exchange", jbroker: "jcustody", jcustody: "jbacked", jbacked: "exchange", wallet: "chains", chains: "wallet", defi: "exchange" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
   ["order", "☕", bi("Order at the café, and sit down with a philosopher", "카페에서 주문하고 철학자와 앉아 보기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
-  ["enter:exchange", "🔄", bi("See what JYVE costs at the Coin Exchange", "코인 거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
+  ["enter:exchange", "📊", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
   ["board", "📋", bi("Read the big guide board", "큰 안내판 읽어 보기"), "board"],
   ["high", "🦅", bi("Look at the square from above", "광장을 위에서 내려다보기"), "high"],
 ];

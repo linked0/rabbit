@@ -83,7 +83,8 @@ export function Bubble({ who, text, color, at, walls, follow, note, lang }: {
  *  the card of a phone. With `open` the cursor goes there at once. Escape gives the keys back to the game (`onClose`). */
 export function AliceForm({ player: { draft, setDraft, tell, thinking }, owner, lang, open, onClose }: { player: Player; owner: boolean; lang: Lang; open?: boolean; onClose: () => void }) {
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) field.current?.focus({ preventScroll: true }); }, [open]);
+  // 앨리스를 눌러 열었으면 그 클릭이 끝난 다음에 커서를 옮긴다. 바로 옮기면 게임이 같은 클릭으로 도로 가져간다 (TownScene 의 backToGame)
+  useEffect(() => { if (!open) return; const id = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(id); }, [open]);
   const send = async (e: FormEvent) => { e.preventDefault(); if (await tell(draft)) onClose(); };
   return (
     <form className="jt-ask-free" onSubmit={send}>

@@ -62,7 +62,6 @@ export const pinOn = (el: HTMLElement, x: number, z: number, heading: number) =>
 const NUDGE: Record<string, [x: number, z: number]> = { universe: [-1.2, 0], wallet: [-0.8, 0], jcustody: [0, -1.8], jbacked: [1.1, -0.2], jlex: [-1.1, 0] };
 const nameAt = ({ key, at: [x, z], turn, size: [w, , d] }: Place): CSSProperties => {
   if (key === "street") return { ...on(x + w / 2 + 0.8, z), transform: "translate(0, -50%)" };
-  if (key === "jyse") return { ...on(x + 2, z + w / 2 + 1.5), transform: "translate(-50%, 0)" }; // 앞에 아고라가 있어 아래에 쓴다
   const lane = Math.abs(x) < 12 && Math.abs(z) > SQUARE.half , [dx, dz] = lane ? [0, -Math.sign(z)] : [Math.sin(turn), Math.cos(turn)], out = (lane ? w : Math.max(d, 7)) / 2 + 1, [nx, nz] = NUDGE[key] ?? [0, 0];
   return { ...on(x + dx * out + nx, z + dz * out + nz), transform: `translate(${(dx * 50 - 50).toFixed(0)}%, ${(dz * 50 - 50).toFixed(0)}%)` };
 };

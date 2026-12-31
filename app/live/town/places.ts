@@ -53,21 +53,29 @@ export const BENCHES: { at: XZ; turn: number }[] = [[-11.6, 7], [11.6, 7]].map((
 
 // 아고라: 여러 회사의 AI 모델이 앨리스와 둥근 탁자에 둘러앉아 이야기하는 자리 (jay, 2026-12-30: "create an advisor place like the image and move the Rabbit cafe and
 // Agent Office that will be revamped to Advisor near the fountain", "we name the place where advisors is called agora", "탁자 같은데서 앉아서 하면 좋은데"). 분수 오른쪽의
-// 트인 둥근 바닥이다. 왼쪽에 탁자가, 오른쪽에 주제 목록과 말의 그림이 나오는 게시판이 있다. 그림은 agora.tsx, 대화는 talk.ts, 누가 어느 회사의 모델인지는 lib/office/spec.ts.
-const AX = 20, AZ = -3, spotAt = (dx: number, dz: number): XZ => [AX + dx, AZ + dz];
+// 트인 둥근 바닥이다. 그림은 agora.tsx, 대화는 talk.ts, 누가 어느 회사의 모델인지는 lib/office/spec.ts.
+// 2026-12-31 에 분수를 바라보게 돌리고, 없어진 증권거래소 앞으로 옮겼다 (jay: "아고라가 분수를 바라보도록 배치해주고, 증권거래소가 없어지니까, 그 앞에 아고라를 옮기고 까페같은 위치 선정을
+// 해줘. 그러니까, 약간 앞으로 나온 형태"). 분수를 사이에 두고 카페와 마주 보며, 둘 다 가게들보다 조금 앞에 있다.
+// PLAN 은 아고라만의 자리표다: x 는 앞에 선 사람이 보기에 오른쪽, z 는 앞(분수) 쪽이다. 왼쪽에 탁자가, 오른쪽에 게시판이 있다. 그림은 이 자리표로 그려 통째로 돌리고, 걷고 앉는 자리는 onFloor 로 광장의 자리로 바꾼다.
+const AX = 25, AZ = -1, FACES = -Math.PI / 2;
+const PLAN = { table: [-1.5, 1.5] as XZ, stand: [-5.1, 2] as XZ, board: [4.2, -0.9] as XZ, columns: [[-5.1, -3.4], [-1.9, -5.8], [1.9, -5.8], [5.1, -3.4]] as XZ[] };
+/** A spot of the Agora's own plan, on the square. */
+export const onFloor = ([x, z]: XZ): XZ => [AX + x * Math.cos(FACES) + z * Math.sin(FACES), AZ - x * Math.sin(FACES) + z * Math.cos(FACES)];
 export const AGORA = {
-  at: [AX, AZ] as XZ, r: 6.5,
-  table: { at: spotAt(-1.5, 1.5), r: 1.7, seat: 2.08, clear: 2.75 }, // 둥근 탁자. seat 은 가운데에서 의자까지, clear 는 의자까지 넣어 밟지 않는 반지름
-  stand: spotAt(-5.1, 2), // 앨리스가 의자에 앉기 전과 일어난 뒤에 서는 자리, 서쪽 의자 곁
-  board: { at: spotAt(4.2, -0.9), turn: -0.36, w: 4.6, h: 5, low: 0.4 },
-  columns: [[-5.1, -3.4], [-1.9, -5.8], [1.9, -5.8], [5.1, -3.4]].map(([x, z]) => spotAt(x, z)),
+  at: [AX, AZ] as XZ, r: 6.5, turn: FACES, plan: PLAN, // turn: 앞이 보는 쪽(서쪽, 분수). 0 은 남쪽
+  table: { at: onFloor(PLAN.table), r: 1.7, seat: 2.08, clear: 2.75 }, // 둥근 탁자. seat 은 가운데에서 의자까지, clear 는 의자까지 넣어 밟지 않는 반지름
+  stand: onFloor(PLAN.stand), // 앨리스가 의자에 앉기 전과 일어난 뒤에 서는 자리, 왼쪽 끝 의자 곁
+  board: { at: onFloor(PLAN.board), turn: FACES - 0.36, w: 4.6, h: 5, low: 0.4 },
+  columns: PLAN.columns.map(onFloor),
 };
-/** The chairs round the table for Alice and `agents` more. Everybody sits on the far half of it, so that the camera, which looks from the south, sees all the faces.
- *  Alice has the first chair, at the west end, and the others follow from left to right. `heading` is the way they look: over the table's middle. */
-export const seatsOf = (agents: number) => Array.from({ length: agents + 1 }, (_, i) => {
-  const a = (-86 + (172 * i) / Math.max(1, agents)) * (Math.PI / 180), { at: [x, z], seat } = AGORA.table;
+/** The chairs round the table for Alice and `agents` more, on the Agora's own plan. Everybody sits on the far half of it, so that the camera in front sees all the faces.
+ *  Alice has the first chair, at the left end, and the others follow from left to right. `heading` is the way they look: over the table's middle. */
+export const chairsOf = (agents: number) => Array.from({ length: agents + 1 }, (_, i) => {
+  const a = (-86 + (172 * i) / Math.max(1, agents)) * (Math.PI / 180), [x, z] = PLAN.table, { seat } = AGORA.table;
   return { x: x + Math.sin(a) * seat, z: z - Math.cos(a) * seat, heading: -a };
 });
+/** The same chairs on the square. */
+export const seatsOf = (agents: number) => chairsOf(agents).map((c) => { const [x, z] = onFloor([c.x, c.z]); return { x, z, heading: c.heading + FACES }; });
 export const AGORA_NAME = bi("The Agora", "아고라"), AGORA_ICON = "🗣️";
 export const inAgora = (x: number, z: number, m = 0) => Math.hypot(x - AX, z - AZ) < AGORA.r + m;
 
@@ -112,9 +120,11 @@ export type Place = {
   /** The middle, and the way the door looks (radians, 0 is south). `size` is the building's own: across its front, up, and deep. */
   at: XZ; turn: number; size: [w: number, h: number, d: number];
   color: string; roof: string; trim: string; awning?: string; // 바닥 · 유리와 지도 · 문 · 곁들이는 색
+  /** A second real page behind the same door, and then what the first one is called. */
+  here?: Bi; also?: { href: string; text: Bi };
 };
 
-// 북쪽 골목에서 시계 방향으로: 정산 문, 시장 전망대, 은행, 거래소, 증권거래소, (안내판), 증권사, 수탁기관, 발행사, (트인 남쪽), 제이렉스, 스토어, 체인 전망대, 디파이,
+// 북쪽 골목에서 시계 방향으로: 정산 문, 시장 전망대, 은행, 거래소, (아고라), (안내판), 증권사, 수탁기관, 발행사, (트인 남쪽), 제이렉스, 스토어, 체인 전망대, 디파이,
 // (카페), 지갑, 트레이딩 에이전트, 공방, 베렉스. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모았다. 남쪽 한가운데는 처음 보는 카메라가 서는 자리라 비워 둔다.
 // 자리는 서로 겹치지 않게 한 바퀴를 고르게 나눠 구한 값이고, 문은 저마다 광장 한가운데의 분수를 똑바로 본다(turn 은 자리에서 셈한다).
 // scripts/town-square.test.mts 가 겹침과 문이 보는 쪽, 문 앞 자리, 걸어가는 길을 확인한다. 지붕 유리의 색(roof)은 옆 가게와 겹치지 않게 골랐다.
@@ -149,17 +159,13 @@ export const PLACES: Place[] = ([
     blurb: bi("What the bank signed for holding, against how much jKRW the chain says exists.", "은행이 가지고 있다고 서명한 금액과, 체인에 발행된 jKRW의 양을 나란히 보여 줍니다."),
   },
   {
-    key: "exchange", side: "east", href: "/live/exchange", icon: "🔄", shape: "shop", at: [33.9, -20.3], size: [10, 8, 7], color: "#d2f3e0", roof: "#2fa58a", trim: "#2fa58a", awning: "#f07059",
-    // 증권거래소(JYSE)와도 브리지와도 헷갈리지 않게, 무엇의 거래소인지 이름에 적는다 (jay, 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지")
-    sign: bi("Coin Exchange", "코인 거래소"),
-    name: bi("Coin Exchange", "코인 거래소"),
-    blurb: bi("A decentralized coin exchange (DEX): swap JYVE and jUSD in a pool that sets the price. It is not a bridge: nothing moves to another chain.", "JYVE와 jUSD를 서로 바꾸는 탈중앙 코인 거래소(DEX)입니다. 값은 풀이 정합니다. 다른 체인으로 옮기는 브리지는 아닙니다."),
-  },
-  {
-    key: "jyse", side: "east", href: "/jyse", icon: "📈", shape: "hall", at: [37.5, -5.6], size: [10, 11, 9], color: "#f9d5d8", roof: "#e8506e", trim: "#5b9fe3", awning: "#f8d648",
-    sign: bi("JYSE", "증권거래소"),
-    name: bi("JYSE", "증권거래소"),
-    blurb: bi("A make-believe stock exchange for testing. Every company and price is made up.", "시험용 가짜 증권거래소입니다. 회사도 값도 모두 지어낸 것입니다."),
+    // 코인 거래소와 증권거래소(JYSE)를 한 건물에 모았다 (jay, 2026-12-31: "한 건물로 합쳐줘"). 하는 일이 달라서 창구를 나누고, 실제 화면도 둘 다 남겨 둔다(also).
+    // 무엇을 하는 거래소인지, 브리지가 아니라는 것도 그대로 적는다 (jay, 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지")
+    key: "exchange", side: "east", href: "/live/exchange", icon: "📊", shape: "hall", at: [37, -17.4], size: [14, 11, 9], color: "#d2f3e0", roof: "#2fa58a", trim: "#2fa58a", awning: "#f07059",
+    sign: bi("Exchange", "거래소"),
+    name: bi("The Exchange", "거래소"),
+    blurb: bi("One building, two counters. The coin counter is a decentralized exchange (DEX) for JYVE and jUSD. The stock counter is JYSE, a make-believe stock exchange. It is not a bridge to another chain.", "한 건물에 창구가 둘입니다. 코인 창구는 JYVE와 jUSD를 서로 바꾸는 탈중앙 거래소(DEX)이고, 주식 창구는 지어낸 증권거래소 JYSE입니다. 다른 체인으로 옮기는 브리지는 아닙니다."),
+    here: bi("Coin counter", "코인 창구"), also: { href: "/jyse", text: bi("Stock counter", "주식 창구") },
   },
   {
     key: "jbroker", side: "east", href: "/jbroker", icon: "💼", shape: "shop", at: [32.2, 23.3], size: [7.5, 8, 7], color: "#d3e6ff", roof: "#5b8fe8", trim: "#5b9fe3", awning: "#8fc6f5",

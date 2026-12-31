@@ -55,13 +55,14 @@ export default async function TownPage() {
                           <span aria-hidden className="jt-i">{p.icon}</span>
                           <span><b>{pick(lang, p.name.ko, p.name.en)}</b><span className="jt-b">{pick(lang, p.blurb.ko, p.blurb.en)}</span></span>
                         </Link>
+                        {p.also && <Link href={p.also.href} prefetch={false}><span aria-hidden className="jt-i">↗</span><span><b>{pick(lang, p.also.text.ko, p.also.text.en)}</b></span></Link>}
                       </li>
                     ))}
                   </ul>
                 </div>
               ))}
             </div>
-            <p className="sub">{pick(lang, "나무와 등, 소품 일부의 모델은 Midnight Misfit Studio 의 것이고, 그 밖의 모델은 Quaternius 와 Kay Lousberg 가 자유 이용(CC0)으로 내놓은 것입니다. 앨리스와 Jay, 아고라에 앉은 세 사람은 VRoid 의 CC0 견본 캐릭터를 고쳐 만들었습니다. 아고라의 세 사람은 에이다 러브레이스와 앨런 튜링과 찰스 배비지의 차림을 하고 있지만, 하는 말은 그 사람들이 아니라 AI 모델이 만든 것입니다.", "The trees, lanterns and some of the props are models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Alice, Jay and the three at the Agora are made from VRoid's CC0 sample characters. The three at the Agora are dressed as Ada Lovelace, Alan Turing and Charles Babbage, but what they say is written by AI models, not by those people.")}</p>
+            <p className="sub">{pick(lang, "나무와 등, 소품 일부의 모델은 Midnight Misfit Studio 의 것이고, 그 밖의 모델은 Quaternius 와 Kay Lousberg 가 자유 이용(CC0)으로 내놓은 것입니다. 앨리스와 Jay, 아고라에 앉은 세 사람은 VRoid 의 CC0 견본 캐릭터를 고쳐 만들었습니다. 아고라의 세 사람은 에이다 러브레이스와 앨런 튜링과 찰스 배비지의 차림을 하고 있지만, 하는 말은 그 사람들이 아니라 AI 모델이 만든 것입니다. 카페에 앉은 네 사람은 MakeHuman 의 CC0 몸과 옷으로 지었습니다. 니체와 공자와 장자가 하는 말은 그들이 남긴 글을 바탕으로 AI 모델이 지은 것입니다.", "The trees, lanterns and some of the props are models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Alice, Jay and the three at the Agora are made from VRoid's CC0 sample characters. The three at the Agora are dressed as Ada Lovelace, Alan Turing and Charles Babbage, but what they say is written by AI models, not by those people. The four at the café are built from MakeHuman's CC0 bodies and clothes. What Nietzsche, Confucius and Zhuangzi say there is written by an AI model, from the writings they left.")}</p>
           </section>
         </TownLazy>
       </main>
