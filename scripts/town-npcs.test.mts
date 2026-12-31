@@ -59,7 +59,7 @@ test("the four at the café talk from their own ideas, in their own scene, and s
 test("nobody living speaks an AI's words: the café's host is made up, and Alain de Botton is somebody he talks about", () => {
   const host = GUESTS[0], said = LANGS.map((l) => [host.hello![l], sceneOf("host", l)!.text].join(" ")).join(" ");
   assert.ok(GUESTS.every((g) => !/botton|보통/i.test(g.name.ko + g.name.en + g.key))); assert.match(said, /made-up man/); assert.match(said, /지어낸 남성/); assert.match(said, /always in the third person/); assert.match(said, /no connection with him or with The School of Life/); assert.match(said, /알랭 드 보통이나 ‘인생학교\(The School of Life\)’와는 아무 관계가 없/);
-  assert.match(host.note!.ko, /그가 한 말은 아니/); assert.match(host.note!.en, /not his words/);
+  assert.match(host.note!.ko, /그가 한 말은 아니/); assert.match(host.note!.en, /not his words/); assert.match(host.note!.ko, /본인이 아니/, "the card carries his name, so the note says first that this isn't him"); assert.match(host.note!.en, /isn't Alain de Botton himself/);
 });
 
 test("the rabbit's card inside a building tells that building's own story, and sends her somewhere else next", () => {
