@@ -132,6 +132,10 @@ export function Bot({ color, seated, moving }: { color: string; seated?: boolean
   </>);
 }
 
+const spare = new THREE.Vector3();
+/** Whether somebody standing at `at` is far enough behind the near plane to be drawn whole. In a talk that plane is metres in front of the camera (TownScene), so whoever walks through it would be
+ *  cut open. What counts is how deep they stand in the picture, not how far from the camera. */
+export const whole = (camera: THREE.Camera, at: { x: number; z: number }) => -spare.set(at.x, 1.1, at.z).applyMatrix4(camera.matrixWorldInverse).z > (camera as THREE.PerspectiveCamera).near + 1.1;
 /** Where an agent walks: a part of a circle round the fountain, `r` metres from its middle, between two directions (0 is south, π/2 east). */
 export type Arc = [r: number, a0: number, a1: number];
 /** Agents out for a walk, back and forth in front of their own shops. A click stops one, and so does Alice asking it something (`asked`): it turns to her, and
@@ -145,7 +149,7 @@ export function Stroller({ id, arc: [r, a0, a1], color, pace = 2.4, still, asked
   useFrame(({ clock, camera }, raw) => {
     const o = g.current, s = me.current, dt = Math.min(raw, 0.1), here = (folk.current[id] ??= { x: 0, z: 0, h: 2, w: 0.45 });
     if (!o) return;
-    o.visible = Math.hypot(camera.position.x - o.position.x, camera.position.z - o.position.z) > camera.near + 0.9; // 카메라 바로 앞을 지날 때는 몸이 잘려 보이니 그동안만 숨긴다
+    o.visible = whole(camera, o.position);
     here.x = o.position.x; here.z = o.position.z;
     if (asked) s.held = true;
     if (s.d < 0) s.d = (clock.elapsedTime * pace) % (len * 2); // 처음에는 저마다 다른 자리에서 걷기 시작한다
