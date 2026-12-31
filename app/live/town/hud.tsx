@@ -12,20 +12,10 @@ import { toneOf } from "./agora";
 import { drawSketch, sketchText } from "./sketch";
 import { before, controls, noteOf, typingNote, waiting, type Key, type Line, type Player } from "./talk";
 import { AliceForm, Before } from "./bubble";
+import { Typed } from "./typed";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
-
-/** Text that types itself out. All of it is on the page from the start, so the box doesn't grow and a screen reader reads it once. */
-function Typed({ text, calm }: { text: string; calm: boolean }) {
-  const [n, setN] = useState(calm ? text.length : 0);
-  useEffect(() => {
-    if (calm) return;
-    const id = setInterval(() => setN((k) => { if (k >= text.length) clearInterval(id); return k + 1; }), 24);
-    return () => clearInterval(id);
-  }, [text, calm]);
-  return <>{text.slice(0, n)}<span style={{ opacity: 0 }}>{text.slice(n)}</span></>;
-}
 
 /** The game's talk box: who is speaking, what they say, and what you can do about it. */
 export function Say({ who, color, text, calm, live, children }: {

@@ -10,7 +10,7 @@ import { useTownWallet } from "@/lib/town-wallet";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import { ALICE } from "@/lib/office/spec";
 import { bi, type Bi } from "@/lib/demo-scenarios";
-import { AskBoard, NO_ROOM, boxRoom, useAsk, type AskFollow, type BoxRoom, type Folk, type Her } from "./ask";
+import { AskBoard, NO_ROOM, boxRoom, introOf, useAsk, type AskFollow, type BoxRoom, type Folk, type Her } from "./ask";
 import { Building } from "./Buildings";
 import { Fountain } from "./fountain";
 import { CROWNS, Land } from "./land";
@@ -369,6 +369,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const [asking, setAsking] = useState(""); // 물음판이 떠 있는 이 (npcs.ts 의 key)
   const folk = useRef<Folk>({ jay: { x: JAY[0], z: JAY[1], h: 2.6, w: 0.35 } }), askFollow = useRef<AskFollow | null>(null);
   const npc = npcOf(asking), asker = useAsk(asking, lang, models);
+  const answering = !!asker.now || !!(npc && introOf(npc, asker.turns, lang)); // 상자가 상대 쪽에 있다: 답하는 동안과, 에이전트가 먼저 말하는 동안
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   useEffect(() => { const m = matchMedia(PHONE), on = () => setPhone(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
 
@@ -688,7 +689,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
           shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-camera-left={-62} shadow-camera-right={62} shadow-camera-top={62} shadow-camera-bottom={-62} shadow-camera-near={5} shadow-camera-far={190} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
-            follow={askFollow} answering={!!asker.now} cardAt={cardAt} onAsk={onAsk}
+            follow={askFollow} answering={answering} cardAt={cardAt} onAsk={onAsk}
             ctx={{ lang, night, calm, facts, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer }} />
         ) : (<>
           <Land night={night} onPick={onGround} />
@@ -703,7 +704,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
           <Stroller id="bot-exchange" arc={[29, 1.85, 2.55]} color="#ef4444" pace={3} still={calm} asked={asking === "bot-exchange"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-defi" arc={[29.5, -1.3, -0.9]} color="#22c55e" pace={2} still={calm} asked={asking === "bot-defi"} alice={walker} folk={folk} onPick={meet} />
           <Stroller id="bot-wallet" arc={[21.5, -0.7, -0.12]} color="#a855f7" pace={2.7} still={calm} asked={asking === "bot-wallet"} alice={walker} folk={folk} onPick={meet} />
-          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={onHer} folk={folk} asking={asking} answering={!!asker.now} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk}
+          <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onShut={onHer} folk={folk} asking={asking} answering={answering} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk}
             bubble={bubble} onAgora={toAgora} />
         </>)}
         {/* 토끼는 광장에서도 건물 안에서도 어깨에 타고 있다 */}
@@ -716,8 +717,8 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
       {telling && <GuideBubble lang={lang} text={told[line]} spot={fairy} walker={walker} calm={calm} follow={cardAt} onNext={nextLine} onAsk={onGenie} />}
 
-      {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} lang={lang} onClose={closeAsk} only={npc.key === "barista" && call >= 0}
-        offer={npc.key === "barista" ? { text: cafeHello(lang, trouble, call), body: call >= 0 ? <CafeMenu has={purse.off ? undefined : purse.money?.jyve} lang={lang} onOrder={onOrder} /> : <CafeSeats lang={lang} onGuest={onGuest} /> } : npc.hello ? { text: tx(npc.hello), body: null } : undefined} />}
+      {npc && <AskBoard key={npc.key} npc={npc} asker={asker} models={models} follow={askFollow} phone={phone} calm={calm} lang={lang} onClose={closeAsk} only={npc.key === "barista" && call >= 0}
+        offer={npc.key === "barista" ? { text: cafeHello(lang, trouble, call), body: call >= 0 ? <CafeMenu has={purse.off ? undefined : purse.money?.jyve} lang={lang} onOrder={onOrder} /> : <CafeSeats lang={lang} onGuest={onGuest} /> } : npc.guest && npc.hello ? { text: tx(npc.hello), body: null } : undefined} />}
 
       {agora && !small && talk && typing && <AliceBubble player={player} owner={owner} lang={lang} color={toneOf(ALICE.key, talk.agents)} at={headOf(ALICE.key, talk.agents)} follow={bubble} onClose={doneTyping} />}
       {agora && !small && talk && voice && !typing && <Bubble who={!thinking ? speaker!.who : talk.agents.find((a) => a.key === thinking)?.shown ?? pick(lang, ALICE.nameKo, ALICE.name)} text={thinking ? "…" : speaker!.text} aim={thinking ? "" : speaker!.aim} color={toneOf(voice, talk.agents)} at={headOf(voice, talk.agents)} walls={BETWEEN} follow={bubble} last={before(player)} lang={lang}

@@ -604,7 +604,7 @@ export function CafeBubble({ at, call, order, trouble, robot, follow, walker, qu
 /** What the robot says before anything is ordered: why the last order wasn't paid (`trouble`), what it can get her at the table where she sits (`table`), or, at the counter, whom she would like to sit with. */
 export const cafeHello = (lang: Lang, trouble: Bi | null, table = -1) => trouble ? pick(lang, trouble.ko, trouble.en)
   : GUESTS[table] ? pick(lang, `무엇을 드릴까요? 주문하시면 ${withKo(GUESTS[table].name.ko)} 이야기하실 수 있어요.`, `What would you like? Once you've ordered, you can talk with ${GUESTS[table].name.en.replace(/^The /, "the ")}.`)
-  : pick(lang, `${CAFE_NAME.ko}에 어서 오세요! 누구와 앉으시겠어요? 자리로 주문 받으러 갈게요.`, `Welcome to the ${CAFE_NAME.en}! Whom would you like to sit with? I'll come to the table to take your order.`);
+  : pick(lang, `${CAFE_NAME.ko}에 어서 오세요! 저는 로봇 바리스타예요. 누구와 앉으시겠어요? 자리로 주문 받으러 갈게요.`, `Welcome to the ${CAFE_NAME.en}! I'm the robot barista. Whom would you like to sit with? I'll come to the table to take your order.`);
 
 /** 니체와, 카페 주인과: 받침이 있으면 "과". */
 const withKo = (name: string) => `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? "과" : "와"}`;

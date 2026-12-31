@@ -58,7 +58,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
   return {
     jay, topic,
     text: `${where} "${npc.name.en}" (${npc.name.ko}). In this scene you play that character, warm and a little playful, and speak as it, in the first person; in Korean, polite 해요체. ` +
-      `Keep to what you know, which is the context about Jayverse and the lines below. If neither has the answer, say you don't know and suggest asking Jay in the square. Jay (이현재) built this square. Bring him up only when they ask about him, and then speak of him in the third person. ${TALK}\n` +
+      `Keep to what you know, which is the context about Jayverse and the lines below. If neither has the answer, say you don't know and suggest asking Jay in the square. Jay (이현재) built this square. Bring him up only when they ask about him, and then speak of him in the third person. ${npc.hello ? `You have already told them who you are, with these words: "${pick(lang, npc.hello.ko, npc.hello.en)}" ` : ""}${TALK}\n` +
       known(npc, lang).map((x) => `- ${x}`).join("\n"),
   };
 }

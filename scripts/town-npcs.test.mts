@@ -11,7 +11,7 @@ const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
-const { boxRoom, fourOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
+const { boxRoom, fourOf, introOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
 const { BATCH, DAY_CAP, guestOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
 const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
@@ -314,4 +314,20 @@ test("a robot that walks through the near plane of a talk isn't drawn cut open",
   assert.equal(whole(camera, { x: 0, z: 3 }), true); assert.equal(whole(camera, { x: 0, z: 4.5 }), false); assert.equal(whole(camera, { x: 0, z: 9.5 }), false);
   assert.equal(whole(camera, { x: 8, z: 4.5 }), false, "at the side of the picture it is as far away as the one that is whole, and still cut"); assert.equal(whole(camera, { x: 0, z: 20 }), false, "behind the camera");
   for (const f of ["people", "cafe"]) assert.match(readFileSync(new URL(`../app/live/town/${f}.tsx`, import.meta.url), "utf8"), /\.visible = whole\(camera, /, `${f}: the strollers and the one who brings the order`);
+});
+
+// jay, 2026-12-31: "에이전트와 마주치면 일단 에이전트가 자기 소개를 하고 앨리스가 물어보는 형식으로" · "로봇을 얘기하는거임"
+test("a robot says who it is before Alice asks, and doesn't say it again once it has answered her", () => {
+  const robots = Object.values(NPCS).filter((n) => /^bot-|^payer$/.test(n.key)); assert.equal(robots.length, 6);
+  for (const n of robots) {
+    assert.ok(n.hello, `${n.key} introduces itself`); assert.ok(n.hello.ko.includes(`저는 ${n.name.ko}`), n.hello.ko); assert.ok(n.hello.en.includes(`I'm ${n.name.en.replace(/^The /, "the ")}`), n.hello.en);
+    assert.match(n.hello.ko, /요[!.?].*\?$/, "and ends by asking what she wants to know"); assert.match(n.hello.en, /\?$/); assert.ok(n.hello.ko.length <= 80 && n.hello.en.length <= 150, `${n.key} fits a phone's box`);
+    for (const l of LANGS) {
+      const hi = introOf(n, [], l), q = n.asks[0][l], turn = (state: "wait" | "say" | "done" | "fail") => [{ q, a: "…", state }]; assert.equal(hi, n.hello[l]);
+      for (const s of ["wait", "say", "fail"] as const) assert.equal(introOf(n, turn(s), l), hi); const more = introOf(n, turn("done"), l)!; assert.ok(more && more !== hi && more.length < 50, more);
+      assert.ok(sceneOf(n.key, l)!.text.includes(n.hello[l]), "the model knows what it has said");
+    }
+  }
+  for (const k of ["jay", "rabbit", "barista", "nietzsche", guideKey("verex")]) assert.equal(introOf(NPCS[k], [], "ko"), undefined, `${k} has their own way`);
+  const board = readFileSync(new URL("../app/live/town/ask.tsx", import.meta.url), "utf8"); assert.match(board, /\[spoken, setSpoken\] = useState\(!intro\)/); assert.match(board, /!alone && \(spoken \|\| now\) && <div ref=\{asks\}/); assert.match(board, /alone && spoken && <>\{list\}/);
 });
