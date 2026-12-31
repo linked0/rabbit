@@ -73,31 +73,34 @@ export const inAgora = (x: number, z: number, m = 0) => Math.hypot(x - AX, z - A
 
 // 광장 서쪽의 노천카페 (jay, 2026-12-23: "Can you create a cafe … on the grass that is open-air cafe. One agent can receive an order from Alice …
 // Than Agent brings the ordered menu and Alice can enjoy it,all of which is jut for fun", 같은 날 "I want the cafe to be left front site", "on the left side
-// from where I'm looking"). 처음 자리에서 분수를 보는 방문자의 왼쪽, Jay 가 선 쪽이다. 2026-12-30 에 분수 바로 옆으로 옮겼다. 광장에 잔디를 깔아 탁자 둘을
-// 놓았고 (jay, 2026-12-30: "두개 파라솔만 유지해줘"), 그 서쪽 끝에 가판대가 선다. 돌길이 분수 쪽에서 카운터(가판대, 앞이 동쪽)에 닿는다. 의자는 탁자의 남북에, 파라솔은 탁자 서쪽 곁에 선다. 앨리스는 북쪽
-// 의자에 앉아 남쪽을 보고 먹고, 카메라는 남동쪽에서 가까이 앞 의자를 비켜 그 얼굴과 탁자를 본다. 그림과 주문은 cafe.tsx.
+// from where I'm looking"). 처음 자리에서 분수를 보는 방문자의 왼쪽, Jay 가 선 쪽이다. 광장에 잔디를 깔았고, 그 서쪽 끝에 가판대가 선다. 돌길이 분수 쪽에서 카운터(가판대, 앞이 동쪽)에 닿는다.
+// 2026-12-31 에 잔디를 분수 쪽에서 반으로 줄이고 (jay: "shorten the area which mean the grass takes the stree less like half of the current space in length"), 탁자를 넷으로 늘려
+// 탁자마다 한 사람씩 앉혔다 (jay: "각각의 테이블에 앉아 있고, 내가 그 캐릭터와 대화를 하는데", "테이블의 4개가 되어야 겠네"). 누가 어디에 앉는지는 guests.ts 의 차례다.
+// 탁자는 돌길의 북쪽과 남쪽에 둘씩이고, 의자는 탁자의 동쪽(손님)과 서쪽(앨리스)에 있다. 그래서 남쪽에서 보는 카메라에 네 탁자 모두 두 사람의 옆얼굴이 들어오고, 다른 탁자가 앞을 가리지 않는다.
+// 파라솔은 둘뿐이라 (jay, 2026-12-30: "두개 파라솔만 유지해줘") 나란한 두 탁자 사이에 하나씩 서서 둘을 같이 덮는다. 그림과 주문은 cafe.tsx.
 const CAFE_X = -29.8, CAFE_Z = -1; // 가판대의 가운데
 export const CAFE = {
-  rect: [CAFE_X + 1, CAFE_Z - 7, CAFE_X + 15.4, CAFE_Z + 7] as Rect, // 잔디. 광장 안에 있어서 어느 쪽으로든 걸어 들어간다
+  rect: [CAFE_X + 1, CAFE_Z - 7, CAFE_X + 8.6, CAFE_Z + 7] as Rect, // 잔디. 광장 안에 있어서 어느 쪽으로든 걸어 들어간다
   counter: [CAFE_X, CAFE_Z] as XZ, // 앞(카운터)이 동쪽, 분수를 본다
   home: [CAFE_X + 1.75, CAFE_Z - 0.7] as XZ, // 바리스타 로봇이 서는 자리, 카운터 바로 앞
   look: Math.PI / 2, // 로봇이 제자리에서 보는 쪽(동쪽, 분수)
   // 주문하는 자리: 돌길 위, 제자리의 로봇 바로 앞 1.7 m. 여기서 얼굴을 마주 보고 선다 (jay, 2026-12-23: "카페 에이전트를 만날때 정면에서 마주하도록 해").
   // 여기서 ORDER_NEAR 안이면 메뉴가 뜬다. TownScene 의 meet 가 같은 자리를 home 과 look 으로 다시 셈한다(1.7 m 는 meet 의 기본 거리)
   order: [CAFE_X + 1.75 + 1.7, CAFE_Z - 0.7] as XZ,
-  path: [CAFE_X + 1.3, CAFE_Z - 1.4, CAFE_X + 15.4, CAFE_Z + 1.4] as Rect, // 분수 쪽에서 카운터까지의 돌길
-  tables: [[9.2, -4.6], [9.2, 4.6]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
+  path: [CAFE_X + 1.3, CAFE_Z - 1.4, CAFE_X + 8.6, CAFE_Z + 1.4] as Rect, // 분수 쪽에서 카운터까지의 돌길
+  tables: [[3.2, -4.9], [6.8, -4.9], [3.2, 4.9], [6.8, 4.9]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
+  parasols: [-4.9, 4.9].map((z): XZ => [CAFE_X + 5, CAFE_Z + z]),
 };
-export const ORDER_NEAR = 3.2;
-/** Alice's place at a table: the north chair, looking south across the table (`chair`), the open ground just east of it where she walks to
- *  and stands up again (`at`), and the way the camera looks there (`face`: from the south-east, past the empty chair, so it sees her face and the table). */
-export const seatAt = (i: number): { at: XZ; face: number; chair: { x: number; z: number; heading: number } } => {
+export const ORDER_NEAR = 2.6;
+/** The two places at a table: Alice's chair on the west side, looking east across it (`chair`), the guest's opposite (`guest`), and the open ground
+ *  beside her chair, on the path's side, where she walks to and stands up again (`at`). */
+export const seatAt = (i: number): { at: XZ; chair: { x: number; z: number; heading: number }; guest: { x: number; z: number; heading: number } } => {
   const [x, z] = CAFE.tables[i];
-  return { at: [x + 1.4, z - 1.05], face: 0.65, chair: { x, z: z - 1.1, heading: 0 } };
+  return { at: [x - 1.1, z + (z < CAFE_Z ? 1.45 : -1.45)], chair: { x: x - 1.1, z, heading: Math.PI / 2 }, guest: { x: x + 1.1, z, heading: -Math.PI / 2 } };
 };
-// 탁자와 의자 둘(남 · 북), 파라솔 기둥, 그리고 가판대는 밟지 않는다
+// 탁자와 의자 둘(동 · 서), 파라솔 기둥, 그리고 가판대는 밟지 않는다
 const CAFE_BLOCKS: Rect[] = [
-  ...CAFE.tables.flatMap(([x, z]): Rect[] => [[x - 0.75, z - 1.55, x + 0.75, z + 1.55], [x - 1.9, z - 0.3, x - 1.3, z + 0.3]]),
+  ...CAFE.tables.map(([x, z]): Rect => [x - 1.55, z - 0.75, x + 1.55, z + 0.75]), ...CAFE.parasols.map(([x, z]): Rect => [x - 0.3, z - 0.3, x + 0.3, z + 0.3]),
   [CAFE.counter[0] - 2, CAFE.counter[1] - 2.6, CAFE.counter[0] + 1.5, CAFE.counter[1] + 2.6],
 ];
 /** What a building is: a glass shop of one storey, one with an upper storey, one under a glass dome, the greenhouse, or the Settlement Gate (houses.ts). */

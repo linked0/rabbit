@@ -22,7 +22,9 @@ import { talkLine, useTalk } from "./voice";
 export type Person = { x: number; z: number; h: number; w: number };
 export type Folk = Record<string, Person | undefined>;
 /** Called once a frame after the camera has moved, with where the one Alice talks to stands, where she does, and the room there is for the two boxes. */
-export type AskFollow = (camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: { x: number; z: number }, room: BoxRoom) => void;
+export type AskFollow = (camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: Her, room: BoxRoom) => void;
+/** Where Alice is, and how high her head is when it isn't where it is standing up: sitting at a café table. */
+export type Her = { x: number; z: number; h?: number };
 type Size = { width: number; height: number };
 
 const spare = new THREE.Vector3(), TAIL = 14, EDGE = 14; // 몸에서 상자까지, 상자에서 화면 끝까지 (px)
@@ -37,13 +39,15 @@ function headOn(camera: THREE.PerspectiveCamera, { width: W, height: H }: Size, 
   return { x: ((spare.x + 1) / 2) * W, y: ((1 - spare.y) / 2) * H, gap: TAIL + body.w * m, m };
 }
 
+const herHead = (camera: THREE.PerspectiveCamera, size: Size, alice: Her) => headOn(camera, size, alice, { ...ALICE, h: alice.h ?? ALICE.h });
+
 /** `two`: both boxes fit, one on either side. If not, only the one who speaks has a box. `aside`: how far the camera steps to its right to make room (m). */
 export type BoxRoom = { width: number; two: boolean; aside: number };
 export const NO_ROOM: BoxRoom = { width: WIDEST, two: true, aside: 0 };
 /** The room for the boxes, worked out from where the camera will stand once it has come to rest. `answer`: somebody is answering, so their box counts too. */
-export function boxRoom(camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: { x: number; z: number }, answer: boolean): BoxRoom {
+export function boxRoom(camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: Her, answer: boolean): BoxRoom {
   camera.updateMatrixWorld();
-  const W = size.width, her = headOn(camera, size, alice, ALICE), them = headOn(camera, size, at, at), [lo, hi] = her.x <= them.x ? [her, them] : [them, her];
+  const W = size.width, her = herHead(camera, size, alice), them = headOn(camera, size, at, at), [lo, hi] = her.x <= them.x ? [her, them] : [them, her];
   if (W <= TALKING) return { width: 0, two: false, aside: 0 };
   const each = (W - (hi.x - lo.x) - lo.gap - hi.gap - 2 * EDGE) / 2, two = each >= LEAST, width = Math.min(WIDEST, two ? each : W - 2 * EDGE);
   const over = EDGE + width + lo.gap - lo.x, past = hi.x + hi.gap + width + EDGE - W, one = answer ? them : her; // 왼쪽 상자와 오른쪽 상자에 모자라는 자리 (px)
@@ -67,7 +71,7 @@ export type Asker = { turns: Turn[]; now: Turn | null; busy: boolean; ask: (q: s
 /** What has been asked and answered on this visit, for everybody in town. `key` is the one Alice is talking to now. With `follow` the last few questions and
  *  answers go along, so she can ask about what was just said. An `aside` tells the model something the visitor didn't type, such as where Alice is now; the
  *  same words can then mean something else, so they are asked again even if they were answered before. */
-export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follow = key === "jay"): Asker {
+export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follow = !!npcOf(key)?.free): Asker {
   const [all, setAll] = useState<Record<string, Turn[]>>({}), [open, setOpen] = useState<Record<string, string>>({}); // open: 지금 펼친 물음
   const live = useRef<{ key: string; q: string; stop: AbortController } | null>(null), mine = useRef(all); mine.current = all;
   useEffect(() => () => live.current?.stop.abort(), []);
@@ -124,13 +128,13 @@ export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
  *  The answer doesn't say one of the four again (jay, 2026-12-28: "저기에 질문을 다시 넣을 필요는 없어"). One that was typed or spoken is nowhere else on
  *  the screen, so the answer names it, and she sees what the microphone heard. */
 /** `extra` is drawn under the four questions, e.g. the rabbit's "ride on my shoulder" button (genie.tsx). `offer` is what the other one says and holds out before
- *  being asked anything, so their box is there from the start: the café's greeting and menu (cafe.tsx). The menu stays under the answers. Where only one box fits, it goes under the questions. */
+ *  being asked anything, so their box is there from the start: the café's greeting and menu (cafe.tsx), or only the greeting of somebody at its tables. The menu stays under the answers. Where only one box fits, it goes under the questions. */
 export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra, offer }: {
   npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void; extra?: ReactNode; offer?: { text: string; body: ReactNode };
 }) {
   const { turns, now, back } = asker, talk = useTalk(lang, now, asker.ask), asks = useRef<HTMLDivElement>(null), tells = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
   const [own, setOwn] = useState(""), [fits, setFits] = useState(true), fit = useRef(true), both = fits && !phone;
-  const four = fourOf(npc, turns, lang, now?.q), free = npc.key === "jay";
+  const four = fourOf(npc, turns, lang, now?.q), free = !!npc.free, jay = npc.key === "jay";
   const ask: Asker["ask"] = (...q) => { talk.stop(); asker.ask(...q); }; // 누르거나 써서 물으면 말로 하던 이야기는 거기서 그친다
   // 다시 다가왔을 때는 물음부터. 지난번에 다 들은 답은 띄우지 않는다. 아직 답하는 중이면 이어서 보인다
   const [fresh, setFresh] = useState(false);
@@ -148,7 +152,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
     };
     follow.current = (camera, size, at, alice, room) => {
       camera.updateMatrixWorld();
-      const her = headOn(camera, size, alice, ALICE), them = headOn(camera, size, at, at), left = her.x <= them.x;
+      const her = herHead(camera, size, alice), them = headOn(camera, size, at, at), left = her.x <= them.x;
       if (fit.current !== room.two) { fit.current = room.two; setFits(room.two); }
       if (phone) { // 위쪽에 가로로 놓인 상자. 아래로 난 꼬리가 말하는 이를 가리킨다
         for (const [e, who] of [[asks.current, her], [tells.current, them]] as const) if (e) { e.dataset.tail = "b"; e.style.setProperty("--tail", `${Math.max(26, Math.min(e.offsetWidth - 26, who.x - e.offsetLeft)).toFixed(1)}px`); }
@@ -168,6 +172,7 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
   const runs = models[0]?.id === "jayi" ? "jayi" : models[0]?.id === "claude" ? claude : ""; // 비어 있으면 자동: 답이 온 뒤에야 누구였는지 안다
   const look = { borderColor: npc.color, visibility: phone ? undefined : "hidden" } as const, state = now?.state ?? "ask", x = (label: string, does: () => void) => <button type="button" className="jt-ask-x" aria-label={label} onClick={does}>✕</button>;
   const hearing = talk.state === "listen", line = talkLine(talk, lang);
+  const mic = pick(lang, " 🎙️로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.", " With 🎙️ your browser turns your voice into text; Chrome sends it to Google for that.");
   const type = free && <><form className="jt-ask-free" onSubmit={send}>
     <button type="button" className="jt-ask-ear" data-on={talk.state || undefined} aria-pressed={talk.on} aria-label={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} title={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? "⏹" : "🎙️"}</button>
     <input type="text" value={hearing ? talk.words : own} readOnly={hearing} maxLength={500} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onChange={(e) => setOwn(e.target.value)} />
@@ -176,17 +181,17 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
   if (!fresh) return null;
   return (<>
     {(both || !now) && <div ref={asks} key={`asks-${phone}`} className="jt-ask" data-who="alice" data-npc={npc.key} data-state={state} style={{ ...look, borderColor: undefined }} role="group" aria-label={pick(lang, `${name}에게 물어보기`, `Ask ${name}`)}>
-      <div className="jt-ask-h"><b>💬 {offer && !both ? pick(lang, `${name}에게 묻고 주문하기`, `Ask ${name.replace(/^The /, "the ")}, or order`) : pick(lang, `${name}에게 물어보기`, `Ask ${name.replace(/^The /, "the ")}`)}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <div className="jt-ask-h"><b>💬 {offer?.body && !both ? pick(lang, `${name}에게 묻고 주문하기`, `Ask ${name.replace(/^The /, "the ")}, or order`) : pick(lang, `${name}에게 물어보기`, `Ask ${name.replace(/^The /, "the ")}`)}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
       <ol className="jt-ask-four">
         {four.map((q, i) => <li key={i}><button type="button" data-heard={turns.some((t) => t.q === q && answered(t)) || undefined} aria-pressed={now ? now.q === q : undefined} onClick={() => ask(q)}><b aria-hidden>{i + 1}</b><span>{q}</span></button></li>)}
       </ol>
       {extra}
       {offer && !both && <><p className="jt-ask-o">{offer.text}</p>{offer.body}</>}
       {type}
-      <small className="jt-ask-n">{free ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요. 🎙️로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong. With 🎙️ your browser turns your voice into text; Chrome sends it to Google for that.`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
+      <small className="jt-ask-n">{jay ? pick(lang, `Jay 대신 AI${runs && `(${runs})`}가 답해요. 틀릴 수 있어요.${mic}`, `An AI${runs && ` (${runs})`} answers for Jay, and it can be wrong.${mic}`) : npc.note ? pick(lang, `${npc.note.ko}${mic}`, `${npc.note.en}${mic}`) : pick(lang, `${runs || "AI"}가 답해요. 틀릴 수 있어요.`, `${runs || "An AI"} answers, and it can be wrong.`)}</small>
     </div>}
     {(now || (offer && both)) && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={now ? pick(lang, `${name}의 답`, `${name}: the answer`) : name}>
-      <div className="jt-ask-h"><b>{free ? <JayFace lang={lang} /> : `${npc.icon} `}{name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <div className="jt-ask-h"><b>{jay ? <JayFace lang={lang} /> : `${npc.icon} `}{name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
       {!now ? <p className="jt-ask-o" role="status">{offer!.text}</p> : <>
       {!four.includes(now.q) && <p className="jt-ask-q">{now.q}</p>}
       <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>

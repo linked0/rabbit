@@ -15,6 +15,8 @@ export type Scene = { text: string; topic?: string; jay: boolean };
 
 const TALK = "Speak the way people talk, in 2 to 4 short sentences: no list, no heading, no bold. Don't greet them, don't repeat the question, and don't say you have told them before.";
 
+const SITTING = "Speak the way people talk at a table, in 3 to 5 short sentences: no list, no heading, no bold. Don't greet them again and don't repeat the question.";
+
 /** What this one knows besides the docs, in the language of the question where we have it in both. */
 function known(npc: Npc, lang: Lang): string[] {
   const t = (x: { ko: string; en: string }) => pick(lang, x.ko, x.en), out = (npc.facts ?? []).map((x) => (typeof x === "string" ? x : t(x))), named = (list: Treat[], key: string) => t(list.find((x) => x.key === key)!.name);
@@ -41,6 +43,17 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
       // 모델은 "제일 어려웠던 건?" 같은 물음에 없는 이야기를 지어냈다 (2026-12-26). 할 말을 그대로 정해 준다
       `Nothing here says what was hardest for him, what he likes, feels, regrets or expects. To a question like that, your whole answer is: "${pick(lang, "그건 적어 둔 게 없어서, 여기서 지어내지는 않을게요. 메일로 직접 물어봐 주세요!", "I haven't written that down, so I won't make something up here. Please ask me by email!")}" ` +
       `If they ask whether you are really Jay, say that an AI answers for him here. ${TALK}`,
+  };
+  // 카페의 네 사람 (guests.ts): 제이버스가 아니라 저마다의 생각으로 이야기한다. 위의 규칙은 Jay 와 이 사이트에 대한 것이라, "당신"이 누구인지부터 다시 정해 준다
+  if (npc.guest) return {
+    jay, topic,
+    text: `this scene]\nThe visitor is in Wonderland, the little 3D game on this website. They play Alice. They have ordered at the open-air café and sat down at a small table opposite "${npc.name.en}" (${npc.name.ko}). In this scene you play that character: speak as it, in the first person; in Korean, polite 해요체. ` +
+      "Whatever the visitor asks here, they ask this character: \"you\" is the character, not Jay, and everyday questions are answered the way this character sees them. The lines below say who it is; you may also use what is generally known about the person's life and thought, and nothing else. " +
+      "It is a talk between two people over a drink, so stay with what the visitor said, connect one idea to their own life, and now and then ask them something back. When you explain an idea, use everyday words and a small example. " +
+      "Retell ideas in your own words. Never present a sentence as a quotation, never put invented words into any real person's mouth as something they said or wrote, and if you aren't sure where an idea comes from, don't name a book. For things after the character's lifetime, say that it is a guess from their ideas. " +
+      "If they ask whether you are real, say that an AI speaks here from this person's ideas. Give no medical, legal or investment advice. If the visitor sounds in real despair or speaks of hurting themselves, drop the part at once: say so kindly, and tell them to talk to somebody now, in Korea the suicide prevention line 109, day or night. " +
+      `Jay (이현재) built this square. Bring him up only when they ask about him, and then speak of him in the third person. ${SITTING}\n` +
+      known(npc, lang).map((x) => `- ${x}`).join("\n"),
   };
   return {
     jay, topic,

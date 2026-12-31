@@ -1,5 +1,6 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { ASKS_REACH, ASKS_WHO, REACH_ME, WHO_I_AM } from "@/lib/chat-links";
+import { GUESTS } from "./guests";
 import { PLACES } from "./places";
 
 // 말을 걸 수 있는 이들 (jay, 2026-12-26, 손그림: 왼쪽에 npc, 그 오른쪽에 네 칸의 질문 q1 q2 q3 q4 와 "ask". "각 캐릭터 npc로 만들기. 우리가
@@ -20,6 +21,10 @@ export type Npc = {
   facts?: (string | Bi)[];
   /** Who this is, in a line, on the card of the rabbit on Alice's shoulder when she stands beside them (nearby.ts). */
   about?: Bi;
+  /** The visitor can type or say a question of their own, and the last few answers go along with it: Jay, and the four at the café. */
+  free?: true;
+  /** One of the four at the café's tables (guests.ts): Alice orders first, then sits down with them. `hello` is what they say as she sits, and `note` what the visitor is told about their words. */
+  guest?: true; hello?: Bi; note?: Bi;
 };
 
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
@@ -294,7 +299,7 @@ const JAY_ASKS: Bi[] = [
 
 /** Everybody out on the square. The robots are named for what they know, and each walks back and forth in front of its shops. */
 const OUTSIDE: Npc[] = [
-  { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", asks: JAY_ASKS, ready: [{ like: ASKS_WHO, say: WHO_I_AM }, { like: ASKS_REACH, say: REACH_ME }], about: bi("The one who made Jayverse. Ask about the work or the career, and an AI answers for Jay.", "제이버스를 만든 사람이에요. 하는 일이나 경력을 물어보면 AI가 대신 답해요.") },
+  { key: "jay", icon: "🧑", name: bi("Jay", "Jay"), color: "#f8a81c", free: true, asks: JAY_ASKS, ready: [{ like: ASKS_WHO, say: WHO_I_AM }, { like: ASKS_REACH, say: REACH_ME }], about: bi("The one who made Jayverse. Ask about the work or the career, and an AI answers for Jay.", "제이버스를 만든 사람이에요. 하는 일이나 경력을 물어보면 AI가 대신 답해요.") },
   { key: "rabbit", icon: "🐇", name: bi("The rabbit guide", "토끼 가이드"), color: "#f472b6",
     asks: [bi("What can I do in Wonderland?", "원더랜드에서는 뭘 할 수 있어요?"), bi("Which building should I see first?", "어느 건물부터 가 보면 좋아요?"), bi("How do I go inside a building?", "건물 안에는 어떻게 들어가요?"), bi("Why am I Alice?", "제가 왜 앨리스예요?")],
     facts: [
@@ -303,14 +308,14 @@ const OUTSIDE: Npc[] = [
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Stop at a door and press Enter to go inside, or O to open the real page. Escape leaves a building. V shows the square from above.",
       "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
-      "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market), and the open-air café west of the fountain, where a robot serves a drink and a cake together for JYVE. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
+      "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market), and the open-air School of Life Café west of the fountain, where a robot serves a drink and a cake together for JYVE, and whoever has ordered can sit down and talk with one of four people: Nietzsche, Confucius, Zhuangzi or the café's host. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
       "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
       "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("Any quote for today?", "오늘의 명언 한마디 해 줘요")],
     facts: [
-      "This is the open-air Rabbit Hole Café on the west side of the fountain, the first place here where Alice really pays. Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of the little pink cross-body bag she always wears, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
+      "This is the open-air School of Life Café on the west side of the fountain, the first place here where Alice really pays. (Its name is a bow to the books of Alain de Botton. It has no connection with The School of Life.) Everything has a price in JYVE, the Jayverse test token. The moment she has chosen a drink and a cake, the price of the two goes from her wallet to the robot's own wallet on the Jayverse devnet, with no extra button to press, and as many coins fly out of the little pink cross-body bag she always wears, and into the robot's belly. It is a test token, so it isn't real money, and the drinks are pictures in a game.",
       "Is she short of JYVE? The rabbit on her shoulder gives her 1,000 for free, and then she pays. If the devnet isn't answering, nobody can pay, so the robot serves her for nothing.",
       bi("The robot keeps a quote of the day, but it never makes one up: it picks one from this list only, gives it word for word with who said it and where, then nods back to the menu. It copies the words between the quotation marks letter for letter, quotation marks included, and never rewords them. " +
         "The list: “Curiouser and curiouser!” (Alice, Lewis Carroll, Alice's Adventures in Wonderland). " +
@@ -330,7 +335,8 @@ const OUTSIDE: Npc[] = [
         "“나는 커피 스푼으로 내 인생을 재어 왔다.” (T. S. 엘리엇, 「J. 알프레드 프루프록의 연가」). " +
         "“인생은 자전거를 타는 것과 같다. 균형을 잡으려면 계속 움직여야 한다.” (알베르트 아인슈타인, 아들 에두아르트에게 보낸 편지, 1930). " +
         "“미래를 예측하는 가장 좋은 방법은 미래를 발명하는 것이다.” (앨런 케이, 1971)."),
-      "A drink and a cake (or another bake) are always ordered together. To order, Alice clicks one drink and then one cake on the menu in the robot's own box. She pays for both at once, sits down at a table, and the robot makes them and carries them over on a tray. She eats cake with a fork, and croissants, cookies and muffins with her hand. A link in the robot's speech bubble opens the receipt, the payment itself on the devnet.",
+      "A drink and a cake (or another bake) are always ordered together. To order, Alice clicks one drink and then one cake on the menu in the robot's own box. She pays for both at once, sits down at the table of the person she has chosen, and the robot makes them and carries them over on a tray. She eats cake with a fork, and croissants, cookies and muffins with her hand. A link in the robot's speech bubble opens the receipt, the payment itself on the devnet.",
+      "At the four tables sit the café's host, Nietzsche, Confucius and Zhuangzi. Alice can talk with any of them, but only after she has ordered: she picks whom to sit with on the menu, or by clicking on them. While she sits there she can ask as much as she likes. The robot itself knows only the menu, and leaves philosophy to them. What they say is made up by an AI from their ideas.",
     ] },
   { key: "bot-verex", icon: "🤖", name: bi("The Verex robot", "베렉스 로봇"), color: "#4da3ff", topic: bi("What is Verex?", "Verex가 뭐예요?"),
     about: bi("It knows how a prediction market works, and what buying Yes or No means on Verex.", "예측시장이 어떻게 돌아가는지, 베렉스에서 ‘예’와 ‘아니요’가 무슨 뜻인지 알려 줘요."), asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
@@ -366,6 +372,6 @@ const guides: Npc[] = PLACES.filter((p) => GUIDES[p.key]).map((p) => {
   return { key: guideKey(p.key), icon: "🐇", name: bi(`The rabbit guide in ${p.sign.en}`, `${p.sign.ko}에 함께 온 토끼 가이드`), color: "#f472b6", asks: g.asks, topic: g.topic, facts: g.facts };
 });
 
-export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, PAYER, ...guides].map((n) => [n.key, n]));
+export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, ...GUESTS, PAYER, ...guides].map((n) => [n.key, n]));
 /** One of ours, or undefined. The server is handed any string, so names an object has by itself ("constructor") must not pass. */
 export const npcOf = (key: unknown): Npc | undefined => (typeof key === "string" && Object.hasOwn(NPCS, key) ? NPCS[key] : undefined);

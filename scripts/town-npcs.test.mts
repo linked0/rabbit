@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
+const { GUESTS, tableOf } = await import("../app/live/town/guests.ts");
 const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
@@ -24,7 +25,7 @@ const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
 const prompt = (q: string, npc?: string) => buildChatSystemMessage(q, undefined, npc).content;
 
 test("everybody has four questions or more, each in Korean and in English, none twice", () => {
-  assert.equal(all.length, PLACES.length + 9, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the payment agent and five robots
+  assert.equal(all.length, PLACES.length + 13, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and five robots
   for (const n of all) {
     assert.ok(n.asks.length >= 4, n.key);
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);
@@ -36,6 +37,27 @@ test("everybody has four questions or more, each in Korean and in English, none 
 test("inside a building it is the rabbit on her shoulder that answers, and nobody else rides there", () => {
   for (const p of PLACES) assert.match(sceneOf(guideKey(p.key), "en")!.text, /small rabbit that rides on their shoulder, "The rabbit guide in /, p.key);
   for (const k of ["jay", "barista", "payer"]) assert.match(sceneOf(k, "en")!.text, /they have walked up to/, k);
+});
+
+// jay, 2026-12-31: "니체, 공자, 장자를 각각의 테이블에 앉아 있고 … 그의 철학에 맞게 대화할 수 있도록 해줘. 소크라테스 대신 알랭드 보통"
+test("the four at the café talk from their own ideas, in their own scene, and say what their words are", () => {
+  assert.equal(GUESTS.length, 4); assert.equal(new Set(GUESTS.map((g) => tableOf(g.key))).size, 4); assert.equal(tableOf("jay"), -1);
+  for (const g of GUESTS) {
+    assert.ok(g.guest && g.free && !g.topic && !g.ready, g.key); assert.equal(npcOf(g.key), g);
+    for (const l of LANGS) {
+      const { text, jay, topic } = sceneOf(g.key, l)!, whole = prompt(g.asks[0][l], g.key); assert.ok(!jay && !topic);
+      assert.match(text, new RegExp(`sat down at a small table opposite "${g.name.en}"`)); assert.match(text, /"you" is the character, not Jay/); assert.match(text, /Never present a sentence as a quotation/); assert.match(text, /an AI speaks here/); assert.match(text, /suicide prevention line 109/); assert.match(text, /no medical, legal or investment advice/);
+      assert.doesNotMatch(text, /context about Jayverse/); assert.ok(g.facts!.length >= 4); for (const f of g.facts!) assert.ok(typeof f !== "string" && whole.includes(f[l]), `${g.key} knows its own story`);
+      assert.ok(g.hello![l].length > 20 && g.hello![l].length < 230, `${g.key} ${l}: a greeting that fits the box`); assert.match(g.note![l], l === "ko" ? /AI가 .*틀릴 수 있어요/ : /AI .*can be wrong/);
+    }
+    for (const x of [g.note!, g.about!, g.hello!, ...g.asks, ...(g.facts as { ko: string; en: string }[])]) { assert.doesNotMatch(x.ko, /\p{Script=Han}/u, "no Chinese characters in Korean"); assert.doesNotMatch(x.en, /[가-힣]/); }
+  }
+});
+
+test("nobody living speaks an AI's words: the café's host is made up, and Alain de Botton is somebody he talks about", () => {
+  const host = GUESTS[0], said = LANGS.map((l) => [host.hello![l], sceneOf("host", l)!.text].join(" ")).join(" ");
+  assert.ok(GUESTS.every((g) => !/botton|보통/i.test(g.name.ko + g.name.en + g.key))); assert.match(said, /made-up man/); assert.match(said, /지어낸 남성/); assert.match(said, /always in the third person/); assert.match(said, /no connection with him or with The School of Life/); assert.match(said, /알랭 드 보통이나 ‘인생학교\(The School of Life\)’와는 아무 관계가 없/);
+  assert.match(host.note!.ko, /그가 한 말은 아니/); assert.match(host.note!.en, /not his words/);
 });
 
 test("the rabbit's card inside a building tells that building's own story, and sends her somewhere else next", () => {

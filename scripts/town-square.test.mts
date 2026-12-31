@@ -2,7 +2,8 @@
 //   npx tsx --test scripts/town-square.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { GUESTS } from "../app/live/town/guests.ts";
 import { figures } from "../app/live/town/sitters.tsx";
 import { DEFAULT_AGENTS } from "../lib/office/spec.ts";
 import { AGORA, BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, START, around, beyond, doorOf, edgeAt, halfEdge, inAgora, inCafe, inPlace, nearest, route, seatAt, seatsOf, toGround, walkable } from "../app/live/town/places.ts";
@@ -74,7 +75,7 @@ test("the square's edge runs all the way round and closes", () => {
 
 test("what Alice sees first is in front of her: Jay, the café to the left of the fountain and the Agora to the right", () => {
   assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b); assert.ok(JAY[0] < 0); assert.ok(BOARD.at[0] > SQUARE.half);
-  assert.ok(CAFE.rect[2] < -POOL.a && CAFE.rect[2] > -POOL.a - 6, "the café is beside the fountain"); assert.ok(AGORA.at[0] - AGORA.r > POOL.a && AGORA.at[0] - AGORA.r < POOL.a + 6, "the Agora is beside the fountain");
+  const lawn = CAFE.rect[2] - CAFE.rect[0]; assert.ok(lawn < 8 && -POOL.a - CAFE.rect[2] > lawn, "the café's lawn is short, and more street than lawn lies before the fountain (jay, 2026-12-31)"); assert.ok(AGORA.at[0] - AGORA.r > POOL.a && AGORA.at[0] - AGORA.r < POOL.a + 6, "the Agora is beside the fountain");
   for (const at of [AGORA.stand, AGORA.board.at, AGORA.table.at, ...seatsOf(4).map(({ x, z }): XZ => [x, z]), ...AGORA.columns]) assert.ok(inAgora(...at), `${at} is in the Agora`);
   for (const p of PLACES) { const [x, z] = doorOf(p); assert.ok(!inAgora(x, z, 2) && !inCafe(x, z), `${p.key}'s door is clear of the Agora and the café`); }
   assert.ok(inCafe(...CAFE.order)); assert.ok(LANES.every(([, z0, , z1]) => Math.abs(z1 - z0) <= 16), "the lanes are short");
@@ -115,8 +116,16 @@ test("each company's agent is a different figure, once, and anybody else is a ro
   const said = readFileSync(new URL("../app/live/town/pioneers.ts", import.meta.url), "utf8"); assert.doesNotMatch(said, /jobs|altman|잡스|올트먼/i, "nobody living, or gone only lately, speaks a machine's words here");
 });
 
-test("the café has two tables, each with its parasol", () => {
-  assert.equal(CAFE.tables.length, 2); assert.match(readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"), /CAFE\.tables\.map/);
+test("the café has four tables with somebody at each, under two parasols, and the camera sees both faces", () => {
+  assert.equal(CAFE.tables.length, 4); assert.equal(CAFE.parasols.length, 2, "two parasols, no more (jay, 2026-12-30)"); assert.deepEqual(GUESTS.map((g) => g.key), ["host", "nietzsche", "confucius", "zhuangzi"]);
+  const drawn = readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"); assert.match(drawn, /\.\.\.CAFE\.tables\.flatMap/); assert.match(drawn, /CAFE\.parasols\.map/);
+  for (const [i, t] of CAFE.tables.entries()) {
+    const { at, chair, guest } = seatAt(i); assert.equal(chair.z, guest.z, "they sit side by side for a camera in the south"); assert.ok(chair.x < t[0] && t[0] < guest.x, "Alice on the left");
+    for (const [a, b] of [[chair, guest], [guest, chair]]) assert.ok(near([a.x + Math.sin(a.heading) * 2.2, a.z + Math.cos(a.heading) * 2.2], [b.x, b.z]) < 1e-6, "they look at each other");
+    assert.ok(inCafe(guest.x, guest.z, -0.3), `table ${i + 1} is on the lawn`); assert.ok(walkable(...at) && near(at, [chair.x, chair.z]) < 1.6, "she gets up onto open ground beside her chair");
+    for (const [k, other] of CAFE.tables.entries()) if (k > i) assert.ok(near(t, other) > 3.5, "room between the tables"); for (const p of CAFE.parasols) for (const s of [chair, guest]) assert.ok(near(p, [s.x, s.z]) > 0.5, "nobody sits in a parasol's pole");
+  }
+  for (const g of GUESTS) assert.ok(existsSync(new URL(`../public/live/town/${g.key}.vrm`, import.meta.url)), g.key);
 });
 
 test("the coin exchange says what it is, in the square, in the menu and on its page: an exchange for coins, not a bridge", () => {
