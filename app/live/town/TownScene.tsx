@@ -31,7 +31,7 @@ import { nearby, readDone, within, writeDone, type Nearby, type Todo } from "./n
 import type { Play } from "./trade";
 import { RUN } from "./run";
 import { AgoraCard, DoorSigns, MiniMap, PlayBar, Say, TickCard, agentLine, pinOn } from "./hud";
-import { useTalk } from "./talk";
+import { before, useTalk } from "./talk";
 import { AliceBubble, Bubble, type Follow } from "./bubble";
 import Inside from "./Inside";
 import { ROOMS, type Facts } from "./rooms";
@@ -525,7 +525,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const sitWith = useCallback((i: number) => {
     if (pass.current) return;
     const { at, chair, guest: g } = seatAt(i), w = walker.current;
-    toHigh(false); walkTo(...at, Math.atan2(chair.x - g.x, chair.z - g.z) + SIDE, undefined, chair.heading, [g.x, g.z]);
+    toHigh(false); walkTo(...at, 0, undefined, chair.heading, [g.x, g.z]); // 카메라는 남쪽에 선다. 여기서는 어느 탁자에서도 로봇과 가판대가 두 사람을 가리지 않는다
     w.chair = { ...chair }; w.ask = GUESTS[i].key;
   }, [toHigh, walkTo]);
   /** One of the four was clicked. She sits down with them if her order is on its way or on the table there. Otherwise she goes to the counter first, with them chosen on the menu: nobody sits down here without ordering. */
@@ -718,7 +718,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
         offer={npc.key === "barista" ? { text: cafeHello(lang, !!order, trouble, guest), body: <CafeMenu has={purse.off ? undefined : purse.money?.jyve} guest={Math.max(0, guest)} lang={lang} onGuest={setGuest} onOrder={onOrder} /> } : npc.hello ? { text: tx(npc.hello), body: null } : undefined} />}
 
       {agora && !small && talk && typing && <AliceBubble player={player} owner={owner} lang={lang} color={toneOf(ALICE.key, talk.agents)} at={headOf(ALICE.key, talk.agents)} follow={bubble} onClose={doneTyping} />}
-      {agora && !small && talk && voice && !typing && <Bubble who={!thinking ? speaker!.who : talk.agents.find((a) => a.key === thinking)?.shown ?? pick(lang, ALICE.nameKo, ALICE.name)} text={thinking ? "…" : speaker!.text} color={toneOf(voice, talk.agents)} at={headOf(voice, talk.agents)} walls={BETWEEN} follow={bubble} lang={lang}
+      {agora && !small && talk && voice && !typing && <Bubble who={!thinking ? speaker!.who : talk.agents.find((a) => a.key === thinking)?.shown ?? pick(lang, ALICE.nameKo, ALICE.name)} text={thinking ? "…" : speaker!.text} color={toneOf(voice, talk.agents)} at={headOf(voice, talk.agents)} walls={BETWEEN} follow={bubble} last={before(player)} lang={lang}
         note={thinking || !speaker!.other ? undefined : player.turning ? pick(lang, "옮기는 중…", "Translating…") : pick(lang, "영어 원문", "Written in Korean")} />}
 
       {!inside && !board && !high && !agora && <CafeBubble at={cafeAt} order={order} trouble={trouble} robot={robot} follow={robotSays} walker={walker} quiet={!!asking} onMenu={onCafe} lang={lang} />}

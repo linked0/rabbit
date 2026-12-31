@@ -40,11 +40,12 @@ export function figures(agents: Pick<Agent, "by">[]): (Pioneer | null)[] {
 type Mood = { speaking: boolean; thinking: boolean; still: boolean };
 /** Somebody sitting on `chair`, drawn at the origin of the group that stands there. */
 export function Person({ who, chair, toward, speaking, thinking, still }: { who: Figure; chair: Chair; toward: { x: number; z: number } } & Mood) {
-  const body = useFile(FILES[who]), me = useRef({ say: 0, look: 0, think: 0, off: who.length * 1.7 }), g = useRef<THREE.Group>(null);
+  const body = useFile(FILES[who]), me = useRef({ say: 0, look: 0, think: 0, sat: false, off: who.length * 1.7 }), g = useRef<THREE.Group>(null);
   useFrame(({ clock, camera }, raw) => {
     if (!body || !g.current) return;
     const { vrm } = body, s = me.current, dt = Math.min(raw, 0.05), now = still ? 0 : clock.elapsedTime + s.off, k = still ? 1 : Math.min(1, dt * 5);
-    if (Math.hypot(chair.x - camera.position.x, chair.z - camera.position.z) > 45 && s.say < 0.01) return; // 멀리서는 움직임이 보이지 않는다
+    if (Math.hypot(chair.x - camera.position.x, chair.z - camera.position.z) > 45 && s.say < 0.01 && s.sat) return; // 멀리서는 움직임이 보이지 않는다. 처음 한 번은 멀어도 앉힌다: 그러지 않으면 두 팔을 벌리고 서 있는 처음 자세로 남는다
+    s.sat = true;
     s.say += ((speaking ? 1 : 0) - s.say) * k; s.think += ((thinking ? 1 : 0) - s.think) * k; s.look += (wrap(Math.atan2(toward.x - chair.x, toward.z - chair.z) - chair.heading) - s.look) * k;
     council((b, x, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); }, now, s.say, s.look, s.think);
     const face = vrm.expressionManager;

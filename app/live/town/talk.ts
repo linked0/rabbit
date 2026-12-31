@@ -186,6 +186,8 @@ export function useTalk(lang: Lang, owner: boolean) {
   return { talk, now: at, open, picked, step, to, back, again, pick: load as (id: number) => void, failed, speak, tell, typing, setTyping, draft, setDraft, own: !!own, thinking: thinking && thinking.id === talk?.id ? thinking.who : "", why, turning: turning > 0 };
 }
 export type Player = ReturnType<typeof useTalk>;
+/** What was said before whatever goes on now: while Alice types it is the line that is heard, while somebody thinks it is the last one, and otherwise the one before the line that is heard. */
+export const before = ({ talk, now, typing, thinking }: Pick<Player, "talk" | "now" | "typing" | "thinking">): Line | undefined => talk?.lines[thinking ? talk.lines.length - 1 : typing ? now : now - 1];
 
 // 새 말이 나오지 않은 까닭 (API 의 reason 과 위의 것). 모델이나 하루 한도를 바꾸는 일은 아고라 페이지에서 한다
 const WHY: Record<string, Bi> = {

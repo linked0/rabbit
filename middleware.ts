@@ -38,6 +38,7 @@ const PUBLIC_PATHS = new Set([
   "/api/discord/interactions", // Discord 슬래시 명령 (T4) — 로그인 대신 Discord 의 Ed25519 서명으로 막힌다
   "/live/ap2", // AP2 — Stripe 정산 데모 (test mode) — 메뉴에선 PoCs 허브 카드로만 노출 (라우트는 공개)
   "/api/town/fund", // 원더랜드 지니 토끼가 주는 devnet JYVE (2026-12-26) — 시험용 토큰, 라우트가 양과 IP·주소별 횟수를 막는다
+  "/api/town/questions", // 카페의 네 사람에게 물어볼 새 질문 (2026-12-31) — 라우트가 출처·입장권·횟수를 보고, 모델에 쓰는 돈은 하루 상한이 막는다
   "/api/town/pay", // 카페에서 JYVE 로 내는 값 (2026-12-27) — 방문자가 서명한 것만 전달하고, 카페 값이 아닌 송금은 라우트가 거절한다
   "/api/ap2/checkout", // /live/ap2 용 Stripe Checkout 세션 생성 — 공개(로그인 불필요, 테스트 결제만)
   "/live/toss", // Toss Payments — KRW 정산 데모 (test mode) — /live/ap2와 동일하게 PoCs 허브 카드로만 노출

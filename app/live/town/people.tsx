@@ -142,9 +142,10 @@ export function Stroller({ id, arc: [r, a0, a1], color, pace = 2.4, still, asked
 }) {
   const g = useRef<THREE.Group>(null), me = useRef({ d: -1, held: false });
   const len = r * Math.abs(a1 - a0);
-  useFrame(({ clock }, raw) => {
+  useFrame(({ clock, camera }, raw) => {
     const o = g.current, s = me.current, dt = Math.min(raw, 0.1), here = (folk.current[id] ??= { x: 0, z: 0, h: 2, w: 0.45 });
     if (!o) return;
+    o.visible = Math.hypot(camera.position.x - o.position.x, camera.position.z - o.position.z) > camera.near + 0.9; // 카메라 바로 앞을 지날 때는 몸이 잘려 보이니 그동안만 숨긴다
     here.x = o.position.x; here.z = o.position.z;
     if (asked) s.held = true;
     if (s.d < 0) s.d = (clock.elapsedTime * pace) % (len * 2); // 처음에는 저마다 다른 자리에서 걷기 시작한다

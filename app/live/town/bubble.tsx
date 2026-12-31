@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { ALICE, ALICE_MAX } from "@/lib/office/spec";
 import type { V3 } from "./art";
-import { typingNote, type Player } from "./talk";
+import { before, typingNote, type Line, type Player } from "./talk";
 
 // 아고라의 말풍선 (jay, 2026-12-24: "대화 내용이 좀 더 큰 글씨체로 하고, 풍선 도움말이 모든 텍스트가 다 보이도록 세로 길이를 자동적으로 키워줘").
 // 캔버스가 아니라 화면 위의 글상자다: 방이 멀어도 글씨가 작아지지 않고, 글이 길면 상자가 그만큼 길어진다. 꼬리는 말하는 이의 머리를 가리킨다.
@@ -23,9 +23,13 @@ type Fit = { w: number; h: number; left: number; right: number; top: number; x: 
 const spare = new THREE.Vector3();
 const onScreen = (p: V3, camera: THREE.Camera, W: number, H: number) => { spare.set(...p).project(camera); return { x: ((spare.x + 1) / 2) * W, y: ((1 - spare.y) / 2) * H, behind: spare.z > 1 }; };
 
+/** What was said just before, in quiet letters over what is being said now, and under its own speaker's name (jay, 2026-12-31: "I want the previous turn shown at the same time … with the previous
+ *  text a timid text color which make two turns looks different", "the current style … makes the user confused … which is which"). */
+export const Before = ({ line, lang }: { line: Line; lang: Lang }) => <blockquote className="jt-before" aria-live="off"><em>{pick(lang, "앞의 말", "Before")} · {line.who}</em>{line.text}</blockquote>;
+
 /** `at` is the top of the speaker's head and `walls` the edges the bubble keeps between, left and right, all in metres on the ground. */
-export function Bubble({ who, text, color, at, walls, follow, note, lang }: {
-  who: string; text: string; color: string; at: V3; walls: [V3, V3]; follow: MutableRefObject<Follow | null>; note?: string; lang: Lang;
+export function Bubble({ who, text, color, at, walls, follow, note, last, lang }: {
+  who: string; text: string; color: string; at: V3; walls: [V3, V3]; follow: MutableRefObject<Follow | null>; note?: string; last?: Line; lang: Lang;
 }) {
   const box = useRef<HTMLDivElement>(null), said = useRef<HTMLParagraphElement>(null), tail = useRef<SVGPathElement>(null);
   useEffect(() => {
@@ -44,7 +48,7 @@ export function Bubble({ who, text, color, at, walls, follow, note, lang }: {
       const p = said.current!, { mid, one, wide } = places(e, W, l, r), room = (q: { top: number }) => y - TAIL - q.top;
       const tall = (size: number, w: number) => { e.style.fontSize = `${size}px`; e.style.width = `${Math.floor(w)}px`; return e.offsetHeight; };
       e.removeAttribute("data-long"); p.style.maxHeight = ""; p.removeAttribute("data-scroll"); p.removeAttribute("tabindex");
-      e.style.width = "max-content"; e.style.fontSize = "20px"; const line = e.offsetWidth / 20; // 한 줄로 쓰면 글자 크기의 몇 배인가
+      e.style.width = "max-content"; e.style.fontSize = "20px"; const line = Math.max(e.offsetWidth / 20, last ? 16 : 0); // 한 줄로 쓰면 글자 크기의 몇 배인가. 앞의 말이 위에 있으면 그것을 읽을 만큼은 넓게
       const at = (q: { left: number; right: number; top: number }, size: number): Fit | null => {
         const most = q.right - q.left; if (most < 200) return null;
         for (const w of [Math.min(most, line * size + 2, Math.max(300, Math.sqrt(line * size * size * 1.42 * 2.6) + PAD)), most]) { const h = tall(size, w); if (h <= room(q)) return { ...q, w, h, x, y, W, H }; }
@@ -69,9 +73,10 @@ export function Bubble({ who, text, color, at, walls, follow, note, lang }: {
       tail.current!.setAttribute("d", head.behind || ty < h + 6 ? "" : `M${(base - 13).toFixed(1)} ${(h - 3).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(base + 13).toFixed(1)} ${(h - 3).toFixed(1)}`);
     };
     return () => { follow.current = null; };
-  }, [who, text, note, at, walls, follow]);
+  }, [who, text, note, last, at, walls, follow]);
   return (
     <div ref={box} className="jt-bubble" style={{ visibility: "hidden" }} aria-live="polite">
+      {last && <Before line={last} lang={lang} />}
       <b style={{ color }}>{who}{note && <small>{note}</small>}<small className="jt-bubble-more">{pick(lang, "↕ 글이 길어요. 스크롤해서 읽어 보세요", "↕ A long one. Scroll to read it all")}</small></b>
       <p ref={said} key={text}>{text}</p>
       <svg aria-hidden><path ref={tail} /></svg>
@@ -81,7 +86,7 @@ export function Bubble({ who, text, color, at, walls, follow, note, lang }: {
 
 /** The line Alice is about to say, typed by whoever plays her (jay, 2026-12-31: "앨리스는 입력하도록 해줘 … 앨리스는 유저를 대변하는 것이므로"). In her speech bubble on a wide screen, and on
  *  the card of a phone. With `open` the cursor goes there at once. Escape gives the keys back to the game (`onClose`). */
-export function AliceForm({ player: { draft, setDraft, tell, thinking }, owner, lang, open, onClose }: { player: Player; owner: boolean; lang: Lang; open?: boolean; onClose: () => void }) {
+export function AliceForm({ player: { draft, setDraft, tell, thinking }, owner, lang, open, onClose, onCursor }: { player: Player; owner: boolean; lang: Lang; open?: boolean; onClose: () => void; onCursor?: (here: boolean) => void }) {
   const field = useRef<HTMLInputElement>(null);
   // 앨리스를 눌러 열었으면 그 클릭이 끝난 다음에 커서를 옮긴다. 바로 옮기면 게임이 같은 클릭으로 도로 가져간다 (TownScene 의 backToGame)
   useEffect(() => { if (!open) return; const id = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(id); }, [open]);
@@ -89,15 +94,15 @@ export function AliceForm({ player: { draft, setDraft, tell, thinking }, owner, 
   return (
     <form className="jt-ask-free" onSubmit={send}>
       <input ref={field} type="text" value={draft} maxLength={ALICE_MAX} placeholder={pick(lang, "앨리스로 한마디 하기", "Say something as Alice")} aria-label={pick(lang, "앨리스의 말", "What Alice says")} title={typingNote(owner, lang)} enterKeyHint="send" autoComplete="off"
-        onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onClose(); } }} />
+        onFocus={() => onCursor?.(true)} onBlur={() => onCursor?.(false)} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onClose(); } }} />
       <button type="submit" disabled={!!thinking || !draft.trim()}>{pick(lang, "말하기", "Say it")}</button>
     </form>
   );
 }
 
-/** Alice's own bubble, with the line to type in it. `at` is the top of her head. What she answers stays in sight above the line. */
+/** Alice's own bubble, with the line to type in it. `at` is the top of her head. What she answers stays in sight above her name, so it doesn't look like hers. */
 export function AliceBubble({ player, owner, lang, color, at, follow, onClose }: { player: Player; owner: boolean; lang: Lang; color: string; at: V3; follow: MutableRefObject<Follow | null>; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null), tail = useRef<SVGPathElement>(null), { talk, now } = player, heard = now >= 0 ? talk?.lines[now] : undefined;
+  const box = useRef<HTMLDivElement>(null), tail = useRef<SVGPathElement>(null), heard = before(player);
   useEffect(() => {
     follow.current = (camera, { width: W, height: H }) => {
       const e = box.current; if (!e) return;
@@ -111,8 +116,8 @@ export function AliceBubble({ player, owner, lang, color, at, follow, onClose }:
   }, [at, follow]);
   return (
     <div ref={box} className="jt-bubble" data-typing style={{ visibility: "hidden" }} role="group" aria-label={pick(lang, "앨리스로 말하기", "Speak as Alice")}>
+      {heard && <Before line={heard} lang={lang} />}
       <b style={{ color }}>{pick(lang, ALICE.nameKo, ALICE.name)}<small>{typingNote(owner, lang)}</small><button type="button" className="jt-ask-x" aria-label={pick(lang, "닫기", "Close")} onClick={onClose}>✕</button></b>
-      {heard && <blockquote><em>{heard.who}</em>{heard.text}</blockquote>}
       <AliceForm player={player} owner={owner} lang={lang} open onClose={onClose} />
       <svg aria-hidden><path ref={tail} /></svg>
     </div>
