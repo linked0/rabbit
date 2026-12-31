@@ -10,14 +10,15 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import { BOX, Pill, UNSEEN, type V3 } from "./art";
 import type { Folk } from "./ask";
 import { sit, walk, wave, type Turn } from "./body";
-import { Kit } from "./kit";
+import { Seat } from "./chair";
+import { Kip, kipFile, type Doing } from "./kip";
 import { wrap } from "./walk";
 
 // 원더랜드에 있는 이들. 방문자는 앨리스(alice.tsx), 안내하는 이는 어깨의 작은 토끼(genie.tsx), 에이전트는 로봇이다. 제이버스를 이상한 나라처럼 둘러본다는 이야기다
-// (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). Jay 와 로봇은 자유 이용(CC0) 모델이다
+// (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland. and the Rabbit is a guide"). Jay 와 예전 로봇은 자유 이용(CC0) 모델이다
 // (jay, 2026-12-21: "can you find a good assets for other characters Jay, Rabbit, Agents"):
 //   Jay     VRoid 견본 HairSample_Male, 주황 후드로 물들였다            scripts/town-people.py
-//   로봇    100Avatars 의 Polybot, 에이전트마다 색을 달리 칠한다        scripts/town-cast.mjs
+//   로봇    Formonaut Studio 의 KIP-07 (kip.tsx). 그 파일이 없으면 100Avatars 의 Polybot (scripts/town-cast.mjs)
 // 12/23 에 에이전트를 산 모델(둥근 고양이)로 바꿨다가, 예전 것이 낫다고 해서 되돌렸다
 // (jay, 2026-12-23: "For rabbit and agents in the Town, the previous version looks better so revert them"). 방마다 서 있던 큰 흰 토끼는 12/27 에 없앴다.
 // Jay 나 에이전트를 누르면 앨리스가 그 앞으로 걸어가 마주 선다(TownScene 의 meet). 누르기 쉽게 몸을 덮는 보이지 않는 상자를 둔다.
@@ -41,11 +42,12 @@ const jayFile = once(async () => {
   return vrm;
 });
 const robotFile = once(async () => {
-  const gltf = await packed().loadAsync("/live/town/robot.glb");
-  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) skin ??= (o.material as THREE.MeshStandardMaterial).map; });
-  return gltf;
+  try { return { kip: await kipFile() }; } catch (e) { console.warn("Wonderland: the new robot is not here, so the agents are the older one.", e); }
+  const old = await packed().loadAsync("/live/town/robot.glb");
+  old.scene.traverse((o) => { if (o instanceof THREE.Mesh) skin ??= (o.material as THREE.MeshStandardMaterial).map; });
+  return { old };
 });
-let skin: THREE.Texture | null = null; // 로봇 그림. 그림이 없는 조각도 이것으로 칠한다
+let skin: THREE.Texture | null = null; // 예전 로봇의 그림. 그림이 없는 조각도 이것으로 칠한다
 
 /** A box over somebody you can click: the mouse turns into a hand over it, and a click (not a drag) calls `onPick`. */
 export function Handle({ onPick, w, h }: { onPick?: () => void; w: number; h: number }) {
@@ -90,14 +92,12 @@ export function Jay({ at, turn = 0, still, seated, chatter, asked, saying, alice
     </group>
   );
 }
-/** The chair everybody sits on. */
-export const Seat = () => <Kit id="seat" puts={() => [{ p: "chair_A_wood", at: [0, 0, -0.1], s: 1.5 }]} />;
 
 /* ── the agents ── */
 
 const BONES: Record<string, string> = { hips: "Hips", spine: "Spine", chest: "Spine1", neck: "Neck", head: "Head", ...Object.fromEntries(["Left", "Right"].flatMap((S) => [["UpperLeg", "UpLeg"], ["LowerLeg", "Leg"], ["Foot", "Foot"], ["UpperArm", "Arm"], ["LowerArm", "ForeArm"], ["Hand", "Hand"]].map(([a, b]) => [S.toLowerCase() + a, S + b]))) };
 const coats = new Map<string, THREE.Material>();
-/** The robot in one colour. The picture's alpha says where it is painted; the rest stays black and white. */
+/** The older robot in one colour. The picture's alpha says where it is painted; the rest stays black and white. */
 function coat(map: THREE.Texture, color: string) {
   let c = coats.get(color); if (c) return c;
   c = new THREE.MeshLambertMaterial({ map, color });
@@ -107,11 +107,18 @@ function coat(map: THREE.Texture, color: string) {
 }
 const TALL = 2.3, DROP = 0.5; // 로봇의 키와, 벌리고 선 팔을 내리는 각도
 
-/** A robot in one colour. Agents are robots here. It walks while `moving` says so, and otherwise stands or sits. */
-export function Bot({ color, seated, moving }: { color: string; seated?: boolean; moving?: () => boolean }) {
-  const file = useFile<GLTF>(robotFile), [calm] = useState(calmly), me = useRef({ go: 0, t: 0, off: Math.random() * 9 });
+/** A robot in one colour. Agents are robots here. `doing` is asked every frame; seated, it is on a chair. */
+export function Bot({ color, seated, doing }: { color: string; seated?: boolean; doing?: () => Doing }) {
+  const file = useFile(robotFile), [calm] = useState(calmly);
+  return <>
+    {file?.kip && <Kip file={file.kip} color={color} seated={seated} doing={doing} calm={calm} />}
+    {file?.old && <OldBot file={file.old} color={color} seated={seated} moving={() => /^(go|carry)$/.test(doing?.() ?? "")} calm={calm} />}
+    {seated && <Seat />}
+  </>;
+}
+function OldBot({ file, color, seated, moving, calm }: { file: GLTF; color: string; seated?: boolean; moving: () => boolean; calm: boolean }) {
+  const me = useRef({ go: 0, t: 0, off: Math.random() * 9 });
   const own = useMemo(() => {
-    if (!file) return null;
     const body = clone(file.scene), bones = new Map<string, THREE.Object3D>();
     body.traverse((o) => { bones.set(o.name.replace(/^mixamorig:?/, ""), o); if (o instanceof THREE.Mesh) o.material = coat((o.material as THREE.MeshStandardMaterial).map ?? skin!, color); });
     shadows(body);
@@ -120,16 +127,12 @@ export function Bot({ color, seated, moving }: { color: string; seated?: boolean
     return { body, turn, k };
   }, [file, color]);
   useFrame(({ clock }, raw) => {
-    if (!own) return;
     const s = me.current, dt = Math.min(raw, 0.05), now = calm ? 0 : clock.elapsedTime + s.off;
     if (seated) { sit(own.turn, now, DROP); return; }
-    s.go += ((moving?.() && !calm ? 0.8 : 0) - s.go) * Math.min(1, dt * 9); s.t += dt * 8;
+    s.go += ((moving() && !calm ? 0.8 : 0) - s.go) * Math.min(1, dt * 9); s.t += dt * 8;
     walk(own.turn, s.go, s.t, now, DROP);
   });
-  return (<>
-    {own && <group position={[0, seated ? 0.02 : 0, 0]} rotation={[0, Math.PI, 0]} scale={own.k}><primitive object={own.body} /></group>}
-    {seated && <Seat />}
-  </>);
+  return <group position={[0, seated ? 0.02 : 0, 0]} rotation={[0, Math.PI, 0]} scale={own.k}><primitive object={own.body} /></group>;
 }
 
 const spare = new THREE.Vector3();
@@ -166,5 +169,5 @@ export function Stroller({ id, arc: [r, a0, a1], color, pace = 2.4, still, asked
     o.rotation.y = Math.atan2(Math.cos(a) * way, -Math.sin(a) * way);
   });
   const pick = () => { const o = g.current; if (!o) return; me.current.held = true; onPick(id, o.position.x, o.position.z, o.rotation.y); };
-  return <group ref={g} position={[Math.sin(a0) * r, 0, Math.cos(a0) * r]}><Bot color={color} moving={() => !still && !me.current.held} /><Handle onPick={pick} w={1.3} h={2.5} /></group>;
+  return <group ref={g} position={[Math.sin(a0) * r, 0, Math.cos(a0) * r]}><Bot color={color} doing={() => (me.current.held ? "hi" : still ? "" : "go")} /><Handle onPick={pick} w={1.3} h={2.5} /></group>;
 }

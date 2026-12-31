@@ -168,7 +168,7 @@ export function AgoraCard({ player, owner, lang, onTopic, onDone }: { player: Pl
         <h3>{talk!.no}. {talk!.title}</h3>
         <div aria-live="polite">
           {last && !mine && <Before line={last} lang={lang} />}
-          {line ? <><b style={{ "--c": tone } as CSSProperties}><i aria-hidden />{line.who}</b><p key={now} data-scroll tabIndex={0}>{line.text}</p><Drawing line={line} lang={lang} tone={tone} /></> : <p>{waiting(player, lang)}</p>}
+          {line ? <><b style={{ "--c": tone } as CSSProperties}><i aria-hidden />{line.who}{line.aim && <span className="jt-aim">{line.aim}</span>}</b><p key={now} data-scroll tabIndex={0}>{line.text}</p><Drawing line={line} lang={lang} tone={tone} /></> : <p>{waiting(player, lang)}</p>}
         </div>
       </>}
       {open && mine && <b className="jt-agora-me">{pick(lang, ALICE.nameKo, ALICE.name)}</b>}

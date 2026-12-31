@@ -127,15 +127,33 @@ export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
 /** What is in one of the four places. `made`: a question that the model wrote for this visit. Until it has come, `q` is empty. */
 export type Place = { q: string; made?: true };
 const FIXED = 2;
-/** The four for somebody at the café's tables (jay, 2026-12-31: "I'm always at the same questions to see … the last two is the totally new temporary question every time"): the first two are
- *  always the same, and the last two come from `news`, what the model wrote for this visit. When one of those has been answered the next one takes its place, but not while its answer
- *  shows. Without any (`waiting` is over) the last two are the written ones. */
-export const placesOf = (npc: Npc, news: Bi[], waiting: boolean, turns: Turn[], lang: Lang, open?: string): Place[] => {
-  const say = (q: Bi) => pick(lang, q.ko, q.en), made = news.map((q): Place => ({ q: say(q), made: true })), rest = made.slice(4 - FIXED);
-  const four = npc.asks.slice(0, 4).map((q, i): Place => (i < FIXED ? { q: say(q) } : made[i - FIXED] ?? (waiting ? { q: "", made: true } : { q: say(q) })));
-  for (const t of turns) { const i = four.findIndex((x) => x.made && x.q === t.q); if (i >= 0 && answered(t) && t.q !== open && rest.length) four[i] = rest.shift()!; }
+/** The questions written for somebody at the café's tables, the next to show first: those this visitor has never asked, in their own order, and then the asked ones, the one asked the longest ago first.
+ *  `heard` is what was asked before, by its English words, in the order of asking. */
+export const nextOf = (asks: Bi[], heard: string[]): Bi[] => [...asks.filter((q) => !heard.includes(q.en)), ...heard.flatMap((en) => asks.find((q) => q.en === en) ?? [])];
+/** The four for somebody at the café's tables. The first two come from the written ones, `core` (jay, 2026-12-31: "1,2 번 질문은 핵심적인 준비된 한20 가지의 질문을 준비해주고, 이미 행해진 질문은 그냥 새롭게 갱신해줘"),
+ *  and the last two from `news`, what the model wrote for this visit ("the last two is the totally new temporary question every time"). One that has been answered makes room for the next of its kind, but
+ *  not while its answer shows. Without anything new (`waiting` is over) the last two are written ones too, from the far end of the list. */
+export const placesOf = (core: Bi[], news: Bi[], waiting: boolean, turns: Turn[], lang: Lang, open?: string): Place[] => {
+  const say = (q: Bi) => pick(lang, q.ko, q.en), line = core.map((q): Place => ({ q: say(q) })), made = news.map((q): Place => ({ q: say(q), made: true }));
+  const next = (i: number) => (i < FIXED ? line.shift() : made.length ? made.shift() : waiting ? undefined : line.pop());
+  const four = [0, 1, 2, 3].map((i): Place => next(i) ?? { q: "", made: true });
+  for (const t of turns) { const i = four.findIndex((x) => x.q === t.q); if (i >= 0 && answered(t) && t.q !== open) four[i] = next(i) ?? four[i]; }
   return four;
 };
+const HEARD_KEY = "jtown.asked.v1";
+/** What this visitor has asked each of them, for as long as the browser remembers. */
+export function readHeard(key: string): string[] { try { const v = JSON.parse(localStorage.getItem(HEARD_KEY) ?? "{}")?.[key]; return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } }
+function writeHeard(key: string, heard: string[]) { try { const v = JSON.parse(localStorage.getItem(HEARD_KEY) ?? "{}"); localStorage.setItem(HEARD_KEY, JSON.stringify({ ...(v && typeof v === "object" ? v : {}), [key]: heard })); } catch { /* 저장할 수 없는 브라우저에서는 이번 방문 동안만 새 질문으로 바뀐다 */ } }
+/** The written questions in the order for this sitting. What is asked now is kept for the next one. */
+function useCore(npc: Npc, turns: Turn[]): Bi[] {
+  const [core] = useState(() => (npc.guest ? nextOf(npc.asks, readHeard(npc.key)) : npc.asks)), kept = useRef(0);
+  useEffect(() => {
+    if (!npc.guest) return;
+    const now = turns.filter(answered).slice(kept.current).flatMap((t) => npc.asks.find((q) => q.ko === t.q || q.en === t.q)?.en ?? []); kept.current = turns.filter(answered).length;
+    if (now.length) writeHeard(npc.key, [...readHeard(npc.key).filter((q) => !now.includes(q)), ...now]);
+  }, [npc, turns]);
+  return core;
+}
 /** How many new questions are needed by now: one for each of the last places, and one more for each that was picked, so that the next is here before its answer has ended. */
 export const needed = (news: Bi[], turns: Turn[]) => 4 - FIXED + news.filter((q) => turns.some((t) => t.q === q.ko || t.q === q.en)).length;
 
@@ -170,13 +188,14 @@ function useNews(npc: Npc, turns: Turn[]): { news: Bi[]; waiting: boolean } {
  *  The answer doesn't say one of the four again (jay, 2026-12-28: "저기에 질문을 다시 넣을 필요는 없어"). One that was typed or spoken is nowhere else on
  *  the screen, so the answer names it, and she sees what the microphone heard. */
 /** `extra` is drawn under the four questions, e.g. the rabbit's "ride on my shoulder" button (genie.tsx). `offer` is what the other one says and holds out before
- *  being asked anything, so their box is there from the start: the café's greeting and menu (cafe.tsx), or only the greeting of somebody at its tables. The menu stays under the answers. Where only one box fits, it goes under the questions. */
-export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra, offer }: {
-  npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void; extra?: ReactNode; offer?: { text: string; body: ReactNode };
+ *  being asked anything, so their box is there from the start: the café's greeting and what comes with it (cafe.tsx), or only the greeting of somebody at its tables. It stays under the answers. Where only one box fits, it goes under the questions.
+ *  `only`: there is nothing to ask, just the offer in one box. That is the robot taking an order at a table (jay, 2026-12-31: "이 박스는 필요없고"). The box stands on Alice's side, off the one she sits with, and she picks from it. */
+export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, extra, offer, only }: {
+  npc: Npc; asker: Asker; models: ChatModelChoice[]; follow: MutableRefObject<AskFollow | null>; phone: boolean; lang: Lang; onClose: () => void; extra?: ReactNode; offer?: { text: string; body: ReactNode }; only?: boolean;
 }) {
   const { turns, now, back } = asker, talk = useTalk(lang, now, asker.ask), asks = useRef<HTMLDivElement>(null), tells = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
   const [own, setOwn] = useState(""), [fits, setFits] = useState(true), fit = useRef(true), both = fits && !phone;
-  const { news, waiting } = useNews(npc, turns), four: Place[] = npc.guest ? placesOf(npc, news, waiting, turns, lang, now?.q) : fourOf(npc, turns, lang, now?.q).map((q) => ({ q })), free = !!npc.free, jay = npc.key === "jay";
+  const core = useCore(npc, turns), { news, waiting } = useNews(npc, turns), four: Place[] = npc.guest ? placesOf(core, news, waiting, turns, lang, now?.q) : fourOf(npc, turns, lang, now?.q).map((q) => ({ q })), free = !!npc.free, jay = npc.key === "jay";
   const ask: Asker["ask"] = (...q) => { talk.stop(); asker.ask(...q); }; // 누르거나 써서 물으면 말로 하던 이야기는 거기서 그친다
   // 다시 다가왔을 때는 물음부터. 지난번에 다 들은 답은 띄우지 않는다. 아직 답하는 중이면 이어서 보인다
   const [fresh, setFresh] = useState(false);
@@ -200,11 +219,12 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
         for (const [e, who] of [[asks.current, her], [tells.current, them]] as const) if (e) { e.dataset.tail = "b"; e.style.setProperty("--tail", `${Math.max(26, Math.min(e.offsetWidth - 26, who.x - e.offsetLeft)).toFixed(1)}px`); }
         return;
       }
+      if (only && tells.current) { put(tells.current, her, left, Math.min(room.width, WIDEST), size); tells.current.dataset.tail = ""; return; }
       if (asks.current) put(asks.current, her, left, room.width, size);
       if (tells.current) put(tells.current, them, !left, room.width, size);
     };
     return () => { follow.current = null; };
-  }, [follow, phone]);
+  }, [follow, phone, only]);
   // 답이 상자보다 길어지면 끝을 따라간다. 위로 올려 읽는 중이면 그대로 둔다
   const stick = useRef(true);
   useEffect(() => { stick.current = true; }, [now?.q]);
@@ -221,9 +241,16 @@ export function AskBoard({ npc, asker, models, follow, phone, lang, onClose, ext
     <button type="submit" disabled={hearing || !own.trim()}>{pick(lang, "묻기", "Ask")}</button>
   </form><p className="jt-ask-s" role="status">{line}</p></>;
   if (!fresh) return null;
+  if (only && offer) return (
+    <div ref={tells} key={`only-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} style={look} role="group" aria-label={name}>
+      <div className="jt-ask-h"><b>{npc.icon} {name}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <p className="jt-ask-o" role="status">{offer.text}</p>
+      {offer.body}
+    </div>
+  );
   return (<>
     {(both || !now) && <div ref={asks} key={`asks-${phone}`} className="jt-ask" data-who="alice" data-npc={npc.key} data-guest={(npc.guest && !offer?.body) || undefined} data-state={state} style={{ ...look, borderColor: undefined }} role="group" aria-label={pick(lang, `${name}에게 물어보기`, `Ask ${name}`)}>
-      <div className="jt-ask-h"><b>💬 {offer?.body && !both ? pick(lang, `${name}에게 묻고 주문하기`, `Ask ${name.replace(/^The /, "the ")}, or order`) : pick(lang, `${name}에게 물어보기`, `Ask ${name.replace(/^The /, "the ")}`)}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <div className="jt-ask-h"><b>💬 {offer?.body && !both ? pick(lang, `${name}에게 묻거나 자리 고르기`, `Ask ${name.replace(/^The /, "the ")}, or pick a table`) : pick(lang, `${name}에게 물어보기`, `Ask ${name.replace(/^The /, "the ")}`)}</b>{x(pick(lang, "닫기", "Close"), onClose)}</div>
       <ol className="jt-ask-four">
         {four.flatMap(({ q, made }, i) => [made && !four[i - 1]?.made && <li key="new" className="jt-ask-new">✨ {pick(lang, "이번에만 나오는 새 질문", "Temporary new questions")}</li>, <li key={i} data-made={made}><button type="button" disabled={!q} data-heard={turns.some((t) => t.q === q && answered(t)) || undefined} aria-pressed={now ? now.q === q : undefined} onClick={() => ask(q)}><b aria-hidden>{i + 1}</b>{q ? <span>{q}</span> : <span className="jt-ask-dots">{pick(lang, "떠올리는 중", "Thinking one up")}<i /><i /><i /></span>}</button></li>])}
       </ol>

@@ -1,7 +1,8 @@
 // 아고라의 처음 세 주제 (jay, 2026-12-30: "Our new first topic is how to make our team use agents more effeciently", "The second topic is how to spend all the claude
 // quota to the limit", "the last topic is how to manage the team with coding agent"). 표가 비어 있으면 엔진이 이 주제들을 그 대화와 함께 넣는다 (engine.ts ensureSchema).
 // 그래서 새로 배포한 곳도 빈 채로 열리지 않는다. 대화는 지어낸 예시가 아니라, 세 회사의 모델이 이 주제로 실제로 한 말이다: 줄마다 그 말을 쓴 모델과 시각이 적혀 있다.
-// 뜻은 그대로 두고 표현만 다듬은 줄이 있다: Qwen 의 한국어 몇 줄이다.
+// 2026-12-31 에 같은 말을 되풀이하던 첫 대화들을 목표에서 결론까지 가는 대화로 바꿨다 (steps.ts). 이것도 모델들이 실제로 한 말이다.
+// 뜻은 그대로 두고 표현만 다듬은 데가 있다: Qwen 의 한국어, 그림에 적힌 낱말 몇 개, 화면에 나오지 않는 정리(settled) 두 개.
 // 앨리스의 말은 없다: 앨리스의 말은 앨리스를 움직이는 사람만 적는다 (jay, 2026-12-31).
 //
 // note 는 에이전트들이 기대어 말하는 사실이고, 아고라 페이지에서 누구나 펼쳐 볼 수 있다. 첫 주제의 것은 METR 의 보고서에서 (jay: "we should apply the agent
@@ -9,9 +10,10 @@
 import type { Lang } from "../i18n";
 import LINES from "./seed-lines.json";
 import type { Sketch } from "./sketch";
+import type { Step } from "./steps";
 
 export type Note = { en: string; ko: string; from: string[] };
-export type SeedLine = { agent: string; text: string; ko: string | null; model: string | null; effort: string | null; at: string; sketch: Sketch | null };
+export type SeedLine = { agent: string; text: string; ko: string | null; model: string | null; effort: string | null; at: string; sketch: Sketch | null; step: Step | null };
 
 const TOPICS: { title: string; titleKo: string; note: Note }[] = [
   {

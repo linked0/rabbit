@@ -21,7 +21,7 @@ export const SIDES: { key: Side; name: Bi }[] = [
 export const SQUARE = { half: 32, round: 22 };
 /** The short lane that leads off it to the north. The Settlement Gate closes it. */
 export const LANES: Rect[] = [[-4, -44, 4, -28]];
-/** The fountain's pool, an oval in the middle of the square: half its length and half its width. The boat in it is fountain.tsx. */
+/** The fountain's pool, an oval in the middle of the square: half its length and half its width. What stands in it is fountain.tsx. */
 export const POOL = { a: 10, b: 5.6 };
 /** How far outside the square's edge a spot is (m). Inside it is negative. `grow` moves the edge out. */
 export function beyond(x: number, z: number, grow = 0) {
@@ -319,6 +319,15 @@ export function route(from: XZ, to: XZ): XZ[] {
   const out: XZ[] = [to];
   for (let i = end; i >= 0; i = by[i]) out.unshift(TURNS[i]);
   return out;
+}
+
+/** Where the café's robot stands at a table to take an order and to put it down: on the far side of it as the camera sees it, so it never stands before the two who sit there. */
+export const waitAt = (i: number): XZ => [CAFE.tables[i][0], CAFE.tables[i][1] - 1.6];
+/** The robot's way from where it is to `to`, round the tables and the chairs. Its place at the counter is nearer to the stall than Alice can walk, so it steps out and in. */
+export function errand(from: XZ, to: XZ): XZ[] {
+  if (apart(from, to) < 0.1) return [];
+  const a = toGround(...from), b = toGround(...to);
+  return [...(apart(a, from) > 0.01 ? [a] : []), ...route(a, b), ...(apart(b, to) > 0.01 ? [to] : [])];
 }
 
 export const NEAR = 4.5; // 문에서 이 거리 안이면 건물 카드가 뜬다

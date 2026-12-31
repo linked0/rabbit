@@ -7,7 +7,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { ALICE, JAY_KEY, agentName, colorOf, type Agent } from "@/lib/office/spec";
 import { BOX, FONT, PLANE, Part, TUBE, canvasTexture, cut, fold, solid, type V3 } from "./art";
 import { Kit, Words } from "./kit";
-import { Seat } from "./people";
+import { Seat } from "./chair";
 import type { Pioneer } from "./pioneers";
 import { AGORA, AGORA_NAME, JAY, chairsOf, onFloor, seatsOf } from "./places";
 import { Sitter, figures } from "./sitters";
@@ -94,10 +94,10 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
   const { page } = topicPage(topics, picked), step = Math.min(176, (NOTE.y - 8 - ROWS) / Math.max(3, Math.min(topics.length, TOPICS_SHOWN)));
   const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 20, y: ROWS + i * step, w: W - 40, h: step - 14 }, id: t.id, no: t.no, title: t.title, turns: t.turns, on: t.id === picked }));
   const buttons: Button[] = [{ b: PREV, ...c.prev, gold: true }, { b: NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: LIST, ...c.list, gold: false }] : []), ...(c.again ? [{ b: AGAIN, ...c.again, gold: false }] : [])];
-  const speaker = thinking ? { name: thinking === ALICE.key ? agentName(ALICE, lang) : talk?.agents.find((a) => a.key === thinking)?.shown ?? thinking, tone: toneOf(thinking, talk?.agents ?? []) } : line && { name: line.who, tone: toneOf(line.key, talk!.agents) };
+  const speaker = thinking ? { name: thinking === ALICE.key ? agentName(ALICE, lang) : talk?.agents.find((a) => a.key === thinking)?.shown ?? thinking, tone: toneOf(thinking, talk?.agents ?? []), aim: "" } : line && { name: line.who, tone: toneOf(line.key, talk!.agents), aim: line.aim };
   const key = JSON.stringify({ open, rows, buttons, count: c.count, note: noteOf(player, owner, lang), topic: talk ? `${talk.no}. ${talk.title}` : "", speaker, sketch: line?.sketch, text: line?.text, wait: waiting(player, lang) });
   const map = useMemo(() => canvasTexture(W, H, (g) => {
-    const f = JSON.parse(key) as { open: boolean; rows: Row[]; buttons: Button[]; count: string; note: string; topic: string; speaker?: { name: string; tone: string }; sketch?: Parameters<typeof drawSketch>[2] | null; text?: string; wait: string };
+    const f = JSON.parse(key) as { open: boolean; rows: Row[]; buttons: Button[]; count: string; note: string; topic: string; speaker?: { name: string; tone: string; aim: string }; sketch?: Parameters<typeof drawSketch>[2] | null; text?: string; wait: string };
     const font = (size: number) => { g.font = `800 ${size}px ${FONT}`; g.textAlign = "left"; g.textBaseline = "middle"; };
     const cell = ({ x, y, w, h }: Box, fill: string, edge: string, line: number) => { g.beginPath(); g.roundRect(x, y, w, h, 16); g.fillStyle = fill; g.fill(); g.strokeStyle = edge; g.lineWidth = line; g.stroke(); };
     g.fillStyle = "#1d2436"; g.fillRect(0, 0, W, H);
@@ -112,7 +112,8 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
       return;
     }
     words(g, f.topic, { x: 30, y: 92, w: W - 60, h: 36 }, 28, { align: "left", color: "#a9b8d6", least: 20 });
-    if (f.speaker) { g.beginPath(); g.arc(44, 156, 13, 0, Math.PI * 2); g.fillStyle = f.speaker.tone; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.stroke(); font(36); g.fillStyle = "#ffd84d"; g.fillText(cut(g, f.speaker.name, W - 110), 70, 157); }
+    if (f.speaker) { g.beginPath(); g.arc(44, 156, 13, 0, Math.PI * 2); g.fillStyle = f.speaker.tone; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.stroke(); font(28); const { aim } = f.speaker, tag = aim ? g.measureText(aim).width + 32 : 0; font(36); g.fillStyle = "#ffd84d"; const name = cut(g, f.speaker.name, W - 124 - tag); g.fillText(name, 70, 157);
+      if (aim) { const at = 70 + g.measureText(name).width + 18; g.beginPath(); g.roundRect(at, 135, tag, 44, 22); g.fillStyle = "#33456f"; g.fill(); font(28); g.fillStyle = "#cbd7f0"; g.fillText(aim, at + 16, 158); } }
     if (f.sketch) { words(g, pick(lang, f.sketch.title.ko, f.sketch.title.en), { x: 30, y: 186, w: W - 60, h: 66 }, 42, { least: 28 }); drawSketch(g, STAGE, f.sketch, lang, f.speaker?.tone ?? "#8ea2cc"); }
     else if (f.text) drawQuote(g, { ...STAGE, y: 190, h: STAGE.y + STAGE.h - 190 }, f.text, f.speaker?.tone ?? "#8ea2cc");
     else words(g, f.wait, { x: 60, y: 190, w: W - 120, h: STAGE.y + STAGE.h - 190 }, 40, { color: "#cbd7f0" });

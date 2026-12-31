@@ -3,10 +3,11 @@
 import type { Usage } from "../ai-provider";
 import type { Opinion } from "./local-model";
 import { SKETCH_SCHEMA, sketchOf } from "./sketch";
+import { STEP_SCHEMA, stepOf } from "./steps";
 import { API_TIMEOUT_MS, openAiEffort, type Effort } from "./spec";
 
 const URL = "https://api.openai.com/v1/responses";
-const SCHEMA = { type: "object", properties: { text: { type: "string", description: "The opinion in English. 1-3 sentences, at most 60 words." }, ko: { type: "string", description: "The same opinion in natural spoken Korean (해요체), not a word-for-word translation." }, sketch: SKETCH_SCHEMA }, required: ["text", "ko", "sketch"], additionalProperties: false };
+const SCHEMA = { type: "object", properties: { ...STEP_SCHEMA, text: { type: "string", description: "The opinion in English. 1-3 sentences, at most 60 words." }, ko: { type: "string", description: "The same opinion in natural spoken Korean (해요체), not a word-for-word translation." }, sketch: SKETCH_SCHEMA }, required: ["settled", "open", "text", "ko", "sketch"], additionalProperties: false };
 
 type Reply = {
   status?: string; incomplete_details?: { reason?: string } | null; error?: { message?: string } | null;
@@ -28,6 +29,6 @@ export async function askOpenAi(key: string, { model, effort, system, user, maxO
   const said = (r.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []);
   if (r.incomplete_details?.reason === "content_filter" || said.some((c) => c.type === "refusal")) return { op: null, usage };
   if (r.status !== "completed") throw new Error(`the answer was cut off (${r.incomplete_details?.reason ?? r.status ?? "no status"})`);
-  const { text = "", ko = null, sketch } = JSON.parse(said.find((c) => c.type === "output_text")?.text ?? "{}") as Partial<Opinion>;
-  return { op: { text, ko, sketch: sketchOf(sketch) }, usage };
+  const got = JSON.parse(said.find((c) => c.type === "output_text")?.text ?? "{}") as Partial<Opinion>, { text = "", ko = null, sketch } = got, { settled, open } = stepOf(got)!;
+  return { op: { text, ko, sketch: sketchOf(sketch), settled, open }, usage };
 }

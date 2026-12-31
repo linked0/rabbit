@@ -18,7 +18,7 @@ The chat answers questions about Hyunjae Lee and about Jayverse. jayi is an open
 
 ### Wonderland {{status:=live}}
 
-The game on this site: a small 3D square with a fountain, a café and glass shops, one for each part of Jayverse. You play Alice, and the small rabbit beside her is your guide. Walk up to a shop to go inside, or click Jay, the café robot or the rabbit to ask a question. At the café, whoever orders can sit down and talk with Nietzsche, Confucius, Zhuangzi or the host, in words that an AI makes up from their ideas. Everything is for trying out, with test tokens only. [Enter Wonderland](/live/town)
+The game on this site: a small 3D square with a fountain, a café and glass shops, one for each part of Jayverse. You play Alice, and the small rabbit beside her is your guide. Walk up to a shop to go inside, or click Jay, the café robot or the rabbit to ask a question. At the café, whoever sits down and orders can talk with Nietzsche, Confucius, Zhuangzi or the host, in words that an AI makes up from their ideas. Everything is for trying out, with test tokens only. [Enter Wonderland](/live/town)
 
 ### Agora {{status:=live}}
 

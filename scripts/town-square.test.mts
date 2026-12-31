@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { GUESTS } from "../app/live/town/guests.ts";
 import { figures } from "../app/live/town/sitters.tsx";
 import { DEFAULT_AGENTS } from "../lib/office/spec.ts";
-import { AGORA, BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, START, around, beyond, doorOf, edgeAt, halfEdge, inAgora, inCafe, inPlace, nearest, route, seatAt, seatsOf, toGround, walkable } from "../app/live/town/places.ts";
+import { AGORA, BEDS, BENCHES, BOARD, CAFE, JAY, LANES, PLACES, POOL, SIDES, SQUARE, START, around, beyond, doorOf, edgeAt, errand, halfEdge, inAgora, inCafe, inPlace, nearest, route, seatAt, seatsOf, toGround, waitAt, walkable } from "../app/live/town/places.ts";
 import { stride, type Walker } from "../app/live/town/walk.ts";
 
 type XZ = [number, number];
@@ -56,6 +56,18 @@ test("Alice can walk from the start to every door, and between any two doors, wi
     const way = steps(from, to); assert.ok(near(way.at(-1)!, to) < 1e-6, `${a} → ${b} gets there`);
     for (const [x, z] of way) assert.ok(stands(x, z), `${a} → ${b} steps off at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     const long = way.reduce((m, p, i) => m + near(i ? way[i - 1] : from, p), 0); assert.ok(long < near(from, to) * 1.6 + 4, `${a} → ${b} is ${long.toFixed(0)} m for ${near(from, to).toFixed(0)}`);
+  }
+});
+
+// jay, 2026-12-31: "철학자를 선택했을때, 그냥 앉은 자리에서 주문 받도록 배치해봐"
+test("the robot can come to every table of the café, to a place behind the two who sit there, without walking through a table or a chair", () => {
+  const blocks = CAFE.tables.flatMap(([x, z], i) => { const { chair: a, guest: b } = seatAt(i); return [[x, z, 0.65], [a.x, a.z, 0.45], [b.x, b.z, 0.45]]; }), spots: [string, XZ][] = [["home", CAFE.home], ...CAFE.tables.map((_, i): [string, XZ] => [`table ${i + 1}`, waitAt(i)])];
+  for (const [i, [, z]] of CAFE.tables.entries()) { const [x, at] = waitAt(i), { chair, guest } = seatAt(i); assert.ok(at < z - 1.2 && at < Math.min(chair.z, guest.z) - 0.5, `table ${i + 1}: behind them, as the camera in the south sees it`); assert.ok(x > guest.x && x < chair.x, "between the two"); assert.ok(inCafe(x, at), "on the lawn"); }
+  for (const [a, from] of spots) for (const [b, to] of spots) {
+    const way = errand(from, to); if (a === b) { assert.deepEqual(way, []); continue; }
+    assert.deepEqual(way.at(-1), to, `${a} → ${b} gets there`); let p = from, long = 0;
+    for (const q of way) { const n = Math.ceil(near(p, q) / 0.1); for (let k = 0; k <= n; k++) { const x = p[0] + ((q[0] - p[0]) * k) / n, z = p[1] + ((q[1] - p[1]) * k) / n; for (const [bx, bz, r] of blocks) assert.ok(near([x, z], [bx, bz]) > r + 0.3, `${a} → ${b} walks into something at ${x.toFixed(1)}, ${z.toFixed(1)}`); } long += near(p, q); p = q; }
+    assert.ok(long < 19, `${a} → ${b}: ${long.toFixed(1)} m`);
   }
 });
 
@@ -142,4 +154,13 @@ test("the Exchange is one building with a counter for coins and one for stocks, 
   const { ROOMS } = await import("../app/live/town/rooms.tsx"), { size: [w, d], blocks, spots } = ROOMS.exchange; assert.deepEqual(spots.map((s) => s.href), ["/jyse", "/live/exchange"]); assert.ok(spots[0].at[0] < 0 && spots[1].at[0] > 0, "stocks on the left, coins on the right");
   for (const s of spots) assert.ok(Math.abs(s.at[0]) < w / 2 && Math.abs(s.at[1]) < d / 2 && !blocks.some(([x0, z0, x1, z1]) => s.at[0] > x0 - 0.5 && s.at[0] < x1 + 0.5 && s.at[1] > z0 - 0.5 && s.at[1] < z1 + 0.5), `${s.key}: she can stand there`);
   assert.match(read("app/live/town/TownScene.tsx"), /key === "jyse" \? "exchange"/, "an old link to the stock exchange still opens it");
+});
+
+// The two model files that git doesn't have go up with a deploy and are never committed, and the font comes with its licence
+test("the models that aren't ours to give away stay out of git, go up with a deploy and stop one that lacks them; the font files are there", () => {
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), lines = (f: string) => read(f).split("\n");
+  for (const n of ["jp", "kip"]) { assert.ok(lines(".gitignore").includes(`/public/live/town/${n}.bin`), n); assert.ok(lines(".gcloudignore").includes(`!public/live/town/${n}.bin`), n); assert.match(read("scripts/deploy.sh"), new RegExp(`for town in [^;]*\\b${n}\\b[^;]*; do\\n  if \\[ ! -s "public/live/town/\\$town\\.bin" \\]`), n); }
+  const faces = [...read("app/globals.css").matchAll(/@font-face \{ font-family: "JTown"; src: url\("([^"]+)"\)/g)].map((m) => m[1]); assert.equal(faces.length, 3);
+  for (const f of faces) assert.equal(readFileSync(new URL(`../public${f}`, import.meta.url)).subarray(0, 4).toString(), "wOF2", f);
+  assert.match(read("public/live/town/pretendard-OFL.txt"), /SIL OPEN FONT LICENSE Version 1\.1/i);
 });

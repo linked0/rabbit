@@ -12,12 +12,14 @@ cd "$(dirname "$0")/.."
   echo "❌ scripts/deploy.env 가 없습니다. scripts/deploy.env.example 을 복사해 작성하세요."
   exit 1
 }
-# 원더랜드의 산 모델(public/live/town/jp.bin)은 라이선스 때문에 git 에 없다(scripts/town-jp.mjs). 없이 배포하면 마을이 예전 모습으로 돌아가니 멈춘다.
-if [ ! -s public/live/town/jp.bin ] && [ "${TOWN_WITHOUT_JP:-}" != "1" ]; then
-  echo "❌ public/live/town/jp.bin 이 없습니다. 이 파일이 있는 체크아웃에서 복사하거나 scripts/town-jp.mjs 로 만드세요."
-  echo "   그래도 배포하려면 TOWN_WITHOUT_JP=1 ./scripts/deploy.sh (원더랜드가 예전 모델로 그려집니다)."
-  exit 1
-fi
+# 원더랜드의 산 모델(jp.bin, scripts/town-jp.mjs)과 로봇(kip.bin, scripts/town-kip.mjs)은 라이선스 때문에 git 에 없다. 없이 배포하면 마을이 예전 모습으로 돌아가니 멈춘다.
+for town in jp kip; do
+  if [ ! -s "public/live/town/$town.bin" ] && [ "${TOWN_WITHOUT_JP:-}" != "1" ]; then
+    echo "❌ public/live/town/$town.bin 이 없습니다. 이 파일이 있는 체크아웃에서 복사하거나 scripts/town-$town.mjs 로 만드세요."
+    echo "   그래도 배포하려면 TOWN_WITHOUT_JP=1 ./scripts/deploy.sh (원더랜드가 예전 모델로 그려집니다)."
+    exit 1
+  fi
+done
 source scripts/deploy.env # PROJECT_ID / REGION / SERVICE
 source .env         # AUTH_SECRET, AUTH_GOOGLE_*, AI_*, MARKET_API_KEY, ALLOWED_EMAILS …
 

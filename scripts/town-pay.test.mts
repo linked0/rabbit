@@ -9,7 +9,7 @@ const { CAKES, DRINKS, mealKey, mealOf, treatOf } = await import("../app/live/to
 const { SHOWN, nearby } = await import("../app/live/town/nearby.ts");
 const { sentences } = await import("../app/live/town/voice.ts");
 const { npcOf } = await import("../app/live/town/npcs.ts");
-const { CAFE, JAY, PLACES, START, doorOf, toGround } = await import("../app/live/town/places.ts");
+const { CAFE, JAY, PLACES, START, doorOf, seatAt, toGround } = await import("../app/live/town/places.ts");
 
 const token = `0x${"11".repeat(20)}` as Address, till = `0x${"22".repeat(20)}` as Address, other = `0x${"33".repeat(20)}` as Address;
 const pays = (to: Address, n: string) => encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, parseEther(n)] });
@@ -45,6 +45,9 @@ test("the card says where Alice is", () => {
   assert.equal(nearby(at(CAFE.order[0], CAFE.order[1]), jay, null, none).key, "cafe:counter");
   assert.equal(nearby(at(JAY[0] + 1.5, JAY[1]), jay, null, none).key, "who:jay");
   for (const p of PLACES) { const [x, z] = toGround(...doorOf(p)), n = nearby(at(x, z), {}, null, none); assert.equal(n.key, `door:${p.key}`); assert.ok(n.lines.every((l) => l.ko && l.en), p.key); assert.equal(n.todo[0].id, "now:enter"); assert.equal(n.todo[0].key, p.key); }
+});
+test("sitting at a table she isn't at the counter, however near that is, and isn't sent there", () => {
+  const { at: [x, z], chair } = seatAt(0), n = nearby({ x, z, seat: chair }, {}, null, none); assert.equal(nearby(at(x, z), {}, null, none).key, "cafe:counter", "the first table is that near"); assert.equal(n.key, "cafe:in"); assert.ok(!ids(n).includes("now:cafe") && !ids(n).includes("now:barista"));
 });
 test("at the café it follows the order", () => {
   const c = at(CAFE.order[0], CAFE.order[1]);

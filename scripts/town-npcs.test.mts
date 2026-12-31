@@ -11,7 +11,7 @@ const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
-const { boxRoom, fourOf, needed, placesOf } = await import("../app/live/town/ask.tsx");
+const { boxRoom, fourOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
 const { BATCH, DAY_CAP, guestOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
 const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
@@ -134,17 +134,30 @@ test("four questions show at a time; for Jay an answered one makes room for the 
   assert.deepEqual(fourOf(NPCS.barista, [heard(NPCS.barista.asks[0].en)], "en"), NPCS.barista.asks.map((q) => q.en));
 });
 
-// The café's four: the first two questions are always the same, the last two are new on every visit (jay, 2026-12-31)
-test("at the café the first two questions stay, and the last two are what the model wrote for this visit", () => {
-  const g = GUESTS[1], ko = g.asks.map((q) => q.ko), news = [1, 2, 3, 4].map((n) => bi(`New ${n}?`, `새로 ${n}?`)), heard = (q: string) => ({ q, a: "…", state: "done" as const });
+// The café's four (jay, 2026-12-31: "1,2 번 질문은 핵심적인 준비된 한20 가지의 질문을 준비해주고, 이미 행해진 질문은 그냥 새롭게 갱신해줘", and before that "the last two is the totally new temporary question every time")
+test("each of the café's four has twenty questions ready, short enough for the board, and all different", () => {
+  for (const g of GUESTS) { assert.equal(g.asks.length, 20, g.key); assert.deepEqual(usable(g.asks, []).map((q) => q.en), g.asks.map((q) => q.en), `${g.key}: they pass the check that the model's own questions have to pass`); for (const q of g.asks) assert.ok(q.ko.length <= 26 && q.en.length <= 58, q.ko); }
+  for (const q of GUESTS[0].asks) assert.doesNotMatch(`${q.ko} ${q.en}`, /당신|\byou\b|\byour\b/i, "nobody asks the host as if he were the writer");
+});
+test("what has been asked goes to the end of the line, and what was asked the longest ago comes back first", () => {
+  const { asks } = GUESTS[2], en = asks.map((q) => q.en), order = (heard: string[]) => nextOf(asks, heard).map((q) => q.en);
+  assert.deepEqual(order([]), en); assert.deepEqual(order([en[1], en[0]]), [...en.slice(2), en[1], en[0]]); assert.deepEqual(order([...en].reverse()), [...en].reverse(), "when all have been asked they come round again");
+  assert.deepEqual(order(["a question that is no longer there", en[4]]), [...en.slice(0, 4), ...en.slice(5), en[4]]);
+});
+test("at the café the first two places show written questions, the last two what the model wrote for this visit, and one that was answered makes room for the next", () => {
+  const g = GUESTS[1].asks, ko = g.map((q) => q.ko), news = [1, 2, 3, 4].map((n) => bi(`New ${n}?`, `새로 ${n}?`)), heard = (q: string) => ({ q, a: "…", state: "done" as const });
   const say = (x: { q: string; made?: true }[]) => x.map((p) => (p.made ? "*" : "") + p.q);
   assert.deepEqual(say(placesOf(g, [], true, [], "ko")), [ko[0], ko[1], "*", "*"], "while they are on the way the places are empty, and marked");
-  assert.deepEqual(say(placesOf(g, [], false, [], "ko")), ko, "and if none come, the written ones are there, without the mark");
+  assert.deepEqual(say(placesOf(g, [], false, [], "ko")), [ko[0], ko[1], ko[19], ko[18]], "and if none come, written ones are there, without the mark");
+  assert.deepEqual(say(placesOf(g, [], false, [heard(ko[19]), heard(ko[0])], "ko")), [ko[2], ko[1], ko[17], ko[18]], "and they make room for others too");
   const two = news.slice(0, 2); assert.deepEqual(say(placesOf(g, two, true, [], "ko")), [ko[0], ko[1], "*새로 1?", "*새로 2?"]);
-  assert.deepEqual(say(placesOf(g, two, true, [], "en")), [g.asks[0].en, g.asks[1].en, "*New 1?", "*New 2?"], "in the other language they are the same questions");
+  assert.deepEqual(say(placesOf(g, two, true, [], "en")), [g[0].en, g[1].en, "*New 1?", "*New 2?"], "in the other language they are the same questions");
   assert.deepEqual(say(placesOf(g, news, true, [heard("새로 1?")], "ko", "새로 1?")), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "while its answer shows, the question stays");
   assert.deepEqual(say(placesOf(g, news, true, [heard("새로 1?"), heard("새로 3?")], "ko")), [ko[0], ko[1], "*새로 4?", "*새로 2?"], "after that the next one takes its place, again and again");
-  assert.deepEqual(say(placesOf(g, two, true, [heard(ko[0]), heard("새로 2?")], "ko")), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "the first two are never replaced, and with no other one a new one stays");
+  assert.deepEqual(say(placesOf(g, two, true, [heard(ko[0])], "ko", ko[0])), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "while its answer shows, a written one stays too");
+  assert.deepEqual(say(placesOf(g, two, true, [heard(ko[0]), heard(ko[2]), heard(ko[1])], "ko")), [ko[3], ko[4], "*새로 1?", "*새로 2?"], "then the next written one takes its place, and the other three stay where they are");
+  assert.deepEqual(say(placesOf(g, two, true, [heard("새로 2?")], "ko")), [ko[0], ko[1], "*새로 1?", "*새로 2?"], "with no other new one yet, a new one stays"); assert.deepEqual(say(placesOf(g, two, false, [heard("새로 2?")], "ko")), [ko[0], ko[1], "*새로 1?", ko[19]], "and when no more will come, a written one follows it");
+  const all = placesOf(g, two, true, ko.map(heard), "ko"); assert.equal(new Set(all.map((x) => x.q)).size, 4, "and after all twenty there are still four different ones");
   assert.equal(needed([], []), 2); assert.equal(needed(two, []), 2); assert.equal(needed(two, [heard(ko[0]), heard("내가 쓴 말")]), 2, "only a new one that was picked asks for another");
   assert.equal(needed(two, [{ q: "새로 2?", a: "", state: "wait" }]), 3, "as soon as it is picked"); assert.equal(needed(two, [heard("New 1?"), heard("새로 2?")]), 4);
 });
@@ -270,6 +283,29 @@ test("the coins leave the giver, rise over both, and end at the receiver", () =>
   const from = new THREE.Vector3(0, 1.7, 0), to = new THREE.Vector3(-1.7, 1.35, 0.2), p = new THREE.Vector3();
   assert.ok(along(from, to, 0, p).distanceTo(from) < 1e-6); assert.ok(along(from, to, 1, p).distanceTo(to) < 1e-6);
   assert.ok(along(from, to, 0.45, p).y > 2, "over their hands");
+});
+
+// jay, 2026-12-31: "The name of the philosopher is too big, so it clutters … make the size of the name the same as other text box"
+test("a name's letters are never bigger on the screen than they are allowed to be, and a far one isn't blown up", async () => {
+  const { shrink } = await import("../app/live/town/art.tsx"), px = (far: number) => 0.5 * (44 / 75) * (860 / 2 / Math.tan((52 * Math.PI) / 360) / far);
+  for (const far of [3, 4, 8, 12]) { assert.ok(px(far) > 15, `${far} m`); assert.ok(Math.abs(px(far) * shrink(0.5, 15, far, 52, 860) - 15) < 0.01, `${far} m`); }
+  assert.ok(px(40) < 15); assert.equal(shrink(0.5, 15, 40, 52, 860), 1);
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"), cafe = readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"); assert.ok(Number(/const NAME = (\d+)/.exec(cafe)![1]) <= Number(/\.jt-robot \{[^}]*font-size: (\d+)px/.exec(css)![1]), "no bigger than what the robot says");
+});
+
+// jay, 2026-12-31: "The chair is too weird. Can you change it to modern style chairs?"
+test("the chair has its seat where people sit, a back lower than their heads, and four feet on the ground", async () => {
+  const { chairParts } = await import("../app/live/town/chair.tsx"), { SEAT } = await import("../app/live/town/walk.ts"), { shell, pad, legs } = chairParts(), size = (g: InstanceType<typeof THREE.BufferGeometry>) => { g.computeBoundingBox(); return g.boundingBox!; };
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 1.1, 0.1), new THREE.Vector3(0, -1, 0)), top = ray.intersectObject(new THREE.Mesh(pad, new THREE.MeshBasicMaterial()))[0]; assert.ok(top && Math.abs(top.point.y - SEAT) < 0.03, `the seat is ${top?.point.y.toFixed(2)} m high`); assert.ok(top.face!.normal.y > 0.95, "and its upper side looks up");
+  const back = new THREE.Raycaster(new THREE.Vector3(0, 1.2, 0.3), new THREE.Vector3(0, 0, -1)).intersectObject(new THREE.Mesh(pad, new THREE.MeshBasicMaterial()))[0]; assert.ok(back && back.point.z < -0.42 && back.face!.normal.z > 0.9, "room for a body before the back");
+  assert.ok(size(shell).max.y < 1.6 && size(shell).max.x < 0.55); assert.ok(Math.abs(size(legs).min.y) < 0.02);
+  for (const g of [shell, pad]) assert.ok([...g.getAttribute("position").array, ...g.getAttribute("normal").array].every(Number.isFinite));
+  // 닫힌 껍데기인지(모서리마다 두 면이 서로 반대로 지나간다), 그리고 바깥이 바깥을 보는지
+  for (const [name, g] of Object.entries({ shell, pad })) {
+    const p = g.getAttribute("position"), ix = [...g.getIndex()!.array], v = (k: number) => new THREE.Vector3().fromBufferAttribute(p, ix[k]), edges = new Set<string>(); let volume = 0;
+    for (let k = 0; k < ix.length; k += 3) { volume += v(k).dot(v(k + 1).cross(v(k + 2))) / 6; for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) edges.add(`${ix[k + a]}>${ix[k + b]}`); }
+    assert.equal(edges.size, ix.length, `${name}: no two faces turn the same way along an edge`); assert.ok([...edges].every((e) => edges.has(e.split(">").reverse().join(">"))), `${name}: no gap`); assert.ok(volume > 0.0005, `${name}: ${volume.toFixed(5)} m³`);
+  }
 });
 
 test("a robot that walks through the near plane of a talk isn't drawn cut open", async () => {

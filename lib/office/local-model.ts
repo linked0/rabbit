@@ -8,6 +8,7 @@
 // 돈이 들지 않으므로 하루 상한(장부)에 예약도 정산도 하지 않는다. effort 도 없다 — jayi 는 생각을 끈 채로 돈다.
 import type { AiProvider } from "../ai-provider";
 import { sketchOf, type Sketch } from "./sketch";
+import { stepOf } from "./steps";
 
 /** 한 번 묻는 시간. 두 번 물어도 주제 잠금(LOCK_S, 200초) 안에 끝나게. */
 export const LOCAL_TIMEOUT_MS = 90_000;
@@ -20,12 +21,12 @@ const MESSAGE_MAX = 60_000;
  *  있는데, 첫 시험에서 Qwen 이 합니다체로 답해 여기서 한 번 더 적는다. */
 export const JSON_RULE = `
 
-Reply format: one JSON object and nothing else, exactly {"text": "<the opinion in English>", "ko": "<the same opinion in Korean>", "sketch": {"kind": "steps", "title": {"en": "...", "ko": "..."}, "items": [{"icon": "🧪", "en": "...", "ko": "..."}]}}. No code fences, no words before or after it. In "ko", write Korean in Hangul only, never Chinese characters (Hanja) or Chinese words, and end sentences in the polite 해요체 (…해요, …예요), not 합니다체.`;
+Reply format: one JSON object and nothing else, exactly {"settled": "<the one new thing this line decides, in English, at most 14 words>", "open": "<the question the next speaker has to answer, in English, at most 16 words>", "text": "<the opinion in English>", "ko": "<the same opinion in Korean>", "sketch": {"kind": "steps", "title": {"en": "...", "ko": "..."}, "items": [{"icon": "🧪", "en": "...", "ko": "..."}]}}. No code fences, no words before or after it. In "ko", write Korean in Hangul only, never Chinese characters (Hanja) or Chinese words, and end sentences in the polite 해요체 (…해요, …예요), not 합니다체.`;
 
 const HANJA = /[\u3400-\u9fff\uf900-\ufaff]/;
 
-/** `sketch` is what the board draws (sketch.ts), or null when the model gave nothing that can be drawn. */
-export type Opinion = { text: string; ko: string | null; sketch: Sketch | null };
+/** `sketch` is what the board draws (sketch.ts), or null when the model gave nothing that can be drawn. `settled` and `open` are what the line did for the goal (steps.ts). */
+export type Opinion = { text: string; ko: string | null; sketch: Sketch | null; settled: string; open: string };
 
 /** 모델의 답에서 의견 하나를 꺼낸다. 코드 울타리나 앞뒤 말이 붙어 있어도 첫 { 부터 마지막 } 까지를 읽는다. 꼴이 틀리면 null. */
 export function parseOpinion(raw: string): Opinion | null {
@@ -40,9 +41,9 @@ export function parseOpinion(raw: string): Opinion | null {
     return null;
   }
   if (!o || typeof o !== "object" || Array.isArray(o)) return null;
-  const { text, ko, sketch } = o as Record<string, unknown>;
+  const { text, ko, sketch } = o as Record<string, unknown>, { settled, open } = stepOf(o)!;
   if (typeof text !== "string" || !text.trim()) return null;
-  return { text: text.trim(), ko: typeof ko === "string" && ko.trim() ? ko.trim() : null, sketch: sketchOf(sketch) };
+  return { text: text.trim(), ko: typeof ko === "string" && ko.trim() ? ko.trim() : null, sketch: sketchOf(sketch), settled, open };
 }
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -75,7 +76,7 @@ export async function askLocal(provider: AiProvider, system: string, user: strin
         role: "user",
         content: op
           ? 'The "ko" text had Chinese characters. Write the same opinion again with every "ko" in Hangul only. Reply with only the JSON object.'
-          : 'That was not the JSON object. Reply again with only {"text": "...", "ko": "...", "sketch": {...}} and nothing else.',
+          : 'That was not the JSON object. Reply again with only {"settled": "...", "open": "...", "text": "...", "ko": "...", "sketch": {...}} and nothing else.',
       },
     );
   }

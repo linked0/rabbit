@@ -1871,9 +1871,11 @@ main.stack-main { max-width: none; }
 .doc-next { margin-top: 28px; }
 
 /* /live/town — Wonderland (jay, 2026-12-21 에 시작, 이름은 2026-12-30 부터). 게임이 상단바 아래 창을 다 쓴다: 위에 있는 곳의 이름과 작은 지도(베렉스 홀에서는 거래 기록), 아래에 대화 상자와 재생 막대, 문 앞에서는 문 위의 설명과 양옆의 단추. 이 화면에는 상단바와 게임만 있고 넘길 것이 없다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없을 때만 게임 자리에 나온다. */
-/* 원더랜드의 글꼴: Jua (The Jua Project Authors, SIL Open Font License 1.1 — public/live/town/jua-OFL.txt). 파일 하나라 마을이 다 올 때까지 기다릴 수 있다.
-   이미 굵은 글꼴이라 모든 굵기에 같은 파일을 쓰게 해서, 브라우저가 억지로 더 굵게 그리지 않는다 */
-@font-face { font-family: "JTown"; src: url("/live/town/jua.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+/* 원더랜드의 글꼴: Pretendard 1.3.9 (Kil Hyung-jin, SIL Open Font License 1.1 — public/live/town/pretendard-OFL.txt). jay 가 다섯 가지를 견주어 보고 골랐다
+   (2026-12-31: "난 5번"). 한글 2,350자와 라틴 글자를 담은 파일 셋(각 270 KB)이고, 브라우저는 그 화면에서 쓰는 굵기만 받는다 */
+@font-face { font-family: "JTown"; src: url("/live/town/pretendard-medium.woff2") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "JTown"; src: url("/live/town/pretendard-bold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "JTown"; src: url("/live/town/pretendard-extrabold.woff2") format("woff2"); font-weight: 800 900; font-display: swap; }
 .live-shell:has(> .jt-main) { grid-template-rows: auto minmax(0, 1fr); min-height: 0; height: 100vh; height: 100dvh; }
 @media (max-width: 900px) { .live-shell:not(.no-rail):has(> .jt-main) { grid-template-rows: auto auto minmax(0, 1fr); } } /* Jayverse 메뉴로 들어온 폰에는 띠 한 줄이 더 있다. 그 줄이 게임의 자리를 차지하지 않게 */
 body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅이 페이지 끝에 두는 빈 자리 (JayiFloat.tsx) */
@@ -1998,11 +2000,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 /* 로봇의 대화상자 안에 든 메뉴. 화면이 낮으면 답과 메뉴가 저마다 안에서 넘어간다 */
 .jt-ask-o { margin: 0; font-size: 17px; line-height: 1.45; word-break: keep-all; }
 .jt-menu { flex: 0 1 auto; min-height: 120px; padding-top: 10px; border-top: 2px dashed #e2cda6; overflow-y: auto; overscroll-behavior: contain; }
-.jt-menu-with { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-bottom: 9px; }
-.jt-menu-with b { flex-basis: 100%; font-size: 14.5px; font-weight: inherit; }
-.jt-menu-with button { padding: 4px 10px; border: 2px solid #e2cda6; border-radius: 999px; background: #fff; color: #2b2430; font: inherit; font-size: 14.5px; line-height: 1.3; cursor: pointer; }
-.jt-menu-with button:hover { background: #ffe58a; }
-.jt-menu-with button[aria-checked="true"] { border-color: #3b3340; background: #ffd84d; }
+.jt-menu-with { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-top: 10px; border-top: 2px dashed #e2cda6; }
+.jt-menu-with button { min-height: 40px; padding: 4px 10px; border: 2px solid #e2cda6; border-radius: 20px; white-space: normal; word-break: keep-all; background: #fff; color: #2b2430; font: inherit; font-size: 14.5px; line-height: 1.3; cursor: pointer; }
+.jt-menu-with button:hover, .jt-menu-with button:focus-visible { border-color: #3b3340; background: #ffd84d; }
 .jt-menu-tabs { display: flex; align-items: center; gap: 6px; }
 .jt-menu-tabs button { padding: 4px 12px; border: 2px solid #e2cda6; border-radius: 999px; background: #fff; color: #2b2430; font: inherit; font-size: 14.5px; cursor: pointer; }
 .jt-menu-tabs button[aria-selected="true"] { border-color: #3b3340; background: #3b3340; color: #fff; }
@@ -2120,6 +2120,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 /* 아고라의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */
 .jt-bubble { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: .5em 17px .7em; border: 3px solid #3b3340; border-radius: 18px; background: #fff; color: #2b2430; font-size: 20px; line-height: 1.42; user-select: text; -webkit-user-select: text; }
 .jt-bubble b { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: .95em; line-height: 1.4; }
+/* 이 말이 목표로 가며 맡은 일의 이름 (lib/office/steps.ts) */
+.jt-aim { align-self: center; padding: 1px 9px 2px; border-radius: 999px; background: #f3e6cf; color: #6a5a3a; font-size: 13px; font-style: normal; font-weight: 700; line-height: 1.4; }
+.jt-agora .jt-aim { background: #33456f; color: #cbd7f0; }
 .jt-bubble b small { font-size: 13px; font-weight: 400; color: #7b7184; }
 .jt-bubble:not([data-long]) .jt-bubble-more { display: none; }
 .jt-bubble p { margin: 0; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
@@ -2190,7 +2193,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
   .jt-main:has(.jt-stage[data-agora]) .jt-name { opacity: 0; } /* 폰의 아고라에서는 게임 이름 자리에 단추가 선다 */
-  .jt-agora { left: 10px; top: auto; bottom: 10px; width: auto; max-height: min(max(62%, 330px), 520px); }
+  .jt-agora { left: 10px; top: auto; bottom: 10px; width: auto; max-height: min(max(68%, 330px), 560px); }
   .jt-stage[data-agora] .jt-top { top: 10px; left: 10px; right: 10px; }
 }
 
@@ -2205,9 +2208,15 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-ask[data-guest] .jt-ask-o { display: none; }
   .jt-ask[data-guest] .jt-ask-n { font-size: 11.5px; line-height: 1.3; }
   .jt-agora .jt-before { -webkit-line-clamp: 1; }
+  /* 낮은 폰에서는 이야기 카드가 위의 단추 바로 밑까지 자라고 주제가 비켜서, 말이 네 줄쯤 보이고 그림이 적는 칸에 덮이지 않는다 */
+  .jt-agora[data-open] { max-height: calc(100% - 64px); }
+  .jt-agora[data-open] h3 { display: none; }
   /* 낮은 폰에서 주문할 때는 메뉴가 먼저다. 물음은 앉은 뒤에도, 로봇을 눌러서도 할 수 있다 */
   .jt-ask:has(.jt-menu) { max-height: calc(100% - 100px); }
-  .jt-ask:has(.jt-menu) .jt-ask-four, .jt-menu-with b, .jt-menu-with [data-more] { display: none; }
+  .jt-ask:has(.jt-menu) .jt-ask-four { display: none; }
+  /* 카운터에서는 물음 넷과 앉을 자리 넷이 함께 보인다. 제목이 자리 고르기를 말해 주니 인사가 비킨다 */
+  .jt-ask:has(.jt-menu-with) { max-height: calc(100% - 100px); }
+  .jt-ask:has(.jt-menu-with) .jt-ask-o { display: none; }
 }
 
 /* ── JLex 규제연구소 (/live/jlex, 2026-12-23): 나라마다 법과 법안, 상태 딱지, 출처 ── */

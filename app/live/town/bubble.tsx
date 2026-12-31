@@ -28,8 +28,8 @@ const onScreen = (p: V3, camera: THREE.Camera, W: number, H: number) => { spare.
 export const Before = ({ line, lang }: { line: Line; lang: Lang }) => <blockquote className="jt-before" aria-live="off"><em>{pick(lang, "앞의 말", "Before")} · {line.who}</em>{line.text}</blockquote>;
 
 /** `at` is the top of the speaker's head and `walls` the edges the bubble keeps between, left and right, all in metres on the ground. */
-export function Bubble({ who, text, color, at, walls, follow, note, last, lang }: {
-  who: string; text: string; color: string; at: V3; walls: [V3, V3]; follow: MutableRefObject<Follow | null>; note?: string; last?: Line; lang: Lang;
+export function Bubble({ who, text, aim, color, at, walls, follow, note, last, lang }: {
+  who: string; text: string; aim?: string; color: string; at: V3; walls: [V3, V3]; follow: MutableRefObject<Follow | null>; note?: string; last?: Line; lang: Lang;
 }) {
   const box = useRef<HTMLDivElement>(null), said = useRef<HTMLParagraphElement>(null), tail = useRef<SVGPathElement>(null);
   useEffect(() => {
@@ -73,11 +73,11 @@ export function Bubble({ who, text, color, at, walls, follow, note, last, lang }
       tail.current!.setAttribute("d", head.behind || ty < h + 6 ? "" : `M${(base - 13).toFixed(1)} ${(h - 3).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(base + 13).toFixed(1)} ${(h - 3).toFixed(1)}`);
     };
     return () => { follow.current = null; };
-  }, [who, text, note, last, at, walls, follow]);
+  }, [who, text, aim, note, last, at, walls, follow]);
   return (
     <div ref={box} className="jt-bubble" style={{ visibility: "hidden" }} aria-live="polite">
       {last && <Before line={last} lang={lang} />}
-      <b style={{ color }}>{who}{note && <small>{note}</small>}<small className="jt-bubble-more">{pick(lang, "↕ 글이 길어요. 스크롤해서 읽어 보세요", "↕ A long one. Scroll to read it all")}</small></b>
+      <b style={{ color }}>{who}{aim && <span className="jt-aim">{aim}</span>}{note && <small>{note}</small>}<small className="jt-bubble-more">{pick(lang, "↕ 글이 길어요. 스크롤해서 읽어 보세요", "↕ A long one. Scroll to read it all")}</small></b>
       <p ref={said} key={text}>{text}</p>
       <svg aria-hidden><path ref={tail} /></svg>
     </div>

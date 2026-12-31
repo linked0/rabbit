@@ -8,6 +8,7 @@ import {
   agentName, colorOf, isOfficeModel, isOwn, modelLabel, modelNow, nextBy, parseAgentLines, said, shownName, type Agent, type Effort,
 } from "@/lib/office/spec";
 import type { GenResult, Snapshot, TopicRow, Turn } from "@/lib/office/engine";
+import { aimLabel } from "@/lib/office/steps";
 import { transcriptName, transcriptText } from "@/lib/office/transcript";
 import s from "./agora.module.css";
 
@@ -411,7 +412,7 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
                   <div className={`${s.bubble} ${toneOf(seat.key)}`}>
                     <div className={`${s.row} ${s.prevRow}`}><span className={s.lbl}>{t("앞말", "previous")}</span><p>{line?.prev ? say(line.prev) : "—"}</p></div>
                     <div className={`${s.row} ${s.curRow}`}>
-                      <span className={s.lbl}>{speaking ? t("지금", "now") : t("최근", "latest")}</span>
+                      <span className={s.lbl}>{speaking ? t("지금", "now") : t("최근", "latest")}{thinking !== seat.key && line?.cur && aimLabel(line.cur.step, lang) && <em>{aimLabel(line.cur.step, lang)}</em>}</span>
                       {thinking === seat.key ? <p className={s.thinking}>{t("생각하는 중", "thinking")}<span>…</span></p> : <p key={line?.cur?.seq ?? "none"} className={speaking ? s.pop : undefined}>{line?.cur ? say(line.cur) : "—"}</p>}
                     </div>
                   </div>
