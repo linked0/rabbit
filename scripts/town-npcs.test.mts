@@ -271,3 +271,11 @@ test("the coins leave the giver, rise over both, and end at the receiver", () =>
   assert.ok(along(from, to, 0, p).distanceTo(from) < 1e-6); assert.ok(along(from, to, 1, p).distanceTo(to) < 1e-6);
   assert.ok(along(from, to, 0.45, p).y > 2, "over their hands");
 });
+
+test("a robot that walks through the near plane of a talk isn't drawn cut open", async () => {
+  const { whole } = await import("../app/live/town/people.tsx"), camera = new THREE.PerspectiveCamera(52, 16 / 9, 5, 500);
+  camera.position.set(0, 1.1, 10); camera.lookAt(0, 1.1, 0); camera.updateMatrixWorld(); // 5 m deep is where the picture starts
+  assert.equal(whole(camera, { x: 0, z: 3 }), true); assert.equal(whole(camera, { x: 0, z: 4.5 }), false); assert.equal(whole(camera, { x: 0, z: 9.5 }), false);
+  assert.equal(whole(camera, { x: 8, z: 4.5 }), false, "at the side of the picture it is as far away as the one that is whole, and still cut"); assert.equal(whole(camera, { x: 0, z: 20 }), false, "behind the camera");
+  for (const f of ["people", "cafe"]) assert.match(readFileSync(new URL(`../app/live/town/${f}.tsx`, import.meta.url), "utf8"), /\.visible = whole\(camera, /, `${f}: the strollers and the one who brings the order`);
+});

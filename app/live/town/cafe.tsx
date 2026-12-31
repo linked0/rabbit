@@ -17,7 +17,7 @@ import { CAFE_NAME, CAKES, DRINKS, mealKey, mealOf, priced, type OrderStage, typ
 import type { Put } from "./pieces";
 import { GUESTS, cardOf, tableOf, type GuestKey } from "./guests";
 import { CAFE, ORDER_NEAR, inCafe, seatAt } from "./places";
-import { Bot, Handle } from "./people";
+import { Bot, Handle, whole } from "./people";
 import { Person } from "./sitters";
 import { VILLAGE } from "./village";
 import { TABLE as TOP, bag, held, type Walker } from "./walk";
@@ -399,7 +399,7 @@ export function Cafe({ lang, walker, order, still, asking, answer, sitting: with
 
   /** Where the coins leave her cross-body bag, and where on the robot they go in. */
   const ends = () => { const c = bot.current, w = walker.current, line = Math.atan2(w.x - c.x, w.z - c.z); purse.from.copy(bag.mouth as THREE.Vector3); purse.to.set(c.x + Math.sin(line) * BELLY.out, BELLY.y, c.z + Math.cos(line) * BELLY.out); };
-  useFrame(({ clock }, raw) => {
+  useFrame(({ clock, camera }, raw) => {
     const dt = Math.min(raw, 0.1), c = bot.current, w = walker.current, s = seen.current;
     // 앨리스가 어디에 있는지: 카운터 앞이면 메뉴가 뜬다
     const at: CafeAt = Math.hypot(w.x - CAFE.order[0], w.z - CAFE.order[1]) < ORDER_NEAR ? "counter" : inCafe(w.x, w.z, -1.5) ? "cafe" : "";
@@ -477,7 +477,7 @@ export function Cafe({ lang, walker, order, still, asking, answer, sitting: with
     const free = !c.path.length && (!stage || stage === "done" || (stage === "served" && s.sat && !sitting)) && Math.hypot(c.x - home[0], c.z - home[1]) < 0.1;
     folk.current.barista = free ? HERE : undefined;
     if (free) c.heading = asked ? Math.atan2(w.x - c.x, w.z - c.z) : CAFE.look;
-    if (body.current) { body.current.position.set(c.x, 0, c.z); const wide = 1 + s.fat * 0.16 + s.pop * 0.04; body.current.scale.set(wide, 1 + s.pop * 0.03, wide); // 동전이 들어갈수록 배가 부르고, 한 닢마다 통통 튄다
+    if (body.current) { body.current.visible = whole(camera, c); body.current.position.set(c.x, 0, c.z); const wide = 1 + s.fat * 0.16 + s.pop * 0.04; body.current.scale.set(wide, 1 + s.pop * 0.03, wide); // 동전이 들어갈수록 배가 부르고, 한 닢마다 통통 튄다
       if (belly.current) { belly.current.visible = s.pop > 0.02; glow.opacity = s.pop * 0.55; belly.current.scale.setScalar(0.34 + s.pop * 0.16); }
       body.current.rotation.y += Math.atan2(Math.sin(c.heading - body.current.rotation.y), Math.cos(c.heading - body.current.rotation.y)) * Math.min(1, dt * 10); }
     if (tray.current) tray.current.visible = stage === "bringing";
