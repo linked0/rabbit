@@ -8,7 +8,8 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import type { Agent, Vendor } from "@/lib/office/spec";
 import { council } from "./body";
 import type { GuestKey } from "./guests";
-import { Bot, Handle, Seat, heightOf, once, shadows, useFile } from "./people";
+import { Seat } from "./chair";
+import { Bot, Handle, heightOf, once, shadows, useFile } from "./people";
 import { PIONEERS, dress, type Pioneer } from "./pioneers";
 import { SEAT, wrap, type Seat as Chair } from "./walk";
 

@@ -35,6 +35,7 @@
 //   - Start · Stop 과 running · stopped 가 없다. 어느 주제든 골라서 바로 이어 간다. 오너는 대화를 비우고 새로 시작할 수 있다 ("대화 리셋 버튼도 만들어줘"). 지난 대화는 표에 남고, 새 말이
 //     나오기 전까지는 되돌릴 수 있다 (engine.ts resetTopic).
 //   - 말마다 게시판에 그릴 작은 그림이 함께 온다 (sketch.ts).
+//   - 말마다 목표로 가는 일을 하나씩 맡는다: 목표, 첫걸음, 하루, 걸림돌, 확인, 그리고 결론. 정해진 것은 적어 두어 되풀이하지 않는다 (steps.ts, jay, 2026-12-31).
 //   - 모두가 보는 대화에 새 말을 더하는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다. 방문자가 앨리스로 말을 걸면 그때부터는 에이전트가 정말로
 //     답한다. 그 대화는 방문자의 브라우저에만 있고 저장하지 않는다 (engine.ts reply). 드는 돈은 VISIT_CAP 과 VISITORS_CAP 안에서, 하루 상한에 함께 센다.
 //
@@ -204,7 +205,7 @@ export const isEffort = (x: unknown): x is Effort => typeof x === "string" && Ob
 export const officeModel = () => process.env.FAYE_MODEL || "claude-haiku-5-5";
 // 하루 상한. $0.3 이면 effort low 로 Haiku 5.5 는 천 번쯤, Opus 5.5 는 스무 번쯤, Fable 5.2 는 여덟 번쯤 ▶ 를 누를 수 있다.
 export const officeDayCap = () => Number(process.env.FAYE_CAP_DAY || 0.3);
-export const EST_INPUT = 3000; // 예약용 입력 추정치(Jay 의 긴 글은 빼고) — 실제 사용량으로 정산한다
+export const EST_INPUT = 4500; // 예약용 입력 추정치(Jay 의 긴 글은 빼고) — 실제 사용량으로 정산한다
 
 export const TOKENS_PER_CHAR = 1.2; // Jay 의 글 한 글자의 토큰 추정(한국어 2만 자를 재 보니 1.1 안팎) — 예약에만 쓴다
 

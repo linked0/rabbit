@@ -304,6 +304,7 @@ model OfficeTurn {
   model     String?  // 이 말을 쓴 모델 id (Jay 의 말과, 모델을 고르기 전의 말은 없음)
   effort    String?  // 이 말을 쓸 때의 effort
   sketch    Json?    // 게시판에 그리는 작은 그림 { kind, title, items } (2026-12-30, lib/office/sketch.ts)
+  step      Json?    // 이 말이 목표로 가며 한 일 { aim, settled, open } (2026-12-31, lib/office/steps.ts)
   source    String   @default("next") // start(새 주제의 첫 의견) | next(맨 끝에서 ▶ 로 청한 것) | jay(Jay 가 적은 말)
   createdAt DateTime @default(now())
 

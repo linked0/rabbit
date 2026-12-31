@@ -94,6 +94,7 @@
 .prevRow p { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* 지금 차례는 빨간 테두리와 CURRENT 글자만 — 그림의 빨간 빗금은 jay 가 빼라고 했다 (2026-12-15: "red border is enough") */
 .bubble.on .curRow .lbl { color: var(--red); }
+.lbl em { display: block; margin-top: 3px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); } /* 맡은 일의 이름 (lib/office/steps.ts) */
 .pop { animation: pop .3s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .thinking { color: var(--muted); font-style: italic; }

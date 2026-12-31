@@ -92,7 +92,7 @@ export function Trade({ play, spot, lang, calm, asked, alice, onPick, onThere, o
     <group>
       {MARKETS.map((x) => <Board key={x.id} id={x.id} quote={quotes[x.id]} active={x.id === t.market} lang={lang} />)}
       <group ref={body} position={[spot.current.x, 0, spot.current.z]}>
-        <group scale={1.1}><Bot color="#2f8fe8" moving={() => { const [x, z] = standAt(t.market); return !waits() && Math.hypot(x - spot.current.x, z - spot.current.z) > 0.05; }} /></group>
+        <group scale={1.1}><Bot color="#2f8fe8" doing={() => { const [x, z] = standAt(t.market); return !waits() && Math.hypot(x - spot.current.x, z - spot.current.z) > 0.05 ? "go" : ""; }} /></group>
         <Handle onPick={onPick} w={1.4} h={2.7} />
         <Pill key={`${tick} ${there}`} text={there ? `${act === "buy" ? "💰" : act === "refused" ? "🛑" : "👀"} ${actText(tick, lang)}` : `🤖 ${pick(lang, "결제 에이전트", "Payment agent")}`}
           at={[0, 3.2, 0]} h={0.78} bg={!there || act === "none" ? "#ffffff" : act === "buy" ? "#8af0b4" : "#ffb3b8"} />

@@ -55,9 +55,9 @@ async function loadJp(found: Map<string, Shape[]>) {
     }));
   }
 }
-// 마을의 글꼴(Jua, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
+// 마을의 글꼴(Pretendard, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
 /** Wait for Wonderland's font (globals.css loads it), at most a few seconds. */
-const fontReady = () => Promise.race([document.fonts.load(`64px ${TOWN_FONT}`, "원더랜드 W").catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
+const fontReady = () => Promise.race([Promise.all([700, 800].map((w) => document.fonts.load(`${w} 64px ${TOWN_FONT}`, "원더랜드 W"))).catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("Wonderland: the bought models are not here, so they are left out.", e); return false; });

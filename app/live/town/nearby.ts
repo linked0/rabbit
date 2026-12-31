@@ -23,7 +23,7 @@ const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 1, 
 const THEN: Record<string, string> = { verex: "trader", trader: "verex", agent: "store", store: "agent", jlex: "jbacked", universe: "verex", street: "exchange", exchange: "jbroker", jkrw: "exchange", jbroker: "jcustody", jcustody: "jbacked", jbacked: "exchange", wallet: "chains", chains: "wallet", defi: "exchange" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
-  ["order", "☕", bi("Order at the café, and sit down with a philosopher", "카페에서 주문하고 철학자와 앉아 보기"), "cafe"],
+  ["order", "☕", bi("Sit down with a philosopher at the café, and order", "카페에서 철학자와 마주 앉아 주문하기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
@@ -43,15 +43,15 @@ function todos(from: Todo[], done: ReadonlySet<string>, skip = ""): Todo[] {
 }
 
 /** What the rabbit has to say about where Alice is: her order, the café, the Agora, whoever she stands beside, the building at whose door she is, or the open square. */
-export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, done: ReadonlySet<string>): Nearby {
-  const counter = Math.hypot(at.x - CAFE.order[0], at.z - CAFE.order[1]) < ORDER_NEAR, ask = (k: string, text: Bi): Todo => ({ id: `now:${k}`, icon: "💬", text, act: "ask", key: k });
+export function nearby(at: { x: number; z: number; seat?: unknown }, folk: Folk, order: Order, done: ReadonlySet<string>): Nearby {
+  const counter = !at.seat && Math.hypot(at.x - CAFE.order[0], at.z - CAFE.order[1]) < ORDER_NEAR, ask = (k: string, text: Bi): Todo => ({ id: `now:${k}`, icon: "💬", text, act: "ask", key: k });
   if (counter || inCafe(at.x, at.z)) {
     const t = (order && order.stage !== "done" && mealOf(order.item)) || null;
     const status = t && both((l) => l === "ko" ? `${t.name.ko} · ${priced(t.price)}. ${{ checking: "값을 내는 중이에요.", gift: "JYVE가 모자라서 제가 조금 드리고 있어요.", paying: "값을 내는 중이에요.", making: "로봇이 만들고 있어요.", bringing: "로봇이 가져오고 있어요.", served: "나왔어요. 천천히 즐기세요!", done: "" }[order!.stage]}`
       : `${t.name.en} · ${priced(t.price)}. ${{ checking: "Paying now.", gift: "You're short of JYVE, so I'm giving you some.", paying: "Paying now.", making: "The robot is making it.", bringing: "The robot is bringing it.", served: "It's here. Enjoy!", done: "" }[order!.stage]}`);
     return { key: `cafe:${t ? `${t.key}:${order!.stage}` : counter ? "counter" : "in"}`, icon: "☕", title: CAFE_NAME,
-      lines: status ? [status] : [bi(`Drinks are ${range(DRINKS)}, cakes and bakes ${range(CAKES)}.`, `음료는 ${range(DRINKS)}, 케이크와 빵은 ${range(CAKES)}예요.`), bi("Order first, and you can sit down with Nietzsche, Confucius, Zhuangzi or the host.", "먼저 주문하면 니체, 공자, 장자나 카페 주인과 앉아서 이야기할 수 있어요.")],
-      todo: todos([...(t ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Go to the counter and order", "카운터로 가서 주문하기"), act: "cafe" as const }])], done, "order") };
+      lines: status ? [status] : [bi(`Drinks are ${range(DRINKS)}, cakes and bakes ${range(CAKES)}.`, `음료는 ${range(DRINKS)}, 케이크와 빵은 ${range(CAKES)}예요.`), bi("Click Nietzsche, Confucius, Zhuangzi or the host to sit down with them. The robot comes to take your order, and then you can talk.", "니체, 공자, 장자나 카페 주인을 누르면 마주 앉아요. 로봇이 주문을 받으러 오고, 그다음에 이야기할 수 있어요.")],
+      todo: todos([...(t || at.seat ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Ask the robot for a table", "로봇에게 자리 부탁하기"), act: "cafe" as const }])], done, "order") };
   }
   if (inAgora(at.x, at.z)) return { key: "agora", icon: AGORA_ICON, title: AGORA_NAME,
     lines: [bi("Each agent at the table speaks with a model of a different company. Click one, and they say something.", "탁자의 에이전트마다 다른 회사의 모델로 말해요. 누르면 한마디씩 해요."), bi("Pick a topic on the board and step through the talk with its ◀ ▶. It draws what is being said.", "게시판에서 주제를 고르고 ◀ ▶로 대화를 넘겨 보세요. 하는 말이 그림으로도 나와요.")],

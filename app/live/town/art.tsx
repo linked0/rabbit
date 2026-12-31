@@ -41,8 +41,8 @@ export function Part({ g = BOX, c, mat, at, s, r, cast = true }: { g?: THREE.Buf
 
 /* ── drawings on canvas ── */
 
-// 글꼴은 Jua(SIL OFL 1.1, public/live/town/jua-OFL.txt)다 (jay, 2026-12-23: "the Font is so dull . can you change it to stylish"). 둥글고 굵어서
-// 간판과 말풍선이 장난감 마을처럼 보인다. globals.css 가 파일 하나로 싣고, pieces.ts 가 다 올 때까지 마을 짓기를 기다린다
+// 글꼴은 Pretendard(SIL OFL 1.1, public/live/town/pretendard-OFL.txt)다 (jay, 2026-12-31: "폰트가 너무 구린데, 뭐 좀 괜찮은 폰트 없을까" · "난 5번"). 12월 23일부터는
+// 둥근 Jua 였다. globals.css 가 굵기마다 파일 하나씩 싣고, pieces.ts 가 간판에 쓰는 굵기가 올 때까지 마을 짓기를 기다린다
 /** Wonderland's own font family (globals.css). */
 export const TOWN_FONT = `"JTown"`;
 export const FONT = `${TOWN_FONT}, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
@@ -66,17 +66,25 @@ const stroke = (g: CanvasRenderingContext2D, c: string, w: number, ...p: number[
 const pen = () => document.createElement("canvas").getContext("2d")!;
 const spot = new THREE.Vector3();
 
-/** A sign that always faces the camera. It steps out of the way when the camera is nearer than `near` metres (9 unless set), so it never fills the screen. */
-export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430", near = 9 }: { text: string; at: V3; h: number; bg?: string; fg?: string; near?: number }) {
+const LETTERS = 44, TALL = Math.ceil(LETTERS * 1.7); // 표지 그림의 글자 크기와 높이 (px)
+/** How much smaller a sign `h` metres high has to be drawn, `far` metres off, so that its letters are at most `most` px on a screen `H` px high. */
+export const shrink = (h: number, most: number, far: number, fov: number, H: number) => Math.min(1, most / (((h * LETTERS) / TALL) * (H / 2 / Math.tan((fov * Math.PI) / 360) / Math.max(0.1, far))));
+/** A sign that always faces the camera. It steps out of the way when the camera is nearer than `near` metres (9 unless set), so it never fills the screen. With `most` its letters never get bigger than that on the screen (px),
+ *  however near the camera comes. */
+export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430", near = 9, most }: { text: string; at: V3; h: number; bg?: string; fg?: string; near?: number; most?: number }) {
   const { t, ratio } = useMemo(() => {
-    const size = 44, font = `800 ${size}px ${FONT}`, g0 = pen();
+    const size = LETTERS, font = `800 ${size}px ${FONT}`, g0 = pen();
     g0.font = font;
-    const w = Math.ceil(g0.measureText(text).width + size + 8), H = Math.ceil(size * 1.7);
+    const w = Math.ceil(g0.measureText(text).width + size + 8), H = TALL;
     return { ratio: w / H, t: canvasTexture(w, H, (g) => { box(g, 4, 4, w - 8, H - 8, H / 2.4); fill(g, bg, 5); g.font = font; g.textBaseline = "middle"; g.fillStyle = fg; g.fillText(text, size / 2 + 4, H / 2 + 2); }) };
   }, [text, bg, fg]);
   useEffect(() => () => t.dispose(), [t]);
   const ref = useRef<THREE.Sprite>(null);
-  useFrame(({ camera }) => { if (ref.current) ref.current.visible = ref.current.getWorldPosition(spot).distanceTo(camera.position) > near; });
+  useFrame(({ camera, size }) => {
+    if (!ref.current) return;
+    const far = ref.current.getWorldPosition(spot).distanceTo(camera.position); ref.current.visible = far > near;
+    if (most) { const k = shrink(h, most, far, (camera as THREE.PerspectiveCamera).fov, size.height); ref.current.scale.set(h * ratio * k, h * k, 1); }
+  });
   return <sprite ref={ref} position={at} scale={[h * ratio, h, 1]}><spriteMaterial map={t} transparent depthWrite={false} toneMapped={false} fog={false} /></sprite>;
 }
 

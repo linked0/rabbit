@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { pick, type Lang } from "@/lib/i18n";
 import type { Sketch } from "@/lib/office/sketch";
+import { aimLabel, type Step } from "@/lib/office/steps";
 import { ALICE, DEFAULT_AGENTS, JAY, JAY_KEY, VISIT_LINES, agentName, modelNow, nextBy, officeModel, said, shownName, type Agent } from "@/lib/office/spec";
 
 // 아고라의 대화 (jay, 2026-12-30). 주제 목록과 한 주제의 말을 읽어 온다. 저절로 이어지지 않는다: 누군가를 눌러야 그가 말한다 ("The way advisor converse is for them to
@@ -19,10 +20,10 @@ import { ALICE, DEFAULT_AGENTS, JAY, JAY_KEY, VISIT_LINES, agentName, modelNow, 
 // 읽지 못하면 처음 세 주제의 말(lib/office/seed.ts)을 보인다. 지어낸 예시가 아니라 에이전트들이 실제로 한 말이다.
 
 export type Topic = { id: number; no: number; title: string; titleKo?: string | null; titleEn?: string | null; turns: number };
-type Turn = { seq: number; agent: string; text: string; ko: string | null; en?: string | null; model?: string | null; sketch?: Sketch | null };
+type Turn = { seq: number; agent: string; text: string; ko: string | null; en?: string | null; model?: string | null; sketch?: Sketch | null; step?: Step | null };
 type Raw = { topics: Topic[]; topic: { id: number; no: number; title: string; agents: Agent[]; past?: boolean; model?: string } | null; turns: Turn[]; away?: string[]; result?: { reason: string } | null };
-/** What was said, without markdown but with its paragraphs. `other`: there is no version in the picked language, so this is the original. */
-export type Line = { key: string; who: string; text: string; other: boolean; sketch: Sketch | null };
+/** What was said, without markdown but with its paragraphs. `other`: there is no version in the picked language, so this is the original. `aim`: the job this line had on the way to the goal, or nothing (steps.ts). */
+export type Line = { key: string; who: string; text: string; other: boolean; sketch: Sketch | null; aim: string };
 /** `shown`: the name on their card, which is the model that speaks for them. */
 export type Seated = Agent & { shown: string };
 /** `past`: the talk before this one can be brought back. */
@@ -50,7 +51,7 @@ const post = async <T,>(body: object): Promise<T> => {
 async function kept(id?: number): Promise<Raw> {
   const { SEEDS } = await import("@/lib/office/seed");
   const topics = SEEDS.map((s, i) => ({ id: -1 - i, no: i + 1, title: s.title, titleKo: s.titleKo, turns: s.lines.length })), i = Math.max(0, topics.findIndex((t) => t.id === id));
-  return { topics, topic: { ...topics[i], agents: DEFAULT_AGENTS }, turns: SEEDS[i].lines.map((l, seq) => ({ seq, agent: l.agent, text: l.text, ko: l.ko, model: l.model, sketch: l.sketch })), away: DEFAULT_AGENTS.map((a) => a.key) };
+  return { topics, topic: { ...topics[i], agents: DEFAULT_AGENTS }, turns: SEEDS[i].lines.map((l, seq) => ({ seq, agent: l.agent, text: l.text, ko: l.ko, model: l.model, sketch: l.sketch, step: l.step })), away: DEFAULT_AGENTS.map((a) => a.key) };
 }
 
 /** `lang` is the language of the page. */
@@ -87,7 +88,7 @@ export function useTalk(lang: Lang, owner: boolean) {
     if (!raw?.topic) return null;
     const { topic } = raw, topics = raw.topics.map((t) => ({ ...t, title: plain(got[`${t.id} null ${lang}`] ?? titled(t, lang).text) }));
     const who = ({ agent: key, model }: Turn) => (key === JAY_KEY ? JAY.name : key === ALICE.key ? agentName(ALICE, lang) : ((a) => (a ? shownName(a, lang, model) : key))(topic.agents.find((a) => a.key === key)));
-    const lines = turns.map((t) => { const s = said(t, lang), g = s.missing ? got[`${topic.id} ${t.seq} ${lang}`] : undefined; return { key: t.agent, who: who(t), text: plain(g ?? s.text), other: s.missing && !g, sketch: t.sketch ?? null }; });
+    const lines = turns.map((t) => { const s = said(t, lang), g = s.missing ? got[`${topic.id} ${t.seq} ${lang}`] : undefined; return { key: t.agent, who: who(t), text: plain(g ?? s.text), other: s.missing && !g, sketch: t.sketch ?? null, aim: aimLabel(t.step, lang) }; });
     return { id: topic.id, no: topic.no, title: topics.find((t) => t.id === topic.id)?.title ?? plain(topic.title), topics, lines, agents: topic.agents.map((a) => ({ ...a, shown: shownName(a, lang, modelNow(a, topic.model ?? officeModel(), turns)) })), past: !!topic.past };
   }, [raw, turns, lang, got]);
 
