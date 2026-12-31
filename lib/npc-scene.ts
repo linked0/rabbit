@@ -21,7 +21,7 @@ const SITTING = "Speak the way people talk at a table, in 3 to 5 short sentences
 function known(npc: Npc, lang: Lang): string[] {
   const t = (x: { ko: string; en: string }) => pick(lang, x.ko, x.en), out = (npc.facts ?? []).map((x) => (typeof x === "string" ? x : t(x))), named = (list: Treat[], key: string) => t(list.find((x) => x.key === key)!.name);
   const p = PLACES.find((x) => guideKey(x.key) === npc.key);
-  if (p) out.unshift(`${t(p.name)}: ${t(p.blurb)} The page: ${p.href}`, ...GUIDES[p.key].lines.map(t));
+  if (p) out.unshift(`${t(p.name)}: ${t(p.blurb)} The page: ${p.href}${p.also ? ` and ${p.also.href}` : ""}`, ...GUIDES[p.key].lines.map(t));
   if (p?.key === "jlex") out.push(`What the institute has on file, checked ${AS_OF}:`, ...REGIONS.map((r) => `${t(r.name)}: ${t(r.gist)} ${pick(lang, "토큰증권", "Token securities")}: ${t(r.glance.sto)} ${pick(lang, "스테이블코인", "Stablecoins")}: ${t(r.glance.stable)}`));
   if (p?.key === "universe") for (const r of RULES) if (r.when.box === "fed" && r.when.choice === "higher") out.push(`${pick(lang, "금리 인상", "A rate rise")} → ${t(BOXES.find((b) => b.id === r.to)!.title)} ${r.sign === "up" ? "↑" : r.sign === "down" ? "↓" : ""}: ${t(r.why)}`);
   if (npc.key === "rabbit") out.push(...SIDES.map((s) => [s, PLACES.filter((x) => x.side === s.key)] as const).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));

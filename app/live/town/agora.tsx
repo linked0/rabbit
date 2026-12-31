@@ -9,7 +9,7 @@ import { BOX, FONT, PLANE, Part, TUBE, canvasTexture, cut, fold, solid, type V3 
 import { Kit, Words } from "./kit";
 import { Seat } from "./people";
 import type { Pioneer } from "./pioneers";
-import { AGORA, AGORA_NAME, JAY, seatsOf } from "./places";
+import { AGORA, AGORA_NAME, JAY, chairsOf, onFloor, seatsOf } from "./places";
 import { Sitter, figures } from "./sitters";
 import { drawQuote, drawSketch, words, type Box } from "./sketch";
 import { TOPICS_SHOWN, controls, noteOf, topicPage, waiting, type Player } from "./talk";
@@ -23,13 +23,14 @@ import { TABLE } from "./walk";
 //   - 앨리스가 이 바닥에 멈춰 서거나 무엇이든 누르면, 앨리스는 의자에 앉고 카메라가 앞에 서서 모두를 한 화면에 담는다(agoraEye).
 
 const STONE = "#f5ecdb", EDGE = "#dfcfb3", LINE = "#cdb798";
-const [CX, CZ] = AGORA.at, [TX, TZ] = AGORA.table.at;
+const { plan: PLAN } = AGORA, [TX, TZ] = PLAN.table; // 여기의 그림은 모두 아고라의 자리표에 그리고, 맨 아래 Agora 가 통째로 옮기고 돌린다
 
 /** The camera in front of the table, as near as lets everybody at it and the board fit. On a tall phone the board is left out (the card at the bottom of the screen has all of it),
  *  and the camera looks lower, so that they sit above the card. */
 export function agoraEye(aspect: number, fov: number) {
   const t = Math.tan((fov * Math.PI) / 360), tall = aspect < 0.9, back = Math.max(8.6, (tall ? 6.6 : 12.4) / (2 * t * aspect)), up = (back - 8.6) * 0.12;
-  return tall ? { x: TX, z: TZ - 0.1, y: 5.2 + up, back, tilt: 40 } : { x: CX + 0.9, z: CZ - 0.6, y: 5 + up, back, tilt: 18 };
+  const [x, z] = onFloor(tall ? [TX, TZ - 0.1] : [0.9, -0.6]);
+  return tall ? { x, z, y: 5.2 + up, back, tilt: 40 } : { x, z, y: 5 + up, back, tilt: 18 };
 }
 
 /** Over somebody's head, where the tail of the speech bubble points. The bubble measures itself again when this changes, so each spot stays the same object. */
@@ -43,7 +44,7 @@ export function headOf(key: string, agents: Agent[]): V3 {
 }
 export const toneOf = (key: string, agents: Agent[]) => (key === JAY_KEY ? "#c2410c" : colorOf(key === ALICE.key ? ALICE : agents.find((a) => a.key === key) ?? { key }, Math.max(0, agents.findIndex((a) => a.key === key))));
 /** The speech bubble stays between these when it can: the open side on the left, and the board's edge on the right. */
-export const BETWEEN: [V3, V3] = [[CX - 7, 4, CZ - 2], [AGORA.board.at[0] - AGORA.board.w / 2 - 0.1, 4, AGORA.board.at[1]]];
+export const BETWEEN = ([[-7, -2], [PLAN.board[0] - AGORA.board.w / 2 - 0.1, PLAN.board[1]]] as [number, number][]).map((p): V3 => { const [x, z] = onFloor(p); return [x, 4, z]; }) as [V3, V3];
 
 /* ── the table ── */
 
@@ -60,7 +61,7 @@ function Card({ text, at, w, h, color, on }: { text: string; at: V3; w: number; 
 }
 
 function Table({ player: { talk, now, thinking }, lang, close, still, onSpeak }: { player: Player; lang: Lang; close: boolean; still: boolean; onSpeak: (who: string) => void }) {
-  const agents = talk?.agents ?? [], chairs = seatsOf(Math.max(agents.length, 3)), who = figures(agents), voice = thinking || (close && now >= 0 ? talk?.lines[now]?.key ?? "" : "");
+  const agents = talk?.agents ?? [], chairs = chairsOf(Math.max(agents.length, 3)), who = figures(agents), voice = thinking || (close && now >= 0 ? talk?.lines[now]?.key ?? "" : "");
   const speaker = chairs[voice === ALICE.key ? 0 : agents.findIndex((a) => a.key === voice) + 1], away = { x: TX + 0.6, z: TZ + 9 }; // away: 아무도 말하지 않을 때와 말하는 이가 보는 쪽, 화면 앞의 우리
   const cards = [{ key: ALICE.key, name: agentName(ALICE, lang), color: colorOf(ALICE, 0) }, ...agents.map((a, i) => ({ key: a.key, name: a.shown, color: colorOf(a, i) }))], w = agents.length > 3 ? 0.98 : 1.32;
   return (<>
@@ -89,7 +90,7 @@ type Button = { b: Box; label: string; on: boolean; gold: boolean; act: () => vo
 type Row = { b: Box; id: number; no: number; title: string; turns: number; on: boolean };
 
 function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner: boolean; lang: Lang; onUse: () => void; onTopic: (id: number) => void }) {
-  const { at: [x, z], turn, w, h, low } = AGORA.board, { talk, now, open, picked, thinking } = player, topics = talk?.topics ?? [], c = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
+  const { w, h, low } = AGORA.board, [x, z] = PLAN.board, turn = AGORA.board.turn - AGORA.turn, { talk, now, open, picked, thinking } = player, topics = talk?.topics ?? [], c = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
   const { page } = topicPage(topics, picked), step = Math.min(176, (NOTE.y - 8 - ROWS) / Math.max(3, Math.min(topics.length, TOPICS_SHOWN)));
   const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 20, y: ROWS + i * step, w: W - 40, h: step - 14 }, id: t.id, no: t.no, title: t.title, turns: t.turns, on: t.id === picked }));
   const buttons: Button[] = [{ b: PREV, ...c.prev, gold: true }, { b: NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: LIST, ...c.list, gold: false }] : []), ...(c.again ? [{ b: AGAIN, ...c.again, gold: false }] : [])];
@@ -147,7 +148,7 @@ const ASIDE = { solid: true, front: true, w: AGORA.r * 2, d: AGORA.r * 2 };
 
 /** The four columns behind the table with the beams on them, and the name over the middle. */
 function Colonnade({ lang }: { lang: Lang }) {
-  const cs = AGORA.columns;
+  const cs = PLAN.columns;
   return (<>
     {cs.map(([x, z]) => (
       <group key={x} position={[x, 0, z]}>
@@ -166,11 +167,11 @@ export function Agora({ player, owner, lang, close, still, onSpeak, onTopic, onU
   player: Player; owner: boolean; lang: Lang; close: boolean; still: boolean; onSpeak: (who: string) => void; onTopic: (id: number) => void; onUse: () => void;
 }) {
   return (<>
-    <group position={[CX, 0, CZ]}>
+    <group position={[AGORA.at[0], 0, AGORA.at[1]]}>
       <mesh geometry={FLOOR.disc} material={solid("#f1e4cc")} position={[0, 0.065, 0]} receiveShadow /><mesh geometry={FLOOR.rim} material={solid(LINE)} position={[0, 0.075, 0]} receiveShadow />
     </group>
-    {/* 땅 위로 솟은 것은 이 둘레의 문(증권거래소)을 마주 볼 때 비켜 준다 (TownScene 의 solids) */}
-    <group position={[CX, 0, CZ]} userData={ASIDE}><group position={[-CX, 0, -CZ]}>
+    {/* 땅 위로 솟은 것은 이 둘레의 문을 마주 볼 때 비켜 준다 (TownScene 의 solids) */}
+    <group position={[AGORA.at[0], 0, AGORA.at[1]]} userData={ASIDE}><group rotation={[0, AGORA.turn, 0]}>
     <Colonnade lang={lang} />
     <Table player={player} lang={lang} close={close} still={still} onSpeak={onSpeak} />
     <Board player={player} owner={owner} lang={lang} onUse={onUse} onTopic={onTopic} />

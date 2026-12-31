@@ -35,8 +35,8 @@ test("no two of the shops, the café, the guide board and the Agora overlap", ()
   for (const [i, a] of BLOCKS.entries()) for (const b of BLOCKS.slice(i + 1)) assert.ok(gap(a, b) > (SHOPS.includes(a) && SHOPS.includes(b) ? 2 : 0), `${a.key} and ${b.key}: ${gap(a, b).toFixed(2)} m`);
 });
 
-test("all sixteen buildings stand off the paving, and each side has some", () => {
-  assert.equal(PLACES.length, 16); assert.equal(new Set(PLACES.map((p) => p.key)).size, 16); for (const gone of ["arcade", "map", "docs", "office"]) assert.ok(!PLACES.some((p) => p.key === gone), `${gone} is gone`);
+test("all fifteen buildings stand off the paving, and each side has some", () => {
+  assert.equal(PLACES.length, 15); assert.equal(new Set(PLACES.map((p) => p.key)).size, 15); for (const gone of ["arcade", "map", "docs", "office", "jyse"]) assert.ok(!PLACES.some((p) => p.key === gone), `${gone} is gone`);
   for (const s of SIDES) assert.ok(PLACES.some((p) => p.side === s.key), s.key);
   for (const b of SHOPS) for (const [x, z] of corners(b)) { assert.ok(beyond(x, z) > 0, `${b.key} reaches ${(-beyond(x, z)).toFixed(2)} m into the square`); if (b.key !== "street") for (const [x0, z0, x1, z1] of LANES) assert.ok(!(x > x0 && x < x1 && z > z0 && z < z1), `${b.key} is in a lane`); }
 });
@@ -75,9 +75,12 @@ test("the square's edge runs all the way round and closes", () => {
 
 test("what Alice sees first is in front of her: Jay, the café to the left of the fountain and the Agora to the right", () => {
   assert.ok(START[1] > JAY[1] && JAY[1] > POOL.b); assert.ok(JAY[0] < 0); assert.ok(BOARD.at[0] > SQUARE.half);
-  const lawn = CAFE.rect[2] - CAFE.rect[0]; assert.ok(lawn < 8 && -POOL.a - CAFE.rect[2] > lawn, "the café's lawn is short, and more street than lawn lies before the fountain (jay, 2026-12-31)"); assert.ok(AGORA.at[0] - AGORA.r > POOL.a && AGORA.at[0] - AGORA.r < POOL.a + 6, "the Agora is beside the fountain");
+  const lawn = CAFE.rect[2] - CAFE.rect[0]; assert.ok(lawn < 8 && -POOL.a - CAFE.rect[2] > lawn, "the café's lawn is short, and more street than lawn lies before the fountain (jay, 2026-12-31)"); 
   for (const at of [AGORA.stand, AGORA.board.at, AGORA.table.at, ...seatsOf(4).map(({ x, z }): XZ => [x, z]), ...AGORA.columns]) assert.ok(inAgora(...at), `${at} is in the Agora`);
   for (const p of PLACES) { const [x, z] = doorOf(p); assert.ok(!inAgora(x, z, 2) && !inCafe(x, z), `${p.key}'s door is clear of the Agora and the café`); }
+  // jay, 2026-12-31: "아고라가 분수를 바라보도록 배치해주고, 증권거래소가 없어지니까, 그 앞에 아고라를 옮기고 까페같은 위치 선정을 해줘 … 약간 앞으로 나온 형태"
+  const [x, z] = AGORA.at, back = x + AGORA.r; assert.ok(near([x + Math.sin(AGORA.turn) * x, z + Math.cos(AGORA.turn) * x], [0, 0]) < 1.5, "the Agora's front looks at the fountain");
+  assert.ok(Math.abs(x + (CAFE.counter[0] - 2 + CAFE.rect[2]) / 2) < 2 && z === CAFE.counter[1], "it faces the café across the fountain"); assert.ok(beyond(back, z) < 0 && beyond(back, z) > -2, "a little in front of the line of shops"); assert.ok(!PLACES.some((p) => p.at[0] > 20 && Math.abs(p.at[1] - z) < 8), "nothing stands where the stock exchange was, behind it");
   assert.ok(inCafe(...CAFE.order)); assert.ok(LANES.every(([, z0, , z1]) => Math.abs(z1 - z0) <= 16), "the lanes are short");
 });
 
@@ -99,13 +102,13 @@ test("held straight at a bench or a flower bed she walks around it, and a wall s
 
 test("everybody at the Agora's table has a chair of their own on its far side, looks over the middle, and Alice has the first", () => {
   for (const n of [2, 3, 4]) {
-    const chairs = seatsOf(n), [x, z] = AGORA.table.at; assert.equal(chairs.length, n + 1);
+    const chairs = seatsOf(n), [x, z] = AGORA.table.at, t = AGORA.turn, front = (c: { x: number; z: number }) => (c.x - x) * Math.sin(t) + (c.z - z) * Math.cos(t), right = (c: { x: number; z: number }) => (c.x - x) * Math.cos(t) - (c.z - z) * Math.sin(t); assert.equal(chairs.length, n + 1);
     for (const [i, c] of chairs.entries()) {
-      assert.ok(Math.abs(near([c.x, c.z], [x, z]) - AGORA.table.seat) < 1e-9); assert.ok(c.z < z, "the camera in the south sees every face");
+      assert.ok(Math.abs(near([c.x, c.z], [x, z]) - AGORA.table.seat) < 1e-9); assert.ok(front(c) < 0, "the camera on the fountain's side sees every face");
       const d = near([c.x, c.z], [x, z]); assert.ok(near([c.x + Math.sin(c.heading) * d, c.z + Math.cos(c.heading) * d], [x, z]) < 1e-6, "looks at the middle");
-      if (i) assert.ok(c.x > chairs[i - 1].x && near([c.x, c.z], [chairs[i - 1].x, chairs[i - 1].z]) > 1.3, "from left to right, an arm's length apart");
+      if (i) assert.ok(right(c) > right(chairs[i - 1]) && near([c.x, c.z], [chairs[i - 1].x, chairs[i - 1].z]) > 1.3, "from left to right, an arm's length apart");
     }
-    assert.equal(Math.min(...chairs.map((c) => c.x)), chairs[0].x);
+    assert.equal(Math.min(...chairs.map(right)), right(chairs[0]));
   }
   assert.ok(near(AGORA.stand, AGORA.table.at) > AGORA.table.clear); assert.ok(near(AGORA.stand, [seatsOf(3)[0].x, seatsOf(3)[0].z]) < 2.5, "she stands next to her own chair");
 });
@@ -128,8 +131,12 @@ test("the café has four tables with somebody at each, under two parasols, and t
   for (const g of GUESTS) assert.ok(existsSync(new URL(`../public/live/town/${g.key}.vrm`, import.meta.url)), g.key);
 });
 
-test("the coin exchange says what it is, in the square, in the menu and on its page: an exchange for coins, not a bridge", () => {
-  const p = PLACES.find((x) => x.key === "exchange")!; assert.deepEqual([p.sign.ko, p.sign.en], ["코인 거래소", "Coin Exchange"]); assert.match(p.blurb.ko, /브리지[가는] 아/); assert.match(p.blurb.en, /not a bridge/);
-  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); assert.match(read("app/Nav.tsx"), /site\("token", "코인 거래소", "Coin Exchange"/); assert.match(read("app/live/exchange/page.tsx"), /코인 거래소/);
-  assert.notEqual(PLACES.find((x) => x.key === "jyse")!.sign.ko, p.sign.ko);
+// jay, 2026-12-31: "한 건물로 합쳐줘" · 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지"
+test("the Exchange is one building with a counter for coins and one for stocks, says so, and leads to both real pages", async () => {
+  const p = PLACES.find((x) => x.key === "exchange")!; assert.deepEqual([p.sign.ko, p.sign.en], ["거래소", "Exchange"]); assert.deepEqual([p.href, p.also?.href], ["/live/exchange", "/jyse"]);
+  assert.match(p.blurb.ko, /코인 창구는 .*DEX.*주식 창구는 지어낸 증권거래소 JYSE.*브리지[가는] 아/); assert.match(p.blurb.en, /coin counter is .*DEX.*stock counter is JYSE, a make-believe stock exchange.*not a bridge/);
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); assert.match(read("app/Nav.tsx"), /site\("token", "코인 거래소", "Coin Exchange"/); assert.match(read("app/Nav.tsx"), /href: "\/jyse"/); assert.match(read("app/live/exchange/page.tsx"), /코인 거래소/);
+  const { ROOMS } = await import("../app/live/town/rooms.tsx"), { size: [w, d], blocks, spots } = ROOMS.exchange; assert.deepEqual(spots.map((s) => s.href), ["/jyse", "/live/exchange"]); assert.ok(spots[0].at[0] < 0 && spots[1].at[0] > 0, "stocks on the left, coins on the right");
+  for (const s of spots) assert.ok(Math.abs(s.at[0]) < w / 2 && Math.abs(s.at[1]) < d / 2 && !blocks.some(([x0, z0, x1, z1]) => s.at[0] > x0 - 0.5 && s.at[0] < x1 + 0.5 && s.at[1] > z0 - 0.5 && s.at[1] < z1 + 0.5), `${s.key}: she can stand there`);
+  assert.match(read("app/live/town/TownScene.tsx"), /key === "jyse" \? "exchange"/, "an old link to the stock exchange still opens it");
 });

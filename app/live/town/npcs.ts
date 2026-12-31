@@ -122,30 +122,21 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   exchange: {
     lines: [
-      bi("Welcome to the Coin Exchange! Here you swap two coins, JYVE and jUSD.", "코인 거래소에 오신 걸 환영해요! 여기서는 JYVE와 jUSD, 두 코인을 서로 바꿔요."),
-      bi("There is no price tag. The balance of these two tanks is the price.", "정해진 가격표는 없어요. 이 두 통의 비율이 곧 가격이에요."),
-      bi("Take JYVE out and put jUSD in, and JYVE gets dearer. Each swap leaves 0.30% in the tanks.", "JYVE를 꺼내고 jUSD를 넣으면 JYVE가 비싸져요. 바꿀 때마다 0.30%가 통에 남아요."),
+      bi("Welcome to the Exchange! Stocks are at the counter on the left, and coins at the one on the right.", "거래소에 오신 걸 환영해요! 왼쪽은 주식 창구, 오른쪽은 코인 창구예요."),
+      bi("At the coin counter JYVE and jUSD are swapped. There is no price tag: the balance of the two tanks is the price.", "코인 창구에서는 JYVE와 jUSD를 서로 바꿔요. 정해진 가격표는 없고, 두 통의 비율이 곧 가격이에요."),
+      bi("The stock counter is JYSE, which exists only for testing. It keeps New York hours, so on weekends its prices stop.", "주식 창구는 시험할 때만 쓰는 증권거래소 JYSE예요. 뉴욕 시간으로 움직여서 주말이면 가격도 멈춰요."),
     ],
     asks: [
-      bi("What is JYVE?", "JYVE가 뭐예요?"),
       bi("How is the price of JYVE set here?", "여기서 JYVE의 가격은 어떻게 정해져요?"),
-      bi("What does a JYVE swap cost?", "JYVE를 바꿀 때 수수료는 얼마예요?"),
       bi("Can I swap JYVE myself?", "제가 직접 JYVE를 바꿔 볼 수 있어요?"),
-    ],
-    topic: bi("What are the JYVE token and its exchange?", "JYVE 토큰과 거래소가 뭐예요?"),
-  },
-  jyse: {
-    lines: [
-      bi("Welcome to JYSE! It is a stock exchange that exists only for testing.", "증권거래소 JYSE에 오신 걸 환영해요! 시험할 때만 쓰는 거래소예요."),
-      bi("It keeps New York hours. On weekends the prices stop, like the real ones do.", "뉴욕 시간으로 움직여요. 주말이면 진짜 거래소처럼 가격도 멈춰요."),
-    ],
-    asks: [
       bi("Is JYSE a real stock exchange?", "JYSE는 진짜 증권거래소예요?"),
-      bi("What is JYSE used for?", "JYSE는 어디에 쓰여요?"),
       bi("Why do JYSE's prices stop on weekends?", "JYSE의 가격은 왜 주말에 멈춰요?"),
-      bi("Can I buy stocks on JYSE?", "JYSE에서 주식을 살 수 있어요?"),
     ],
-    topic: bi("What is JYSE?", "JYSE가 뭐예요?"),
+    topic: bi("What are the JYVE token, its coin exchange and JYSE?", "JYVE 토큰과 코인 거래소, 그리고 JYSE가 뭐예요?"),
+    facts: [
+      "Two different exchanges share this building. The coin counter is a decentralized exchange (DEX): a pool on one chain where JYVE and jUSD are swapped at any hour, with a fee of 0.30%. It is not a bridge. Its real page is /live/exchange.",
+      "The stock counter is JYSE, a make-believe stock exchange. It only tells the official price of made-up stocks, in New York hours; nothing can be bought there. JBroker and the demos ask it for prices. Its real page is /jyse.",
+    ],
   },
   jkrw: {
     lines: [
@@ -310,7 +301,7 @@ const OUTSIDE: Npc[] = [
       "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
       "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market), and the open-air School of Life Café west of the fountain, where a robot serves a drink and a cake together for JYVE, and whoever has ordered can sit down and talk with one of four people: Nietzsche, Confucius, Zhuangzi or the café's host. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
       "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
-      "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius and Kay Lousberg. Jay put the square together.",
+      "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio. The other models are free (CC0) models by Quaternius, Kay Lousberg, VRoid and MakeHuman. Jay put the square together.",
     ] },
   { key: "barista", icon: "🤖", name: bi("The robot barista", "로봇 바리스타"), color: "#c58bf0",
     asks: [bi("What do you recommend today?", "오늘은 뭐가 맛있어요?"), bi("Do I have to pay?", "돈을 내야 해요?"), bi("What goes well with coffee?", "커피에는 뭐가 어울려요?"), bi("Any quote for today?", "오늘의 명언 한마디 해 줘요")],
@@ -342,10 +333,10 @@ const OUTSIDE: Npc[] = [
     about: bi("It knows how a prediction market works, and what buying Yes or No means on Verex.", "예측시장이 어떻게 돌아가는지, 베렉스에서 ‘예’와 ‘아니요’가 무슨 뜻인지 알려 줘요."), asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What is jUSD?", "jUSD가 뭐예요?")], facts: [ENDS] },
   { key: "bot-agent", icon: "🤖", name: bi("The agent robot", "에이전트 로봇"), color: "#f8b62d", topic: bi("What do the autonomous agents in Jayverse do?", "Jayverse의 자율 에이전트가 뭐예요?"),
     about: bi("It knows what AI agents can do here, and how they pay for things by themselves.", "AI 에이전트가 여기서 무슨 일을 하고, 돈은 어떻게 스스로 내는지 알려 줘요."), asks: [bi("What can AI agents do in Jayverse?", "제이버스에서 AI 에이전트는 뭘 해요?"), bi("Who are the agents at the Agora?", "아고라의 에이전트들은 누구예요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is jayi?", "jayi가 뭐예요?")], facts: [AGORA_FACT] },
-  { key: "bot-exchange", icon: "🤖", name: bi("The coin exchange robot", "코인 거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
+  { key: "bot-exchange", icon: "🤖", name: bi("The exchange robot", "거래소 로봇"), color: "#ef4444", topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
     about: bi("It knows the money side of the square: JYVE, jUSD, jKRW, and shares that become tokens.", "광장 동쪽의 돈 이야기를 잘 알아요. JYVE와 jUSD, jKRW, 그리고 주식이 토큰이 되는 과정이요."), asks: [bi("What is on the east side of the square?", "광장 동쪽에는 뭐가 있어요?"), bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?")],
     facts: [
-      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Coin Exchange (a DEX pool that swaps JYVE and jUSD on one chain, not a bridge), JYSE, the make-believe stock exchange, then the big guide board and JBroker. The two companies that work with JBroker, JCustody and JBacked, are next to it on the south side. All three are made up.",
+      "The east side of the square is about money and shares. From north to south: the jKRW Bank, the Exchange, then the big guide board and JBroker, with the Agora standing in front of them on the square. The Exchange is one building with two counters: coins (a DEX pool that swaps JYVE and jUSD on one chain, not a bridge) and stocks (JYSE, the make-believe stock exchange, which only tells prices). The two companies that work with JBroker, JCustody and JBacked, are next to it on the south side. All three are made up.",
       "A share becomes a token in that order: JBroker buys the JAYX share on JYSE, JCustody keeps it and reports the number of shares to the chain, and JBacked issues one jJAYX for each share.",
     ] },
   { key: "bot-defi", icon: "🤖", name: bi("The DeFi robot", "디파이 로봇"), color: "#22c55e", topic: bi("What is jeETH in the DeFi app?", "DeFi, jeETH가 뭐예요?"),
