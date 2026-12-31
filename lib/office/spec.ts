@@ -30,11 +30,13 @@
 //   - 참가자는 에이전트이고, 저마다 다른 회사의 모델로 말한다. 화면에 보이는 이름은 말하는 모델의 이름이다 (shownName). 맡은 역할은 없고, 셋이 같은 목표를 향해 앞말을 이어 간다.
 //   - **차례가 없다. 누른 에이전트가 말한다** ("The way advisor converse is for them to say with a user's click. I mean user click gemini advisor, and it say
 //     something"). ▶ 와 ◀ 는 지난 말을 넘겨 보기만 한다 ("the conversation the advisor talks could be replayed by prev/next button").
-//   - **앨리스도 말한다** ("Alice would say something also"): 차례는 없고 끼고 싶을 때만이다 ("Alice don't need to participate to conversation every turn"). 누르면 모델이 앨리스의 말을 쓰고, 오너가 직접 적은 말도 앨리스의 말로 들어간다.
+//   - **앨리스의 말은 앨리스를 움직이는 사람이 직접 적는다** (jay, 2026-12-31: "대화시 앨리스는 입력하도록 해줘, 자동으로 말하지 말고, 왜냐면 앨리스는 유저를 대변하는 것이므로"). 모델은 앨리스의
+//     말을 쓰지 않는다 (12월 30일 하루 동안은 썼다). 차례는 없고 하고 싶은 말이 있을 때만이다. 앨리스가 말한 뒤에 누른 에이전트가 앨리스에게 답한다.
 //   - Start · Stop 과 running · stopped 가 없다. 어느 주제든 골라서 바로 이어 간다. 오너는 대화를 비우고 새로 시작할 수 있다 ("대화 리셋 버튼도 만들어줘"). 지난 대화는 표에 남고, 새 말이
 //     나오기 전까지는 되돌릴 수 있다 (engine.ts resetTopic).
 //   - 말마다 게시판에 그릴 작은 그림이 함께 온다 (sketch.ts).
-//   - 새 말을 만드는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다.
+//   - 모두가 보는 대화에 새 말을 더하는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다. 방문자가 앨리스로 말을 걸면 그때부터는 에이전트가 정말로
+//     답한다. 그 대화는 방문자의 브라우저에만 있고 저장하지 않는다 (engine.ts reply). 드는 돈은 VISIT_CAP 과 VISITORS_CAP 안에서, 하루 상한에 함께 센다.
 //
 // 이 파일만 고치면 기본 참가자·간격·예산이 바뀐다.
 
@@ -68,6 +70,13 @@ export function said(x: Said, lang: "ko" | "en"): { text: string; missing: boole
   return other ? { text: other, missing: false } : { text: x.text, missing: own !== null && own !== lang };
 }
 
+/** What a visitor and the agents have said in the visitor's own talk, as it comes from their browser. Null when it isn't that: Alice has to have spoken, and every line is short. */
+export function visitLines(x: unknown): { agent: string; text: string }[] | null {
+  if (!Array.isArray(x) || !x.length || x.length > VISIT_LINES) return null;
+  const out = x.map((l) => ({ agent: l?.agent, text: typeof l?.text === "string" ? l.text.trim() : "" }));
+  return out.every((l) => typeof l.agent === "string" && l.agent !== JAY_KEY && l.text && l.text.length <= (l.agent === ALICE.key ? ALICE_MAX : LINE_MAX)) && out.some((l) => l.agent === ALICE.key) ? out : null;
+}
+
 /** The next line `who` said after line `now`, going round to the start again. -1 when they haven't spoken on this topic. What a visitor hears when they click someone. */
 export function nextBy(lines: { agent: string }[], now: number, who: string): number {
   for (let k = 1; k <= lines.length; k++) { const i = (now + k) % lines.length; if (lines[i].agent === who) return i; }
@@ -97,13 +106,18 @@ export const JAY = {
   desc: "The host. Joins in whenever he wants with information or a question, and can nudge the discussion in a new direction.",
   descKo: "이 자리의 주인. 아무 때나 끼어들어 정보나 질문을 보태고, 논의의 방향도 조금 바꿀 수 있어요.",
 };
-// 앨리스 (jay, 2026-12-30: "Alice would say something also"). 원더랜드에서 방문자가 움직이는 그 사람. Jay 처럼 모든 주제의 탁자에 늘 있고, 에이전트처럼 누르면 말한다.
+// 앨리스 (jay, 2026-12-30: "Alice would say something also", 12-31: "앨리스는 유저를 대변하는 것이므로"). 원더랜드에서 방문자가 움직이는 그 사람이라, 모델이 없다(by). 모든 주제의 탁자에 늘 있고, 누르면 말을 적는 칸이 열린다.
 export const ALICE: Agent = {
-  key: "alice", by: "claude", name: "Alice", nameKo: "앨리스",
-  desc: "A curious visitor who stopped at the table. Not an expert. Asks the short, plain question everyone skipped, or says in her own words what she takes from the talk and what she would try first.",
-  descKo: "탁자에 들른 방문자. 전문가는 아니에요. 모두가 지나친 짧고 쉬운 질문을 하거나, 들은 말을 자기 말로 옮기고 무엇부터 해 볼지 말해요.",
+  key: "alice", name: "Alice", nameKo: "앨리스",
+  desc: "The visitor at the table: a real person, who types her own lines. Not an expert.",
+  descKo: "이 자리에 온 여러분이에요. 하고 싶은 말을 직접 적으면, 다음에 누른 에이전트가 답해요.",
 };
-export const ALICE_MAX = 500; // 오너가 직접 적는 앨리스의 말
+export const ALICE_MAX = 500; // 앨리스의 말 하나의 최대 글자 수
+// 방문자가 앨리스로 나누는 대화 (2026-12-31). Haiku 와 Luna 로 한 마디에 $0.0003 안팎이라, 한 사람(IP 대역)이 하루에 쉰 마디쯤, 모두 합쳐 삼백 마디쯤이다.
+export const VISIT_LINES = 40; // 한 대화의 말 수. 넘으면 처음부터 다시 시작한다
+export const LINE_MAX = 700; // 에이전트의 말 하나의 최대 글자 수
+export const VISIT_CAP = 0.02; // $ 한 IP 대역이 하루에
+export const VISITORS_CAP = 0.1; // $ 방문자 모두가 하루에. 하루 상한(officeDayCap)에도 함께 센다
 export const SAY_MAX = 20000; // Jay 의 말 하나의 최대 글자 수 — 기사나 메모를 통째로 붙여 넣을 수 있게 (jay, 2026-12-15: "20000자까지")
 // 한 번 부를 때 프롬프트에 온전히 싣는 Jay 의 글자 합계. 새 말부터 채우므로 방금 한 말은 늘 전부 들어간다. 넘치는 옛말은 앞 JAY_STUB 자만.
 // 이 상한이 없으면 긴 글 열일곱 개(최근 12 + 옛말 5)가 ▶ 한 번마다 다시 실려 간다.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { Lang } from "@/lib/i18n";
 import {
   ALICE, ALICE_MAX, DEFAULT_AGENTS, DEFAULT_AGENT_LINES, DEFAULT_EFFORT, EFFORTS, JAY, JAY_KEY, MAX_AGENTS, MIN_AGENTS, OFFICE_MODELS, SAY_MAX, TITLE_MAX,
@@ -19,7 +20,8 @@ import s from "./agora.module.css";
 //   - 이름은 말하는 모델의 이름이다 (jay: "이름을 그냥 모델명으로 해줘"). 맡은 역할은 없다.
 //   - ◀ ▶ 와 막대는 지난 말을 넘겨 보기만 한다. 저절로 넘어가지 않는다.
 //   - 오너는 대화를 비우고 새로 시작할 수 있다 (jay: "대화 리셋 버튼도 만들어줘"). 새 말이 나오기 전까지는 지난 대화로 되돌릴 수 있다.
-//   - 오너는 Jay 로도 앨리스로도 한마디 적을 수 있다. 모델을 부르지 않고, 다음에 누른 사람이 읽고 받는다.
+//   - 오너는 Jay 로도 앨리스로도 한마디 적을 수 있다. 모델을 부르지 않고, 다음에 누른 사람이 읽고 받는다. 앨리스의 말은 언제나 사람이 적는다 (jay, 2026-12-31): 그 자리를 누르면 적는 칸으로 간다.
+//     방문자가 앨리스로 말을 거는 곳은 원더랜드의 아고라다.
 //   - 위치는 주제마다 이 브라우저에 기억한다. 폴링(GET)은 20초마다, 탭이 보일 때만, 읽기만.
 
 type TopicInfo = NonNullable<Snapshot["topic"]>;
@@ -50,7 +52,7 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
   const [netErr, setNetErr] = useState(false);
   const [busy, setBusy] = useState<"start" | "say" | "model" | "reset" | { who: string } | null>(null);
   const [sayText, setSayText] = useState("");
-  const [sayAs, setSayAs] = useState<"jay" | "alice">("jay");
+  const [sayAs, setSayAs] = useState<"jay" | "alice">("jay"), sayBox = useRef<HTMLTextAreaElement>(null);
   const sayLen = sayText.trim().length, sayMax = sayAs === "alice" ? ALICE_MAX : SAY_MAX; // 서버도 trim 한 길이로 잰다
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -180,6 +182,7 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
   /** 자리를 눌렀다: 오너면 새 말 하나, 아니면(또는 그 회사에 닿지 않으면) 그 사람의 다음 지난 말. */
   async function onSeat(who: string) {
     if (!topic || busy) return;
+    if (who === ALICE.key && isOwner) { setSayAs("alice"); setNotice(null); sayBox.current?.focus(); return; }
     const listen = () => { const i = nextBy(turns, pos, who); if (i >= 0) setPos(i); return i >= 0; };
     if (who === JAY_KEY || !isOwner) { if (!listen()) setNotice(t("이 주제에서는 아직 말하지 않았어요.", "They haven't spoken on this topic yet.")); else setNotice(null); return; }
     if (away(who)) {
@@ -398,12 +401,12 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
               return (
                 <div key={seat.key} className={`${s.seat} ${WIDE.has(area) ? s.wide : ""}`} style={{ gridArea: area }}>
                   <button type="button" className={s.who} disabled={!!busy || (!fresh && !spoke)} onClick={() => void onSeat(seat.key)}
-                    title={fresh ? t(`${name}에게 한마디 청합니다`, `Ask ${name} to say something`) : spoke ? t(`${name}의 다음 말로 갑니다`, `Go to the next thing ${name} said`) : undefined}>
+                    title={fresh && seat.key === ALICE.key ? t("앨리스의 말을 적습니다", "Type what Alice says") : fresh ? t(`${name}에게 한마디 청합니다`, `Ask ${name} to say something`) : spoke ? t(`${name}의 다음 말로 갑니다`, `Go to the next thing ${name} said`) : undefined}>
                     <span className={`${s.avatar} ${isJay ? s.jayAvatar : ""}`} style={isJay ? undefined : { background: seat.color }}>{name.slice(0, 1).toUpperCase()}</span>
                     <b>{name}</b>
                     {gone && isOwner && <span className={s.gone}>{t("자리 비움", "away")}</span>}
                     {line?.cur?.model && !isOwn(seat.a!) && <span className={s.by} title={line.cur.model}>{modelLabel(line.cur.model)}{line.cur.effort ? ` · ${line.cur.effort}` : ""}</span>}
-                    <span className={s.ask}>{thinking === seat.key ? "…" : fresh ? t("말 청하기", "Ask") : spoke ? t("듣기", "Listen") : ""}</span>
+                    <span className={s.ask}>{thinking === seat.key ? "…" : fresh ? (seat.key === ALICE.key ? t("적기", "Type") : t("말 청하기", "Ask")) : spoke ? t("듣기", "Listen") : ""}</span>
                   </button>
                   <div className={`${s.bubble} ${toneOf(seat.key)}`}>
                     <div className={`${s.row} ${s.prevRow}`}><span className={s.lbl}>{t("앞말", "previous")}</span><p>{line?.prev ? say(line.prev) : "—"}</p></div>
@@ -445,14 +448,14 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
                 ))}
               </fieldset>
               {/* maxLength 를 걸지 않는 이유: 넘친 붙여넣기를 말없이 자른다. 대신 글자 수를 보이고, 넘으면 보내기를 막는다. */}
-              <textarea className={s.sayInput} rows={3} value={sayText} onChange={(e) => setSayText(e.target.value)}
+              <textarea ref={sayBox} className={s.sayInput} rows={3} value={sayText} onChange={(e) => setSayText(e.target.value)}
                 onKeyDown={(e) => {
                   // 한글 조합 중 Enter 는 보내지 않는다 (229 = Safari 의 조합 중 키)
                   if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
                 }}
-                placeholder={sayAs === "jay" ? t("정보나 의견을 보태거나, 긴 글을 붙여 넣거나, 이야기의 방향을 바꿔 보세요", "Add information or an opinion, paste a long text, or steer the talk") : t("앨리스가 물을 만한 짧고 쉬운 질문", "A short, plain question Alice would ask")}
+                placeholder={sayAs === "jay" ? t("정보나 의견을 보태거나, 긴 글을 붙여 넣거나, 이야기의 방향을 바꿔 보세요", "Add information or an opinion, paste a long text, or steer the talk") : t("앨리스로 묻거나 하고 싶은 말", "What you want to ask or say as Alice")}
                 aria-label={sayAs === "jay" ? t("Jay 의 말", "Jay's line") : t("앨리스의 말", "Alice's line")} aria-describedby="agora-say-count" aria-invalid={sayLen > sayMax || undefined} />
               <div className={s.sayFoot}>
                 <span id="agora-say-count" className={sayLen > sayMax ? s.over : undefined}>
@@ -464,6 +467,7 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
               <p className={s.hint}>{t("적은 말은 다음에 누른 사람이 읽고 받습니다. 이 페이지에 공개되고, 말하는 에이전트의 회사(Anthropic, OpenAI)로도 보내집니다.", "Whoever you click next reads it and picks it up. It is public on this page, and it goes to the company of the agent who speaks (Anthropic, OpenAI).")}</p>
             </form>
           )}
+          {!isOwner && <p className={s.hint}><Link href="/live/town?at=agora">{t("원더랜드의 아고라에서는 앨리스가 되어 직접 말을 걸 수 있어요 →", "At the Agora in Wonderland you can speak with them yourself, as Alice →")}</Link></p>}
           <p className={s.label}>{t("AI 가 만든 대화입니다. 사실과 다를 수 있습니다.", "AI-generated talk. It may be wrong.")}</p>
         </section>
       )}
