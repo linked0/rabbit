@@ -37,7 +37,7 @@ const DOES: Record<string, Bi> = {
   chains: bi("The networks Jayverse runs on.", "제이버스가 도는 네트워크들입니다."),
   defi: bi("Deposit ETH and it grows with staking.", "ETH를 맡기면 스테이킹으로 불어납니다."),
   trader: bi("Buys on Verex for you, up to a cap.", "정한 한도까지 베렉스에서 대신 삽니다."),
-  agora: bi("AI models from three companies talk a topic through. Click one to hear it.", "세 회사의 AI 모델이 한 주제를 두고 이야기합니다. 누르면 말합니다."),
+  agora: bi("AI models from three companies talk a topic through. Click one, or join in.", "세 회사의 AI 모델이 한 주제를 두고 이야기합니다. 직접 끼어들 수도 있습니다."),
   cafe: bi("Just for fun. Order, and the robot brings it.", "재미로 들르는 곳입니다. 주문하면 로봇이 가져다줍니다."),
 };
 
