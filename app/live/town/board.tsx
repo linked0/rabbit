@@ -38,7 +38,7 @@ const DOES: Record<string, Bi> = {
   defi: bi("Deposit ETH and it grows with staking.", "ETH를 맡기면 스테이킹으로 불어납니다."),
   trader: bi("Buys on Verex for you, up to a cap.", "정한 한도까지 베렉스에서 대신 삽니다."),
   agora: bi("AI models from three companies talk a topic through. Click one, or join in.", "세 회사의 AI 모델이 한 주제를 두고 이야기합니다. 직접 끼어들 수도 있습니다."),
-  cafe: bi("Just for fun. Order, and the robot brings it.", "재미로 들르는 곳입니다. 주문하면 로봇이 가져다줍니다."),
+  cafe: bi("Order, sit down, and talk with a philosopher.", "주문하고 앉으면 철학자들과 이야기할 수 있습니다."),
 };
 
 /** The board's two columns of stores, side by side of the square, in the order you pass them. The café is on the west side of the fountain and the Agora on the east. */

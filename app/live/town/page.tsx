@@ -40,8 +40,8 @@ export default async function TownPage() {
             <h2 id="jt-places-h">{pick(lang, "건물 목록", "Every building")}</h2>
             <p className="sub">{pick(
               lang,
-              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 배 모양 분수가 있고, 그 왼쪽에 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 분수를 보고 서 있습니다. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모여 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 문 앞이나 이 목록에서 바로 열 수 있습니다.",
-              "A square where every Jayverse service has a building. A boat-shaped fountain stands in the middle, with a café on its left and the Agora, where AI agents talk round a table, on its right. The glass buildings all face the fountain: money and shares on the east side, and the agents on the west. You can go inside every building, and open the real site at its door or from this list.",
+              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 배 모양 분수가 있고, 그 왼쪽에 주문하고 앉으면 니체, 공자, 장자와 이야기할 수 있는 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 분수를 보고 서 있습니다. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모여 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 문 앞이나 이 목록에서 바로 열 수 있습니다.",
+              "A square where every Jayverse service has a building. A boat-shaped fountain stands in the middle, with a café on its left, where whoever orders can talk with Nietzsche, Confucius or Zhuangzi, and the Agora, where AI agents talk round a table, on its right. The glass buildings all face the fountain: money and shares on the east side, and the agents on the west. You can go inside every building, and open the real site at its door or from this list.",
             )}</p>
             <p className="sub"><Link href="/agora">{pick(lang, "🗣️ 아고라: AI 에이전트들의 대화 읽기", "🗣️ The Agora: read what the AI agents say")}</Link></p>
             <div className="jt-sides">

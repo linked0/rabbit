@@ -1,5 +1,5 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
-import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, mealOf, treatOf, type OrderStage, type Treat } from "./menu";
+import { CAFE_NAME, CAKES, DRINKS, priced, mealOf, type OrderStage, type Treat } from "./menu";
 import { GUIDES, npcOf } from "./npcs";
 import { AGORA_ICON, AGORA_NAME, CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, doorOf, inAgora, inCafe, nearest, placeOf, type Place } from "./places";
 import { ASK_NEAR } from "./walk";
@@ -16,7 +16,6 @@ export type Nearby = { key: string; icon: string; title: Bi; lines: Bi[]; todo: 
 
 const both = (f: (l: "ko" | "en") => string): Bi => bi(f("en"), f("ko"));
 const range = (l: Treat[]) => { const p = l.map((x) => x.price); return `${Math.min(...p)}~${priced(Math.max(...p))}`; };
-const treat = (key: string) => treatOf(key)!;
 
 /** The line of a building's own guide worth hearing at its door, where there is one that makes sense from outside. */
 const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 2, jyse: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1, trader: 1 };
@@ -24,7 +23,7 @@ const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 2, 
 const THEN: Record<string, string> = { verex: "trader", trader: "verex", agent: "store", store: "agent", jlex: "jbacked", universe: "verex", street: "exchange", exchange: "jkrw", jkrw: "exchange", jyse: "jbroker", jbroker: "jcustody", jcustody: "jbacked", jbacked: "jyse", wallet: "chains", chains: "wallet", defi: "exchange" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
-  ["order", "☕", bi("Order a drink and a cake at the café", "카페에서 음료랑 케이크 시켜 보기"), "cafe"],
+  ["order", "☕", bi("Order at the café, and sit down with a philosopher", "카페에서 주문하고 철학자와 앉아 보기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
@@ -47,11 +46,11 @@ function todos(from: Todo[], done: ReadonlySet<string>, skip = ""): Todo[] {
 export function nearby(at: { x: number; z: number }, folk: Folk, order: Order, done: ReadonlySet<string>): Nearby {
   const counter = Math.hypot(at.x - CAFE.order[0], at.z - CAFE.order[1]) < ORDER_NEAR, ask = (k: string, text: Bi): Todo => ({ id: `now:${k}`, icon: "💬", text, act: "ask", key: k });
   if (counter || inCafe(at.x, at.z)) {
-    const t = (order && order.stage !== "done" && mealOf(order.item)) || null, [a, b] = PAIRS[0].map(treat);
+    const t = (order && order.stage !== "done" && mealOf(order.item)) || null;
     const status = t && both((l) => l === "ko" ? `${t.name.ko} · ${priced(t.price)}. ${{ checking: "값을 내는 중이에요.", gift: "JYVE가 모자라서 제가 조금 드리고 있어요.", paying: "값을 내는 중이에요.", making: "로봇이 만들고 있어요.", bringing: "로봇이 가져오고 있어요.", served: "나왔어요. 천천히 즐기세요!", done: "" }[order!.stage]}`
       : `${t.name.en} · ${priced(t.price)}. ${{ checking: "Paying now.", gift: "You're short of JYVE, so I'm giving you some.", paying: "Paying now.", making: "The robot is making it.", bringing: "The robot is bringing it.", served: "It's here. Enjoy!", done: "" }[order!.stage]}`);
     return { key: `cafe:${t ? `${t.key}:${order!.stage}` : counter ? "counter" : "in"}`, icon: "☕", title: CAFE_NAME,
-      lines: status ? [status] : [bi(`Drinks are ${range(DRINKS)}, cakes and bakes ${range(CAKES)}.`, `음료는 ${range(DRINKS)}, 케이크와 빵은 ${range(CAKES)}예요.`), bi(`I'd have a ${a.name.en} with a ${b.name.en}.`, `저라면 ${a.name.ko}에 ${b.name.ko}을 곁들일래요.`)],
+      lines: status ? [status] : [bi(`Drinks are ${range(DRINKS)}, cakes and bakes ${range(CAKES)}.`, `음료는 ${range(DRINKS)}, 케이크와 빵은 ${range(CAKES)}예요.`), bi("Order first, and you can sit down with Nietzsche, Confucius, Zhuangzi or the host.", "먼저 주문하면 니체, 공자, 장자나 카페 주인과 앉아서 이야기할 수 있어요.")],
       todo: todos([...(t ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Go to the counter and order", "카운터로 가서 주문하기"), act: "cafe" as const }])], done, "order") };
   }
   if (inAgora(at.x, at.z)) return { key: "agora", icon: AGORA_ICON, title: AGORA_NAME,

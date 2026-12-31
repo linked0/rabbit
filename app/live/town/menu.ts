@@ -2,7 +2,8 @@ import { bi, type Bi } from "@/lib/demo-scenarios";
 
 // 노천카페(cafe.tsx)의 이름과 메뉴. 로봇 바리스타가 무엇을 파는지 서버도 알아야 해서(lib/npc-scene.ts) 그림과 따로 둔다.
 
-export const CAFE_NAME = bi("Rabbit Hole Café", "토끼굴 카페");
+// 이름은 jay 가 정했다 (2026-12-31: "토끼굴 카페를 School of Life Cafe로 만들고"). 같은 이름의 학교(The School of Life)와는 관계가 없어서, 메뉴 아래에 그렇게 적어 둔다 (cafe.tsx).
+export const CAFE_NAME = bi("School of Life Café", "스쿨 오브 라이프 카페");
 // 값은 JYVE 다 (jay, 2026-12-27: "가격이 JYVE로 나타나고"). 1 JYVE 가 동전 한 닢이라, 낼 때 날아가는 동전의 수가 곧 값이다 (coins.tsx). 고르면 지갑의 JYVE 가 그만큼 로봇의 지갑으로 간다 (/api/town/pay). devnet 의 시험용 토큰이라 진짜 돈은 아니다.
 type Kind = "drink" | "cake" | "croissant" | "cookies" | "muffin";
 export type Treat = { key: string; icon: string; name: Bi; price: number; kind: Kind; color?: string; top?: string };

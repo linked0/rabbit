@@ -5,6 +5,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
+import { CAFE_NAME } from "./menu";
 import { AGORA, AGORA_ICON, AGORA_NAME, BOARD, CAFE, LANES, PLACES, POOL, SQUARE, frame, type Place } from "./places";
 import { toneOf } from "./agora";
 import { drawSketch, sketchText } from "./sketch";
@@ -78,7 +79,7 @@ export function MiniMap({ me, near, lang, onPick, onCafe, onAgora, onWalk, cafe 
     walk = (e: MouseEvent<HTMLElement>) => { // 테두리 안쪽이 땅이다
       const m = e.currentTarget.parentElement!, r = m.getBoundingClientRect(); e.stopPropagation();
       onWalk(LAND.x + ((e.clientX - r.left - m.clientLeft) / m.clientWidth) * LAND.w, LAND.z + ((e.clientY - r.top - m.clientTop) / m.clientHeight) * LAND.h);
-    }, cafeName = pick(lang, "토끼굴 카페", "Rabbit Hole Café"), agoraName = pick(lang, AGORA_NAME.ko, AGORA_NAME.en);
+    }, cafeName = pick(lang, CAFE_NAME.ko, CAFE_NAME.en), agoraName = pick(lang, AGORA_NAME.ko, AGORA_NAME.en);
   return (
     <div className="jt-map" data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={pick(lang, "작은 지도. 건물을 고르면 그 문 앞까지, 광장을 누르면 그 자리까지 걸어갑니다. 풀밭을 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building to walk to its door, or click the square to walk to that spot. Click the grass to make the map bigger or smaller.")}>
       {/* 광장과 두 골목. 광장의 모퉁이는 실제와 같은 만큼 둥글다 */}
@@ -92,7 +93,7 @@ export function MiniMap({ me, near, lang, onPick, onCafe, onAgora, onWalk, cafe 
       })}
       {PLACES.map((p) => <b key={p.key} data-name={p.key} style={nameAt(p)} aria-hidden>{pick(lang, p.sign.ko, p.sign.en)}</b>)}
       {/* 광장 서쪽의 노천카페 (cafe.tsx) */}
-      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.4, (CAFE.rect[1] + CAFE.rect[3]) / 2, 14.4, 11)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{pick(lang, "카페", "Café")}</em></button>
+      <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 10, 13)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{pick(lang, "카페", "Café")}</em></button>
       {/* 분수 오른쪽의 아고라 (agora.tsx) */}
       <button type="button" title={agoraName} aria-label={agoraName} data-key="agora" style={on(AGORA.at[0], AGORA.at[1], AGORA.r * 2, AGORA.r * 2)} onClick={choose(onAgora)}><span aria-hidden>{AGORA_ICON}</span><em aria-hidden>{pick(lang, "아고라", "Agora")}</em></button>
       {/* 광장 동쪽의 큰 안내판 (board.tsx). 판 앞으로 다가가는 것은 광장에서 판을 누를 때 */}
