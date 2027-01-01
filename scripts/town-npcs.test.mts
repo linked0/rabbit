@@ -29,7 +29,7 @@ const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
 const prompt = (q: string, npc?: string) => buildChatSystemMessage(q, undefined, npc).content;
 
 test("everybody has four questions or more, each in Korean and in English, none twice", () => {
-  assert.equal(all.length, PLACES.length + 12, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and the four robots, one for each quarter
+  assert.equal(all.length, PLACES.length + 17, `${all.length} characters`); // the rabbit in every building, out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and the four robots, one for each quarter, and the five pilgrims above the cliff
   for (const n of all) {
     assert.ok(n.asks.length >= 4, n.key);
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);

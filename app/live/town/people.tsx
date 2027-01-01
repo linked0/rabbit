@@ -57,7 +57,7 @@ export function Handle({ onPick, w, h }: { onPick?: () => void; w: number; h: nu
     onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }} />;
 }
 
-type Alice = MutableRefObject<{ x: number; z: number; path: unknown[] }>;
+type Alice = MutableRefObject<{ x: number; z: number; path: unknown[]; ask?: string }>;
 /** Turn somebody a little further towards Alice while `asked`, and back to the way they stand (`turn`) afterwards. */
 export function lookAt(o: THREE.Object3D, alice: { x: number; z: number } | false | undefined, turn: number, dt: number) {
   const to = alice ? Math.atan2(alice.x - o.position.x, alice.z - o.position.z) : turn;
@@ -138,7 +138,7 @@ function OldBot({ file, color, seated, moving, calm }: { file: GLTF; color: stri
 const spare = new THREE.Vector3();
 /** Whether somebody standing at `at` is far enough behind the near plane to be drawn whole. In a talk that plane is metres in front of the camera (TownScene), so whoever walks through it would be
  *  cut open. What counts is how deep they stand in the picture, not how far from the camera. */
-export const whole = (camera: THREE.Camera, at: { x: number; z: number }) => -spare.set(at.x, 1.1, at.z).applyMatrix4(camera.matrixWorldInverse).z > (camera as THREE.PerspectiveCamera).near + 1.1;
+export const whole = (camera: THREE.Camera, at: { x: number; z: number }, ground = 0) => -spare.set(at.x, ground + 1.1, at.z).applyMatrix4(camera.matrixWorldInverse).z > (camera as THREE.PerspectiveCamera).near + 1.1;
 /** Where an agent walks: a part of a circle round the fountain, `r` metres from its middle, between two directions (0 is south, π/2 east). */
 export type Arc = [r: number, a0: number, a1: number];
 /** Agents out for a walk, back and forth in front of their own shops. A click stops one, and so does Alice asking it something (`asked`): it turns to her, and
@@ -154,7 +154,7 @@ export function Stroller({ id, arc: [r, a0, a1], color, pace = 2.4, still, asked
     if (!o) return;
     o.visible = whole(camera, o.position);
     here.x = o.position.x; here.z = o.position.z;
-    if (asked) s.held = true;
+    if (asked || alice.current.ask === id) s.held = true; // 물으러 오는 앨리스를 기다린다
     if (s.d < 0) s.d = (clock.elapsedTime * pace) % (len * 2); // 처음에는 저마다 다른 자리에서 걷기 시작한다
     if (s.held) {
       const a = alice.current, dx = a.x - o.position.x, dz = a.z - o.position.z;

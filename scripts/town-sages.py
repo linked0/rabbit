@@ -1,11 +1,11 @@
-"""Builds the four people of Wonderland's café from MakeHuman parts, inside Blender. town-sages-pack.py then makes the small .vrm the game loads.
+"""Builds the people of Wonderland who aren't robots, the four at the café and the five pilgrims on the cliff, from MakeHuman parts, inside Blender. town-sages-pack.py then makes the small .vrm the game loads.
 
     BLENDER_USER_RESOURCES=<own folder> blender -b --python-exit-code 3 --python scripts/town-sages.py -- <who> <out.glb>
 
-`who` is confucius, zhuangzi, nietzsche or host. It needs the MPFB add-on (https://extensions.blender.org/add-ons/mpfb/) installed in Blender and, unpacked in the
+`who` is confucius, zhuangzi, nietzsche, host, or a pilgrim: ana, jonas, naoko, minho or bia. It needs the MPFB add-on (https://extensions.blender.org/add-ons/mpfb/) installed in Blender and, unpacked in the
 add-on's own data folder, the asset packs makehuman_system_assets, bodyparts05, dress01, suits01, hair01, shoes01, shirts01 and skirts01 (https://static.makehumancommunity.org/assets/assetpacks.html).
 MakeHuman's bodies and skins are CC0, and every piece used here says CC0 in its own .mhclo file: the script stops at one that doesn't, whatever its pack says.
-They are made-up faces, not portraits. Confucius, Zhuangzi and Nietzsche died more than 100 years ago; the host is nobody real.
+They are made-up faces, not portraits. Confucius, Zhuangzi and Nietzsche died more than 100 years ago; the host and the pilgrims are nobody real.
 """
 import glob, importlib, math, re, sys
 import bpy, bmesh
@@ -22,7 +22,7 @@ Place = importlib.import_module(ADDON + '.services.locationservice').LocationSer
 packs = Place.get_user_data()
 ASIA, EURO = dict(asian=1.0, caucasian=0.0, african=0.0), dict(asian=0.0, caucasian=1.0, african=0.0)
 OLD = {'head-age-incr': 1}
-# made: the pieces built here. beard: how much longer and wider the beard is. tache: how much bigger the moustache is
+# made: the pieces built here.  beard: how much longer and wider the beard is. tache: how much bigger the moustache is
 WHO = {
     'confucius': dict(age=0.95, muscle=0.45, weight=0.58, height=0.55, race=ASIA, skin='old_asian_male', shape={**OLD, 'forehead-scale-vert-incr': 0.5, 'l-cheek-bones-incr': 0.6, 'r-cheek-bones-incr': 0.6},
                       robe='mindfront_kimono', shoes='toigo_mj_cloth_shoes', beard=('rehmanpolanski_beard_viking', 2.1, 1.0), tache=('rehmanpolanski_moustache_viking', 1.15, 1.2), hair='short02', brow='eyebrow006', made=['cap']),
@@ -32,6 +32,17 @@ WHO = {
                       robe='toigo_male_suit_tie_and_jacket', shoes='shoes05', beard=None, tache=('rehmanpolanski_moustache_viking', 1.65, 2.0), full=1.09, hair='short04', brow='eyebrow001', made=[]),
     'host': dict(age=0.76, muscle=0.5, weight=0.62, height=0.55, race=EURO, skin='middleage_caucasian_male', shape={'head-age-incr': 0.4, 'mouth-angles-up': 0.7, 'head-fat-incr': 0.3},
                  robe='toigo_fisherman_sweater', skirt='rehmanpolanski_viking_pants', shoes='shoes05', beard=('rehmanpolanski_beard_viking', 0.45, 1.0), tache=('rehmanpolanski_moustache_viking', 1.05, 1.0), hair='short02', brow='eyebrow006', made=['apron']),
+    # the pilgrims: a hat, a pack with a shell on it, and shoes for a long way. Their staff is drawn by the game, because its foot stays on the ground
+    'ana': dict(gender=0.0, age=0.5, muscle=0.5, weight=0.45, height=0.5, race=EURO, skin='young_caucasian_female', shape={'mouth-angles-up': 0.6},
+                robe='female_casualsuit01', shoes='shoes02', hat='fedora01', beard=None, tache=None, hair='braid01', brow='eyebrow010', made=['pack']),
+    'jonas': dict(age=0.85, muscle=0.5, weight=0.55, height=0.62, race=EURO, skin='old_caucasian_male', shape={'head-age-incr': 0.7, 'mouth-angles-up': 0.5, 'nose-scale-vert-incr': 0.3},
+                  robe='male_casualsuit05', shoes='shoes01', hat='fedora01', beard=('rehmanpolanski_beard_viking', 0.6, 1.0), tache=('rehmanpolanski_moustache_viking', 1.1, 1.1), hair='short02', brow='eyebrow006', made=['pack']),
+    'naoko': dict(gender=0.0, age=0.72, muscle=0.45, weight=0.42, height=0.35, race=ASIA, skin='middleage_asian_female', shape={'mouth-angles-up': 0.6, 'head-age-incr': 0.3},
+                  robe='male_casualsuit03', shoes='shoes02', hat='fedora01', beard=None, tache=None, hair='bob02', brow='eyebrow010', made=['pack']),
+    'minho': dict(age=0.55, muscle=0.55, weight=0.6, height=0.55, race=ASIA, skin='young_asian_male', shape={'mouth-angles-up': 0.5, 'head-fat-incr': 0.4},
+                  robe='male_casualsuit02', shoes='shoes05', hat=None, beard=None, tache=None, hair='short02', brow='eyebrow001', made=['pack']),
+    'bia': dict(gender=0.0, age=0.52, muscle=0.6, weight=0.45, height=0.55, race=dict(asian=0.0, caucasian=0.0, african=1.0), skin='young_african_female', shape={'mouth-angles-up': 0.7},
+                robe='female_casualsuit01', shoes='shoes06', hat=None, beard=None, tache=None, hair='afro01', brow='eyebrow010', made=['pack']),
 }[who]
 B = 'mixamorig:'
 
@@ -55,7 +66,7 @@ def put(o, a):
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
-macro = dict(gender=1.0, proportions=0.6, cupsize=0.45, firmness=0.45, **{k: WHO[k] for k in ('age', 'muscle', 'weight', 'height', 'race')})
+macro = dict(gender=WHO.get('gender', 1.0), proportions=0.6, cupsize=0.45, firmness=0.45, **{k: WHO[k] for k in ('age', 'muscle', 'weight', 'height', 'race')})
 body = Human.create_human(macro_detail_dict=macro)
 for name, w in WHO['shape'].items():
     Target.load_target(body, Target.target_full_path(name), weight=w, name=name)
@@ -75,11 +86,16 @@ def add(part, kind, name, t):
 
 add('robe', 'clothes', WHO['robe'], 'Clothes')
 for part, kind, name, t in (('skirt', 'clothes', WHO.get('skirt'), 'Clothes'), ('shoes', 'clothes', WHO['shoes'], 'Clothes'), ('beard', 'clothes', WHO['beard'] and WHO['beard'][0], 'Clothes'), ('tache', 'clothes', WHO['tache'] and WHO['tache'][0], 'Clothes'),
-                            ('hair', 'hair', WHO['hair'], 'Hair'), ('brow', 'eyebrows', WHO['brow'], 'Eyebrows'), ('eyes', 'eyes', 'low-poly', 'Eyes')):
+                            ('hair', 'hair', WHO['hair'], 'Hair'), ('hat', 'clothes', WHO.get('hat'), 'Clothes'), ('brow', 'eyebrows', WHO['brow'], 'Eyebrows'), ('eyes', 'eyes', 'low-poly', 'Eyes')):
     if name:
         add(part, kind, name, t)
 Human.set_character_skin(f"{packs}/skins/{WHO['skin']}/{WHO['skin']}.mhmat", body, skin_type='MAKESKIN')
 
+if 'pack' in WHO['made']:  # a pilgrim has a friendly face
+    look = 'asian' if WHO['race'] is ASIA else 'african' if WHO['race']['african'] else 'caucasian'
+    for path in glob.glob(Place.get_mpfb_data('targets') + f'/expression/units/{look}/mouth-corner-puller.target*')[:1]:
+        Target.load_target(body, path, weight=0.55, name='smile')
+    Human.refit(body)
 # the mouth that opens and the eyes that close: how far each point moves, for the body and for what sits on the face
 race = 'asian' if WHO['race'] is ASIA else 'caucasian'
 moves = {}
@@ -146,13 +162,15 @@ for m in list(body.modifiers):
             seen &= ~in_group(body, m.vertex_group)
         body.modifiers.remove(m)
 keep(body, seen)
-robed = WHO['robe'] == 'mindfront_kimono'; bone = np.array(strongest(body)); own = world(body); base = own[bone == 'Neck']
+robed = WHO['robe'] == 'mindfront_kimono'; walker = 'pack' in WHO['made']; bone = np.array(strongest(body)); own = world(body); base = own[bone == 'Neck']
 collar = Vector((0, float(base[:, 1].min()), float(base[:, 2].min()) + (0.012 if robed else -0.035 if who == 'host' else -0.012))); lean = Vector((0, -0.45, 1)).normalized()  # the under-robe's edge: a slanting ring around the neck
 if robed:
     cut(body, (collar, lean))
 bone = np.array(strongest(body)); own = world(body); trunk = np.array([bool(re.match(r'(Hips|Spine\d?|Neck|Head|(Left|Right)(Shoulder|Arm|UpLeg))$', b)) for b in bone])
 if robed:
     under = trunk & ((own - np.array(collar)) @ np.array(lean) < 1e-4); seen = ~under | ((np.abs(own[:, 0]) < 0.115) & (own[:, 2] > collar.z - 0.42) & (own[:, 1] < base[:, 1].mean() + 0.03))  # only what shows between the robe's edges
+elif walker:  # the clothes say themselves what they cover, except the legs inside the trousers
+    under = np.zeros(len(bone), bool); cover = world(parts['robe']); seen = ~(np.array([b.endswith('Leg') for b in bone]) & (own[:, 2] > cover[:, 2].min() + 0.03))
 else:
     under = np.zeros(len(bone), bool); arm = np.array([b.endswith('ForeArm') for b in bone]); reach = np.abs(own[:, 0]); leg = np.array([b.endswith('Leg') for b in bone])
     seen = ~((trunk & (own[:, 2] < collar.z)) | leg | (arm & (reach < reach[arm].max() - 0.035)))
@@ -192,6 +210,37 @@ if 'knot' in WHO['made']:  # hair tied up on the crown, with a cloth band and a 
 for p, o in parts.items():
     if p != 'body':
         o.data.materials[0].name = p
+if WHO.get('hat'):  # a wider brim against the sun, and no hair through the hat
+    a = world(parts['hat']); c = np.array([0, (a[:, 1].max() + a[:, 1].min()) / 2]); d = a[:, :2] - c; f = np.hypot(d[:, 0] / np.ptp(a[:, 0]), d[:, 1] / np.ptp(a[:, 1])) * 2; rim = np.clip((f - 0.74) / 0.26, 0, 1)
+    a[:, :2] = c + d * (1 + 0.24 * rim)[:, None]; put(parts['hat'], a); low = a[rim > 0.3][:, 2].mean(); tall = a[a[:, 2] > low + 0.035]; c = (tall[:, :2].max(0) + tall[:, :2].min(0)) / 2; wide = np.ptp(tall[:, 0]) / 2 * 0.86, np.ptp(tall[:, 1]) / 2 * 0.86
+    h = world(parts['hair']); d = h[:, :2] - c; f = np.hypot(d[:, 0] / wide[0], d[:, 1] / wide[1]); up = np.clip((h[:, 2] - low + 0.02) / 0.03, 0, 1); k = np.where(f > 1, 1 / np.maximum(f, 1e-6), 1)
+    h[:, :2] = c + d * (1 + (k - 1) * up)[:, None]; lid = a[:, 2].max() - 0.03; h[:, 2] = np.where(h[:, 2] > lid - 0.03, lid - 0.03 + (h[:, 2] - lid + 0.03) * 0.15, h[:, 2]); put(parts['hair'], h)
+    eyes = world(parts['eyes']); open_ = (h[:, 1] < eyes[:, 1].mean() + 0.045) & (np.abs(h[:, 0]) < np.abs(eyes[:, 0]).max() + 0.012) & (h[:, 2] < low + 0.01); keep(parts['hair'], ~open_)  # a fringe would hide an eye
+if walker:  # no sock through the trousers
+    sh = world(parts['shoes']); keep(parts['shoes'], sh[:, 2] < world(parts['robe'])[:, 2].min() + 0.02)
+if walker:  # the pack: a sack, its lid, a pocket, a rolled mat, and the shell that says where they are going. Its straps are painted on the clothes
+    ro = world(parts['robe']); mid = np.abs(ro[:, 0]) < 0.11; top = float(rig.data.bones[B + 'LeftArm'].head_local.z) + 0.02; at = mid & (ro[:, 2] > top - 0.42) & (ro[:, 2] < top - 0.04); back = float(np.percentile(ro[at, 1], 97)); front = float(ro[at, 1].mean())
+    def box(name, size, where, turn=0.0, round_=0.03, taper=1.0):
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Diagonal((*size, 1)))
+        for v in bm.verts:
+            if v.co.z > 0: v.co.x *= taper; v.co.y *= taper
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=round_, segments=3, affect='EDGES', profile=0.6); bmesh.ops.transform(bm, matrix=Matrix.Translation(where) @ Matrix.Rotation(turn, 4, 'X'), verts=bm.verts); return piece(name, bm, 'Spine2')
+    box('pack', (0.30, 0.17, 0.42), (0, back + 0.085, top - 0.22), 0.05, 0.05, 0.9)
+    box('lid', (0.285, 0.185, 0.085), (0, back + 0.082, top + 0.005), 0.1, 0.038)
+    box('pocket', (0.20, 0.07, 0.2), (0, back + 0.18, top - 0.29), 0.05, 0.028)
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=0.055, radius2=0.055, depth=0.36, matrix=Matrix.Translation((0, back + 0.075, top - 0.485)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')); bmesh.ops.bevel(bm, geom=[e for e in bm.edges if len(e.link_faces) == 2 and any(len(f.verts) > 4 for f in e.link_faces)], offset=0.012, segments=2, affect='EDGES'); piece('mat', bm, 'Spine2')
+    bm = bmesh.new(); n = 22; hub = Vector((0, 0, -0.042)); ring, lift = [], []  # a scallop: ribs that run out from its hinge to a scalloped edge
+    for i in range(n + 1):
+        a = math.radians(-72 + 144 * i / n); ring.append(Vector((math.sin(a), 0, math.cos(a))) * (0.1 * math.cos(a) ** 0.55 + (0.005 if i % 2 else 0))); lift.append(0.010 if i % 2 else 0.003)
+    rows = [[bm.verts.new(hub + v * t + Vector((0, math.sin(t * math.pi) * 0.016 + l * t, 0))) for v, l in zip(ring, lift)] for t in (0.12, 0.45, 0.8, 1.0)]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((0, back + 0.222, top - 0.24)) @ Matrix.Rotation(0.05, 4, 'X') @ Matrix.Diagonal((1.05, 1, 1.05, 1)), verts=bm.verts); piece('shell', bm, 'Spine2')
+    o = parts['robe']; X = lambda x: ((x, 0, 0), (1, 0, 0)); cut(o, *[X(k * x) for x in (0.088, 0.13) for k in (1, -1)], ((0, 0, top - 0.3), (0, 0, 1))); o.data.materials.append(bpy.data.materials.new('strap'))
+    for f in o.data.polygons:
+        c = f.center
+        if 0.088 < abs(c.x) < 0.13 and c.z > top - 0.3 and (c.y < front or f.normal.z > 0.3): f.material_index = len(o.data.materials) - 1
 if 'apron' in WHO['made']:  # an apron painted on the front of the trousers and the jumper: it can never come apart from them
     X = lambda x: ((x, 0, 0), (1, 0, 0))
     Z = lambda z: ((0, 0, z), (0, 0, 1))

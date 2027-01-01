@@ -20,13 +20,13 @@ import { talkLine, useTalk } from "./voice";
 // Jay 에게는 직접 써서 물을 수도 있고, 앞에 나눈 말을 이어서 물을 수 있다. 여기가 Jay Chat 이다. 그 줄의 🎙️ 를 누르면 말로 묻고 답을 소리로 듣는다
 // (jay, 2026-12-27: "여기 스피커 버튼이 있으면 좋을 듯").
 
-/** Where somebody Alice can talk to stands now, how high their head is, and how far their body reaches to the side (m). */
-export type Person = { x: number; z: number; h: number; w: number };
+/** Where somebody Alice can talk to stands now, how high their head is over the ground they stand on, and how far their body reaches to the side (m). `y` is that ground, when it isn't the square. */
+export type Person = { x: number; z: number; y?: number; h: number; w: number };
 export type Folk = Record<string, Person | undefined>;
 /** Called once a frame after the camera has moved, with where the one Alice talks to stands, where she does, and the room there is for the two boxes. */
 export type AskFollow = (camera: THREE.PerspectiveCamera, size: Size, at: Person, alice: Her, room: BoxRoom) => void;
 /** Where Alice is, and how high her head is when it isn't where it is standing up: sitting at a café table. */
-export type Her = { x: number; z: number; h?: number };
+export type Her = { x: number; z: number; y?: number; h?: number };
 type Size = { width: number; height: number };
 
 const spare = new THREE.Vector3(), TAIL = 14, EDGE = 14; // 몸에서 상자까지, 상자에서 화면 끝까지 (px)
@@ -35,9 +35,9 @@ const ALICE = { h: 2.4, w: 0.45 }; // 앨리스의 머리 높이와 몸의 옆 �
 const TALKING = 700; // 이보다 좁은 화면은 상자 하나가 위쪽에 가로로 놓인다 (globals.css 의 폰 규칙)
 
 /** Where somebody's head is on screen, and how far from it their box starts (px). */
-function headOn(camera: THREE.PerspectiveCamera, { width: W, height: H }: Size, p: { x: number; z: number }, body: { h: number; w: number }) {
-  spare.set(p.x, body.h, p.z).project(camera);
-  const m = H / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.hypot(camera.position.x - p.x, camera.position.y - body.h, camera.position.z - p.z);
+function headOn(camera: THREE.PerspectiveCamera, { width: W, height: H }: Size, p: { x: number; z: number; y?: number }, body: { h: number; w: number }) {
+  const high = (p.y ?? 0) + body.h; spare.set(p.x, high, p.z).project(camera);
+  const m = H / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.hypot(camera.position.x - p.x, camera.position.y - high, camera.position.z - p.z);
   return { x: ((spare.x + 1) / 2) * W, y: ((1 - spare.y) / 2) * H, gap: TAIL + body.w * m, m };
 }
 
@@ -117,8 +117,8 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
   return { turns, now, busy: now?.state === "wait" || now?.state === "say", ask, back };
 }
 
-/** The four to show: for Jay an answered one makes room for one not asked yet, in the same place, so nothing else moves. `open` is the one whose
- *  answer is showing now, and it stays. The others always have the same four. */
+/** The four to show: with more than four (Jay, a pilgrim) an answered one makes room for one not asked yet, in the same place, so nothing else moves.
+ *  `open` is the one whose answer is showing now, and it stays. */
 export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
   const all = npc.asks.map((q) => pick(lang, q.ko, q.en)), four = all.slice(0, 4), rest = all.slice(4);
   for (const t of turns) { const i = four.indexOf(t.q); if (i >= 0 && answered(t) && t.q !== open && rest.length) four[i] = rest.shift()!; }

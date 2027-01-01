@@ -1,6 +1,7 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { ASKS_REACH, ASKS_WHO, REACH_ME, WHO_I_AM } from "@/lib/chat-links";
 import { GUESTS } from "./guests";
+import { PILGRIMS } from "./pilgrims";
 import { PLACES, ZONES, type Zone } from "./places";
 
 // 말을 걸 수 있는 이들 (jay, 2026-12-26, 손그림: 왼쪽에 npc, 그 오른쪽에 네 칸의 질문 q1 q2 q3 q4 와 "ask". "각 캐릭터 npc로 만들기. 우리가
@@ -21,12 +22,14 @@ export type Npc = {
   facts?: (string | Bi)[];
   /** Who this is, in a line, on the card of the rabbit on Alice's shoulder when she stands beside them (nearby.ts). */
   about?: Bi;
-  /** The visitor can type or say a question of their own, and the last few answers go along with it: Jay, and the four at the café. */
+  /** The visitor can type or say a question of their own, and the last few answers go along with it: Jay, the four at the café, and the pilgrims. */
   free?: true;
   /** What this one says first, before Alice asks anything: an agent says who it is (jay, 2026-12-31: "에이전트와 마주치면 일단 에이전트가 자기 소개를 하고 앨리스가 물어보는 형식으로"), and one of the four at the café greets her as she sits. */
   hello?: Bi;
   /** One of the four at the café's tables (guests.ts): Alice orders first, then sits down with them. `note` is what the visitor is told about their words. */
   guest?: true; note?: Bi;
+  /** One of the made-up pilgrims on the field path above the cliff (pilgrims.ts). */
+  pilgrim?: true;
 };
 
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
@@ -296,10 +299,10 @@ const OUTSIDE: Npc[] = [
       "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. It comes along into every building too. A click on it, anywhere, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
       "The visitor is Alice, and this game is called Wonderland: Jayverse, the ecosystem, seen as a storybook square on an island, with a rabbit as her guide. All the buildings are glass shops round one square. Each is open at the front, with its name on the roof, and every front faces the fountain in the middle, white marble with a golden rabbit on top. West of the fountain is the café, and east of it is the Agora.",
       "The shops stand in four quarters, and a robot walks in front of each and knows its shops: the prediction market to the north (Verex, the biggest hall, is straight past the fountain), stocks and tokens to the east, money and shopping to the west, chains and wallets to the south-west.",
-      "Wonderland is an island. Between the shops she can walk out on the grass, over the hills and down to the beach, with the sea all around. The passage at the north end of the square leads to a lift, which carries her up the rabbit cliff with a view of the whole square. At the top a field path runs towards Santiago, like the Camino in Spain. Up the grassy hill behind the Law Office, in the south-east, she can watch dolphins and a cruise ship go by.",
+      "Wonderland is an island. Between the shops she can walk out on the grass, over the hills and down to the beach, with the sea all around. The passage at the north end of the square leads to a lift, which carries her up the rabbit cliff with a view of the whole square. There is a way up on foot too: between the Bank and the Store, over the grass, and up the grassy ridge at the west end of the cliff. At the top a field path runs towards Santiago, like the Camino in Spain, and pilgrims walk along it. She can stop beside any of them and talk: Ana, Jonas, Naoko, Minho and Bia, five made-up people from Spain, Germany, Japan, Korea and Brazil. Up the grassy hill behind the Law Office, in the south-east, she can watch dolphins and a cruise ship go by.",
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Walk in through a shop's open front, or stop before it and press Enter; O opens the real page. Escape leaves a building. The mini map has three sheets: the square, the island, and the top of the cliff. The ❔ button shows the controls again.",
-      "You can walk up to anyone here, Jay or a robot, and ask them a question. In a building, open the rabbit's card to ask about that building.",
+      "You can walk up to anyone here, Jay, a robot or a pilgrim, and ask them a question. In a building, open the rabbit's card to ask about that building.",
       "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market), and the open-air School of Life Café west of the fountain, where a robot serves a drink and a cake together for JYVE, and whoever has ordered can sit down and talk with one of four people: Nietzsche, Confucius, Zhuangzi or the café's host. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
       "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
       "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio, and the robots are KIP-07 by Formonaut Studio. The other models are free (CC0) models by Quaternius, Kay Lousberg, VRoid and MakeHuman. Jay put the square together.",
@@ -385,6 +388,6 @@ const guides: Npc[] = PLACES.filter((p) => GUIDES[p.key]).map((p) => {
   return { key: guideKey(p.key), icon: "🐇", name: bi(`The rabbit guide in ${p.sign.en}`, `${p.sign.ko}에 함께 온 토끼 가이드`), color: "#f472b6", asks: g.asks, topic: g.topic, facts: g.facts };
 });
 
-export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, ...GUESTS, PAYER, ...guides].map((n) => [n.key, n]));
+export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, ...GUESTS, ...PILGRIMS, PAYER, ...guides].map((n) => [n.key, n]));
 /** One of ours, or undefined. The server is handed any string, so names an object has by itself ("constructor") must not pass. */
 export const npcOf = (key: unknown): Npc | undefined => (typeof key === "string" && Object.hasOwn(NPCS, key) ? NPCS[key] : undefined);

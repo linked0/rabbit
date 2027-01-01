@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { canvasTexture } from "./art";
-import { CLIFF_W, SEA, TOP_DEEP, cliffZ, heightAt, highland, inland, lowland, offPath, topHalf, type Way } from "./ground";
+import { CLIFF_W, SEA, TOP_DEEP, cliffZ, heightAt, highland, inland, lowland, offPath, ridgeAt, slopeAt, topHalf, type Way } from "./ground";
 
 // 땅의 그물 (ground.ts 의 높이를 그대로 따른다). 낮은 땅은 절벽 밑까지 이어지고, 절벽의 벽은 낮은 땅 속에서 시작해 위의 들을 덮으며 끝난다. 그래서 어느 쪽에서 보아도 사이가 벌어지지 않는다
 // (jay, 2027-01-01: "이 단차 공간을 잘 이어줘").
@@ -28,18 +28,20 @@ function net(cols: number, rows: number, at: (i: number, j: number) => [number, 
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-/** The low land: flat round the square, then hills, and sand where it goes under the sea. */
+const BANDS = ["#d6a76d", "#c8915c", "#e1b983", "#bb8550", "#d1a067", "#e6c38f"].map(c), TURF = c("#8dbd66"), BROWN = c("#a9854f");
+/** The low land: flat round the square, then hills, and sand where it goes under the sea. The ridge up to the cliff is grass along its back, as green as the heights where the two meet, and bare rock down its steep sides. */
 export function lowNet() {
-  const step = 2.5, x0 = -145, z0 = -140, cols = 117, rows = 113, X = (i: number) => x0 + i * step, Z = (j: number) => z0 + j * step, y = (i: number, j: number) => lowland(X(i), Z(j));
+  const step = 2.5, x0 = -155, z0 = -140, cols = 121, rows = 113, X = (i: number) => x0 + i * step, Z = (j: number) => z0 + j * step, y = (i: number, j: number) => lowland(X(i), Z(j));
   return net(cols, rows, (i, j) => [X(i), y(i, j), Z(j)], (x, h, z, out) => {
-    const shore = inland(x, z); out.copy(GRASS).lerp(DEEP, k01(h, 1, 12) * 0.8 + hash(Math.round(x / 9), Math.round(z / 9)) * 0.14);
+    const ridge = ridgeAt(x, z), shore = Math.max(inland(x, z), ridge * 1.6); out.copy(GRASS).lerp(DEEP, k01(h, 1, 12) * (0.8 - 0.55 * k01(ridge, 18, 36)) + hash(Math.round(x / 9), Math.round(z / 9)) * 0.14 * (1 - k01(ridge, 18, 36)));
+    if (ridge > 1) out.lerp(BANDS[Math.floor(Math.max(0, h) / 4.5 + hash(x, z) * 0.9) % BANDS.length], k01(slopeAt(x, z), 0.95, 1.3));
     out.lerp(SAND, 1 - k01(Math.min(shore, h * 3 + shore * 0.4), 5, 10)).lerp(WET, 1 - k01(h, SEA - 0.1, SEA + 0.9));
   }, (i, j) => Z(j) > cliffZ(X(i)) - 12 && [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => y(i + a, j + b) > -4.1));
 }
 /** The heights behind the cliff's edge: grass by the edge, then fields of wheat and meadow on both sides of the path. */
 export function highNet() {
   const ds = [0, 3, 6, 9, 13, 17, 22]; while (ds[ds.length - 1] < TOP_DEEP) ds.push(ds[ds.length - 1] + 5);
-  const cols = 71;
+  const cols = 141; // 이보다 성기면 벼랑을 따라 난 길의 오목한 데를 풀이 덮는다
   return net(cols, ds.length, (i, j) => { const d = ds[ds.length - 1 - j], x = (i / (cols - 1) * 2 - 1) * topHalf(d), z = cliffZ(x) - d; return [x, heightAt(x, z - 1e-4), z]; }, (x, _, z, out) => {
     const d = cliffZ(x) - z, u = x * 0.94 + z * 0.34, v = z * 0.94 - x * 0.34; out.copy(GRASS).lerp(DEEP, 0.25);
     out.lerp(FIELDS[Math.floor(hash(Math.floor(u / 27), Math.floor(v / 21)) * FIELDS.length)], k01(d, 20, 34) * (1 - k01(d, 205, 220)) * k01(offPath(x, z), 3, 6.5));
@@ -78,17 +80,16 @@ export const WALL: { x: number; z: number; nx: number; nz: number; side: boolean
   for (const d of deep) line.push([topHalf(d), cliffZ(topHalf(d)) - d, true]);
   return line.map(([x, z, side], i) => { const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az); return { x, z, nx: -(bz - az) / l, nz: (bx - ax) / l, side }; });
 })();
-const BANDS = ["#d6a76d", "#c8915c", "#e1b983", "#bb8550", "#d1a067", "#e6c38f"].map(c), TURF = c("#8dbd66"), BROWN = c("#a9854f");
-/** The cliff's rock in bands of colour: from inside the low land (or under the sea) up to the edge, and a lip of turf laid over the heights. */
+/** The cliff's rock in bands of colour: from inside the low land (or under the sea) up to the edge, and a lip of turf laid over the heights. Where the ridge comes up to the edge there is no cliff, and the rock stays under the grass. */
 export function wallNet() {
   const rows = 10, pos: number[] = [], col: number[] = [];
   const grid = WALL.map(({ x, z, nx, nz, side }, i) => {
-    const top = highland(x - nx * 0.05, z - nz * 0.05), foot = Math.min(-7, lowland(x, z) - 3), rough = side ? 1 : Math.min(1, Math.max(0.12, (Math.abs(x) - 22) / 16)), pts: { p: [number, number, number]; c: THREE.Color }[] = [];
+    const top = highland(x - nx * 0.05, z - nz * 0.05), bare = k01(top - lowland(x + nx, z + nz), 1.2, 6), foot = Math.min(-7, lowland(x, z) - 3), rough = (side ? 1 : Math.min(1, Math.max(0.12, (Math.abs(x) - 22) / 16))) * (0.08 + 0.92 * k01(top - lowland(x + nx, z + nz), 4, 22)), pts: { p: [number, number, number]; c: THREE.Color }[] = [];
     for (let r = 0; r <= rows; r++) {
-      const y = r ? -2 + ((top + 2) * r) / rows : foot, out = (hash(i, r) - 0.5) * 5 * rough + (r === rows ? 0.9 * rough + 0.15 : 0) - r * 0.2;
+      const y = r ? -2 + ((top - 1.1 * (1 - bare) + 2) * r) / rows : foot, out = (hash(i, r) - 0.5) * 5 * rough + (r === rows ? 0.9 * rough + 0.15 : 0) - r * 0.2;
       pts.push({ p: [x + nx * out, y, z + nz * out], c: BANDS[Math.floor(Math.max(0, y) / 4.5 + hash(i * 0.5, r) * 0.6) % BANDS.length] });
     }
-    for (const [back, c] of [[1.4, BROWN], [3.6, TURF]] as const) { const px = x - nx * back, pz = z - nz * back; pts.push({ p: [px, highland(px, pz) + (back < 2 ? 0.16 : -0.25), pz], c }); } // 모서리에서는 안쪽으로 물러난 자리도 절벽의 선 밖일 수 있어서, 늘 절벽 위의 높이로 잰다
+    for (const [back, c] of [[1.4, BROWN], [3.6, TURF]] as const) { const px = x - nx * back, pz = z - nz * back; pts.push({ p: [px, highland(px, pz) + (back < 2 ? 0.16 : -0.25) - 0.9 * (1 - bare), pz], c }); } // 모서리에서는 안쪽으로 물러난 자리도 절벽의 선 밖일 수 있어서, 늘 절벽 위의 높이로 잰다
     return pts;
   });
   const put = ({ p, c }: { p: [number, number, number]; c: THREE.Color }) => { pos.push(...p); col.push(c.r, c.g, c.b); };
