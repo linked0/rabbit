@@ -19,8 +19,8 @@ const { sketchOf } = await import("../lib/office/sketch.ts");
 const { ALICE, ALICE_MAX, DEFAULT_AGENTS, LINE_MAX, OFFICE_MODELS, TITLE_MAX, VISIT_LINES, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelNow, modelOf, nextBy, parseAgentLines, questionOf, shownName, vendorOf, visitLines } = await import("../lib/office/spec.ts");
 const { JSON_RULE, askLocal, parseOpinion } = await import("../lib/office/local-model.ts");
 const { askOpenAi } = await import("../lib/office/openai.ts");
-const { OPINION, placeOf, stepsOf, userPrompt, visitBudgets } = await import("../lib/office/engine.ts");
-const { AIMS, LATER, SETTLED_KEEP, aimLabel, aimOf, nextAim, standing, stepOf } = await import("../lib/office/steps.ts");
+const { ECHO, ECHO_END, OPINION, placeOf, stepsOf, unsaid, userPrompt, visitBudgets } = await import("../lib/office/engine.ts");
+const { AIMS, FOLLOW, LAST, LATER, SETTLED_KEEP, aimLabel, aimOf, echo, endOf, nextAim, standing, stepOf } = await import("../lib/office/steps.ts");
 const { SEEDS } = await import("../lib/office/seed.ts");
 
 const provider = { endpoint: "http://127.0.0.1:4300/v1/chat/completions", model: "qwen-test", key: undefined, host: "127.0.0.1:4300" };
@@ -60,12 +60,11 @@ test("a hand-written agent gets a company from its name, and Gemini is refused w
   for (const bad of ["Gemini Critic: x\nClaude A: y", "Alice: x\nClaude A: y", "Jay: x\nClaude A: y", "Only One: x"]) assert.ok("error" in parseAgentLines(bad), bad);
 });
 
-test("a click plays that person's next line, going round, and says so when there is none", () => {
+test("a click plays that person's next line, and never one from before: what was heard isn't said again", () => {
   const talk = ["claude", "openai", "alice", "claude", "qwen"].map((agent) => ({ agent }));
   assert.equal(nextBy(talk, -1, "claude"), 0); // nobody clicked yet
   assert.equal(nextBy(talk, 0, "claude"), 3);
-  assert.equal(nextBy(talk, 3, "claude"), 0); // round again
-  assert.equal(nextBy(talk, 2, "alice"), 2); // the only one they have
+  assert.equal(nextBy(talk, 3, "claude"), -1); assert.equal(nextBy(talk, 2, "alice"), -1); // not round again (jay, 2027-01-01)
   assert.equal(nextBy(talk, 0, "jay"), -1); assert.equal(nextBy([], -1, "alice"), -1);
 });
 
@@ -118,6 +117,12 @@ test("askLocal: asks once more when the form is wrong, or when the Korean line h
   assert.match(hanja.bodies[1].messages.at(-1)!.content, /Hangul only/);
 });
 
+test("askLocal: a letter of any other language in the Korean line is asked for once more, and English words, numbers and signs are not", async () => {
+  const say = (ko: string, label = "작업") => JSON.stringify({ text: "A.", ko, sketch: { kind: "versus", title: { en: "T", ko: "제목" }, items: [{ icon: "🎯", en: "A", ko: label }, { icon: "🔄", en: "B", ko: "나" }] } });
+  for (const bad of [say("팀全員이 봐요."), say("이것을 çok 좋아해요."), say("việc을 나눠요."), say("좋아요.", "работа")]) { const f = fakeJayi([bad, say("다시 말해요.")]); assert.equal((await askLocal(provider, "S", "U", f.doFetch)).ko, "다시 말해요.", bad); assert.equal(f.bodies.length, 2); assert.match(JSON.stringify(f.bodies[1]), /letters of another language/); }
+  for (const fine of [say("claude -p로 75%까지 돌려요 — ‘이렇게’, [이름]·①!"), say("Settings > Usage를 봐요.", "PR 열기")]) { const f = fakeJayi([fine]); await askLocal(provider, "S", "U", f.doFetch); assert.equal(f.bodies.length, 1, fine); }
+  assert.match(JSON_RULE, /quote with ‘ and ’/);
+});
 test("askLocal: fails loudly after two wrong answers, or on an HTTP error, so the page can offer Claude", async () => {
   await assert.rejects(askLocal(provider, "S", "U", fakeJayi(["nope", "still nope"]).doFetch), /local model/);
   await assert.rejects(askLocal(provider, "S", "U", fakeJayi([503]).doFetch), /local model answered HTTP 503/);
@@ -199,8 +204,8 @@ test("the list shows four topics at a time, and opens at the picked one", () => 
 });
 
 /** What useTalk gives, without React. */
-function player(p: { own?: boolean; mine?: boolean; spare?: boolean; typing?: boolean | "topic"; last?: string; open?: boolean; now?: number; picked?: number; lines?: number; past?: boolean; thinking?: string; why?: string; topics?: number }) {
-  const did: string[] = [], lines = Array.from({ length: p.lines ?? 3 }, (_, i) => ({ key: i === (p.lines ?? 3) - 1 ? p.last ?? "claude" : "claude", who: "Claude Haiku 5.5", text: `line ${i}`, other: false, sketch: null, aim: "" }));
+function player(p: { end?: "result" | "talk"; own?: boolean; mine?: boolean; spare?: boolean; typing?: boolean | "topic"; last?: string; open?: boolean; now?: number; picked?: number; lines?: number; past?: boolean; thinking?: string; why?: string; topics?: number }) {
+  const did: string[] = [], lines = Array.from({ length: p.lines ?? 3 }, (_, i) => ({ key: i === (p.lines ?? 3) - 1 ? p.last ?? "claude" : "claude", who: "Claude Haiku 5.5", text: `line ${i}`, other: false, sketch: null, aim: "", end: i === (p.lines ?? 3) - 1 ? p.end : null }));
   return { did, talk: { id: 10, no: 1, title: "T1", lines, topics: list(p.topics ?? 3), agents: [], past: !!p.past }, now: p.now ?? (p.open ? 0 : -1), open: !!p.open, picked: p.picked ?? 10, thinking: p.thinking ?? "", failed: false, why: p.why ?? "", own: !!p.own, mine: !!p.mine, spare: !!p.spare, adding: () => did.push("add"), ask: async () => true, typing: p.typing ?? false, setTyping: () => {}, draft: "", setDraft: () => {}, tell: async () => true, turning: false, step: (by: number) => did.push(`step ${by}`), back: () => did.push("list"), again: async () => { did.push("again"); }, to: () => {}, pick: () => {}, speak: async () => {} } as unknown as Player & { did: string[] };
 }
 test("one pair of ◀ ▶: topics while the list is on the board, lines once a talk has started, and each stops at its ends", () => {
@@ -225,6 +230,14 @@ test("the line under the board says how to speak as Alice, that her talk stays o
   const note = (p: Parameters<typeof player>[0], owner = false) => noteOf(player({ open: true, ...p }), owner, "en");
   assert.match(note({ now: 2 }), /^Click Alice, type a line/); assert.match(note({ now: 2, last: "alice", own: true }), /answer Alice/); assert.match(note({ now: 2, last: "alice" }, true), /answer Alice/); assert.match(note({ now: 2, own: true }), /only on your screen/);
   assert.match(note({ now: 2, own: true, why: "limit" }), /today/); assert.equal(controls(player({ open: true, now: 0, own: true }), false, "en").again!.on, true, "a visitor can clear their own talk from its first line too");
+});
+
+test("at the result the line under the board says there is one and how to go on, and a click with nothing left to hear says so instead of starting over", () => {
+  const note = (p: Parameters<typeof player>[0], owner = false) => noteOf(player({ open: true, now: 2, ...p }), owner, "en"), ko = (why: string) => noteOf(player({ open: true, now: 2, why }), false, "ko");
+  assert.match(note({ end: "result" }), /^They have a result\. Click Alice/); assert.match(note({ end: "result" }, true), /^They have a result\. Click an agent for four more lines/); assert.equal(LATER.length, 4); for (const owner of [true, false]) assert.match(note({ end: "talk" }, owner), /^They have a result\. Click Alice/);
+  assert.doesNotMatch(note({ end: "result", now: 1 }), /result/, "not before the last line"); assert.match(note({ end: "result", why: "busy" }, true), /^(?!They have a result)/);
+  for (const [why, en] of [["rest", /Next ▶/], ["heard", /whole talk/], ["finished", /All of it has been said/], ["same", /nothing new to add/]] as const) { assert.match(note({ why }), en, why); assert.equal(langOf(ko(why)), "ko"); assert.ok(ko(why).length <= 45, `${why}: one line on the board`); assert.match(src("app/agora/AgoraClient.tsx"), why === "rest" || why === "heard" ? /pos < turns\.length - 1/ : new RegExp(`${why}: t\\(`)); }
+  const hook = src("app/live/town/talk.ts"); assert.match(hook, /\? "silent" : at < last \? "rest" : "heard"/); assert.match(hook, /end: endOf\(t\.step\)/);
 });
 
 test("nobody plays a part, and the name on the card is the model that speaks", () => {
@@ -287,30 +300,55 @@ test("a new line costs money: only the owner can add to the talks, and a visitor
   const answer = src("lib/office/engine.ts").split("export async function reply")[1].split("\n}\n")[0]; assert.match(answer, /visitBudgets\(from\)/); assert.match(answer, /model: officeModel\(\), effort: DEFAULT_EFFORT/); assert.doesNotMatch(answer, /INSERT|UPDATE/, "nothing a visitor types is written down");
 });
 
-test("a talk goes from the goal to a plan: every line has the next job, six to a round, and the rounds after the first make the plan better", () => {
-  assert.equal(AIMS.length, 6); assert.equal(LATER.length, 6);
-  assert.deepEqual([0, 5, 6, 11, 12, 17, 18].map((n) => aimOf(n).en), ["Goal", "Plan", "Weak spot", "New plan", "Weak spot", "New plan", "Weak spot"]);
-  for (const round of [AIMS, LATER]) { assert.match(round[5].job, /plan/); assert.match(round[5].job, /80 words/); for (const a of round) { assert.equal(langOf(a.ko), "ko"); assert.ok(a.ko.length <= 6 && a.en.length <= 11, `${a.ko} is small enough to stand beside a name`); } }
-  assert.equal(new Set([...AIMS, ...LATER].map((a) => a.ko)).size, 12);
+test("a talk goes from the goal to a result: every line has the next job, six to the result and four more to the end, and no job comes twice", () => {
+  assert.equal(AIMS.length, 6); assert.equal(LATER.length, 4); assert.equal(LAST, 10);
+  assert.deepEqual([0, 5, 6, 9, 10, 40].map((n) => aimOf(n).en), ["Goal", "Result", "Stop", "Last word", "Last word", "Last word"]);
+  for (const a of [AIMS[5], LATER[3]]) { assert.match(a.job, /word for word and ready to copy/); assert.match(a.job, /80 words/); } assert.match(AIMS[5].job, /not with a summary/);
+  for (const a of [...AIMS, ...LATER]) { assert.equal(langOf(a.ko), "ko"); assert.ok(a.ko.length <= 6 && a.en.length <= 11, `${a.ko} is small enough to stand beside a name`); }
+  assert.equal(new Set([...AIMS, ...LATER].map((a) => a.ko)).size, LAST); assert.equal(new Set([...AIMS, ...LATER].map((a) => a.job)).size, LAST);
   const s = (aim: number | null) => ({ aim, settled: "x", open: "y" }); assert.equal(nextAim([]), 0); assert.equal(nextAim([null, null]), 0, "a talk from before starts at the goal"); assert.equal(nextAim([s(0), s(1), null, s(null)]), 2, "an answer to somebody doesn't move it on");
+  assert.deepEqual([s(4), s(5), s(6), s(9), s(null), null].map(endOf), [null, "result", null, "talk", null, null]);
   for (const t of SEEDS) assert.deepEqual(t.lines.map((l) => l.step?.aim), [0, 1, 2, 3, 4, 5], t.title);
+});
+test("a talk has an end: after the last word nobody goes on by themselves, and a question brings one answer and two lines more", () => {
+  const job = (aim: number | null, agent = "claude") => ({ agent, step: { aim, settled: "S", open: "Q?" } }), her = (agent = "alice") => ({ agent, step: null }), whole = Array.from({ length: LAST }, (_, i) => job(i)), after = (...more: { agent: string; step: null | { aim: number | null; settled: string; open: string } }[]) => placeOf([...whole, ...more]);
+  assert.equal(placeOf(whole.slice(0, 9)).over, false); assert.equal(placeOf(whole.slice(0, 6)).over, false, "the owner can go on after the result"); assert.equal(after().over, true); assert.equal(after().aim, null);
+  for (const who of ["alice", "jay"]) assert.deepEqual([after(her(who)), after(her(who), job(null)), after(her(who), job(null), job(null)), after(her(who), job(null), job(null), job(null))].map((p) => [p.over, p.since, p.aim]), [[false, 0, null], [false, 1, null], [false, 2, null], [true, 3, null]], who);
+  assert.equal(after(her(), job(null), job(null), job(null), her()).over, false, "and the next question opens it again");
+  assert.equal(placeOf([...whole.slice(0, 4), her(), job(null), ...whole.slice(4)]).over, true, "a question from before the last word is done with");
+  const heard = [...whole.slice(0, 6), her()]; assert.deepEqual([placeOf(heard, true).over, placeOf([...heard, job(null)], true).over, placeOf([...heard, job(null), job(null)], true).over, placeOf([...heard, job(null), job(null), job(null)], true).over], [false, false, false, true], "a visitor's talk about a topic of the list: the same");
+  const line = (agent: string) => ({ seq: 0, agent, text: "x", ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }), about = { title: "T", note: null, agents: DEFAULT_AGENTS, count: 3 }, ask = (n: number) => userPrompt(about, DEFAULT_AGENTS[1], [line(n ? "claude" : "alice")], [], placeOf([...heard, ...Array.from({ length: n }, () => job(null))], true)).ask;
+  assert.equal(FOLLOW.length, 2); assert.ok(!ask(0).includes(FOLLOW[0]) && !ask(0).includes(FOLLOW[1])); assert.ok(ask(1).includes(FOLLOW[0]) && !ask(1).includes(FOLLOW[1])); assert.ok(ask(2).includes(FOLLOW[1]) && !ask(2).includes(FOLLOW[0]));
+  const engine = src("lib/office/engine.ts"); for (const f of ["generate", "reply"]) { const body = engine.split(`export async function ${f}(`)[1].split("\n}\n")[0], over = body.search(/if \(place\.over\) return [^;]*"finished"/); assert.ok(over > 0 && over < body.search(/await compose\(/), `${f} doesn't ask a model then`); }
+});
+test("a line that says again what was said is asked for once more, and if the second one does too, nobody says it", async () => {
+  const before = ["Create one shared board that lists every open agent job with its owner.", "Each job on the board carries a pass condition in one sentence."], again = "The board lists every open job with its owner and a pass condition in one sentence.", fresh = "A developer hands the login bug to Qwen at nine, and the patch waits for review by lunch.";
+  assert.ok(echo(again, before) > 0.9, String(echo(again, before))); assert.ok(echo(fresh, before) < 0.2, String(echo(fresh, before))); assert.equal(echo("", before), 0); assert.equal(echo(again, []), 0);
+  const run = async (answers: string[], most = ECHO, earlier = before) => { const asked: string[] = [], got = await unsaid(async (more) => { asked.push(more); return { text: answers[asked.length - 1] }; }, earlier, most); return [got && "text" in got ? got.text : got, asked.length, asked.at(-1)] as const; };
+  assert.deepEqual(await run([fresh]), [fresh, 1, ""]); const [line, n, more] = await run([again, fresh]); assert.equal(line, fresh); assert.equal(n, 2); assert.ok(more!.includes(again), "it is told what it said"); assert.deepEqual((await run([again, again])).slice(0, 2), [null, 2]);
+  assert.deepEqual((await run([again], ECHO, [])).slice(0, 2), [again, 1], "nothing came before: nothing to repeat"); let calls = 0; assert.deepEqual(await unsaid(async () => { calls++; return { none: "budget" as const }; }, before, ECHO), { none: "budget" }); assert.equal(calls, 1, "a model that can't be asked isn't asked twice");
+  assert.ok(ECHO < ECHO_END && ECHO_END < 0.8); const engine = src("lib/office/engine.ts"), compose = engine.split("async function compose(")[1].split("\n}\n")[0]; assert.match(compose, /isPerson\(history\.at\(-1\)\?\.agent\) \? \[\]/, "an answer may take up the words of the question"); assert.match(compose, /if \(!got\) return \{ none: "same" \}/);
+  for (const t of SEEDS) for (const [i, l] of t.lines.entries()) { const e = echo(l.text, t.lines.slice(0, i).map((x) => x.text)); assert.ok(e < (endOf(l.step) ? ECHO_END : ECHO), `${t.title} line ${i}: ${e.toFixed(2)}`); }
+  for (const t of SEEDS) assert.equal(new Set(t.lines.map((l) => l.sketch!.items.map((x) => x.en).join())).size, t.lines.length, "and no drawing comes twice");
 });
 test("what is settled stays on the table for the whole talk, and the next speaker gets it with the open question and their job", () => {
   const all = Array.from({ length: 30 }, (_, i) => ({ agent: DEFAULT_AGENTS[i % 3].key, step: { aim: i, settled: `Decision ${i}`, open: `Question ${i}?` } }));
-  assert.deepEqual(placeOf(all.slice(0, 3)), { aim: 3, then: 4, settled: ["Decision 0", "Decision 1", "Decision 2"], open: "Question 2?" });
+  assert.deepEqual(placeOf(all.slice(0, 3)), { aim: 3, then: 4, settled: ["Decision 0", "Decision 1", "Decision 2"], open: "Question 2?", since: 0, over: false });
   assert.equal(standing(all).settled.length, SETTLED_KEEP); assert.equal(standing(all).settled.at(-1), "Decision 29");
   const line = (agent: string, text: string) => ({ seq: 0, agent, text, ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }), about = { title: "T", note: null, agents: DEFAULT_AGENTS, count: 3 };
   const { talk, ask } = userPrompt(about, DEFAULT_AGENTS[0], [line("openai", "First.")], [], placeOf(all.slice(0, 3)));
   assert.match(talk, /Already settled, so nobody says it again:\n1\. Decision 0\n2\. Decision 1\n3\. Decision 2$/); assert.match(ask, /The question on the table: "Question 2\?"/);
   assert.ok(ask.includes(AIMS[3].job)); assert.ok(ask.includes(`next job: ${AIMS[4].next}`)); assert.ok(!ask.includes(AIMS[2].job) && !ask.includes(AIMS[4].job), "one job, and not somebody else's");
+  const drew = { kind: "steps" as const, title: { en: "A day", ko: "하루" }, items: [{ icon: "📋", en: "Lead posts task", ko: "작업 올리기" }, { icon: "✅", en: "Lead approves", ko: "승인" }] }; assert.ok(!talk.includes("Already drawn"));
+  assert.match(userPrompt(about, DEFAULT_AGENTS[0], [{ ...line("openai", "First."), sketch: drew }], [], placeOf(all.slice(0, 3))).talk, /Already drawn on the board, so this line's sketch shows something else:\n- Lead posts task, Lead approves$/);
 });
-test("after Alice or Jay has spoken the next line answers them and has no job, and the round goes on after it. A visitor's own talk never has jobs", () => {
+test("after Alice or Jay has spoken the next line answers them and has no job, and the talk goes on after it. A visitor's own talk about a topic never has jobs", () => {
   const said = [{ agent: "claude", step: { aim: 0, settled: "A", open: "Q?" } }, { agent: "alice", step: null }];
   assert.deepEqual([placeOf(said).aim, placeOf(said).then], [null, 1]); assert.equal(placeOf([said[0], { agent: "jay", step: null }]).aim, null);
   assert.equal(placeOf([...said, { agent: "openai", step: { aim: null, settled: "B", open: "R?" } }]).aim, 1); assert.equal(placeOf([said[0]], true).aim, null); assert.equal(placeOf([said[0]]).aim, 1);
-  const line = (agent: string) => ({ seq: 0, agent, text: "x", ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }), about = { title: "T", note: null, agents: DEFAULT_AGENTS, count: 3 }, ask = (last: string) => userPrompt(about, DEFAULT_AGENTS[1], [line(last)], [], { ...placeOf(said), aim: null }).ask;
-  for (const last of ["alice", "claude"]) for (const { job } of AIMS) assert.ok(!ask(last).includes(job)); assert.match(ask("claude"), /doesn't answer it again/); assert.doesNotMatch(ask("alice"), /doesn't answer it again/);
-  assert.match(src("lib/office/engine.ts").split("export async function reply")[1], /placeOf\(all, true\)/);
+  const line = (agent: string) => ({ seq: 0, agent, text: "x", ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }), about = { title: "T", note: null, agents: DEFAULT_AGENTS, count: 3 }, ask = (last: string, since: number) => userPrompt(about, DEFAULT_AGENTS[1], [line(last)], [], { ...placeOf(said), aim: null, since }).ask;
+  for (const [last, since] of [["alice", 0], ["claude", 1]] as const) for (const { job } of AIMS) assert.ok(!ask(last, since).includes(job)); assert.match(ask("claude", 1), /Don't answer it again/); assert.doesNotMatch(ask("alice", 0), /answer it again/);
+  assert.match(src("lib/office/engine.ts").split("export async function reply")[1], /place = placeOf\(\[\.\.\.all, \.\.\.stepsOf\(own, !mine\)\], !mine\)/); assert.deepEqual(stepsOf([{ agent: "alice", text: "Q?" }, { agent: "claude", text: "A. B." }, { agent: "qwen", text: "C." }], true).map((x) => x.step), [null, { aim: null, settled: "A.", open: "" }, { aim: null, settled: "C.", open: "" }]);
 });
 test("a model writes down what is new before it writes the line, whichever company it is from", async () => {
   const keys = (x: { properties: object; required: readonly string[] }) => [Object.keys(x.properties), x.required], want = ["settled", "open", "text", "ko", "sketch"];
@@ -326,8 +364,8 @@ test("the job's name stands small beside whoever speaks: on the board, in the bu
 });
 test("the first talks that said the same thing over and over make room for the new ones, unless somebody has spoken since", () => {
   const engine = src("lib/office/engine.ts"), ready = engine.split("function ensureSchema")[1].split("// ── 주제")[0];
-  assert.match(engine, /FLAT_SEEDS = \["2026-12-31T05:46:34\.102Z", "2026-12-31T05:46:47\.840Z", "2026-12-31T05:46:57\.730Z"\]/); assert.match(ready, /SELECT MAX\(u\."createdAt"\)[^`]*IN \(\$\{FLAT_SEEDS\[0\]\}/); assert.match(ready, /u\."step" IS NOT NULL/);
-  for (const t of SEEDS) assert.ok(t.lines.every((l) => Date.parse(l.at) > Date.parse("2026-12-31T05:46:57.730Z")), "the new ones are never taken for the old");
+  const gone = /TOLD_TWICE = \[([^\]]*)\]/.exec(engine)![1].match(/2026-12-31T[\d:.]+Z/g)!; assert.equal(gone.length, 6, "the last lines of the two sets that are gone"); assert.match(ready, /SELECT MAX\(u\."createdAt"\)[^`]*u\."seq" >= t\."startSeq"\) = ANY\(\$\{TOLD_TWICE\}\)/);
+  for (const t of SEEDS) assert.ok(t.lines.every((l) => gone.every((g) => Date.parse(l.at) > Date.parse(g))), "the new ones are never taken for the old");
 });
 
 test("a question for the list is one line of up to 200 letters, and nothing else is one", () => {
@@ -360,7 +398,7 @@ test("the talk about a visitor's own question goes from the goal to a plan like 
   const own = ["alice", "claude", "openai", "qwen", "alice", "claude", "openai"].map((agent, i) => ({ agent, text: `Line ${i}. More.` })), steps = stepsOf(own);
   assert.deepEqual(steps.map((s) => s.step?.aim), [undefined, null, 0, 1, undefined, null, 2]); assert.equal(steps[2].step!.settled, "Line 2.");
   assert.equal(placeOf(stepsOf(own.slice(0, 1))).aim, null, "the first answer is to Alice"); assert.equal(placeOf(stepsOf(own.slice(0, 2))).aim, 0); assert.equal(placeOf(steps).aim, 3); assert.deepEqual(placeOf(stepsOf(own.slice(0, 3))).settled, ["Line 1.", "Line 2."]);
-  const engine = src("lib/office/engine.ts"), answer = engine.split("export async function reply")[1].split("\n}\n")[0]; assert.match(answer, /mine \? placeOf\(all\) : placeOf\(all, true\)/); assert.match(answer, /all: stepsOf\(own\)/);
+  const engine = src("lib/office/engine.ts"), answer = engine.split("export async function reply")[1].split("\n}\n")[0]; assert.doesNotMatch(answer, /INSERT|UPDATE/);
 });
 test("only the owner changes the list that everybody sees, and a topic an agent has spoken on never leaves it", () => {
   const route = src("app/api/office/route.ts").split("export async function POST")[1], owner = route.search(/isListedOwner/); assert.ok(owner > 0 && owner < route.search(/removeTopic\(/) && owner < route.search(/body\.asked === true/));
