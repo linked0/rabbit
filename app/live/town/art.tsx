@@ -85,7 +85,7 @@ export function Pill({ text, at, h, bg = "#ffffff", fg = "#2b2430", near = 9, mo
     const far = ref.current.getWorldPosition(spot).distanceTo(camera.position); ref.current.visible = far > near;
     if (most) { const k = shrink(h, most, far, (camera as THREE.PerspectiveCamera).fov, size.height); ref.current.scale.set(h * ratio * k, h * k, 1); }
   });
-  return <sprite ref={ref} position={at} scale={[h * ratio, h, 1]}><spriteMaterial map={t} transparent depthWrite={false} toneMapped={false} fog={false} /></sprite>;
+  return <sprite ref={ref} position={at} scale={[h * ratio, h, 1]} renderOrder={2}><spriteMaterial map={t} transparent depthWrite={false} toneMapped={false} fog={false} /></sprite>;
 }
 
 /** One line, cut with "…" where it stops fitting. */

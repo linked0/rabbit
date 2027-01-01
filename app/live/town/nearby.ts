@@ -1,6 +1,7 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { CAFE_NAME, CAKES, DRINKS, priced, mealOf, type OrderStage, type Treat } from "./menu";
 import { GUIDES, npcOf } from "./npcs";
+import { PILGRIMS } from "./pilgrims";
 import { onTop, viewAt, type Outlook } from "./ground";
 import { AGORA_ICON, AGORA_NAME, CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, beyond, doorOf, inAgora, inCafe, nearest, placeOf, type Place } from "./places";
 import { ASK_NEAR } from "./walk";
@@ -30,14 +31,16 @@ const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
   ["enter:exchange", "📊", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
   ["view:camino", "🛗", bi("Ride the lift up the cliff to the way to Santiago", "리프트 타고 절벽 위 산티아고 가는 길로 가 보기"), "view", "camino"],
+  ["view:ridge", "⛰️", bi("Walk up the grassy ridge to the top of the cliff", "잔디 능선을 걸어서 절벽 위로 올라가 보기"), "view", "ridge"],
   ["view:sea", "🐬", bi("Climb the hill and see the dolphins", "언덕에 올라 돌고래가 뛰노는 바다 보기"), "view", "sea"],
   ["view:town", "🔭", bi("Look down on all of Wonderland from the cliff", "절벽 끝에서 원더랜드를 한눈에 내려다보기"), "view", "town"],
 ];
-/** The three lookouts (ground.ts), as the screen names them, and what the rabbit says there. */
+/** The lookouts (ground.ts), as the screen names them, and what the rabbit says there. */
 export const OUTLOOKS: Record<Outlook["key"], { icon: string; name: Bi; lines: Bi[] }> = {
   sea: { icon: "🐬", name: bi("The hill over the sea", "바다가 보이는 언덕"), lines: [bi("Dolphins play out there, and the cruise ship goes by every few minutes.", "저기서 돌고래들이 놀고, 몇 분마다 유람선이 지나가요."), bi("The sea goes all the way round Wonderland.", "원더랜드는 사방이 바다예요.")] },
-  camino: { icon: "🥾", name: bi("The way to Santiago", "산티아고 가는 길"), lines: [bi("Follow the stone posts with the yellow shell. The towers at the end are the cathedral's.", "노란 조가비가 새겨진 돌기둥을 따라가면 돼요. 길 끝의 두 탑이 대성당이에요."), bi("When you've had your walk, the lift takes you back down.", "다 걸었으면 리프트를 타고 다시 내려가면 돼요.")] },
+  camino: { icon: "🥾", name: bi("The way to Santiago", "산티아고 가는 길"), lines: [bi("Follow the stone posts with the yellow shell. The towers at the end are the cathedral's.", "노란 조가비가 새겨진 돌기둥을 따라가면 돼요. 길 끝의 두 탑이 대성당이에요."), bi("When you've had your walk, take the lift back down, or the ridge at the left end of the cliff.", "다 걸었으면 리프트를 타거나, 절벽 왼쪽 끝의 능선을 따라 걸어 내려가면 돼요.")] },
   town: { icon: "🔭", name: bi("The edge of the rabbit's cliff", "토끼 절벽 끝"), lines: [bi("That's all of Wonderland: the prediction market is nearest, and the sea is beyond the law office.", "원더랜드가 다 보여요. 가장 가까운 쪽이 예측 시장이고, 법률사무소 너머가 바다예요."), bi("You're standing right on top of my big stone face.", "지금 커다란 제 돌 얼굴 바로 위에 서 있어요.")] },
+  ridge: { icon: "⛰️", name: bi("The top of the ridge", "능선 꼭대기"), lines: [bi("You can come up here on foot, without the lift. That's the whole island down there.", "리프트를 타지 않고 걸어서 오를 수 있는 길이에요. 저 아래로 섬이 다 보여요."), bi("Follow the path along the edge, and it joins the way to Santiago.", "벼랑을 따라 난 길로 가면 산티아고 가는 길과 만나요.")] },
 };
 export const SHOWN = 3; // 한 번에 보이는 할 일
 
@@ -74,9 +77,11 @@ export function nearby(at: { x: number; z: number; seat?: unknown }, folk: Folk,
     const tip = GUIDES[door.key]?.lines[TIP[door.key] ?? -1], then = placeOf(THEN[door.key]);
     return { key: `door:${door.key}`, icon: door.icon, title: door.name, lines: tip ? [door.blurb, tip] : [door.blurb], todo: todos([{ ...enter(door, true), id: "now:enter" }, ...(then ? [enter(then)] : [])], done, `enter:${door.key}`) };
   }
-  const sight = viewAt(at.x, at.z);
-  if (sight) { const o = OUTLOOKS[sight.key]; return { key: `view:${sight.key}`, icon: o.icon, title: o.name, lines: o.lines, todo: todos([], done, `view:${sight.key}`) }; }
-  if (beyond(at.x, at.z) > 6) return { key: onTop(at.x, at.z) ? "top" : "grass", ...(onTop(at.x, at.z) ? { icon: "🌾", title: bi("The fields on the cliff", "절벽 위의 들"), lines: [bi("The path goes on to the town with the two towers.", "길은 두 탑이 선 마을까지 이어져요.")] } : { icon: "🌿", title: bi("The grass round Wonderland", "원더랜드의 풀밭"), lines: [bi("You can walk anywhere here, up the hills and down to the sea.", "여기서는 어디든 걸을 수 있어요. 언덕에도 오르고 바닷가에도 내려가 보세요.")] }), todo: todos([], done) };
+  // 절벽 위에서는 가장 가까운 순례자에게 말을 걸어 보라고 한다. 걷고 있으므로 누구인지는 바뀔 수 있다
+  const sight = viewAt(at.x, at.z), top = onTop(at.x, at.z), pal = top ? PILGRIMS.flatMap((n) => { const p = folk[n.key]; return p && !done.has(`ask:${n.key}`) ? [{ n, d: Math.hypot(p.x - at.x, p.z - at.z) }] : []; }).sort((a, b) => a.d - b.d)[0]?.n : undefined;
+  const talk = pal ? [ask(pal.key, bi(`Talk to ${pal.name.en}, a pilgrim`, `순례자 ${pal.name.ko.split(" ").pop()}에게 말 걸기`))] : [];
+  if (sight) { const o = OUTLOOKS[sight.key]; return { key: `view:${sight.key}`, icon: o.icon, title: o.name, lines: o.lines, todo: todos(talk, done, `view:${sight.key}`) }; }
+  if (beyond(at.x, at.z) > 6) return { key: top ? "top" : "grass", ...(top ? { icon: "🌾", title: bi("The fields on the cliff", "절벽 위의 들"), lines: [bi("The path goes on to the town with the two towers. Stop beside a pilgrim, and they tell you where they come from.", "길은 두 탑이 선 마을까지 이어져요. 걷는 순례자 곁에 멈추면 어디서 왔는지 들려줘요.")] } : { icon: "🌿", title: bi("The grass round Wonderland", "원더랜드의 풀밭"), lines: [bi("You can walk anywhere here, up the hills, down to the sea, and up the ridge in the west to the top of the cliff.", "여기서는 어디든 걸을 수 있어요. 언덕에도 오르고, 바닷가에도 내려가고, 서쪽 능선을 따라 절벽 위까지 올라가 보세요.")] }), todo: todos(talk, done) };
   const [one, two] = PLACES.map((p) => ({ p, d: Math.hypot(doorOf(p)[0] - at.x, doorOf(p)[1] - at.z) })).sort((a, b) => a.d - b.d).map((o) => o.p);
   return { key: `square:${one.key}:${two.key}`, icon: "⛲", title: SQUARE_NAME, lines: [bi(`The nearest buildings are ${one.name.en} and ${two.name.en}.`, `가장 가까운 건물은 ${one.name.ko}, 그다음은 ${two.name.ko}예요.`)], todo: todos([], done) };
 }

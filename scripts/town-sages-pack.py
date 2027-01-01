@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Second half of town-sages.py: colours what the four at the café wear and makes the small .vrm that the game loads.
+"""Second half of town-sages.py: colours what they wear and makes the small .vrm that the game loads.
 
     python3 -I scripts/town-sages-pack.py confucius confucius.glb public/live/town/confucius.vrm
 
@@ -53,7 +53,20 @@ trim = lambda a: sat(a) < 0.27   # the pale edges of the robe
 cloth = lambda a: ~trim(a)
 patterned = lambda a: sat(a) > 0.3   # the tie on the suit
 dark = lambda a: (sat(a) <= 0.3) & (lum(a) < 0.55)
+def outfit(top, trousers, cut, emblem=None):
+    """A shirt and trousers drawn in one picture, each in its own colour. `cut` tells which part is trousers; `emblem` is the printed sign that goes: a box and how far beside it there is plain cloth."""
+    def f(a):
+        h, w = a.shape[:2]; a = a.copy()
+        if emblem:
+            x0, y0, x1, y1, dx = emblem; X0, X1, Y0, Y1, D = int(x0 * w), int(x1 * w), int(y0 * h), int(y1 * h), int(dx * w); a[Y0:Y1, X0:X1] = a[Y0:Y1, X0 - D:X1 - D]
+        y, x = np.mgrid[0:h, 0:w]; legs = cut(a, x / w, y / h); return dye(top, 0.5, lambda b: ~legs)(dye(trousers, 0.45, lambda b: legs)(a)) if top else dye(trousers, 0.45, lambda b: legs)(a)
+    return f
+
+
+blue = lambda a, x, y: a[..., 2] > a[..., 0] * 1.12
 SKIN, HAIR = 1024, 1024
+WOMEN, MEN = dict(cut=lambda a, x, y: (x < 0.735) & (y > 0.43), emblem=(0.7, 0.14, 0.88, 0.32, 0.5)), dict(cut=lambda a, x, y: (x < 0.78) & (y > 0.408), emblem=(0.47, 0.09, 0.64, 0.24, 0.4))
+PACK = lambda sack, mat: dict(pack=sack, lid=sack, pocket=sack, mat=mat, shell='#fbf3e4', strap='#4a4038')
 WHO = {  # material: (colour, size) for one with a picture, or just a colour
     'confucius': dict(title='Confucius at the café', skin=(paler(1.16, 0.5), SKIN), inner='#efe8d8', robe=(then(dye('#8a5a2c', 1, cloth), dye('#3a2418', 1, trim)), 1024), shoes=(dye('#2a2220'), 256), beard=(dye('#e9e6de', 0.5), 512), tache=(dye('#e9e6de', 0.5), 256),
                       hair=(dye('#d5d2ca', 0.7), HAIR), brow=(dye('#d8d4ca', 0.4), 256), cap='#2b2126', board='#2b2126'),
@@ -62,6 +75,12 @@ WHO = {  # material: (colour, size) for one with a picture, or just a colour
     'nietzsche': dict(title='Friedrich Nietzsche at the café', skin=(paler(1.02, 0.15), SKIN), inner='#ffffff', robe=(then(dye('#17151a', 0.12, patterned), dye('#24211f', 0.8, dark)), 1024), shoes=(dye('#1d1714'), 256), tache=(dye('#3b2618', 0.8), 256),
                       hair=(dye('#3a271b', 0.9), HAIR), brow=(dye('#2e1d13', 0.5), 256)),
     'host': dict(title='The host of the café', skin=(paler(1.02, 0.08), SKIN), inner='#ffffff', robe=(dye('#8a6430', 0.8), 512), skirt=(dye('#3c4652', 0.3), 256), shoes=(dye('#24160f'), 256), hair=(dye('#8d8780', 0.8), HAIR), beard=(dye('#a09a92', 0.8), HAIR), tache=(dye('#a09a92', 0.8), HAIR), brow=(dye('#6b625a', 0.5), 256), apron='#efe6d2'),
+    # the pilgrims, seen from a few steps away: smaller pictures
+    'ana': dict(title='Ana, a pilgrim', skin=(paler(1.02, 0.1), SKIN), robe=(outfit('#efe6d6', '#7b7557', **WOMEN), 512), shoes=(lambda a: a, 256), hair=(dye('#4a2f20', 0.8), 512), brow=(dye('#3a2518', 0.5), 128), hat=(dye('#d9bd84', 0.7), 256), **PACK('#c8553d', '#e9c46a')),
+    'jonas': dict(title='Jonas, a pilgrim', skin=(paler(1.03, 0.1), SKIN), robe=(outfit(None, '#6f6350', blue), 512), shoes=(lambda a: a, 256), hair=(dye('#c9c4ba', 0.7), 512), beard=(dye('#cfcac0', 0.7), 512), tache=(dye('#cfcac0', 0.7), 256), brow=(dye('#a9a297', 0.5), 128), hat=(dye('#7c6a4c', 0.8), 256), **PACK('#3f5d4a', '#8a9a5b')),
+    'naoko': dict(title='Naoko, a pilgrim', skin=(paler(1.08, 0.3), SKIN), robe=(outfit('#7f9cc0', '#8d8069', blue), 512), shoes=(lambda a: a, 256), hair=(dye('#2b2422', 0.9), 512), brow=(dye('#2b2422', 0.5), 128), hat=(dye('#e8dcc0', 0.6), 256), **PACK('#5b6fa8', '#d98fa6')),
+    'minho': dict(title='Minho, a pilgrim', skin=(paler(1.08, 0.3), SKIN), robe=(outfit('#6f9a86', '#565c66', **MEN), 512), shoes=(lambda a: a, 256), hair=(dye('#1f1a19', 0.9), 512), brow=(dye('#1f1a19', 0.5), 128), **PACK('#e0a13a', '#4f7f8f')),
+    'bia': dict(title='Bia, a pilgrim', skin=(lambda a: a, SKIN), robe=(outfit('#e9a23b', '#4a5f83', **WOMEN), 512), shoes=(lambda a: a, 256), hair=(dye('#2a1b15', 0.9), 512), brow=(dye('#1d1310', 0.5), 128), **PACK('#2f8f83', '#f0b94a')),
 }
 CUT = {'hair': 0.35, 'beard': 0.3, 'tache': 0.3, 'brow': 0.3}  # see-through between the strands
 MATTE = {'skin': 0.72, 'eyes': 0.3, 'hair': 0.75, 'shoes': 0.6}

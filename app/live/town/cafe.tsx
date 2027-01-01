@@ -328,11 +328,12 @@ const furniture = (jp: boolean): Put[] => [
     jp ? { p: "jp:cafetable", at: [x, 0, z], s: 2.4 } : { p: "table_small", at: [x, 0, z], s: [1.3, 1.25, 1.3] },
     ...[seatAt(i).chair, seatAt(i).guest].map((c): Put => ({ ...(jp ? { p: "jp:cafechair", s: 1.9 } : { p: "chair_A_wood", s: 1.5 }), at: [c.x + Math.sin(c.heading) * 0.05, 0, c.z + Math.cos(c.heading) * 0.05], r: c.heading })),
   ]),
-  { p: "jp:stall", at: [CAFE.counter[0], 0, CAFE.counter[1]], r: Math.PI / 2, s: 1.7 },
 ];
 /** A parasol between each two tables side by side, over both. Drawn on its own and marked solid like a house, so it is
  *  hidden while it stands between the camera and Alice (TownScene). */
 const PARASOL = { solid: true, w: 2.4, d: 2.4 };
+/** The stall with the café's sign, hidden in the same way: the path up the ridge starts behind it. Narrower than it is, so it stays while she stands right in front of it. */
+const STALL = { solid: true, w: 1, d: 3.6 };
 const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로봇은 돌길을 따라 오간다
 
 /** The café's lawn on the paving: a rectangle with round corners, and the narrow border round it. */
@@ -515,7 +516,7 @@ export function Cafe({ lang, walker, order, call, still, asking, answer, sitting
       {/* 광장 돌바닥 위의 잔디와 낮은 테두리, 그 가운데로 난 광장에서 카운터까지의 돌길 */}
       <mesh geometry={lawn.grass} material={solid("#93c86c")} position={[0, 0.06, 0]} receiveShadow /><mesh geometry={lawn.edge} material={solid("#d3bd9d")} position={[0, 0.065, 0]} receiveShadow />
       <mesh geometry={PLANE} material={stones} position={[(px0 + px1) / 2, 0.075, (pz0 + pz1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[px1 - px0, pz1 - pz0, 1]} receiveShadow />
-      <group position={[cx, 0, cz]} rotation={[0, Math.PI / 2, 0]}><Sign text={`☕ ${name}`} at={[0, jp ? 4.75 : 1.6, 0.2]} wide={4.6} tall={0.95} /></group>
+      <group position={[cx, 0, cz]} userData={STALL}><Kit id="cafe stall" puts={() => [{ p: "jp:stall", r: Math.PI / 2, s: 1.7 }]} /><group rotation={[0, Math.PI / 2, 0]}><Sign text={`☕ ${name}`} at={[0, jp ? 4.75 : 1.6, 0.2]} wide={4.6} tall={0.95} /></group></group>
 
       <group ref={body} position={[home[0], 0, home[1]]} rotation={[0, CAFE.look, 0]}>
         <Bot color="#b98af0" doing={() => { const c = bot.current, now = order?.stage; return now === "bringing" ? "carry" : c.moving ? "go" : now === "making" ? "work" : ""; }} />

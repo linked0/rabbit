@@ -19,6 +19,23 @@ export function walk(turn: Turn, go: number, t: number, now: number, hang = HANG
   turn("neck", 0.05 * go, s * 0.06 * go); turn("head", 0.05 * go - 0.01 * rest, s * 0.05 * go, Math.sin(now * 0.8) * 0.025 * (1 - go));
 }
 
+/** How far a walker's leg swings to each side of straight down (radians), and how far they come with one turn of `t`, for a body `tall` m high: their feet stay where they step. */
+const STRIDE = 0.4;
+export const strideOf = (tall: number) => 4 * Math.sin(STRIDE) * tall * 0.49;
+/** A pilgrim with a pack and a staff: standing (`go` 0) to walking (`go` 1). The right hand holds the staff in front (walkers.tsx puts it there), and the left arm swings. `say` (0 to 1) lifts the left hand as
+ *  they speak, and `look` turns the head (radians, + is to their own left). */
+export function march(turn: Turn, go: number, t: number, now: number, say = 0, look = 0) {
+  walk(turn, 0, 0, now, 1.22);
+  const s = Math.sin(t), c = Math.cos(t), beat = Math.sin(now * 2.6) * 0.1 * say;
+  for (const [side, k] of SIDES) { turn(`${side}UpperLeg`, k * s * STRIDE * go); turn(`${side}LowerLeg`, -(Math.max(0, k * c) * 0.85 + 0.04) * go); turn(`${side}Foot`, (Math.max(0, k * c) * 0.3 - k * s * 0.18) * go); }
+  turn("leftUpperArm", -s * 0.34 * go + 0.5 * say + beat, 0.1 * say, 1.22 - 0.12 * say); turn("leftLowerArm", 0, -(0.22 + 0.16 * go + 1.25 * say) - beat); // 말할 때는 왼손을 가슴 앞까지 든다
+  turn("rightUpperArm", 0.34 + s * 0.16 * go, 0, -1.12); turn("rightLowerArm", 0.1, 1.08 - s * 0.14 * go); turn("rightHand", 0, 0, -0.1);
+  for (const f of ["Index", "Middle", "Ring", "Little"]) { turn(`right${f}Proximal`, 0, 0, -1.1); turn(`right${f}Intermediate`, 0, 0, -1.25); turn(`right${f}Distal`, 0, 0, -0.7); } // 지팡이를 쥔 손
+  ["Index", "Middle", "Ring", "Little"].forEach((f, i) => { const loose = 1 - 0.7 * say; turn(`left${f}Proximal`, 0, (1.5 - i) * 0.07, (0.3 + i * 0.07) * loose); turn(`left${f}Intermediate`, 0, 0, (0.5 + i * 0.05) * loose); turn(`left${f}Distal`, 0, 0, 0.25 * loose); }); // 빈손은 힘을 빼고 살짝 쥔다
+  turn("rightThumbMetacarpal", -0.35, -0.3); turn("rightThumbProximal", -0.3, -0.25);
+  turn("hips", 0, s * 0.05 * go); turn("spine", -0.07 * go, -s * 0.05 * go); turn("chest", -0.03 * go, -s * 0.04 * go); turn("neck", 0.05 * go, look * 0.4); turn("head", 0.04 * go + beat * 0.3, look * 0.6);
+}
+
 /** Her right arm beside the bag at her hip, over whatever `walk` did with it: a little farther out, so it swings past the bag. `lift` (0 to 1) puts her hand
  *  on the bag's flap, to pay or to be given something. */
 export function reach(turn: Turn, go: number, t: number, lift: number) {

@@ -5,7 +5,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { PLANE, canvasTexture, solid, FONT, type V3 } from "./art";
 import { Cliff } from "./cliff";
-import { BUSHES, GAPS, HILLWAY, HOUSES, LAMPS, PINES, TRAIL, TREES, WAY_OUT, heightAt, inland, offPath, onStone, onTop, taken } from "./ground";
+import { BUSHES, CLIMB, GAPS, HILLWAY, HOUSES, LAMPS, PINES, TALL, TRAIL, TREES, WAY_OUT, WOOD_CROWNS, heightAt, inland, offPath, onStone, onTop, taken } from "./ground";
 import { Heights } from "./heights";
 import { cottage } from "./houses";
 import { Kit, Many, type Spot } from "./kit";
@@ -26,9 +26,11 @@ import { MODELS, VILLAGE, WALL, type Model } from "./village";
 
 const EDGE1 = 1; // 돌바닥은 가게의 앞까지, 가장자리보다 1m 넓게 깐다
 /** The trees' crowns, as circles on the ground: the camera that looks at two people talking stays out of them (TownScene). */
-export const CROWNS: [x: number, z: number, r: number][] = [...TREES, ...PINES].map(([x, z, s]) => [x, z, 2.2 * s]);
+export const CROWNS: [x: number, z: number, r: number][] = [...[...TREES, ...PINES].map(([x, z, s]): [number, number, number] => [x, z, 2.2 * s]), ...WOOD_CROWNS];
 // 꽃밭 한가운데의 작은 벚나무도 두 사람을 보는 카메라가 비켜 간다
 for (const [x, z] of BEDS) CROWNS.push([x, z, 1.7]);
+// 절벽 위 들길의 포플러도 (heights.tsx): 두세 그루가 한 줄로 선다
+for (const [x, z, s, side] of TALL) for (const k of [0, 1, 2]) CROWNS.push([x + k * 3.1 * side, z + k * 1.7, 1.3 * s]);
 // 서비스가 없는 집들은 산 모델로 짓고, 그것이 없으면 부품 상자의 오두막을 놓는다
 const LOOKS: [wall: string, roof: string, trim: string][] = [["#fff29a", "#f08a3a", "#5b9fe3"], ["#fdf0da", "#ee5a72", "#3fae93"], ["#d3e6ff", "#5b8fe8", "#ef6a5a"], ["#ffdfae", "#f07059", "#5b9fe3"], ["#e4e0ec", "#a99be3", "#e8506e"], ["#f9d5d8", "#e8506e", "#8f7fdc"], ["#d2f3e0", "#f08a3a", "#e8506e"]];
 /** The lowest ground under a house, so that no corner of it hangs in the air. */
@@ -153,15 +155,15 @@ export function Land({ night, still, names, onPick }: { night: boolean; still: b
   const jp = VILLAGE.on, road = jp ? "#ffffff" : "#fff1ea";
   const mats = useMemo(() => ({ grass: new THREE.MeshLambertMaterial({ map: mottled(), vertexColors: true }), path: earth(), square: pavedShape(road), lanes: LANES.map(([x0, z0, x1, z1]) => paved(x1 - x0 + 2, z1 - z0, road, x0 - 1, z0)), line: new THREE.MeshLambertMaterial({ color: "#cdb798" }), heart: pavedShape("#fff3dc"), soil: new THREE.MeshLambertMaterial({ color: "#7f9e58" }), pool: pool() }), [road]);
   // 돌바닥의 무늬: 가장자리의 띠, 분수를 두른 띠와 그 안의 밝은 바닥. 꽃밭은 낮은 돌 테두리 안에 있다. 가장자리에는 구역마다 그 색의 띠를 두른다
-  const geos = useMemo(() => ({ low: lowNet(), trail: ribbon([[0, -51.6], ...TRAIL.slice(1)], 2.9), hill: ribbon(HILLWAY, 2.6), zones: ZONES.map(({ key }) => strip(...SPANS[key], -1.5, 0.1)), square: slab(outline(EDGE1)), lines: [slab(outline(-1.5), outline(-1.9)), slab(ovalAt(4.4), ovalAt(4)), slab(ovalAt(0.5), ovalAt(-0.3))], heart: slab(ovalAt(4), ovalAt(0)), soil: BEDS.map(([x, z, r]) => slab(round(x, z, r))), curbs: BEDS.map(([x, z, r]) => { const s = new THREE.Shape(round(x, z, r + 0.02)); s.holes.push(new THREE.Path(round(x, z, r - 0.32))); return new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }).rotateX(-Math.PI / 2); }) }), []);
+  const geos = useMemo(() => ({ low: lowNet(), trail: ribbon([[0, -51.6], ...TRAIL.slice(1)], 2.9), hill: ribbon(HILLWAY, 2.6), climb: ribbon(CLIMB, 2.6), zones: ZONES.map(({ key }) => strip(...SPANS[key], -1.5, 0.1)), square: slab(outline(EDGE1)), lines: [slab(outline(-1.5), outline(-1.9)), slab(ovalAt(4.4), ovalAt(4)), slab(ovalAt(0.5), ovalAt(-0.3))], heart: slab(ovalAt(4), ovalAt(0)), soil: BEDS.map(([x, z, r]) => slab(round(x, z, r))), curbs: BEDS.map(([x, z, r]) => { const s = new THREE.Shape(round(x, z, r + 0.02)); s.holes.push(new THREE.Path(round(x, z, r - 0.32))); return new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }).rotateX(-Math.PI / 2); }) }), []);
   useEffect(() => () => { for (const x of [mats.grass, mats.path, mats.square, ...mats.lanes, mats.heart, mats.pool]) { x.map?.dispose(); x.dispose(); } mats.line.dispose(); mats.soil.dispose(); }, [mats]);
-  useEffect(() => () => { for (const g of [geos.low, geos.trail, geos.hill, ...geos.zones, geos.square, ...geos.lines, geos.heart, ...geos.soil, ...geos.curbs]) g.dispose(); }, [geos]);
+  useEffect(() => () => { for (const g of [geos.low, geos.trail, geos.hill, geos.climb, ...geos.zones, geos.square, ...geos.lines, geos.heart, ...geos.soil, ...geos.curbs]) g.dispose(); }, [geos]);
   const sky = useRef<THREE.Group>(null), pick = (e: ThreeEvent<MouseEvent>) => { if (e.delta <= 8) { e.stopPropagation(); onPick(e.point.x, e.point.z); } };
   useFrame(({ clock }) => { if (sky.current) sky.current.position.x = Math.sin(clock.elapsedTime * 0.02) * 14; });
   return (
     <group>
       <mesh geometry={geos.low} material={mats.grass} receiveShadow onClick={pick} />
-      <mesh geometry={geos.trail} material={mats.path} receiveShadow renderOrder={1} /><mesh geometry={geos.hill} material={mats.path} receiveShadow renderOrder={1} />
+      <mesh geometry={geos.trail} material={mats.path} receiveShadow renderOrder={1} /><mesh geometry={geos.hill} material={mats.path} receiveShadow renderOrder={1} /><mesh geometry={geos.climb} material={mats.path} receiveShadow renderOrder={1} />
       {LANES.map(([x0, z0, x1, z1], i) => <mesh key={i} geometry={PLANE} material={mats.lanes[i]} position={[(x0 + x1) / 2, 0.02, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[x1 - x0 + 2, z1 - z0, 1]} receiveShadow />)}
       <mesh geometry={geos.square} material={mats.square} position={[0, 0.03, 0]} receiveShadow />
       <mesh geometry={geos.heart} material={mats.heart} position={[0, 0.04, 0]} receiveShadow />{geos.lines.map((g, i) => <mesh key={i} geometry={g} material={mats.line} position={[0, 0.05, 0]} receiveShadow />)}
@@ -189,7 +191,7 @@ export function Land({ night, still, names, onPick }: { night: boolean; still: b
       {jp ? <Kit id="homes" puts={() => HOUSES.map(({ m, at: [x, z], r, roof, k }) => homeOf(m, [x, under(x, z) - 0.05, z], r, roof, k))} /> : HOUSES.map(({ at: [x, z], r }, i) => { const [wall, roof, trim] = LOOKS[i % LOOKS.length]; return <group key={i} position={[x, under(x, z) - 0.05, z]} rotation={[0, r, 0]}><Kit id={`cottage ${i}`} puts={() => cottage({ wall, roof, trim }, i)} /></group>; })}
 
       <Cliff />
-      <Heights still={still} jp={jp} grass={mats.grass} onPick={pick} />
+      <Heights jp={jp} grass={mats.grass} onPick={pick} />
       <Lift still={still} />
       <Sea still={still} night={night} />
       <group ref={sky}><Many p="cloud_big" items={clouds[0]} as={CLOUD} cast={false} /><Many p="cloud_small" items={clouds[1]} as={CLOUD} cast={false} /></group>
