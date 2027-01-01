@@ -329,10 +329,7 @@ const furniture = (jp: boolean): Put[] => [
     ...[seatAt(i).chair, seatAt(i).guest].map((c): Put => ({ ...(jp ? { p: "jp:cafechair", s: 1.9 } : { p: "chair_A_wood", s: 1.5 }), at: [c.x + Math.sin(c.heading) * 0.05, 0, c.z + Math.cos(c.heading) * 0.05], r: c.heading })),
   ]),
 ];
-/** A parasol between each two tables side by side, over both. Drawn on its own and marked solid like a house, so it is
- *  hidden while it stands between the camera and Alice (TownScene). */
-const PARASOL = { solid: true, w: 2.4, d: 2.4 };
-/** The stall with the café's sign, hidden in the same way: the path up the ridge starts behind it. Narrower than it is, so it stays while she stands right in front of it. */
+/** The stall with the café's sign. Marked solid like a house, so it is hidden while it stands between the camera and Alice (TownScene): the west way up the hill starts behind it. Narrower than it is, so it stays while she stands right in front of it. */
 const STALL = { solid: true, w: 1, d: 3.6 };
 const MID = (CAFE.path[1] + CAFE.path[3]) / 2; // 돌길 한가운데의 z. 로봇은 돌길을 따라 오간다
 
@@ -510,7 +507,6 @@ export function Cafe({ lang, walker, order, call, still, asking, answer, sitting
   return (
     <group>
       <Kit id={jp ? "cafe jp" : "cafe"} puts={() => furniture(jp)} />
-      {CAFE.parasols.map(([x, z], i) => <group key={i} position={[x, 0, z]} userData={PARASOL}><Kit id="cafe parasol" puts={() => [{ p: "jp:parasol", s: 1.8 }]} /></group>)}
       {!jp && <Part c="#c98a55" at={[cx, 0.7, cz]} s={[1.6, 1.4, 4.6]} />}
       {come && GUESTS.map((g, i) => <Guest key={g.key} i={i} lang={lang} here={withWhom === i} quiet={!!asking} saying={talkingTo === i && answer === "say"} waiting={talkingTo === i && answer === "wait"} still={still} onPick={onGuest} />)}
       {/* 광장 돌바닥 위의 잔디와 낮은 테두리, 그 가운데로 난 광장에서 카운터까지의 돌길 */}

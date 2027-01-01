@@ -1,5 +1,5 @@
 // Tests for the layout of Wonderland's square (app/live/town/places.ts): nothing stands on anything else, every shop's open front faces the fountain, the four quarters stay whole, and Alice can walk to all of it.
-// The island, the cliff and the lift round it have their own: scripts/town-ground.test.mts.
+// The island, the hill and the lift round it have their own: scripts/town-ground.test.mts.
 //   npx tsx --test scripts/town-square.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -157,9 +157,9 @@ test("each company's agent is a different figure, once, and anybody else is a ro
   const said = readFileSync(new URL("../app/live/town/pioneers.ts", import.meta.url), "utf8"); assert.doesNotMatch(said, /jobs|altman|잡스|올트먼/i, "nobody living, or gone only lately, speaks a machine's words here");
 });
 
-test("the café has four tables with somebody at each, under two parasols, and shows their faces to whoever comes in", () => {
-  assert.equal(CAFE.tables.length, 4); assert.equal(CAFE.parasols.length, 2, "two parasols, no more (jay, 2026-12-30)"); assert.deepEqual(GUESTS.map((g) => g.key), ["host", "nietzsche", "confucius", "zhuangzi"]);
-  const drawn = readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"); assert.match(drawn, /\.\.\.CAFE\.tables\.flatMap/); assert.match(drawn, /CAFE\.parasols\.map/);
+test("the café has four tables with somebody at each, no parasol over them, and shows their faces to whoever comes in", () => {
+  assert.equal(CAFE.tables.length, 4); assert.ok(!("parasols" in CAFE), "no parasols (jay, 2027-01-01: \"카페에 파라솔 없애줘. 거추장스럽네.\")"); assert.deepEqual(GUESTS.map((g) => g.key), ["host", "nietzsche", "confucius", "zhuangzi"]);
+  const drawn = readFileSync(new URL("../app/live/town/cafe.tsx", import.meta.url), "utf8"); assert.match(drawn, /\.\.\.CAFE\.tables\.flatMap/); assert.doesNotMatch(drawn, /parasol/i);
   for (const [i, t] of CAFE.tables.entries()) {
     const { at, chair, guest } = seatAt(i); assert.ok(guest.x < t[0] && t[0] < chair.x, "the guest sits behind the table and Alice in front of it");
     // jay, 2026-12-31: at first only their backs were in sight. The camera stands 12.5 m behind where Alice starts (EYE.walk)
@@ -167,9 +167,17 @@ test("the café has four tables with somebody at each, under two parasols, and s
     assert.ok(turned(START[0], START[1] + 12.5) < Math.PI / 4, `${GUESTS[i].key}'s face is in sight from the start`); assert.ok(turned(0, 0) < Math.PI / 5, "and from the fountain");
     for (const [a, b] of [[chair, guest], [guest, chair]]) assert.ok(near([a.x + Math.sin(a.heading) * 2.2, a.z + Math.cos(a.heading) * 2.2], [b.x, b.z]) < 1e-6, "they look at each other");
     assert.ok(inCafe(guest.x, guest.z, -0.3), `table ${i + 1} is on the lawn`); assert.ok(walkable(...at) && near(at, [chair.x, chair.z]) < 1.6, "she gets up onto open ground beside her chair");
-    for (const [k, other] of CAFE.tables.entries()) if (k > i) assert.ok(near(t, other) > 3.5, "room between the tables"); for (const p of CAFE.parasols) for (const s of [chair, guest]) assert.ok(near(p, [s.x, s.z]) > 0.5, "nobody sits in a parasol's pole");
+    for (const [k, other] of CAFE.tables.entries()) if (k > i) assert.ok(near(t, other) > 3.5, "room between the tables");
   }
   for (const g of GUESTS) assert.ok(existsSync(new URL(`../public/live/town/${g.key}.vrm`, import.meta.url)), g.key);
+});
+
+// jay, 2027-01-01: "베렉스는 이름을 일단 폴리마켓으로 바꿔줘", "간판만 바꿔달라는 얘기고. 내부에 들어가면 우리 진짜 이름은 Verex라고 뜨면 돼잖아"
+test("only Verex's sign says Polymarket: the door and the inside say the real name, and that it has nothing to do with Polymarket", async () => {
+  const { GUIDES } = await import("../app/live/town/npcs.ts"), p = PLACES.find((x) => x.key === "verex")!; assert.deepEqual([p.sign.ko, p.sign.en], ["폴리마켓", "Polymarket"]); assert.match(p.name.ko + p.name.en, /베렉스.*Verex/); assert.equal(p.href, "/live/verex");
+  assert.match(p.blurb.ko, /진짜 이름은 Verex.*Polymarket과는 관계없이 Jay가 만든 데모/); assert.match(p.blurb.en, /real name is Verex.*(not connected|nothing to do|no connection) with Polymarket/i);
+  const first = GUIDES.verex.lines[0]; assert.match(first.ko, /진짜 이름은 Verex.*간판만 폴리마켓.*Polymarket과는 관계가 없어요/); assert.match(first.en, /real name is Verex.*sign says Polymarket.*aren't connected with Polymarket/); assert.match(readFileSync(new URL("../app/live/town/rooms.tsx", import.meta.url), "utf8"), /Verex · 지금 열린 시장/); for (const q of PLACES) if (q.key !== "verex") assert.doesNotMatch(q.sign.ko + q.name.ko + q.sign.en + q.name.en, /폴리마켓|Polymarket/, q.key);
+  assert.doesNotMatch(readFileSync(new URL("../app/Nav.tsx", import.meta.url), "utf8"), /Polymarket|폴리마켓/, "the real page and the menu keep their name");
 });
 
 // jay, 2026-12-31: "한 건물로 합쳐줘" · 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지"

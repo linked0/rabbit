@@ -10,15 +10,15 @@ Each part has a mark. The marks come from the same data as the [Jayverse map](/l
 
 ### Rabbit {{status:rabbit}}
 
-The site you are on, at www.jaylabs.xyz. It holds the map, the demos, these docs and the chat.
+The site you are on, at www.jaylabs.xyz. It holds the map, the demos, these docs and the chat. It opens in Wonderland, and the page about Jay is under Home in the top menu.
 
 ### Jay Chat and jayi {{status:chat}}
 
-The chat answers questions about Hyunjae Lee and about Jayverse. jayi is an open AI model that runs on Jay's own computer, so its answers cost only electricity. When that computer is off or busy, Claude, from Anthropic, answers instead.
+The chat answers questions about Hyunjae Lee and about Jayverse. Claude, from Anthropic, answers, up to a set amount a day. When that is used up, jayi answers instead: an open AI model on Jay's own computer, so it can only answer while that computer is on and connected to this site. You can also paste a long text and ask about it (up to 20,000 characters at a time).
 
 ### Wonderland {{status:=live}}
 
-The game on this site: a small 3D square with a fountain, a café and glass shops, one for each part of Jayverse. You play Alice, and the small rabbit beside her is your guide. The shops stand in four quarters by what they do, and a robot looks after each. They are open at the front, so you walk straight in, and you can click Jay, a robot or the rabbit to ask a question. Around the square is an island in the sea, with grass and hills to walk on and a lift up the cliff to a path across the fields. At the café, whoever sits down and orders can talk with Nietzsche, Confucius, Zhuangzi or the host, in words that an AI makes up from their ideas. Everything is for trying out, with test tokens only. [Enter Wonderland](/live/town)
+The game on this site: a small 3D square with a fountain, a café and glass shops, one for each part of Jayverse. You play Alice, and the small rabbit beside her is your guide. The shops stand in four quarters by what they do, and a robot looks after each. They are open at the front, so you walk straight in, and you can click Jay, a robot or the rabbit to ask a question. Around the square is an island in the sea. To the south you come straight to the beach, and to the north is Rabbit Hill, which you can walk up or ride up on the lift, with a path across the fields on top. At the café, whoever sits down and orders can talk with Nietzsche, Confucius, Zhuangzi or the host, in words that an AI makes up from their ideas. Everything is for trying out, with test tokens only. [Enter Wonderland](/live/town)
 
 ### Agora {{status:=live}}
 

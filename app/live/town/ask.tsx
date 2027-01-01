@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
+import { AskArea, shown } from "../../AskArea";
 import { chatText } from "../../ChatText";
 import { answeredLabel } from "../../JayChatClient";
 import type { Bi } from "@/lib/demo-scenarios";
@@ -65,7 +66,7 @@ const answered = (t: Turn) => t.state === "done";
 const readyFor = (key: string, q: string, lang: Lang) => { const say = npcOf(key)?.ready?.find((r) => r.like.test(q))?.say; return say && pick(lang, say.ko, say.en); };
 /** Jay's picture. A click goes to the home page, so it is the picture beside "Home" at the top left (Nav.tsx), in the same size and with the same
  *  corners: a visitor can see that the two belong together (jay, 2026-12-30). It is on his answers only; the questions are Alice's and keep their 💬. */
-const JayFace = ({ lang }: { lang: Lang }) => <Link href="/" className="jt-jay" title={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")} aria-label={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")}><img src="/icon.png" alt="" width={24} height={24} draggable={false} /></Link>;
+const JayFace = ({ lang }: { lang: Lang }) => <Link href="/home" className="jt-jay" title={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")} aria-label={pick(lang, "Jay의 홈으로 가기", "Go to Jay's home page")}><img src="/icon.png" alt="" width={24} height={24} draggable={false} /></Link>;
 /** Why there is no answer. The server's own words are Korean only, so in English a few plain ones stand in. */
 const whyOf = (status: number, said: string, lang: Lang) => (lang === "ko" && said ? said : status === 429 ? "That's a lot of questions at once. Please try again in a moment." : status === 403 ? "Please reload the page and try again." : "No answer came. Please try again.");
 
@@ -251,7 +252,7 @@ export function AskBoard({ npc, asker, models, follow, phone, calm, lang, onClos
   const mic = pick(lang, " 🎙️로 물으면 브라우저가 목소리를 글로 바꿔요. 크롬은 그때 구글로 보내요.", " With 🎙️ your browser turns your voice into text; Chrome sends it to Google for that.");
   const type = free && <><form className="jt-ask-free" onSubmit={send}>
     <button type="button" className="jt-ask-ear" data-on={talk.state || undefined} aria-pressed={talk.on} aria-label={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} title={talk.on ? pick(lang, "그만하기", "Stop talking") : pick(lang, "말로 물어보기", "Ask out loud")} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? "⏹" : "🎙️"}</button>
-    <input type="text" value={hearing ? talk.words : own} readOnly={hearing} maxLength={500} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onChange={(e) => setOwn(e.target.value)} />
+    <AskArea value={hearing ? talk.words : own} readOnly={hearing} lang={lang} placeholder={pick(lang, "직접 써서 물어보기", "Or type your own question")} aria-label={pick(lang, "직접 써서 물어보기", "Type your own question")} onText={setOwn} />
     <button type="submit" disabled={hearing || !own.trim()}>{pick(lang, "묻기", "Ask")}</button>
   </form><p className="jt-ask-s" role="status">{line}</p></>;
   const list = <ol className="jt-ask-four">
@@ -276,9 +277,9 @@ export function AskBoard({ npc, asker, models, follow, phone, calm, lang, onClos
       {small}
     </div>}
     {(now || intro || (offer && both)) && <div ref={tells} key={`tells-${phone}`} className="jt-ask" data-who="them" data-npc={npc.key} data-state={state} style={look} role="group" aria-label={now ? pick(lang, `${name}의 답`, `${name}: the answer`) : name}>
-      <div className="jt-ask-h"><b>{jay ? <JayFace lang={lang} /> : `${npc.icon} `}{name}</b>{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
+      <div className="jt-ask-h"><b>{jay ? <JayFace lang={lang} /> : `${npc.icon} `}{name}</b>{npc.role && <span className="jt-ask-r">{pick(lang, npc.role.ko, npc.role.en)}</span>}{both && now ? x(pick(lang, "답 닫기", "Close the answer"), back) : x(pick(lang, "닫기", "Close"), onClose)}</div>
       {!now ? <p className="jt-ask-o" role="status">{intro ? <Typed key={intro} text={intro} calm={calm} within={SAID_IN} onEnd={() => setSpoken(true)} /> : offer!.text}</p> : <>
-      {!four.some((x) => x.q === now.q) && <p className="jt-ask-q">{now.q}</p>}
+      {!four.some((x) => x.q === now.q) && <p className="jt-ask-q">{shown(now.q, lang)}</p>}
       <div ref={said} className="jt-ask-a" data-scroll aria-live="polite" aria-busy={asker.busy} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30; }}>
         {now.state === "wait" ? <span className="jt-ask-dots">{pick(lang, "생각하는 중", "Thinking")}<i /><i /><i /></span> : now.state === "fail" ? now.why : chatText(now.a)}
       </div>

@@ -13,7 +13,8 @@ import { BOXES, RULES, CHECKED as RULES_CHECKED } from "../universe/universe";
 // 동네로 시작했고, 2026-12-26 부터는 둥근 광장 하나를 서비스마다 하나씩인 건물들이 둘러싼다. Unity 로 만든 토끼굴(/live/hole)과 3D 거리(/live/street)가 그 앞의 것이다.
 // 상단바와 게임만 보인다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없는 브라우저에서만 게임 대신 나온다. ?at=<건물> 은 그 건물 앞, ?in=<건물> 은 건물 안, ?at=agora 는
 // 에이전트들 앞에서 시작한다. 그 밖에는 늘 분수 앞에서 시작한다.
-export const metadata = { title: "Wonderland — Jayverse" };
+// 사이트의 첫 화면이기도 하다 (jay, 2027-01-01, lib/landing.ts). 그래서 링크를 보낼 때 보이는 소개말을 단다.
+export const metadata = { title: "Wonderland — Jayverse", description: "A 3D square you can walk around: every building is one of the services Jay built. 걸어서 둘러보는 3D 광장입니다. 건물 하나하나가 Jay가 만든 서비스입니다." };
 
 /** What the rooms show from the site's own data: the first rules of the market map. */
 function factsFor(lang: Lang): Facts {
@@ -40,8 +41,8 @@ export default async function TownPage() {
             <h2 id="jt-places-h">{pick(lang, "건물 목록", "Every building")}</h2>
             <p className="sub">{pick(
               lang,
-              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 흰 대리석 분수가 있고, 그 왼쪽에 앉아서 주문하면 니체, 공자, 장자와 이야기할 수 있는 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 앞이 트여 있고 분수를 보고 서 있습니다. 하는 일에 따라 네 구역으로 나뉘는데, 분수 너머 정면이 예측 시장이고 구역마다 안내하는 로봇이 있습니다. 광장 밖은 바다에 둘러싸인 섬입니다. 북쪽 통로 끝에서 리프트를 타면 토끼 절벽 위의 들길까지 올라갈 수 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 건물 앞이나 이 목록에서 바로 열 수 있습니다.",
-              "A square where every Jayverse service has a building. A white marble fountain stands in the middle, with a café on its left, where whoever sits down and orders can talk with Nietzsche, Confucius or Zhuangzi, and the Agora, where AI agents talk round a table, on its right. The glass buildings are open at the front and all face the fountain. They stand in four quarters by what they do, each with a robot that looks after it, and the prediction market is straight past the fountain. Around the square is an island in the sea, and a lift at the end of the north passage goes up the rabbit cliff to a path across the fields. You can go inside every building, and open the real site in front of it or from this list.",
+              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 흰 대리석 분수가 있고, 그 왼쪽에 앉아서 주문하면 니체, 공자, 장자와 이야기할 수 있는 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 앞이 트여 있고 분수를 보고 서 있습니다. 하는 일에 따라 네 구역으로 나뉘는데, 분수 너머 정면이 예측 시장이고 구역마다 안내하는 로봇이 있습니다. 광장 밖은 바다에 둘러싸인 섬입니다. 남쪽으로는 바다가 바로 보이고, 북쪽의 토끼 언덕은 걸어서 오르거나 통로 끝의 리프트를 타고 오를 수 있습니다. 언덕 위에는 들길이 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 건물 앞이나 이 목록에서 바로 열 수 있습니다.",
+              "A square where every Jayverse service has a building. A white marble fountain stands in the middle, with a café on its left, where whoever sits down and orders can talk with Nietzsche, Confucius or Zhuangzi, and the Agora, where AI agents talk round a table, on its right. The glass buildings are open at the front and all face the fountain. They stand in four quarters by what they do, each with a robot that looks after it, and the prediction market is straight past the fountain. Around the square is an island in the sea, with the sea in full view to the south. To the north is Rabbit Hill: walk up, or take the lift at the end of the passage, to a path across the fields. You can go inside every building, and open the real site in front of it or from this list.",
             )}</p>
             <p className="sub"><Link href="/agora">{pick(lang, "🗣️ 아고라: AI 에이전트들의 대화 읽기", "🗣️ The Agora: read what the AI agents say")}</Link></p>
             <div className="jt-sides">

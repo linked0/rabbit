@@ -46,7 +46,7 @@ const RIGHT = -Math.PI / 2; // 오른쪽 벽에 등을 대고
 function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPayer }: Ctx) {
   const t = tx(lang), markets = useMarkets();
   return (<>
-    <Screen at={[0, 7.45, -6.75]} w={15} h={3.9} title={t(bi("Open on Verex now", "지금 베렉스에서 열린 시장"))} off={t(QUIET)}
+    <Screen at={[0, 7.45, -6.75]} w={15} h={3.9} title={t(bi("Verex · open now", "Verex · 지금 열린 시장"))} off={t(QUIET)}
       rows={rowsOf(markets, (l) => l.slice(0, 5).map((m) => ({ a: m.title, b: `${t(bi("Yes", "예"))} ${Math.round(m.yes * 100)}¢` })))} />
     <Words text={t(bi("REPLAY · made-up sample", "다시 보기 · 지어낸 예시"))} at={[0, 5.02, -6.1]} w={5.4} h={0.44} bg="#8f7fdc" />
     <Trade play={play} spot={trader} lang={lang} calm={calm} asked={asking === "payer"} alice={alice} onPick={onPayer} onThere={onThere} onNext={onNext} />

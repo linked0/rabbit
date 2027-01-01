@@ -1,4 +1,4 @@
-// Tests for the five pilgrims on the field path above the rabbit's cliff (app/live/town/pilgrims.ts, walkers.tsx): who they are, what the model is told, how they walk, and how Alice comes to talk with them.
+// Tests for the five pilgrims on the field path on top of Rabbit Hill (app/live/town/pilgrims.ts, walkers.tsx): who they are, what the model is told, how they walk, and how Alice comes to talk with them.
 // jay, 2027-01-01, with a picture of Alice beside two of them: "이 사람들과도 대화할 수 있도록 이들은 산티아고 여행자들이야"
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/town-pilgrims.test.mts
 import { test } from "node:test";
@@ -51,11 +51,11 @@ test("their figures are free ones, small enough to fetch on the way up, and fetc
   assert.ok(all < 6_000_000, `${all}`); const src = readFileSync("app/live/town/walkers.tsx", "utf8"); assert.match(src, /return come \? /); assert.match(src, /lift\.riding \|\| a\.y > 5/);
 });
 
-test("their way runs from the top of the ridge to the town, on ground they can walk on, without a jump", () => {
-  const first = alongWay(0), last = alongWay(WAY_LONG); assert.ok(Math.hypot(first.x - GATE.at[0], first.z - GATE.at[1]) < 6, "in at the ridge"); assert.ok(Math.hypot(last.x - TOWN[0], last.z - TOWN[1]) < 32, "and out at the town"); assert.deepEqual(alongWay(WAY_LONG + 50), last);
+test("their way runs from the top of the west way to the town, on ground they can walk on, without a jump", () => {
+  const first = alongWay(0), last = alongWay(WAY_LONG); assert.ok(Math.hypot(first.x - GATE[0], first.z - GATE[1]) < 6, "in at the brow"); assert.ok(Math.hypot(last.x - TOWN[0], last.z - TOWN[1]) < 32, "and out at the town"); assert.deepEqual(alongWay(WAY_LONG + 50), last);
   let was = first; for (let m = 1; m < WAY_LONG; m += 1) { const at = alongWay(m), d = Math.hypot(at.x - was.x, at.z - was.z); assert.ok(d > 0.85 && d < 1.01, `${d.toFixed(2)} m after one at ${m}`); assert.ok(onTop(at.x, at.z) && offPath(at.x, at.z) < 1.2, `off the path at ${m}: ${offPath(at.x, at.z).toFixed(1)}`); const bend = Math.abs(Math.atan2(Math.sin(at.turn - was.turn), Math.cos(at.turn - was.turn))); assert.ok(bend < 0.5, `a corner at ${m}: ${bend.toFixed(2)}`);
-    if (m < WAY_LONG - 14) for (const side of [-1.25, -0.72, 0.72, 1.25]) assert.ok(walkable(at.x - Math.cos(at.turn) * side, at.z + Math.sin(at.turn) * side), `no room ${side} m beside it at ${m}`); was = at; }
-  for (const { key, walks } of PILGRIMS) assert.ok(walks.from > 0 && walks.from < WAY_LONG - 60, `${key} is on the way when the visit starts`);
+    if (m < WAY_LONG - 14) for (const side of [-3.5, -1.25, 1.25, 3.5]) assert.ok(walkable(at.x - Math.cos(at.turn) * side, at.z + Math.sin(at.turn) * side), `no room ${side} m beside it at ${m}`); was = at; }
+  for (const { key, walks } of PILGRIMS) assert.ok(Math.abs(walks.side) < 2.4, `${key} keeps to the path, with room to step aside`); for (const { key, walks } of PILGRIMS) assert.ok(walks.from > 0 && walks.from < WAY_LONG - 60, `${key} is on the way when the visit starts`);
   for (const at of [LIFT.top, [CAMINO[20][0], CAMINO[20][1]]]) assert.ok(PILGRIMS.filter(({ walks }) => { const p = alongWay(walks.from); return Math.hypot(p.x - at[0], p.z - at[1]) < 60; }).length >= 2, "whoever comes up by the lift meets some of them");
 });
 
@@ -79,7 +79,7 @@ test("up there the rabbit's card sends her to the nearest pilgrim she hasn't ask
   const t = nearby({ x, z }, folk, null, none).todo[0]; assert.match(t.text.ko, /^순례자 아나에게 말 걸기$/); assert.match(t.text.en, /^Talk to Ana from Seville, a pilgrim$/);
 });
 
-test("the two boxes find their place beside heads high up on the cliff as they do down in the square", () => {
+test("the two boxes find their place beside heads high up on the hill as they do down in the square", () => {
   const see = (y: number, width: number, height: number) => { const c = new THREE.PerspectiveCamera(52, width / height); c.position.set(0, 3.4 + y, 8.5); c.rotation.x = -0.157; c.updateProjectionMatrix(); return boxRoom(c, { width, height }, { x: 0.85, z: 0, h: 2.4, w: 0.5, y }, { x: -0.85, z: 0, y }, false); };
   for (const [w, h] of [[1440, 840], [1100, 640], [900, 840]]) { const low = see(0, w, h), high = see(41.8, w, h); assert.equal(low.two, high.two); assert.ok(Math.abs(low.width - high.width) < 0.01 && Math.abs(low.aside - high.aside) < 0.001, `${w}: ${JSON.stringify([low, high])}`); }
 });

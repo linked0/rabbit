@@ -25,7 +25,7 @@ export const ZONES: { key: Zone; name: Bi; color: string; bot: string }[] = [
 
 /** The paved square: `half` its width, with corners of radius `round`. The shops' fronts stand 1 m behind its edge. */
 export const SQUARE = { half: 37, round: 26 };
-/** The passage that leads off it to the north, out to the grass, the lift and the cliff (jay, 2027-01-01: "원래 정산소 자리는 그 뒤쪽으로 나아갈수 있는 통로로 만들어줘"). */
+/** The passage that leads off it to the north, out to the grass, the lift and the hill (jay, 2027-01-01: "원래 정산소 자리는 그 뒤쪽으로 나아갈수 있는 통로로 만들어줘"). */
 export const LANES: Rect[] = [[-4, -52, 4, -33]];
 /** The fountain's pool, an oval in the middle of the square: half its length and half its width. What stands in it is fountain.tsx. */
 export const POOL = { a: 10, b: 5.6 };
@@ -96,7 +96,7 @@ export const inAgora = (x: number, z: number, m = 0) => Math.hypot(x - AX, z - A
 // 탁자마다 한 사람씩 앉혔다 (jay: "각각의 테이블에 앉아 있고, 내가 그 캐릭터와 대화를 하는데", "테이블의 4개가 되어야 겠네"). 누가 어디에 앉는지는 guests.ts 의 차례다.
 // 탁자는 돌길의 북쪽과 남쪽에 둘씩이다. 손님은 탁자의 서쪽에 앉아 광장 한가운데(CAFE.face)를 바라보고, 앨리스는 그 맞은편에 앉는다. 그래서 처음 자리에서도 네 사람의 얼굴이 보인다
 // (jay, 2026-12-31: 처음에 철학자들의 등만 보여서 이상하다). 마주 앉으면 카메라는 남쪽에서 두 사람을 옆에서 본다.
-// 파라솔은 둘뿐이라 (jay, 2026-12-30: "두개 파라솔만 유지해줘") 나란한 두 탁자 사이에 하나씩 서서 둘을 같이 덮는다. 그림과 주문은 cafe.tsx.
+// 파라솔은 없다: 넷에서 둘로 줄였다가 (2026-12-30) 모두 치웠다 (jay, 2027-01-01: "카페에 파라솔 없애줘. 거추장스럽네"). 그림과 주문은 cafe.tsx.
 const CAFE_X = -34.8, CAFE_Z = -1; // 가판대의 가운데
 export const CAFE = {
   rect: [CAFE_X + 1, CAFE_Z - 7, CAFE_X + 8.6, CAFE_Z + 7] as Rect, // 잔디. 광장 안에 있어서 어느 쪽으로든 걸어 들어간다
@@ -108,7 +108,6 @@ export const CAFE = {
   order: [CAFE_X + 1.75 + 1.7, CAFE_Z - 0.7] as XZ,
   path: [CAFE_X + 1.3, CAFE_Z - 1.4, CAFE_X + 8.6, CAFE_Z + 1.4] as Rect, // 분수 쪽에서 카운터까지의 돌길
   tables: [[3.2, -4.9], [6.8, -4.9], [3.2, 4.9], [6.8, 4.9]].map(([x, z]): XZ => [CAFE_X + x, CAFE_Z + z]),
-  parasols: [-4.9, 4.9].map((z): XZ => [CAFE_X + 5, CAFE_Z + z]),
   face: [0, 8] as XZ, // 손님들이 바라보는 곳: 분수 앞, Jay와 처음의 앨리스 사이
 };
 export const ORDER_NEAR = 2.6;
@@ -118,9 +117,9 @@ export const seatAt = (i: number): { at: XZ; chair: { x: number; z: number; head
   const [x, z] = CAFE.tables[i], look = Math.atan2(CAFE.face[0] - x, CAFE.face[1] - z), dx = Math.sin(look) * 1.1, dz = Math.cos(look) * 1.1;
   return { at: [x + dx, z + dz + (z < CAFE_Z ? 1.45 : -1.45)], chair: { x: x + dx, z: z + dz, heading: look - Math.PI }, guest: { x: x - dx, z: z - dz, heading: look } };
 };
-// 탁자와 그 양쪽의 의자, 파라솔 기둥, 그리고 가판대는 밟지 않는다
+// 탁자와 그 양쪽의 의자, 그리고 가판대는 밟지 않는다
 export const CAFE_BLOCKS: Rect[] = [
-  ...CAFE.tables.flatMap(([x, z], i): Rect[] => { const { chair: a, guest: b } = seatAt(i); return [[x - 0.75, z - 0.75, x + 0.75, z + 0.75], ...[a, b].map((c): Rect => [c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5])]; }), ...CAFE.parasols.map(([x, z]): Rect => [x - 0.3, z - 0.3, x + 0.3, z + 0.3]),
+  ...CAFE.tables.flatMap(([x, z], i): Rect[] => { const { chair: a, guest: b } = seatAt(i); return [[x - 0.75, z - 0.75, x + 0.75, z + 0.75], ...[a, b].map((c): Rect => [c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5])]; }),
   [CAFE.counter[0] - 2, CAFE.counter[1] - 2.6, CAFE.counter[0] + 1.5, CAFE.counter[1] + 2.6],
 ];
 /** Where the café's robot stands at a table to take an order and to put it down: on the far side of it as the camera sees it, so it never stands before the two who sit there. */
@@ -147,9 +146,11 @@ export const PLACES: Place[] = ([
   // 예측 시장: 분수 너머 정면. 가장 큰 베렉스 홀이 가운데이고, 거기서 사고파는 에이전트들의 공방이 그 왼쪽에, 시장을 내다보는 전망대가 통로 건너 오른쪽에 있다
   {
     key: "verex", zone: "market", href: "/live/verex", icon: "🏛️", shape: "hall", at: [-17.3, -43.9], size: [17, 13, 13], color: "#ece7fb", roof: "#8f7be8", trim: "#7b61e0",
-    sign: bi("Verex", "베렉스"),
+    // 간판만 누구나 아는 이름이다 (jay, 2027-01-01: "베렉스는 이름을 일단 폴리마켓으로 바꿔줘. 일단 사용자가 헤깔리지 않는게 중요하지", "간판만 바꿔달라는 얘기고. 내부에 들어가면 우리 진짜 이름은 Verex라고 뜨면 돼잖아").
+    // 남의 상표라서, 문 앞과 안에서는 진짜 이름이 Verex 이고 Polymarket 과 관계없는 데모라고 꼭 밝힌다 (scripts/town-square.test.mts)
+    sign: bi("Polymarket", "폴리마켓"),
     name: bi("Verex Market Hall", "베렉스 마켓 홀"),
-    blurb: bi("The prediction market: an order book, a market maker, and settlement on the chain.", "예측 시장입니다. 호가창과 마켓메이커가 있고, 정산은 체인에서 합니다."),
+    blurb: bi("A prediction market like Polymarket. Its real name is Verex: Jay's own demo, not connected with Polymarket. It has an order book and a market maker, and settles on the chain.", "폴리마켓 같은 예측 시장입니다. 진짜 이름은 Verex이고, Polymarket과는 관계없이 Jay가 만든 데모입니다. 호가창과 마켓메이커가 있고, 정산은 체인에서 합니다."),
   },
   {
     // 에이전트 공방과 트레이딩 에이전트를 한 건물에 모았다 (jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?", "합쳐줘"). 하는 일이 달라서 창구를 나누고, 실제 화면도 둘 다 남겨 둔다(also)

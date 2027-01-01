@@ -20,7 +20,7 @@ export const MOVES: Record<string, [number, number]> = {
 /** `ask` is the one she walks up to in order to ask them something (a key of npcs.ts): their questions open when she gets there. */
 /** `chair` is where she sits down when she reaches the end of her path, and `seat` where she sits now: she is drawn there, while x and z stay
  *  beside it on open ground, so walking off from the chair never starts inside the table. A walk, a key or a click on her gets her up. */
-/** `y` is how high the ground under her is (ground.ts). `ride` is set while she is on the lift up or down the cliff: she walks on, rides, and walks off. `then` is where she was sent on the
+/** `y` is how high the ground under her is (ground.ts). `ride` is set while she is on the lift up or down the hill: she walks on, rides, and walks off. `then` is where she was sent on the
  *  other level, and what she does there: she goes on to it when she is off the lift. */
 export type Goal = { face?: number; turn?: number; into?: string; meet?: [number, number] };
 export type Ride = { up: boolean; stage: "on" | "ride" | "off"; t: number };
