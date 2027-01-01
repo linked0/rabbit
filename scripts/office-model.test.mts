@@ -12,13 +12,14 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) {
   throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 }
 
-const { before, controls, noteOf, topicPage } = await import("../app/live/town/talk.ts");
+const { before, controls, noteOf, rowNote, topicPage, typingNote } = await import("../app/live/town/talk.ts");
+const { MINE_MAX, isMine, mineOf, readMine } = await import("../app/live/town/mine.ts");
 const { words } = await import("../app/live/town/sketch.ts");
 const { sketchOf } = await import("../lib/office/sketch.ts");
-const { ALICE, ALICE_MAX, DEFAULT_AGENTS, LINE_MAX, OFFICE_MODELS, VISIT_LINES, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelNow, modelOf, nextBy, parseAgentLines, shownName, vendorOf, visitLines } = await import("../lib/office/spec.ts");
+const { ALICE, ALICE_MAX, DEFAULT_AGENTS, LINE_MAX, OFFICE_MODELS, TITLE_MAX, VISIT_LINES, isOfficeModel, isOpenAiModel, langOf, modelLabel, modelNow, modelOf, nextBy, parseAgentLines, questionOf, shownName, vendorOf, visitLines } = await import("../lib/office/spec.ts");
 const { JSON_RULE, askLocal, parseOpinion } = await import("../lib/office/local-model.ts");
 const { askOpenAi } = await import("../lib/office/openai.ts");
-const { OPINION, placeOf, userPrompt, visitBudgets } = await import("../lib/office/engine.ts");
+const { OPINION, placeOf, stepsOf, userPrompt, visitBudgets } = await import("../lib/office/engine.ts");
 const { AIMS, LATER, SETTLED_KEEP, aimLabel, aimOf, nextAim, standing, stepOf } = await import("../lib/office/steps.ts");
 const { SEEDS } = await import("../lib/office/seed.ts");
 
@@ -50,7 +51,7 @@ test("the turn before is shown over the one that goes on now, and never the same
 });
 
 test("model names read as names", () => {
-  assert.deepEqual(["claude-haiku-5-5", "gpt-6-luna", "gpt-6.3-astra", "qwen3.8:27b", "jayi"].map(modelLabel), ["Claude Haiku 5.5", "GPT-6 Luna", "GPT-6.3 Astra", "Qwen3.8 27B", "jayi"]);
+  assert.deepEqual(["claude-haiku-5-5", "gpt-6-luna", "gpt-6.3-astra", "qwen3.8:27b", "qwen4:35b-a3b", "qwen4:35b-a3b-nvfp4", "qwen4:35b-a3b-q4_K_M", "jayi"].map(modelLabel), ["Claude Haiku 5.5", "GPT-6 Luna", "GPT-6.3 Astra", "Qwen3.8 27B", "Qwen4 35B-A3B", "Qwen4 35B-A3B", "Qwen4 35B-A3B", "jayi"], "how far a file was squeezed is not part of the name");
 });
 
 test("a hand-written agent gets a company from its name, and Gemini is refused while there is no key", () => {
@@ -198,9 +199,9 @@ test("the list shows four topics at a time, and opens at the picked one", () => 
 });
 
 /** What useTalk gives, without React. */
-function player(p: { own?: boolean; last?: string; open?: boolean; now?: number; picked?: number; lines?: number; past?: boolean; thinking?: string; why?: string; topics?: number }) {
+function player(p: { own?: boolean; mine?: boolean; spare?: boolean; typing?: boolean | "topic"; last?: string; open?: boolean; now?: number; picked?: number; lines?: number; past?: boolean; thinking?: string; why?: string; topics?: number }) {
   const did: string[] = [], lines = Array.from({ length: p.lines ?? 3 }, (_, i) => ({ key: i === (p.lines ?? 3) - 1 ? p.last ?? "claude" : "claude", who: "Claude Haiku 5.5", text: `line ${i}`, other: false, sketch: null, aim: "" }));
-  return { did, talk: { id: 10, no: 1, title: "T1", lines, topics: list(p.topics ?? 3), agents: [], past: !!p.past }, now: p.now ?? (p.open ? 0 : -1), open: !!p.open, picked: p.picked ?? 10, thinking: p.thinking ?? "", failed: false, why: p.why ?? "", own: !!p.own, typing: false, setTyping: () => {}, draft: "", setDraft: () => {}, tell: async () => true, turning: false, step: (by: number) => did.push(`step ${by}`), back: () => did.push("list"), again: async () => { did.push("again"); }, to: () => {}, pick: () => {}, speak: async () => {} } as unknown as Player & { did: string[] };
+  return { did, talk: { id: 10, no: 1, title: "T1", lines, topics: list(p.topics ?? 3), agents: [], past: !!p.past }, now: p.now ?? (p.open ? 0 : -1), open: !!p.open, picked: p.picked ?? 10, thinking: p.thinking ?? "", failed: false, why: p.why ?? "", own: !!p.own, mine: !!p.mine, spare: !!p.spare, adding: () => did.push("add"), ask: async () => true, typing: p.typing ?? false, setTyping: () => {}, draft: "", setDraft: () => {}, tell: async () => true, turning: false, step: (by: number) => did.push(`step ${by}`), back: () => did.push("list"), again: async () => { did.push("again"); }, to: () => {}, pick: () => {}, speak: async () => {} } as unknown as Player & { did: string[] };
 }
 test("one pair of ◀ ▶: topics while the list is on the board, lines once a talk has started, and each stops at its ends", () => {
   const at = (p: Player, owner = false) => { const c = controls(p, owner, "en"); return [c.count, c.prev.on, c.next.on, !!c.list, !!c.again]; };
@@ -327,4 +328,43 @@ test("the first talks that said the same thing over and over make room for the n
   const engine = src("lib/office/engine.ts"), ready = engine.split("function ensureSchema")[1].split("// ── 주제")[0];
   assert.match(engine, /FLAT_SEEDS = \["2026-12-31T05:46:34\.102Z", "2026-12-31T05:46:47\.840Z", "2026-12-31T05:46:57\.730Z"\]/); assert.match(ready, /SELECT MAX\(u\."createdAt"\)[^`]*IN \(\$\{FLAT_SEEDS\[0\]\}/); assert.match(ready, /u\."step" IS NOT NULL/);
   for (const t of SEEDS) assert.ok(t.lines.every((l) => Date.parse(l.at) > Date.parse("2026-12-31T05:46:57.730Z")), "the new ones are never taken for the old");
+});
+
+test("a question for the list is one line of up to 200 letters, and nothing else is one", () => {
+  assert.equal(questionOf("  How do\n we   start? "), "How do we start?"); assert.equal(questionOf("x".repeat(TITLE_MAX)), "x".repeat(TITLE_MAX));
+  for (const bad of ["", "  \n ", "x".repeat(TITLE_MAX + 1), null, undefined, 5, ["a"], {}]) assert.equal(questionOf(bad), null, JSON.stringify(bad));
+});
+test("a visitor's own questions live in their browser: five at most, each opened by Alice asking it, and whatever else is stored there is left out", () => {
+  const a = mineOf("A?", []), b = mineOf("B?", [a]); assert.deepEqual([a.id, b.id, mineOf("C?", [b]).id].map(isMine), [true, true, true]); assert.equal(new Set([a.id, b.id, mineOf("C?", [a, b]).id]).size, 3);
+  for (const id of [1, 42, -1, -3, undefined]) assert.equal(isMine(id), false, `${id} is a topic of the list, or of the site's own files`);
+  assert.deepEqual(a.turns.map((t) => [t.agent, t.text]), [["alice", "A?"]]);
+  const line = { agent: "claude", text: "Yes.", ko: "네.", model: "claude-haiku-5-5", step: { aim: 0, settled: "S", open: "" }, sketch: { kind: "cloud" } }, kept = readMine(JSON.stringify([{ id: 7, title: " A? ", turns: [a.turns[0], line, { agent: "mallory", text: "x" }, { agent: "claude" }, null] }]));
+  assert.deepEqual(kept.map((m) => [isMine(m.id), m.title, m.turns.map((t) => `${t.agent} ${t.text} ${t.step?.aim} ${t.sketch}`)]), [[true, "A?", ["alice A? undefined null", "claude Yes. 0 null"]]], "the id is given anew, and only real lines stay");
+  assert.deepEqual(readMine(JSON.stringify([{ title: "B?", turns: [line] }]))[0].turns.map((t) => t.agent), ["alice"], "a talk starts with the question itself");
+  assert.equal(readMine(JSON.stringify(Array.from({ length: 9 }, (_, i) => ({ title: `Q${i}` })))).length, MINE_MAX); assert.equal(readMine(JSON.stringify([{ title: "Q", turns: Array.from({ length: 90 }, () => a.turns[0]) }]))[0].turns.length, VISIT_LINES);
+  for (const bad of [null, "", "{", "5", "{}", "[null, 3, {}]", '[{"title":""}]']) assert.deepEqual(readMine(bad), [], String(bad));
+});
+test("the list has a button to add a question, and a talk has none; what nobody has answered can go off the list again", () => {
+  const p = player({}), c = controls(p, false, "ko"); assert.equal(c.add!.label, "＋ 질문 추가"); c.add!.act(); assert.deepEqual(p.did, ["add"]); assert.equal(controls(player({ typing: "topic" }), false, "en").add!.label, "✕ Close"); assert.equal(controls(player({ open: true }), false, "en").add, undefined);
+  const again = (q: Parameters<typeof player>[0], owner = false) => { const { label, on } = controls(player({ open: true, now: 0, ...q }), owner, "en").again!; return [label, on]; };
+  assert.deepEqual(again({ lines: 1, last: "alice", own: true, mine: true, spare: true }), ["✕ Take it off", true]); assert.deepEqual(again({ lines: 1, last: "alice", spare: true }, true), ["✕ Take it off", true]); assert.deepEqual(again({ lines: 1, spare: true, thinking: "claude" }, true), ["✕ Take it off", false]);
+  assert.deepEqual(again({ own: true, mine: true }), ["↺ Start over", true], "once somebody has answered, the same button starts it over");
+});
+test("it is said who will see a question: everybody for the owner's, this browser only for a visitor's", () => {
+  assert.match(typingNote(true, "en", true), /everybody/); assert.match(typingNote(false, "en", true), /stays in this browser/); assert.notEqual(typingNote(false, "ko", true), typingNote(false, "ko"));
+  assert.match(noteOf(player({ open: true, now: 0, own: true, mine: true }), false, "en"), /stay in this browser/); assert.match(noteOf(player({ why: "full" }), false, "en"), new RegExp(`keep ${MINE_MAX} questions`));
+  assert.deepEqual([rowNote({ turns: 1 }, "en"), rowNote({ turns: 2 }, "en"), rowNote({ turns: 3, mine: true }, "en"), rowNote({ turns: 1 }, "ko")], ["1 line", "2 lines", "Yours", "1마디"]);
+  assert.match(src("app/live/town/TownScene.tsx"), /\{!\(player\.mine && started\) && <Link href="\/agora"/, "the page with the whole talks doesn't have it, so nothing leads there");
+});
+test("the talk about a visitor's own question goes from the goal to a plan like the others, and nothing of it reaches the table", () => {
+  const own = ["alice", "claude", "openai", "qwen", "alice", "claude", "openai"].map((agent, i) => ({ agent, text: `Line ${i}. More.` })), steps = stepsOf(own);
+  assert.deepEqual(steps.map((s) => s.step?.aim), [undefined, null, 0, 1, undefined, null, 2]); assert.equal(steps[2].step!.settled, "Line 2.");
+  assert.equal(placeOf(stepsOf(own.slice(0, 1))).aim, null, "the first answer is to Alice"); assert.equal(placeOf(stepsOf(own.slice(0, 2))).aim, 0); assert.equal(placeOf(steps).aim, 3); assert.deepEqual(placeOf(stepsOf(own.slice(0, 3))).settled, ["Line 1.", "Line 2."]);
+  const engine = src("lib/office/engine.ts"), answer = engine.split("export async function reply")[1].split("\n}\n")[0]; assert.match(answer, /mine \? placeOf\(all\) : placeOf\(all, true\)/); assert.match(answer, /all: stepsOf\(own\)/);
+});
+test("only the owner changes the list that everybody sees, and a topic an agent has spoken on never leaves it", () => {
+  const route = src("app/api/office/route.ts").split("export async function POST")[1], owner = route.search(/isListedOwner/); assert.ok(owner > 0 && owner < route.search(/removeTopic\(/) && owner < route.search(/body\.asked === true/));
+  assert.match(route, /const line = questionOf\(title\)!; topicId = await createTopic\(line, DEFAULT_AGENTS\); await addLine\(topicId, "alice", line\);/, "the question is Alice's first line");
+  const engine = src("lib/office/engine.ts"), remove = engine.split("export async function removeTopic")[1].split("\n}\n")[0]; assert.match(remove, /SET "status" = 'removed'/); assert.match(remove, /NOT EXISTS \(SELECT 1 FROM "OfficeTurn" u WHERE u\."topicId" = t\."id" AND u\."agent" <> \$\{ALICE\.key\}\)/); assert.match(remove, /"busyUntil" <= now\(\)/); assert.doesNotMatch(remove, /DELETE|startSeq/);
+  assert.match(engine.split("export async function snapshot")[1], /FROM "OfficeTopic" t WHERE t\."status" <> 'removed' ORDER BY/);
 });

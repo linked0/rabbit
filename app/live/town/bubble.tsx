@@ -3,7 +3,7 @@
 import { useEffect, useRef, type FormEvent, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
-import { ALICE, ALICE_MAX } from "@/lib/office/spec";
+import { ALICE, ALICE_MAX, TITLE_MAX } from "@/lib/office/spec";
 import type { V3 } from "./art";
 import { before, typingNote, type Line, type Player } from "./talk";
 
@@ -85,24 +85,24 @@ export function Bubble({ who, text, aim, color, at, walls, follow, note, last, l
 }
 
 /** The line Alice is about to say, typed by whoever plays her (jay, 2026-12-31: "앨리스는 입력하도록 해줘 … 앨리스는 유저를 대변하는 것이므로"). In her speech bubble on a wide screen, and on
- *  the card of a phone. With `open` the cursor goes there at once. Escape gives the keys back to the game (`onClose`). */
-export function AliceForm({ player: { draft, setDraft, tell, thinking }, owner, lang, open, onClose, onCursor }: { player: Player; owner: boolean; lang: Lang; open?: boolean; onClose: () => void; onCursor?: (here: boolean) => void }) {
-  const field = useRef<HTMLInputElement>(null);
+ *  the card of a phone. While a question is being added to the list of topics (`typing` is "topic") it goes there instead. With `open` the cursor goes there at once. Escape gives the keys back to the game (`onClose`). */
+export function AliceForm({ player: { draft, setDraft, tell, ask, typing, thinking }, owner, lang, open, onClose, onCursor }: { player: Player; owner: boolean; lang: Lang; open?: boolean; onClose: () => void; onCursor?: (here: boolean) => void }) {
+  const field = useRef<HTMLInputElement>(null), topic = typing === "topic";
   // 앨리스를 눌러 열었으면 그 클릭이 끝난 다음에 커서를 옮긴다. 바로 옮기면 게임이 같은 클릭으로 도로 가져간다 (TownScene 의 backToGame)
   useEffect(() => { if (!open) return; const id = requestAnimationFrame(() => field.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(id); }, [open]);
-  const send = async (e: FormEvent) => { e.preventDefault(); if (await tell(draft)) onClose(); };
+  const send = async (e: FormEvent) => { e.preventDefault(); if (await (topic ? ask : tell)(draft)) onClose(); };
   return (
     <form className="jt-ask-free" onSubmit={send}>
-      <input ref={field} type="text" value={draft} maxLength={ALICE_MAX} placeholder={pick(lang, "앨리스로 한마디 하기", "Say something as Alice")} aria-label={pick(lang, "앨리스의 말", "What Alice says")} title={typingNote(owner, lang)} enterKeyHint="send" autoComplete="off"
+      <input ref={field} type="text" value={draft} maxLength={topic ? TITLE_MAX : ALICE_MAX} placeholder={topic ? pick(lang, "아고라에 물어보고 싶은 질문", "A question for the Agora") : pick(lang, "앨리스로 한마디 하기", "Say something as Alice")} aria-label={topic ? pick(lang, "목록에 더할 질문", "The question to add") : pick(lang, "앨리스의 말", "What Alice says")} title={typingNote(owner, lang, topic)} enterKeyHint="send" autoComplete="off"
         onFocus={() => onCursor?.(true)} onBlur={() => onCursor?.(false)} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onClose(); } }} />
-      <button type="submit" disabled={!!thinking || !draft.trim()}>{pick(lang, "말하기", "Say it")}</button>
+      <button type="submit" disabled={(!topic && !!thinking) || !draft.trim()}>{topic ? pick(lang, "추가하기", "Add it") : pick(lang, "말하기", "Say it")}</button>
     </form>
   );
 }
 
 /** Alice's own bubble, with the line to type in it. `at` is the top of her head. What she answers stays in sight above her name, so it doesn't look like hers. */
 export function AliceBubble({ player, owner, lang, color, at, follow, onClose }: { player: Player; owner: boolean; lang: Lang; color: string; at: V3; follow: MutableRefObject<Follow | null>; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null), tail = useRef<SVGPathElement>(null), heard = before(player);
+  const box = useRef<HTMLDivElement>(null), tail = useRef<SVGPathElement>(null), topic = player.typing === "topic", heard = topic ? undefined : before(player);
   useEffect(() => {
     follow.current = (camera, { width: W, height: H }) => {
       const e = box.current; if (!e) return;
@@ -115,9 +115,9 @@ export function AliceBubble({ player, owner, lang, color, at, follow, onClose }:
     return () => { follow.current = null; };
   }, [at, follow]);
   return (
-    <div ref={box} className="jt-bubble" data-typing style={{ visibility: "hidden" }} role="group" aria-label={pick(lang, "앨리스로 말하기", "Speak as Alice")}>
+    <div ref={box} className="jt-bubble" data-typing style={{ visibility: "hidden" }} role="group" aria-label={topic ? pick(lang, "질문 추가하기", "Add a question") : pick(lang, "앨리스로 말하기", "Speak as Alice")}>
       {heard && <Before line={heard} lang={lang} />}
-      <b style={{ color }}>{pick(lang, ALICE.nameKo, ALICE.name)}<small>{typingNote(owner, lang)}</small><button type="button" className="jt-ask-x" aria-label={pick(lang, "닫기", "Close")} onClick={onClose}>✕</button></b>
+      <b style={{ color }}>{pick(lang, ALICE.nameKo, ALICE.name)}<small>{typingNote(owner, lang, topic)}</small><button type="button" className="jt-ask-x" aria-label={pick(lang, "닫기", "Close")} onClick={onClose}>✕</button></b>
       <AliceForm player={player} owner={owner} lang={lang} open onClose={onClose} />
       <svg aria-hidden><path ref={tail} /></svg>
     </div>

@@ -196,6 +196,14 @@ export async function createTopic(title: string, agents: Agent[], model: string 
   return rows[0].id;
 }
 
+/** Takes a question off the list again, as long as no agent has ever said anything on it and nobody is speaking right now. The row stays in the table and is only no longer listed.
+ *  Says whether it went. */
+export async function removeTopic(id: number): Promise<boolean> {
+  await ensureSchema();
+  return (await prisma.$executeRaw`UPDATE "OfficeTopic" t SET "status" = 'removed' WHERE t."id" = ${id} AND t."busyUntil" <= now()
+    AND NOT EXISTS (SELECT 1 FROM "OfficeTurn" u WHERE u."topicId" = t."id" AND u."agent" <> ${ALICE.key})`) > 0;
+}
+
 /** 이 주제의 모델이나 effort 를 바꾼다(null 이면 그대로). 다음 말부터 — 지금 만드는 중인 말은 잠금을 잡을 때의 것으로 끝난다. */
 export async function setTopicModel(id: number, model: string | null, effort: Effort | null): Promise<boolean> {
   await ensureSchema();
@@ -278,6 +286,13 @@ const isPerson = (key?: string) => key === JAY_KEY || key === ALICE.key;
 export function placeOf(all: { agent: string; step: Step | null }[], visit = false): Place {
   const next = nextAim(all.map((l) => l.step)), aim = visit || isPerson(all.at(-1)?.agent) ? null : next;
   return { aim, then: aim == null ? next : aim + 1, ...standing(all) };
+}
+
+/** What each line did in the talk about a visitor's own question. Their browser sends only the words, so the jobs are counted here the way generate() gives them out: an answer to Alice has none,
+ *  and the lines after it go from the goal to the plan. */
+export function stepsOf(own: { agent: string; text: string }[]): { agent: string; step: Step | null }[] {
+  let n = 0;
+  return own.map((l, i) => ({ agent: l.agent, step: isPerson(l.agent) ? null : { aim: isPerson(own[i - 1]?.agent) ? null : n++, settled: firstOf(l.text), open: "" } }));
 }
 
 /** 주제와 자료와 지금까지의 말(talk), 그리고 누구의 말을 써 달라는 부탁(ask). 둘로 나누는 이유: jayi 는 마지막 메시지를 질문 하나의 길이까지만 받는다.
@@ -450,18 +465,21 @@ export async function generate(id: number, after: number | null, who: string): P
 
 /** What a visitor's budgets are, the smallest first: their own part of the day (`from`, an address range), what all visitors share, and the Agora's day. */
 export const visitBudgets = (from: string, day = kstDay()): Budget[] => [{ key: `office:ip:${from}:${day}`, cap: VISIT_CAP }, { key: `office:visitors:${day}`, cap: VISITORS_CAP }, { key: `office:day:${day}`, cap: officeDayCap() }];
-/** An agent answers a visitor who speaks as Alice (jay, 2026-12-31: "앨리스는 유저를 대변하는 것이므로"). The talk is the topic's own up to line `upto` (null: none of it), and then `own`,
- *  what was said since. Those lines live in the visitor's browser: nothing here is written down, and nobody else sees them. Always on the site's default model, whatever the topic is set to. */
-export async function reply(id: number, who: string, upto: number | null, own: { agent: string; text: string }[], from: string): Promise<{ line: Omit<Turn, "seq" | "at"> | null; reason: GenResult["reason"] }> {
+/** What a visitor's talk is about: a topic of the list, heard up to line `upto` (null: none of it), or a question of their own. */
+export type About = { id: number; upto: number | null } | { title: string };
+/** An agent answers a visitor who speaks as Alice (jay, 2026-12-31: "앨리스는 유저를 대변하는 것이므로"). The talk is the topic's own as far as they heard it, and then `own`,
+ *  what was said since. A question of their own has nothing before that, and its talk goes from the goal to a plan like the ones on the list (stepsOf). Those lines live in the visitor's browser: nothing here is written down, and nobody else sees them. Always on the site's default model, whatever the topic is set to. */
+export async function reply(about: About, who: string, own: { agent: string; text: string }[], from: string): Promise<{ line: Omit<Turn, "seq" | "at"> | null; reason: GenResult["reason"] }> {
   await ensureSchema();
-  const [row] = await prisma.$queryRaw<Array<{ title: string; note: Note | null; agents: unknown; startSeq: number; count: number }>>`
-    SELECT "title", "note", "agents", "startSeq", (SELECT COUNT(*)::int FROM "OfficeTurn" u WHERE u."topicId" = t."id" AND u."seq" >= t."startSeq" AND u."seq" <= ${upto ?? -1}) AS "count" FROM "OfficeTopic" t WHERE "id" = ${id}`;
+  const mine = "title" in about, id = mine ? 0 : about.id, upto = mine ? -1 : about.upto ?? -1;
+  const [row] = mine ? [{ title: about.title, note: null, agents: DEFAULT_AGENTS, startSeq: 0, count: 0 }] : await prisma.$queryRaw<Array<{ title: string; note: Note | null; agents: unknown; startSeq: number; count: number }>>`
+    SELECT "title", "note", "agents", "startSeq", (SELECT COUNT(*)::int FROM "OfficeTurn" u WHERE u."topicId" = t."id" AND u."seq" >= t."startSeq" AND u."seq" <= ${upto}) AS "count" FROM "OfficeTopic" t WHERE "id" = ${id}`;
   const agents = (row?.agents ?? []) as Agent[], speaker = agents.find((a) => a.key === who);
   if (!row || !speaker || own.some((l) => l.agent !== ALICE.key && !agents.some((a) => a.key === l.agent))) return { line: null, reason: "no-topic" };
   if (!reachable(speaker)) return { line: null, reason: "away" };
   try {
-    const { history, jayEarlier, all } = await loadHistory(id, row.startSeq, upto ?? -1), since = own.map((l, i) => ({ ...l, seq: i, ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }));
-    const made = await compose({ title: row.title, note: row.note, agents, model: officeModel(), effort: DEFAULT_EFFORT, count: row.count + own.length }, speaker, [...history, ...since].slice(-HISTORY_TURNS), jayEarlier, placeOf(all, true), visitBudgets(from));
+    const { history, jayEarlier, all } = mine ? { history: [], jayEarlier: [], all: stepsOf(own) } : await loadHistory(id, row.startSeq, upto), since = own.map((l, i) => ({ ...l, seq: i, ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }));
+    const made = await compose({ title: row.title, note: row.note, agents, model: officeModel(), effort: DEFAULT_EFFORT, count: row.count + own.length }, speaker, [...history, ...since].slice(-HISTORY_TURNS), jayEarlier, mine ? placeOf(all) : placeOf(all, true), visitBudgets(from));
     return "none" in made ? { line: null, reason: made.none } : { line: made.line, reason: "made" };
   } catch (e) {
     console.error("office: reply failed", e instanceof Error ? e.message.slice(0, 200) : e); // 방문자의 글이 오류에 섞여 로그에 남지 않게 메시지의 앞부분만
@@ -548,7 +566,7 @@ export async function snapshot(topicId: number | null, after: number | null): Pr
     prisma.$queryRaw<Array<{ id: number; no: number; title: string; titleKo: string | null; titleEn: string | null; turns: number; createdAt: Date; latest: boolean }>>`
       SELECT t."id", (ROW_NUMBER() OVER (ORDER BY t."id"))::int AS "no", t."title", t."titleKo", t."titleEn", t."updatedAt" = MAX(t."updatedAt") OVER () AS "latest",
              (SELECT COUNT(*)::int FROM "OfficeTurn" u WHERE u."topicId" = t."id" AND u."seq" >= t."startSeq") AS "turns", t."createdAt"
-      FROM "OfficeTopic" t ORDER BY t."id" ASC`,
+      FROM "OfficeTopic" t WHERE t."status" <> 'removed' ORDER BY t."id" ASC`,
     usedOf([ledgerKey()]),
   ]);
   const topics: TopicRow[] = topicRows.map((r) => ({

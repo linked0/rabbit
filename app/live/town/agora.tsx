@@ -12,12 +12,13 @@ import type { Pioneer } from "./pioneers";
 import { AGORA, AGORA_NAME, JAY, chairsOf, onFloor, seatsOf } from "./places";
 import { Sitter, figures } from "./sitters";
 import { drawQuote, drawSketch, words, type Box } from "./sketch";
-import { TOPICS_SHOWN, controls, noteOf, topicPage, waiting, type Player } from "./talk";
+import { TOPICS_SHOWN, controls, noteOf, rowNote, topicPage, waiting, type Player } from "./talk";
 import { TABLE } from "./walk";
 
 // 아고라: 분수 오른쪽의 트인 둥근 바닥에서, 여러 회사의 AI 모델이 앨리스와 둥근 탁자에 둘러앉아 이야기한다 (jay, 2026-12-30: "we name the place where advisors is called
 // agora", "탁자 같은데서 앉아서 하면 좋은데"). 이름표에는 지금 말하는 모델의 이름이 적힌다 ("이름을 그냥 모델명으로 해줘"). 자리는 places.ts, 앉은 이들은 sitters.tsx, 대화는 talk.ts.
 //   - 에이전트를 누르면 그가 말한다. 앨리스를 누르면 앨리스의 말을 적는 칸이 열린다 (TownScene, bubble.tsx).
+//   - 주제 목록 오른쪽 위의 단추로 질문을 더한다. 같은 칸이 열리고, 적은 질문이 새 주제가 된다 (jay, 2027-01-01: "아고라 주제 목록에 사용자가 질문을 추가할 수 있는 기능").
 //   - 정보창은 게시판 하나다 ("너무 많은 정보창을 혼란을 주지", "차라리 아래의 패널을 없애고"). 이야기 전에는 주제 목록이고, 이야기가 시작되면 지금 하는 말의 그림이 그려진다
 //     ("이야기가 시작되면 저 보드는 화자의 내용에 대한 다이어그램이 그려지면 좋을 듯"). 아래의 ◀ ▶ 는 목록에서는 주제를, 이야기에서는 말을 넘긴다. 폰에서는 화면 아래의 카드가 같은 일을 한다 (hud.tsx).
 //   - 앨리스가 이 바닥에 멈춰 서거나 무엇이든 누르면, 앨리스는 의자에 앉고 카메라가 앞에 서서 모두를 한 화면에 담는다(agoraEye).
@@ -87,13 +88,13 @@ const PREV: Box = { x: 24, y: H - 98, w: 224, h: 76 }, NEXT: Box = { ...PREV, x:
 const ROWS = 92, STAGE: Box = { x: 26, y: 262, w: W - 52, h: NOTE.y - 262 - 14 };
 const has = ({ x, y, w, h }: Box, px: number, py: number) => px >= x && px <= x + w && py >= y && py <= y + h;
 type Button = { b: Box; label: string; on: boolean; gold: boolean; act: () => void };
-type Row = { b: Box; id: number; no: number; title: string; turns: number; on: boolean };
+type Row = { b: Box; id: number; no: number; title: string; note: string; on: boolean };
 
 function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner: boolean; lang: Lang; onUse: () => void; onTopic: (id: number) => void }) {
   const { w, h, low } = AGORA.board, [x, z] = PLAN.board, turn = AGORA.board.turn - AGORA.turn, { talk, now, open, picked, thinking } = player, topics = talk?.topics ?? [], c = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
   const { page } = topicPage(topics, picked), step = Math.min(176, (NOTE.y - 8 - ROWS) / Math.max(3, Math.min(topics.length, TOPICS_SHOWN)));
-  const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 20, y: ROWS + i * step, w: W - 40, h: step - 14 }, id: t.id, no: t.no, title: t.title, turns: t.turns, on: t.id === picked }));
-  const buttons: Button[] = [{ b: PREV, ...c.prev, gold: true }, { b: NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: LIST, ...c.list, gold: false }] : []), ...(c.again ? [{ b: AGAIN, ...c.again, gold: false }] : [])];
+  const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 20, y: ROWS + i * step, w: W - 40, h: step - 14 }, id: t.id, no: t.no, title: t.title, note: rowNote(t, lang), on: t.id === picked }));
+  const buttons: Button[] = [{ b: PREV, ...c.prev, gold: true }, { b: NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: LIST, ...c.list, gold: false }] : []), ...(c.again ? [{ b: AGAIN, ...c.again, gold: false }] : []), ...(c.add ? [{ b: AGAIN, ...c.add, gold: false }] : [])];
   const speaker = thinking ? { name: thinking === ALICE.key ? agentName(ALICE, lang) : talk?.agents.find((a) => a.key === thinking)?.shown ?? thinking, tone: toneOf(thinking, talk?.agents ?? []), aim: "" } : line && { name: line.who, tone: toneOf(line.key, talk!.agents), aim: line.aim };
   const key = JSON.stringify({ open, rows, buttons, count: c.count, note: noteOf(player, owner, lang), topic: talk ? `${talk.no}. ${talk.title}` : "", speaker, sketch: line?.sketch, text: line?.text, wait: waiting(player, lang) });
   const map = useMemo(() => canvasTexture(W, H, (g) => {
@@ -105,8 +106,8 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
     words(g, f.count, { x: PREV.x + PREV.w + 8, y: PREV.y, w: NEXT.x - PREV.x - PREV.w - 16, h: PREV.h }, 36); words(g, f.note, NOTE, 26, { color: "#a9b8d6" });
     if (!f.open) {
       font(44); g.fillStyle = "#ffd84d"; g.fillText(pick(lang, "주제 목록", "Topics"), 30, 50);
-      for (const { b, no, title, turns, on } of f.rows) {
-        cell(b, on ? "#33456f" : "#263150", on ? "#ffd84d" : "#3d4b70", on ? 5 : 2); font(28); const n = pick(lang, `${turns}마디`, `${turns} lines`), right = g.measureText(n).width; g.fillStyle = "#9fb0cf"; g.fillText(n, b.x + b.w - 24 - right, b.y + b.h / 2);
+      for (const { b, no, title, note, on } of f.rows) {
+        cell(b, on ? "#33456f" : "#263150", on ? "#ffd84d" : "#3d4b70", on ? 5 : 2); font(28); const right = g.measureText(note).width; g.fillStyle = "#9fb0cf"; g.fillText(note, b.x + b.w - 24 - right, b.y + b.h / 2);
         font(33); g.fillStyle = "#ffffff"; const text = fold(g, `${no}. ${title}`, b.w - 74 - right, 3); text.forEach((l, k) => g.fillText(l, b.x + 24, b.y + b.h / 2 + (k - (text.length - 1) / 2) * 40));
       }
       return;

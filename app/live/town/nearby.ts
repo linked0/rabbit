@@ -54,7 +54,7 @@ export function nearby(at: { x: number; z: number; seat?: unknown }, folk: Folk,
       todo: todos([...(t || at.seat ? [] : counter ? [ask("barista", bi("Ask the robot what's good today", "로봇에게 오늘 뭐가 맛있는지 물어보기"))] : [{ id: "now:cafe", icon: "☕", text: bi("Ask the robot for a table", "로봇에게 자리 부탁하기"), act: "cafe" as const }])], done, "order") };
   }
   if (inAgora(at.x, at.z)) return { key: "agora", icon: AGORA_ICON, title: AGORA_NAME,
-    lines: [bi("Each agent at the table speaks with a model of a different company. Click one, and they say something.", "탁자의 에이전트마다 다른 회사의 모델로 말해요. 누르면 한마디씩 해요."), bi("Pick a topic on the board and step through the talk with its ◀ ▶. It draws what is being said.", "게시판에서 주제를 고르고 ◀ ▶로 대화를 넘겨 보세요. 하는 말이 그림으로도 나와요.")],
+    lines: [bi("Each agent at the table speaks with a model of a different company. Click one, and they say something.", "탁자의 에이전트마다 다른 회사의 모델로 말해요. 누르면 한마디씩 해요."), bi("Pick a topic on the board and step through the talk with its ◀ ▶. It draws what is being said.", "게시판에서 주제를 고르고 ◀ ▶로 대화를 넘겨 보세요. 하는 말이 그림으로도 나와요."), bi("Nothing there you want to ask? Add a question of your own to the list, and they answer it.", "묻고 싶은 게 목록에 없으면 질문을 직접 추가해 보세요. 에이전트들이 거기에 답해요.")],
     todo: todos([{ id: "now:agora", icon: "💬", text: bi("Listen to the agents", "에이전트들의 말 들어 보기"), act: "agora" }, enter(placeOf("agent")!)], done, "agora") };
   const door = nearest(at.x, at.z);
   const who = Object.entries(folk).flatMap(([k, p]) => (p && npcOf(k)?.about ? [{ k, d: Math.hypot(p.x - at.x, p.z - at.z) }] : [])).filter((o) => o.d < ASK_NEAR).sort((a, b) => a.d - b.d)[0];

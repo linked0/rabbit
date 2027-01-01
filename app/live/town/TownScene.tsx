@@ -363,7 +363,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   const [board, setBoard] = useState(false); // 안내판을 가까이서 보는지
   const [agora, setAgora] = useState(!!begin.view.agora); // 아고라의 탁자에 앉아 있는지
   const [text, setText] = useState(false); // 안내판을 글로 펼쳤는지 (판의 글씨가 작은 좁은 화면에서만)
-  const player = useTalk(lang, owner), { talk, now, open: started, picked, step: onStep, back: toList, again, pick: pickTopic, speak, thinking, typing, setTyping } = player, bubble = useRef<Follow | null>(null);
+  const player = useTalk(lang, owner), { talk, now, open: started, picked, step: onStep, back: toList, again, pick: pickTopic, speak, thinking, typing, setTyping, adding } = player, bubble = useRef<Follow | null>(null);
   const [small, setSmall] = useState(() => matchMedia(SMALL).matches);
   useEffect(() => { const m = matchMedia(SMALL), on = () => setSmall(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   const [asking, setAsking] = useState(""); // 물음판이 떠 있는 이 (npcs.ts 의 key)
@@ -621,8 +621,9 @@ function TownScene({ lang, facts, owner, models }: Props) {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const called = agora && talk ? [ALICE, ...talk.agents][Number(e.key) - 1] : undefined; // 아고라에서는 숫자가 말할 이를 고른다. 앉은 차례대로 왼쪽부터다
     if (called) { e.preventDefault(); onSpeak(called.key); return; }
-    if (agora && e.code === "KeyO") { e.preventDefault(); remember({ key: "agora" }, false); router.push("/agora"); return; }
+    if (agora && e.code === "KeyO") { if (player.mine && started) return; e.preventDefault(); remember({ key: "agora" }, false); router.push("/agora"); return; }
     if (agora && e.key === "Enter") { e.preventDefault(); if (started) toList(); else if (picked !== undefined) pickTopic(picked); return; } // 고른 주제를 시작하고, 이야기 중이면 목록으로 돌아간다
+    if (agora && e.code === "KeyN") { e.preventDefault(); if (started) toList(); adding(); return; } // 목록에 더할 질문을 적는다
     if (agora && e.code === "KeyR" && started) { e.preventDefault(); void again(); return; }
     const p = inside ?? place;
     if (e.key === "Enter" && place && !asking) { e.preventDefault(); enter(place); }
@@ -677,7 +678,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
 
   return (
     <div ref={stage} className="jt-stage" data-table={sitting >= 0 ? GUESTS[sitting].key : undefined} tabIndex={0} role="application" data-board={board || undefined} data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-open={open} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-high={high || undefined} data-asking={asking || undefined} data-order={order?.stage}
-      aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. V 를 누르면 광장 전체를 위에서 봅니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 Enter로 고른 주제를 시작하거나 목록으로 돌아가고, 스페이스로 다음 말이나 주제를, Shift와 스페이스로 앞의 것을 봅니다. 숫자 1은 앨리스의 말을 적는 칸을 열고, 2부터는 말할 에이전트를 고릅니다. R로 대화를 다시 시작합니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. Press V to see the whole square from above. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora, Enter starts the chosen topic or goes back to the list, Space moves to the next line or topic and Shift with Space to the one before, 1 opens the line where you type what Alice says, the numbers from 2 choose an agent to speak, and R starts the talk again.")}
+      aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. V 를 누르면 광장 전체를 위에서 봅니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 Enter로 고른 주제를 시작하거나 목록으로 돌아가고, 스페이스로 다음 말이나 주제를, Shift와 스페이스로 앞의 것을 봅니다. 숫자 1은 앨리스의 말을 적는 칸을 열고, 2부터는 말할 에이전트를 고릅니다. N은 주제 목록에 더할 질문을 적는 칸을 열고, R로 대화를 다시 시작합니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. Press V to see the whole square from above. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora, Enter starts the chosen topic or goes back to the list, Space moves to the next line or topic and Shift with Space to the one before, 1 opens the line where you type what Alice says, the numbers from 2 choose an agent to speak, N opens the line for a question of your own to add to the topics, and R starts the talk again.")}
       onKeyDown={down} onKeyUp={up} onPointerDown={look} onClick={backToGame} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) walker.current.keys.clear(); }}>
       <Canvas shadows flat dpr={[1, 2]} onPointerMissed={missed} camera={{ fov: 52, near: 0.5, far: 520, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}>
         <color attach="background" args={[sky]} />
@@ -737,7 +738,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
         {agora && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={offAgora}>🚶 {pick(lang, "앨리스에게 돌아가기", "Back to Alice")} <kbd>Esc</kbd></button>
           {!small && !typing && <button type="button" className="jt-go" data-kind="ask" onClick={() => void speak(ALICE.key)}>✏️ {pick(lang, "앨리스로 말하기", "Speak as Alice")} <kbd>1</kbd></button>}
-          <Link href="/agora" className="jt-go" data-kind="site" onClick={() => remember({ key: "agora" }, false)}><span>{pick(lang, "대화 전체 읽기", "Read the whole talk")}{"\u00a0"}↗</span> <kbd>O</kbd></Link>
+          {!(player.mine && started) && <Link href="/agora" className="jt-go" data-kind="site" onClick={() => remember({ key: "agora" }, false)}><span>{pick(lang, "대화 전체 읽기", "Read the whole talk")}{"\u00a0"}↗</span> <kbd>O</kbd></Link>}{/* 방문자가 스스로 더한 질문은 그 페이지에 없다 */}
         </div>}
         {!inside && !board && !agora && <div className="jt-doors">
           {sitting >= 0 && !asking && !high && <button type="button" className="jt-go" data-kind="ask" onClick={() => onGuest(sitting)}>{order && order.stage !== "done" ? `💬 ${pick(lang, `${GUESTS[sitting].name.ko}에게 말 걸기`, `Talk with ${GUESTS[sitting].name.en.replace(/^The /, "the ")}`)}` : `☕ ${pick(lang, "주문하기", "Order")}`}</button>}
