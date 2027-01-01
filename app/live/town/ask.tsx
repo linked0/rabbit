@@ -9,7 +9,7 @@ import { AskArea, shown } from "../../AskArea";
 import { chatText } from "../../ChatText";
 import { answeredLabel } from "../../JayChatClient";
 import type { Bi } from "@/lib/demo-scenarios";
-import { npcOf, type Npc } from "./npcs";
+import { getsNews, npcOf, type Npc } from "./npcs";
 import { Typed } from "./typed";
 import { talkLine, useTalk } from "./voice";
 
@@ -118,7 +118,7 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
   return { turns, now, busy: now?.state === "wait" || now?.state === "say", ask, back };
 }
 
-/** The four to show: with more than four (Jay, a pilgrim) an answered one makes room for one not asked yet, in the same place, so nothing else moves.
+/** The four to show: with more than four (Jay) an answered one makes room for one not asked yet, in the same place, so nothing else moves.
  *  `open` is the one whose answer is showing now, and it stays. */
 export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
   const all = npc.asks.map((q) => pick(lang, q.ko, q.en)), four = all.slice(0, 4), rest = all.slice(4);
@@ -129,10 +129,10 @@ export const fourOf = (npc: Npc, turns: Turn[], lang: Lang, open?: string) => {
 /** What is in one of the four places. `made`: a question that the model wrote for this visit. Until it has come, `q` is empty. */
 export type Place = { q: string; made?: true };
 const FIXED = 2;
-/** The questions written for somebody at the café's tables, the next to show first: those this visitor has never asked, in their own order, and then the asked ones, the one asked the longest ago first.
+/** The questions written for somebody at the café's tables or for a pilgrim, the next to show first: those this visitor has never asked, in their own order, and then the asked ones, the one asked the longest ago first.
  *  `heard` is what was asked before, by its English words, in the order of asking. */
 export const nextOf = (asks: Bi[], heard: string[]): Bi[] => [...asks.filter((q) => !heard.includes(q.en)), ...heard.flatMap((en) => asks.find((q) => q.en === en) ?? [])];
-/** The four for somebody at the café's tables. The first two come from the written ones, `core` (jay, 2026-12-31: "1,2 번 질문은 핵심적인 준비된 한20 가지의 질문을 준비해주고, 이미 행해진 질문은 그냥 새롭게 갱신해줘"),
+/** The four for somebody at the café's tables, and for a pilgrim (jay, 2027-01-01: "이 부분도 철학자 대화처럼. 무작위로 질문이 생성되도록 해줘"). The first two come from the written ones, `core` (jay, 2026-12-31: "1,2 번 질문은 핵심적인 준비된 한20 가지의 질문을 준비해주고, 이미 행해진 질문은 그냥 새롭게 갱신해줘"),
  *  and the last two from `news`, what the model wrote for this visit ("the last two is the totally new temporary question every time"). One that has been answered makes room for the next of its kind, but
  *  not while its answer shows. Without anything new (`waiting` is over) the last two are written ones too, from the far end of the list. */
 export const placesOf = (core: Bi[], news: Bi[], waiting: boolean, turns: Turn[], lang: Lang, open?: string): Place[] => {
@@ -148,9 +148,9 @@ export function readHeard(key: string): string[] { try { const v = JSON.parse(lo
 function writeHeard(key: string, heard: string[]) { try { const v = JSON.parse(localStorage.getItem(HEARD_KEY) ?? "{}"); localStorage.setItem(HEARD_KEY, JSON.stringify({ ...(v && typeof v === "object" ? v : {}), [key]: heard })); } catch { /* 저장할 수 없는 브라우저에서는 이번 방문 동안만 새 질문으로 바뀐다 */ } }
 /** The written questions in the order for this sitting. What is asked now is kept for the next one. */
 function useCore(npc: Npc, turns: Turn[]): Bi[] {
-  const [core] = useState(() => (npc.guest ? nextOf(npc.asks, readHeard(npc.key)) : npc.asks)), kept = useRef(0);
+  const [core] = useState(() => (getsNews(npc) ? nextOf(npc.asks, readHeard(npc.key)) : npc.asks)), kept = useRef(0);
   useEffect(() => {
-    if (!npc.guest) return;
+    if (!getsNews(npc)) return;
     const now = turns.filter(answered).slice(kept.current).flatMap((t) => npc.asks.find((q) => q.ko === t.q || q.en === t.q)?.en ?? []); kept.current = turns.filter(answered).length;
     if (now.length) writeHeard(npc.key, [...readHeard(npc.key).filter((q) => !now.includes(q)), ...now]);
   }, [npc, turns]);
@@ -159,9 +159,9 @@ function useCore(npc: Npc, turns: Turn[]): Bi[] {
 /** How many new questions are needed by now: one for each of the last places, and one more for each that was picked, so that the next is here before its answer has ended. */
 export const needed = (news: Bi[], turns: Turn[]) => 4 - FIXED + news.filter((q) => turns.some((t) => t.q === q.ko || t.q === q.en)).length;
 
-/** The new questions for this visit to one of the café's tables, asked for as they are needed (lib/town-questions.ts). `waiting`: more may still come. */
+/** The new questions for this visit to one of the café's tables or to a pilgrim, asked for as they are needed (lib/town-questions.ts). `waiting`: more may still come. */
 function useNews(npc: Npc, turns: Turn[]): { news: Bi[]; waiting: boolean } {
-  const [news, setNews] = useState<Bi[]>([]), [off, setOff] = useState(!npc.guest), busy = useRef(false), here = useRef(true), short = off ? 0 : needed(news, turns) - news.length;
+  const [news, setNews] = useState<Bi[]>([]), [off, setOff] = useState(!getsNews(npc)), busy = useRef(false), here = useRef(true), short = off ? 0 : needed(news, turns) - news.length;
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => {
     if (short <= 0 || busy.current) return;
@@ -209,7 +209,7 @@ export function AskBoard({ npc, asker, models, follow, phone, calm, lang, onClos
 }) {
   const { turns, now, back } = asker, talk = useTalk(lang, now, asker.ask), asks = useRef<HTMLDivElement>(null), tells = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), name = pick(lang, npc.name.ko, npc.name.en);
   const [own, setOwn] = useState(""), [fits, setFits] = useState(true), fit = useRef(true), both = fits && !phone;
-  const core = useCore(npc, turns), { news, waiting } = useNews(npc, turns), four: Place[] = npc.guest ? placesOf(core, news, waiting, turns, lang, now?.q) : fourOf(npc, turns, lang, now?.q).map((q) => ({ q })), free = !!npc.free, jay = npc.key === "jay";
+  const core = useCore(npc, turns), { news, waiting } = useNews(npc, turns), four: Place[] = getsNews(npc) ? placesOf(core, news, waiting, turns, lang, now?.q) : fourOf(npc, turns, lang, now?.q).map((q) => ({ q })), free = !!npc.free, jay = npc.key === "jay";
   const ask: Asker["ask"] = (...q) => { talk.stop(); asker.ask(...q); }; // 누르거나 써서 물으면 말로 하던 이야기는 거기서 그친다
   const intro = introOf(npc, turns, lang), [spoken, setSpoken] = useState(!intro), alone = !!intro && !both; // alone: 상자 하나에 로봇의 말과 앨리스의 물음이 같이 들어간다
   // 다시 다가왔을 때는 물음부터. 지난번에 다 들은 답은 띄우지 않는다. 아직 답하는 중이면 이어서 보인다
