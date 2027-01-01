@@ -47,9 +47,11 @@ export function Many({ p, items, tint, as, lift, cast = true, vary = 0 }: { p: s
 
 export type Row = { a: string; b?: string; sub?: string; c?: string };
 const pencil = (g: CanvasRenderingContext2D) => (s: string, x: number, y: number, size: number, c: string, weight: number, max: number) => { g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = c; g.fillText(cut(g, s, max), x, y); };
+/** The letters on a wall screen, in hundredths of a metre (jay, 2027-01-01: "스토어 안의 글자가 너무 크니까 좀 줄여주고"). `head` is where the rows begin and `row` the most one of them takes. */
+const TYPE = { title: 27, row: 58, text: 25, note: 17, head: 78 };
 /** The dark board, its title and the line under it. */
 const slate = (g: CanvasRenderingContext2D, W: number, H: number, title: string) => {
-  g.fillStyle = "#1d2436"; g.fillRect(0, 0, W, H); g.textBaseline = "middle"; pencil(g)(title, 30, 46, 38, "#ffd84d", 800, W - 60); g.fillStyle = "#33405e"; g.fillRect(30, 80, W - 60, 3);
+  g.fillStyle = "#1d2436"; g.fillRect(0, 0, W, H); g.textBaseline = "middle"; pencil(g)(title, 30, 38, TYPE.title, "#ffd84d", 800, W - 60); g.fillStyle = "#33405e"; g.fillRect(30, TYPE.head - 14, W - 60, 2);
 };
 /** A framed wall screen. `rows` is null while they load and "off" when the source doesn't answer. */
 export function Screen({ title, rows, note, off, at, w, h, turn = 0 }: At & { title: string; rows: Row[] | "off" | null; note?: string; off: string; w: number; h: number }) {
@@ -58,16 +60,16 @@ export function Screen({ title, rows, note, off, at, w, h, turn = 0 }: At & { ti
     const W = w * 100, H = h * 100, pad = 30, rs = JSON.parse(list) as Row[] | "off" | null;
     const write = pencil(g), say = (s: string, x: number, y: number, size: number, c: string, weight = 700, max = W - pad * 2) => write(s, x, y, size, c, weight, max);
     slate(g, W, H, title);
-    if (!rs || rs === "off") { say(rs ? off : "…", pad, 80 + (H - 80) / 2, 32, "#9fb0cf"); return; }
-    const step = Math.min(96, (H - 92 - (note ? 46 : 14)) / rs.length), size = Math.min(36, step * (rs.some((r) => r.sub) ? 0.42 : 0.58));
+    if (!rs || rs === "off") { say(rs ? off : "…", pad, TYPE.head + (H - TYPE.head) / 2, TYPE.text, "#9fb0cf"); return; }
+    const step = Math.min(TYPE.row, (H - TYPE.head - (note ? 42 : 12)) / rs.length), size = Math.min(TYPE.text, step * (rs.some((r) => r.sub) ? 0.42 : 0.58));
     rs.forEach((r, i) => {
-      const y = 92 + step * (i + 0.5), up = r.sub ? size * 0.42 : 0;
+      const y = TYPE.head + step * (i + 0.5), up = r.sub ? size * 0.42 : 0;
       let right = 0;
       if (r.b) { g.font = `800 ${size * 1.08}px ${FONT}`; right = g.measureText(r.b).width; g.fillStyle = r.c ?? "#4ade80"; g.fillText(r.b, W - pad - right, y - up); }
       say(r.a, pad, y - up, size, "#ffffff", 700, W - pad * 2 - right - 24);
       if (r.sub) say(r.sub, pad, y + size * 0.72, size * 0.72, "#9fb0cf", 600);
     });
-    if (note) say(note, pad, H - 28, 21, "#9fb0cf", 600);
+    if (note) say(note, pad, H - 24, TYPE.note, "#9fb0cf", 600);
   }), [title, list, note, off, w, h]);
   useEffect(() => () => map.dispose(), [map]);
   return (
@@ -80,12 +82,12 @@ export function Screen({ title, rows, note, off, at, w, h, turn = 0 }: At & { ti
 }
 
 /** Painted words, as on a doormat or a plate. */
-export function Words({ text, at, w, h, r, bg, fg = "#ffffff" }: { text: string; at: V3; w: number; h: number; r?: V3; bg: string; fg?: string }) {
+export function Words({ text, at, w, h, r, bg, fg = "#ffffff", letter = 0.62 }: { text: string; at: V3; w: number; h: number; r?: V3; bg: string; fg?: string; letter?: number }) {
   const map = useMemo(() => canvasTexture(w * 100, h * 100, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w * 100, h * 100);
-    let size = h * 62; do g.font = `800 ${size--}px ${FONT}`; while (g.measureText(text).width > w * 88 && size > 10);
+    let size = h * 100 * letter; do g.font = `800 ${size--}px ${FONT}`; while (g.measureText(text).width > w * 88 && size > 10);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = fg; g.fillText(text, w * 50, h * 52);
-  }), [text, w, h, bg, fg]);
+  }), [text, w, h, bg, fg, letter]);
   useEffect(() => () => map.dispose(), [map]);
   return <mesh geometry={PLANE} position={at} rotation={r} scale={[w, h, 1]}><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
 }

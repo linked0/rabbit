@@ -1,6 +1,6 @@
 import { bi, type Bi } from "./demo-scenarios";
 
-// JLex 규제연구소의 내용 (2026-12-23): 한국과 해외의 토큰증권 · 스테이블코인 법과 법안. /live/jlex 와 원더랜드의 법률사무소(rooms.tsx 의 Institute)가 읽는다.
+// JLex 규제연구소의 내용 (2026-12-23): 한국과 해외의 토큰증권 · 스테이블코인 법과 법안. /live/jlex 와 원더랜드 타운 홀의 법률 창구(rooms.tsx 의 TownHall)가 읽는다.
 // 연구소는 지어냈지만 법과 날짜는 진짜다. 항목마다 출처와 그 출처의 날짜를 달고, 확인한 날을 AS_OF 에 적는다. 법이 바뀌면 여기만 고친다.
 
 /** How far a law has come: in force, passed but not yet in force, a bill before a legislature, a plan or consultation, or a pilot under a regulator. */

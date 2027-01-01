@@ -56,7 +56,7 @@ export default async function TownPage() {
                           <span aria-hidden className="jt-i">{p.icon}</span>
                           <span><b>{pick(lang, p.name.ko, p.name.en)}</b><span className="jt-b">{pick(lang, p.blurb.ko, p.blurb.en)}</span></span>
                         </Link>
-                        {p.also && <Link href={p.also.href} prefetch={false}><span aria-hidden className="jt-i">↗</span><span><b>{pick(lang, p.also.text.ko, p.also.text.en)}</b></span></Link>}
+                        {p.also?.map((x) => <Link key={x.href} href={x.href} prefetch={false}><span aria-hidden className="jt-i">↗</span><span><b>{pick(lang, x.text.ko, x.text.en)}</b></span></Link>)}
                       </li>
                     ))}
                   </ul>

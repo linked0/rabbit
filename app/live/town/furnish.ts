@@ -1,5 +1,5 @@
 import type { V3 } from "./art";
-import { tintOf } from "./houses";
+import { archOf, tintOf } from "./houses";
 import type { Put } from "./pieces";
 import type { Place, Rect } from "./places";
 
@@ -61,9 +61,14 @@ const counters = (n: number, long: number, h = 1.25): Put[] => Array.from({ leng
 
 /* ── every room ── */
 
-/** Where the six reading desks of the law office are. */
-export const STAND_X = [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5];
-const STOPS_X = [-8, -4, 0, 4, 8]; // 정산소의 다섯 자리
+/** The middles of the Town Hall's four desks, from left to right. */
+export const LAW_X = -15, PAY_X = -5.4, BANK_X = 5.4, MAP_X = 15;
+/** Where the six reading tables of the law are: two rows of three. */
+export const LAW_AT = [-3, 0.8].flatMap((z) => [-2.8, 0, 2.8].map((x): [number, number] => [LAW_X + x, z]));
+/** The five stops of the settlement desk. */
+export const STOPS_X = [-3.6, -1.8, 0, 1.8, 3.6].map((x) => PAY_X + x);
+/** The middles of the two counters of Wallet & Bridge, and the two banks its bridge joins. */
+export const BRIDGE_X = -6.8, WALLET_X = 6.8, SHORES = [BRIDGE_X - 3.2, BRIDGE_X + 3.2], SPAN = { z: -1.6, y: 1.25, high: 1.1 };
 
 export const FURNITURE: Record<string, () => Put[]> = {
   verex: () => [
@@ -73,12 +78,15 @@ export const FURNITURE: Record<string, () => Put[]> = {
     ...[-3.6, 0.6].flatMap((z) => [banner("banner_patternA_blue", -14.4, z, 4.4, LEFT, 1.1), banner("banner_patternA_blue", 14.4, z, 4.4, RIGHT, 1.1)]),
     banner("banner_blue", -10.4, -6.9, 5.2, 0, 1.1), banner("banner_blue", 10.4, -6.9, 5.2, 0, 1.1), bush(-13.4, 5.2), bush(13.4, 5.2),
   ],
-  // 법률사무소: 나라마다 서류철을 하나씩 올린 낮은 탁자 여섯, 양옆 벽의 법전 책장, 뒷벽의 큰 화면(rooms.tsx) 아래 서랍장 둘
-  jlex: () => [
-    rug(0, 0.5, 15.4, 3.6, "#7fae86"),
-    ...STAND_X.map((x) => put("table_small", x, -1.2, { s: [1.35, 1.2, 1] })), ...moved(bookcase(3.4, 4.5, 3), -8.95, -1.4, LEFT), ...moved(bookcase(3.4, 4.5, 5), 8.95, -1.4, RIGHT),
-    banner("banner_green", -7.5, -5.9, 2.4, 0, 1.1), banner("banner_green", 7.5, -5.9, 2.4, 0, 1.1), put("cabinet_medium_decorated", -7.6, -5.2, { s: 1.35 }), put("cabinet_medium_decorated", 7.6, -5.2, { s: 1.35 }),
-    put("armchair", 7.8, 3, { r: RIGHT - 0.4, s: 1.25, lift: 1.1 }), put("lamp_standing", 8.6, 1.4, { s: 1.35 }), put("stool", -8.2, 1.9, { s: 1.5 }), put("book_set", -8.2, 1.9, { y: 1.06, s: 1.1 }), bush(-8.5, 4.6),
+  // 타운 홀: 왼쪽부터 나라마다 서류철을 하나씩 올린 탁자 여섯과 법전 책장(법률), 물건 다섯을 올린 통 다섯(정산), 저울과 금고(은행), 작은 해와 행성이 도는 받침과 망원경(시장 지도). 큰 화면 넷과 시계는 rooms.tsx
+  townhall: () => [
+    rug(LAW_X, -0.2, 9, 7.4, "#7fae86"), ...LAW_AT.map(([x, z]) => put("table_small", x, z, { s: [1.3, 1.1, 1] })), ...moved(bookcase(3.4, 4.5, 3), -19.95, -2, LEFT), bush(-19.5, 4.7), put("stool", -19.4, 1.6, { s: 1.4 }), put("book_set", -19.4, 1.6, { y: 1, s: 1.1 }),
+    rug(PAY_X, -0.5, 9, 3.6, "#ecc862"), ...STOPS_X.map((x) => put("barrel_large", x, -1.8, { s: [0.68, 0.52, 0.68] })),
+    put("building_market_red", STOPS_X[0], -1.8, { y: 1.1, s: 0.46 }), put("coin_stack_medium", STOPS_X[1], -1.8, { y: 1.1, s: 0.66 }), put("trunk_medium_A", STOPS_X[2], -1.8, { y: 1.1, s: 0.68 }), put("menu", STOPS_X[3], -1.8, { y: 1.1, s: 0.66 }), put("goldchest", STOPS_X[4], -1.8, { y: 1.1, s: 0.42 }),
+    bush(0, -5), ...[-1, 1].map((k) => put("post_lantern", k * 0.95, -5.2, { s: 0.9 })),
+    rug(BANK_X - 0.6, -1, 7.6, 5, "#eac766"), put("plaque", BANK_X - 0.8, -1.4, { s: [0.95, 0.9, 0.95] }), put("goldchest", BANK_X + 3.6, -3.4, { r: -0.4, s: 0.95 }), put("coin_stack_medium", BANK_X + 2.4, -3.2, { s: 0.85 }), put("coin_stack_small", BANK_X + 3.4, -1.8, { s: 0.85 }),
+    rug(MAP_X - 1.2, -1, 6.8, 5.4, "#6d86e0", "rug_oval_A"), put("plaque", MAP_X - 1.2, -1.2, { s: [1.35, 1.7, 1.35] }), rug(MAP_X + 3.7, -1, 3.4, 4, "#e3c25c", "rug_oval_A"), put("cabinet_small_decorated", 19.4, -5, { s: 1.3 }), put("armchair", 19, 2.6, { r: RIGHT - 0.3, s: 1.2 }), put("lamp_standing", 19.6, 0.9, { s: 1.3 }),
+    ...[-20.4, 20.4].map((x) => banner("banner_green", x, x < 0 ? 1.6 : 0.4, 3, x < 0 ? LEFT : RIGHT, 1.1)), bush(19.5, 4.7),
   ],
   store: () => [
     rug(0, -0.9, 7, 5.4, "#f3a08a"), put("plaque", 0, -1.4, { s: [1.15, 1, 1.15] }), put("barrel_large", 0, -1.4, { y: 0.2, s: [0.95, 0.52, 0.95] }),
@@ -86,27 +94,12 @@ export const FURNITURE: Record<string, () => Put[]> = {
     put("crate_carrots", -6.9, -4.7, { s: 0.92 }), put("crate_carrots", -4.9, -4.8, { r: 0.12, s: 0.86 }), put("crate_carrots", -6.5, -4.8, { y: 0.86, r: -0.2, s: 0.68 }), put("keg_decorated", -8, -1.2, { r: LEFT, s: 0.86 }), put("pumpkin_orange", -8.1, 1.1, { s: 1.1 }), put("pumpkin_yellow_small", -7.7, 1.9, { s: 1.1 }),
     put("shelf_B_large_decorated", 6.6, -5.9, { y: 2.6, s: 1.2 }), put("barrel_small_stack", 5.6, -5, { s: 1 }), bush(8, -4.9), bush(-8.2, 4.6),
   ],
-  universe: () => [
-    rug(-2.4, -1, 7, 5.6, "#6d86e0", "rug_oval_A"), put("plaque", -2.4, -1, { s: [1.35, 1.7, 1.35] }), rug(5.6, -1.4, 4, 4, "#e3c25c", "rug_oval_A"),
-    ...moved(bookcase(3, 3.8, 3), 6.4, -5.5), put("cabinet_small_decorated", 3.6, -5.2, { s: 1.3 }), put("armchair", -7.7, 0.8, { r: LEFT - 0.3, s: 1.25 }), put("lamp_standing", -8.1, -1.1, { s: 1.35 }), put("table_low", -7.9, -4.6, { s: 1.05 }), put("book_set", -8.3, -4.6, { y: 0.8, s: 1.1 }), put("candle_triple", -7.4, -4.6, { y: 0.52, s: 0.9 }),
-    banner("banner_patternA_blue", 8.9, 1.6, 2.8, RIGHT, 1.1), banner("banner_patternA_blue", -8.9, 2.8, 2.8, LEFT, 1.1), bush(8.1, 4.4), bush(8.1, -4.9),
-  ],
-  street: () => [
-    rug(0, 0.5, 20, 2.8, "#ecc862"), ...STOPS_X.map((x) => put("barrel_large", x, -1.8, { s: [1.02, 0.58, 1.02] })),
-    put("building_market_red", -8, -1.8, { y: 1.24, s: 0.72 }), put("coin_stack_medium", -4, -1.8, { y: 1.24, s: 0.95 }), put("trunk_medium_A", 0, -1.8, { y: 1.24, s: 1 }), put("menu", 4, -1.8, { y: 1.24, s: 0.95 }), put("goldchest", 8, -1.8, { y: 1.24, s: 0.62 }),
-    ...[-6, -2, 2, 6].map((x) => put("Prop_WoodenFence_Single", x, -3.7, { s: [1.7, 1.3, 1.3] })), ...[-8.8, 8.8].map((x) => banner("banner_yellow", x, -5.9, 2.8, 0, 1.15)), bush(-10.1, -4.9), bush(10.1, -4.9), put("bench", 9.9, 2.6, { r: RIGHT, s: 1.4 }), put("lamp_standing", -9.9, 3.8, { s: 1.3 }),
-  ],
   // 거래소: 왼쪽은 붉은 깔개의 주식 창구, 오른쪽은 푸른 깔개의 코인 창구. 두 창구의 한가운데(x)는 rooms.tsx 의 STOCK_X 와 COIN_X
   exchange: () => [
     rug(-6.8, -1.5, 11, 5, "#e58a9a"), rug(6.8, -1.6, 11, 5.4, "#7fcaa2"),
     ...[-9.4, -4.2].map((x) => put("table_medium_long", x, -1.6, { s: [1.07, 1.15, 0.72] })), put("barrel_large", -11.8, 2.2, { s: [0.48, 0.58, 0.48] }), ...[3.8, 9.8].map((x) => put("plaque", x, -2.4, { s: [1.6, 0.9, 1.6] })),
     banner("banner_yellow", 0, -5.9, 3, 0, 1.15), bush(0, -4.8), put("bench", 0, -2.6, { s: 1.3 }), put("coin_stack_large", 12.6, -4.6, { s: 1.05 }), put("chest", 12.5, -0.6, { r: RIGHT, s: 1 }), put("coin_stack_medium", 12.6, 1.2, { s: 0.9 }),
     ...[-3.4, 0.6].flatMap((z) => [banner("banner_red", -13.4, z, 3.4, LEFT, 1.05), banner("banner_green", 13.4, z, 3.4, RIGHT, 1.05)]), bush(-12.6, -4.8), bush(-12.6, 4.8), bush(12.6, 4.8),
-  ],
-  jkrw: () => [
-    rug(-0.6, -1, 8, 5.4, "#eac766"), put("plaque", -0.6, -1.4, { s: [1.1, 1, 1.1] }),
-    put("coin_stack_large", 4.3, -4.4, { s: 1.05 }), put("coin_stack_medium", 5.3, -3.6, { s: 1 }), put("coin_stack_small", 3.5, -3.4, { s: 1 }), put("goldchest", 7.5, -2.4, { r: RIGHT + 0.3, s: 1.05 }),
-    ...moved(counters(2, 4), -7.6, 0.2, LEFT), put("coin_stack_small", -7.6, -0.8, { y: 1.25, s: 0.75 }), put("lamp_table", -7.6, 1.6, { y: 1.25, s: 0.8 }), banner("banner_yellow", -8, -5.9, 3.2, 0, 1), bush(8, 1.6), bush(8.1, 4.6), bush(-8.1, 4.8), put("chest", -6.3, -4.9, { s: 1 }),
   ],
   // 증권사, 수탁기관, 토큰 발행사 (rooms.tsx 의 BrokerDesk · Vault · IssueDesk)
   jbroker: () => [
@@ -135,10 +128,12 @@ export const FURNITURE: Record<string, () => Put[]> = {
     put("crate_long_A", 8.5, -2, { y: 1.15, r: 0.3, s: 2.6 }), put("bottle_A_labeled_green", 4.2, -2.3, { y: 1.15, s: 0.75 }), put("candle_triple", 9.5, -2.3, { y: 1.15, s: 0.8 }), put("book_single", 6.9, -1.7, { y: 1.33, r: [LEFT, 0, 0.4], s: 1.1 }), put("stool", 6, -3.5, { s: 1.4 }),
     put("crates_stacked", 12.4, -4.8, { s: 0.98 }), put("barrel_large", 2.8, -5.1, { s: 0.72 }), put("resource_lumber", 12.6, -2.4, { r: LEFT, s: 3.4 }), put("wheelbarrow", 12, 3.6, { r: -0.6, s: 5 }), put("keyring_hanging", 13.35, 2.6, { y: 4.4, r: RIGHT, s: 1.3 }), put("shelf_B_large_decorated", 13.45, -1.4, { y: 3.8, r: RIGHT, s: 1.25 }),
   ],
+  // 지갑과 브릿지: 왼쪽은 두 체인을 잇는 나무다리, 오른쪽은 지갑 진열대와 금고
   wallet: () => [
-    rug(0.6, -0.2, 9.6, 5, "#e08a62"), ...moved(counters(3, 5), 0.8, -1.2), put("lamp_table", -1.1, -1.3, { y: 1.25, s: 0.75 }),
-    put("trunk_medium_A", 7.9, -1.2, { r: RIGHT, s: 1.35 }), put("trunk_medium_A", 7.9, 0.4, { r: RIGHT + 0.2, s: 1.1 }), put("trunk_medium_A", 7.95, -1.1, { y: 0.98, r: RIGHT - 0.2, s: 0.95 }), put("keyring_hanging", 7.6, -5.75, { y: 4.7, s: 1.6 }), put("chest", 8, -4.4, { r: RIGHT + 0.5, s: 0.95 }),
-    put("cabinet_medium_decorated", -7.4, -5.2, { s: 1.35 }), put("armchair", -7.7, 0.2, { r: LEFT - 0.3, s: 1.25 }), put("lamp_standing", -8.1, -2, { s: 1.35 }), bush(-8.1, 4.8), bush(8.1, 4.4),
+    rug(BRIDGE_X, -1.2, 11, 5.4, "#8fb3e8"), ...SHORES.map((x) => put("plaque", x, SPAN.z, { s: [1.25, 2.6, 1.15] })), ...archOf(SHORES[0] + 0.9, SHORES[1] - 0.9, SPAN.y - 0.35, SPAN.high, SPAN.z, 1.3),
+    put("barrel_small_stack", -12.4, -5, { s: 1 }), put("crates_stacked", -12.3, 3.4, { s: 0.9 }), put("post_lantern", -12.6, -1.6, { s: 1.1 }), ...moved(bookcase(2.4, 3.6, 4), 0, -5.5), put("bench", 0, -2.6, { s: 1.3 }),
+    rug(WALLET_X, -0.2, 9.6, 5, "#e08a62"), ...moved(counters(3, 5), WALLET_X + 0.2, -1.2), put("lamp_table", WALLET_X - 1.7, -1.3, { y: 1.25, s: 0.75 }),
+    put("trunk_medium_A", 12.4, -0.8, { r: RIGHT, s: 1.3 }), put("trunk_medium_A", 12.4, -0.7, { y: 0.96, r: RIGHT - 0.2, s: 0.95 }), put("armchair", 12.2, 2.4, { r: RIGHT - 0.3, s: 1.2 }), bush(12.6, 4.9), bush(-12.7, 5),
   ],
   chains: () => [
     rug(0, 0.6, 18, 2.6, "#8fb3e8"), ...[-3.2, 3.2].map((x) => put("bench", x, -1.6, { r: LEFT, s: [1.6, 1.25, 1.35] })), ...[-3.2, 3.2].map((x) => put("post_lantern", x, -4.9, { s: 1.15 })),
@@ -154,17 +149,14 @@ export const FURNITURE: Record<string, () => Put[]> = {
 /** Where that furniture stands on the floor, so nobody walks through it. The things in the middle of a room are in its own `blocks` (rooms.tsx). */
 export const STANDS: Record<string, Rect[]> = {
   verex: [[-12.3, 1.6, -8.5, 3.5], [-11.4, -0.4, -9.4, 0.8], [-14, 1.9, -12.9, 2.9], [12.5, -2.3, 13.8, -0.8], [12.7, 0.1, 13.7, 1.3], [12.7, 1.9, 13.3, 2.5], [-13.8, 4.8, -13, 5.6], [13, 4.8, 13.8, 5.6]],
-  jlex: [[-8.8, -5.8, -6.3, -4.6], [6.4, -5.8, 8.9, -4.6], [6.5, 0.8, 9.2, 4.3], [-8.7, 1.4, -7.7, 2.4], [-8.9, 4.2, -8.1, 5]],
+  townhall: [[-20.5, -3.9, -19, -0.1], [-19.9, 1.1, -18.9, 2.1], [-19.9, 4.3, -19.1, 5.1], [-1.5, -5.7, 1.5, -4.6], [BANK_X + 1.9, -3.9, BANK_X + 4.6, -2.6], [BANK_X + 3, -2.2, BANK_X + 3.8, -1.4], [18.8, -5.7, 20, -4.4], [18, 1.5, 20, 3.7], [19.1, 0.4, 20.1, 1.4], [19.1, 4.3, 19.9, 5.1]],
+  wallet: [[-13.2, -5.8, -11.6, -4.2], [-13.2, 2.6, -11.4, 4.3], [-12.9, -2, -12.3, -1.2], [-1.3, -5.8, 1.3, -5], [-1.3, -3.1, 1.3, -2.1], [11.9, -1.5, 13, -0.1], [11.2, 1.3, 13.2, 3.5], [12.2, 4.5, 13, 5.3], [-13.1, 4.6, -12.3, 5.4]],
   store: [[-5.8, -5.7, -4, -3.9], [-8.7, -2.6, -7.2, 0.3], [-8.6, 0.7, -7.6, 1.6], [-7.9, 1.7, -7.5, 2.1], [4.8, -5.4, 6.4, -4.6], [7.6, -5.3, 8.4, -4.5], [-8.6, 4.2, -7.8, 5]],
-  universe: [[5, -5.7, 5, -5.3], [5.1, -5.7, 8.5, -4.5], [3, -5.8, 4.2, -4.5], [-8.8, -1.7, -6.5, 2.1], [-9.1, -5.3, -6.7, -3.9], [7.7, 4, 8.5, 4.8]],
-  street: [[-7.7, -3.7, -4.3, -3.7], [-3.7, -3.7, -0.3, -3.7], [0.3, -3.7, 3.7, -3.7], [4.3, -3.7, 7.7, -3.7], [-10.5, -5.3, -9.7, -4.5], [9.7, -5.3, 10.5, -4.5], [9.5, 1.3, 10.3, 3.9], [-10.5, 3.2, -9.4, 4.4]],
   exchange: [[-0.4, -5.2, 0.4, -4.4], [-1.3, -3.1, 1.3, -2.1], [11.9, -5.2, 13.3, -3.9], [11.9, -1.4, 13.1, 0.2], [12.2, 0.8, 13, 1.6], [-13, -5.2, -12.2, -4.4], [-13, 4.4, -12.2, 5.2], [12.2, 4.4, 13, 5.2]],
-  jkrw: [[4.9, -4, 5.7, -3.2], [3.1, -3.8, 3.9, -3.1], [6.7, -3.5, 8.6, -1.4], [-8.2, 0.3, -7, 2.1], [-8.2, -1.7, -7, 0.1], [7.6, 1.2, 8.4, 2], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2], [-7, -5.5, -5.6, -4.3]],
   jbroker: [[-8.3, -5.9, -6.9, -4.7], [6.9, -5.9, 8.3, -4.7], [7.6, -0.1, 8.8, 2.5], [-8.6, 1, -7.8, 1.8], [7.7, 4, 8.5, 4.8], [-8.5, 4.4, -7.7, 5.2]],
   jcustody: [[-8, -5.4, -6.6, -4], [-6.5, -5.8, -5.1, -4.4], [7, -5.3, 8.4, -3.9], [7.2, -3.4, 8.4, -2], [-9, -0.6, -8.1, 2.2], [-8.6, 0.8, -7.8, 1.6], [7.8, 0.8, 8.6, 1.6], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2]],
   jbacked: [[-8.3, -5.1, -6.9, -3.7], [-6.8, -5.5, -5.8, -4.5], [6.8, -5.4, 8.4, -3.8], [7.3, -3.3, 8.3, -2.3], [-8.8, -0.3, -7.6, 2.3], [7.8, 1, 8.6, 1.8], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2]],
   agent: [[-13.1, -5.3, -11.5, -3.7], [-11.1, -5.4, -10.3, -4.6], [-13.3, -3, -12.1, -1.8], [-13.3, -1.3, -11.6, 2.1], [-13.4, 2.4, -12.3, 4.8], [-1.4, -5.8, 1.4, -5.2], [-1.3, -3.1, 1.3, -2.1], [5.6, -3.9, 6.4, -3.1], [11.4, -5.8, 13.4, -3.8], [2.3, -5.6, 3.3, -4.6], [12.1, -3.5, 13, -1.3], [10.8, 2.5, 13, 5]],
-  wallet: [[7.4, -1.7, 8.4, -0.7], [7.4, -0.1, 8.4, 0.9], [7.1, -5.3, 8.9, -3.4], [-8.7, -5.8, -6.1, -4.6], [-8.8, -1.1, -6.5, 1.5], [-8.7, -2.6, -7.5, -1.4], [-8.5, 4.4, -7.7, 5.2], [7.7, 4, 8.5, 4.8]],
   chains: [[-3.7, -3.1, -2.7, -0.1], [2.7, -3.1, 3.7, -0.1], [-3.5, -5.1, -2.9, -3.4], [2.9, -5.1, 3.5, -3.4], [-9.7, -1.1, -8.9, -0.1], [-9.7, 0.4, -8.9, 1.4], [8.2, -5.8, 10.2, -5], [8.4, -2.2, 10.1, -0.6], [-10.1, -5.5, -8.7, -4], [9.1, 4, 9.9, 4.8], [-9.9, 4.4, -9.1, 5.2]],
   defi: [[6.4, 2.4, 8.2, 4.7], [-9.2, 1.9, -6.7, 4.2], [3.9, -5.5, 5, -4.4], [3.2, -5.3, 3.8, -4.7], [-5.4, -5.7, -3.9, -4.3], [-8.5, 4.5, -7.7, 5.3], [-0.6, -5.8, 0.7, -4.4]],
 };

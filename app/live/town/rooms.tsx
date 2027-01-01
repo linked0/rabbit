@@ -9,7 +9,7 @@ import { STOCKS, officialAt, sessionAt, type Session } from "@/lib/jyse";
 import { tok } from "@/lib/jbacked-scenarios";
 import { AS_OF, REGIONS, type Region } from "@/lib/jlex";
 import { BALL, DOME, Part, Pill, TUBE, lit, type V3 } from "./art";
-import { STANDS, STAND_X } from "./furnish";
+import { BANK_X, BRIDGE_X, LAW_AT, LAW_X, MAP_X, PAY_X, SHORES, SPAN, STANDS, STOPS_X, WALLET_X } from "./furnish";
 import { Kit, Monitor, Screen, Tank, Turning, Words, type Row } from "./kit";
 import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
 import { Bot } from "./people";
@@ -40,6 +40,7 @@ const tx = (lang: Lang) => (b: Bi) => pick(lang, b.ko, b.en);
 /** Rows from a live value, keeping "still loading" and "no answer" as they are. */
 const rowsOf = <T,>(v: Live<T>, f: (x: T) => Row[]): Row[] | "off" | null => (v === null ? null : v === "off" ? "off" : f(v as T));
 const RIGHT = -Math.PI / 2; // 오른쪽 벽에 등을 대고
+const TAG = 0.4; // 물건 위에 띄우는 이름표의 높이 (jay, 2027-01-01: "스토어 안의 글자가 너무 크니까 좀 줄여주고"). 벽 화면의 글자는 kit.tsx 의 Screen
 
 /* ── the rooms with something of their own to say ─────────────────────────── */
 
@@ -52,31 +53,6 @@ function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPay
     <Trade play={play} spot={trader} lang={lang} calm={calm} asked={asking === "payer"} alice={alice} onPick={onPayer} onThere={onThere} onNext={onNext} />
     <Monitor at={[8.5, 1.15, 1.1]} /><Monitor at={[10.2, 1.15, 1.1]} c="#fb7185" />
     <group position={[9.4, 0, -0.5]}><Bot color="#f08a3a" seated /></group>
-  </>);
-}
-
-/** The desks of the law office, one per place; Hong Kong and Singapore share one. The words are in lib/jlex.ts, which /live/jlex reads too. */
-const DESKS: Region[][] = [["kr"], ["us"], ["eu"], ["jp"], ["hk", "sg"], ["uk"]].map((keys) => keys.map((k) => REGIONS.find((r) => r.key === k)!));
-const FOLDERS = ["#e8506e", "#5b9fe3", "#3f6fd8", "#ef5148", "#f08a3a", "#6a9b4e"];
-const deskName = (d: Region[]) => bi(d.map((r) => `${r.flag} ${r.name.en}`).join(" · "), d.map((r) => `${r.flag} ${r.name.ko}`).join(" · "));
-const deskText = (d: Region[]) => bi(d.map((r) => r.room.en).join(" "), d.map((r) => r.room.ko).join(" "));
-
-function Institute({ lang }: Ctx) {
-  const t = tx(lang);
-  return (<>
-    <Screen at={[0, 4.5, -5.75]} w={12.4} h={4.6} title={t(bi(`Where the rules stand · ${AS_OF}`, `규칙은 지금 어디까지 왔나 · ${AS_OF}`))} off=""
-      note={t(bi("A summary, not legal advice. Sources are on the JLex page.", "요약일 뿐 법률 조언이 아닙니다. 출처는 JLex 페이지에 있습니다."))}
-      rows={DESKS.flat().map((r) => ({ a: `${r.flag} ${t(r.name)}`, b: t(r.tag), c: r.tagColor }))} />
-    {DESKS.map((d, i) => (
-      <group key={i} position={[STAND_X[i], 0, -1.2]}>
-        <group position={[0, 1.5, 0.05]} rotation={[0.35, 0, 0]} scale={0.86}>
-          <Part c={FOLDERS[i]} at={[0, 0, 0]} s={[1.5, 0.1, 1.1]} />
-          <Part c="#fffaf0" at={[0, 0.08, 0.02]} s={[1.3, 0.08, 0.95]} />
-          <Part c="#2b2430" at={[0, 0.13, -0.2]} s={[0.9, 0.02, 0.06]} />
-        </group>
-        <Pill text={t(deskName(d))} at={[0, i % 2 ? 3.3 : 2.65, 0]} h={0.54} />
-      </group>
-    ))}
   </>);
 }
 
@@ -98,13 +74,82 @@ const Telescope = ({ at, turn, rim, scale = 1 }: { at: V3; turn: number; rim: st
   </group>
 );
 
-function MarketView({ lang, calm, facts }: Ctx) {
-  const t = tx(lang);
+/** The law desks of the Town Hall, one per place; Hong Kong and Singapore share one. The words are in lib/jlex.ts, which /live/jlex reads too. */
+const DESKS: Region[][] = [["kr"], ["us"], ["eu"], ["jp"], ["hk", "sg"], ["uk"]].map((keys) => keys.map((k) => REGIONS.find((r) => r.key === k)!));
+const FOLDERS = ["#e8506e", "#5b9fe3", "#3f6fd8", "#ef5148", "#f08a3a", "#6a9b4e"];
+const deskName = (d: Region[]) => bi(d.map((r) => `${r.flag} ${r.name.en}`).join(" · "), d.map((r) => `${r.flag} ${r.name.ko}`).join(" · "));
+const deskText = (d: Region[]) => bi(d.map((r) => r.room.en).join(" "), d.map((r) => r.room.ko).join(" "));
+/** A round clock on the wall that tells the visitor's own time. */
+function Clock({ at, r }: { at: V3; r: number }) {
+  const now = useNow(), hour = ((now.getHours() % 12) + now.getMinutes() / 60) / 12, turn = now.getMinutes() / 60;
+  return (
+    <group position={at} scale={r}>
+      <Part g={TUBE} c="#8a5a36" at={[0, 0, 0]} s={[1.12, 0.2, 1.12]} r={[Math.PI / 2, 0, 0]} /><Part g={TUBE} c="#fffaf0" at={[0, 0, 0.08]} s={[1, 0.14, 1]} r={[Math.PI / 2, 0, 0]} />
+      {Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return <Part key={i} c="#4b4458" at={[Math.sin(a) * 0.84, Math.cos(a) * 0.84, 0.16]} s={[0.05, i % 3 ? 0.1 : 0.2, 0.02]} r={[0, 0, -a]} />; })}
+      {([[hour, 0.5, 0.1], [turn, 0.74, 0.07]] as const).map(([k, long, w], i) => { const a = k * Math.PI * 2; return <Part key={i} c={i ? "#e0604a" : "#2b2430"} at={[(Math.sin(a) * long) / 2, (Math.cos(a) * long) / 2, 0.18 + i * 0.03]} s={[w, long, 0.03]} r={[0, 0, -a]} />; })}
+      <Part g={BALL} c="#f2b632" at={[0, 0, 0.22]} s={[0.08, 0.08, 0.06]} />
+    </group>
+  );
+}
+/** The jKRW bank's scale: on the left what the bank signed for holding, on the right how much jKRW the chain says exists. */
+function Scale({ tilt }: { tilt: number }) {
   return (<>
-    <Screen at={[-2.4, 4.5, -5.7]} w={9.6} h={3.9} title={t(bi("If the Fed raises rates…", "연준이 금리를 올리면…"))} off="" note={facts.rulesNote}
+    <Part g={TUBE} c="#e0a63c" at={[0, 1.55, 0]} s={[0.14, 2.4, 0.14]} /><Part g={BALL} c="#ffd45a" at={[0, 2.85, 0]} s={[0.24, 0.24, 0.24]} />
+    <group position={[0, 2.7, 0]} rotation={[0, 0, tilt]}>
+      <Part c="#e0a63c" at={[0, 0, 0]} s={[4.6, 0.16, 0.2]} />
+      {[-2.1, 2.1].map((x) => <group key={x} position={[x, 0, 0]} rotation={[0, 0, -tilt]}><Part g={TUBE} c="#8b7fc9" at={[0, -0.6, 0]} s={[0.03, 1.2, 0.03]} /><Part g={TUBE} c="#e0a63c" at={[0, -1.25, 0]} s={[0.85, 0.1, 0.85]} /><group position={[0, -1.2, 0]}><Kit id={x < 0 ? "won" : "jkrw"} puts={() => [{ p: "coin_stack_medium", at: [0, 0, 0], s: 1.1, ...(x < 0 ? {} : { over: "#5fd6c4" }) }]} /></group></group>)}
+    </group>
+  </>);
+}
+/** A coin that hops over the settlement desk's five stops, one after the other. */
+function Hopper({ calm }: { calm: boolean }) {
+  const coin = useRef<THREE.Group>(null), step = STOPS_X[1] - STOPS_X[0];
+  useFrame(({ clock }) => {
+    if (!coin.current || calm) return;
+    const s = (clock.elapsedTime * 0.55) % 5, i = Math.floor(s), k = Math.min(1, Math.max(0, (s - i - 0.35) / 0.5)), last = i === 4;
+    coin.current.position.set(last ? STOPS_X[4] : STOPS_X[0] + (i + k) * step, 2.05 + (last ? 0 : Math.sin(k * Math.PI) * 0.8), -1.5); coin.current.rotation.y = clock.elapsedTime * 3;
+  });
+  return <group ref={coin} position={[STOPS_X[0], 2.05, -1.5]}><Kit id="one coin" puts={() => [{ p: "coin", at: [0, 0, 0], r: [Math.PI / 2, 0, 0], s: [1.8, 1.3, 1.8], lift: 1.25 }]} /></group>;
+}
+const STOPS: { c: string; name: Bi; what: Bi; text: Bi }[] = [
+  { c: "#f07059", name: bi("🛒 Shop", "🛒 상점"), what: bi("asks for $20", "20달러를 청구"), text: bi("You tap your card for a $20 hoodie. Nothing has moved yet. It is only a request.", "20달러짜리 후디를 사려고 카드를 댑니다. 아직 아무것도 움직이지 않았고, 요청일 뿐이에요.") },
+  { c: "#f8b62d", name: bi("🏦 Banks", "🏦 은행들"), what: bi("agree that it will be paid", "낼 수 있는지 확인"), text: bi("The shop's bank asks your bank, through the card network: will this be paid?", "상점의 은행이 카드망을 거쳐 내 은행에 물어요. 이 돈을 낼 수 있나요?") },
+  { c: "#3fae93", name: bi("👛 Wallet", "👛 지갑"), what: bi("turns stablecoins into dollars", "스테이블코인을 달러로"), text: bi("Your balance is in stablecoins. They turn into dollars on the spot, so the card network never sees any crypto.", "내 잔액은 스테이블코인이에요. 그 자리에서 달러로 바뀌기 때문에 카드망에는 크립토가 보이지 않아요.") },
+  { c: "#5b8fe8", name: bi("📜 Contract", "📜 컨트랙트"), what: bi("moves the stablecoins", "스테이블코인을 옮김"), text: bi("A helper pays the network fee and calls the settlement contract, which moves the stablecoins.", "도우미가 네트워크 수수료를 대신 내고 정산 컨트랙트를 불러 스테이블코인을 옮겨요.") },
+  { c: "#a99be3", name: bi("🔒 Final", "🔒 확정"), what: bi("can't be undone", "되돌릴 수 없음"), text: bi("The block is final and the payment can't be undone. The shop's bank gets its dollars later.", "블록이 확정되면 되돌릴 수 없어요. 상점의 은행은 달러를 나중에 받아요.") },
+];
+/** The four desks of the Town Hall: law, settlement, the jKRW bank and the market map (jay, 2027-01-01: "법률 사무소 대신 타운 홀을 만들어주고, 거기에 법률사무소와 시장 전망대를 기능을 넣어줘", "정산소는 … 타운홀에 그냥 넣어줘",
+ *  "사실 은행도 필요없잖아. 그것도 그냥 일단 타운홀에 넣어주고 없애줘"). */
+function TownHall({ lang, calm, facts }: Ctx) {
+  const t = tx(lang), r = useReserve(), live = r !== null && r !== "off" ? r : null, won = (n: number) => n.toLocaleString("en-US");
+  const gap = live ? live.bank - live.supply : 0, tilt = live ? Math.max(-0.18, Math.min(0.18, (gap / Math.max(live.supply, 1)) * 2)) : 0; // 은행 쪽이 무거우면 왼쪽으로 기운다
+  const wall = { w: 8.7, h: 4 }, at = (x: number): V3 => [x, 4.75, -5.7];
+  return (<>
+    <Screen at={at(LAW_X)} {...wall} title={t(bi(`⚖️ Law · where the rules stand, ${AS_OF}`, `⚖️ 법률 · 규칙은 어디까지 왔나, ${AS_OF}`))} off=""
+      note={t(bi("A summary, not legal advice. Sources are on the JLex page.", "요약일 뿐 법률 조언이 아닙니다. 출처는 JLex 페이지에 있습니다."))}
+      rows={DESKS.flat().map((r) => ({ a: `${r.flag} ${t(r.name)}`, b: t(r.tag), c: r.tagColor }))} />
+    {DESKS.map((d, i) => (
+      <group key={i} position={[LAW_AT[i][0], 0, LAW_AT[i][1]]}>
+        <group position={[0, 1.4, 0.05]} rotation={[0.35, 0, 0]} scale={0.8}>
+          <Part c={FOLDERS[i]} at={[0, 0, 0]} s={[1.5, 0.1, 1.1]} />
+          <Part c="#fffaf0" at={[0, 0.08, 0.02]} s={[1.3, 0.08, 0.95]} />
+          <Part c="#2b2430" at={[0, 0.13, -0.2]} s={[0.9, 0.02, 0.06]} />
+        </group>
+        <Pill text={t(deskName(d))} at={[0, 2.15, 0]} h={TAG} />
+      </group>
+    ))}
+    <Screen at={at(PAY_X)} {...wall} title={t(bi("💳 Settlement · one $20 card payment", "💳 정산 · 카드로 낸 20달러가 지나는 길"))} off="" rows={STOPS.map((s) => ({ a: t(s.name), b: t(s.what), c: s.c }))} note={t(bi("You only feel one tap", "느끼는 것은 카드 한 번뿐입니다"))} />
+    {STOPS.map((s, i) => <group key={i}><Part g={TUBE} c={s.c} at={[STOPS_X[i], 1.07, -1.8]} s={[0.66, 0.07, 0.66]} /><Pill text={t(s.name)} at={[STOPS_X[i], 2.45, -2.3]} h={TAG} /></group>)}
+    <Hopper calm={calm} />
+    <Clock at={[0, 4.9, -5.85]} r={0.85} />
+    <Screen at={at(BANK_X)} {...wall} title={t(bi("🏦 jKRW bank · is every coin backed?", "🏦 jKRW 은행 · 코인은 모두 뒷받침되나"))} off={t(bi("The demo bank is closed right now.", "데모 은행이 지금은 닫혀 있습니다."))} note={t(bi("The bank and the won are made up", "은행도 원화도 지어낸 것입니다"))}
+      rows={rowsOf(r, (x) => [{ a: t(bi("The bank signed for", "은행이 서명한 금액")), b: `₩${won(x.bank)}` }, { a: t(bi("jKRW on the chain", "체인에 발행된 jKRW")), b: won(x.supply), c: "#f8d648" }])} />
+    <group position={[BANK_X - 0.8, 0, -1.4]} scale={0.8}><Scale tilt={tilt} /></group>
+    <Pill text={t(bi("Won in the bank", "은행의 원화"))} at={[BANK_X - 2.5, 0.65, -0.4]} h={TAG} /><Pill text="jKRW" at={[BANK_X + 0.9, 0.65, -0.4]} h={TAG} />
+    <Screen at={at(MAP_X)} {...wall} title={t(bi("🔭 Market map · if the Fed raises rates…", "🔭 시장 지도 · 연준이 금리를 올리면…"))} off="" note={facts.rulesNote}
       rows={facts.rules.map((r) => ({ a: r.a, b: r.up ? t(bi("▲ up", "▲ 오름")) : t(bi("▼ down", "▼ 내림")), c: r.up ? "#4ade80" : "#fb7185" }))} />
-    <Telescope at={[5.8, 0, -1.6]} turn={0.5} rim="#5b8fe8" />
-    <group position={[-2.4, 0.9, -1]}>
+    <Telescope at={[MAP_X + 3.8, 0, -1.8]} turn={0.5} rim="#5b8fe8" scale={0.9} />
+    <group position={[MAP_X - 1.2, 0.9, -1.2]}>
       <Turning still={calm} speed={0.5} bob={0}>
         <Part g={BALL} mat={lit("#ffd84d")} at={[0, 1.1, 0]} s={[0.55, 0.55, 0.55]} />
         {[["#5b9fe3", 1.2, 0.26], ["#ee5a72", 1.9, 0.34], ["#6fcb84", 2.5, 0.22]].map(([c, r, s], i) => <Part key={i} g={BALL} c={String(c)} at={[Math.sin(i * 2.2) * Number(r), 1.1, Math.cos(i * 2.2) * Number(r)]} s={[Number(s), Number(s), Number(s)]} />)}
@@ -135,26 +180,7 @@ function ExchangeHall({ lang, calm }: Ctx) {
     {/* 풀의 두 쪽은 값으로 치면 늘 같다. 그래서 높이도 같다 */}
     <Tank at={[COIN_X - 3, 0, -2.4]} c="#f8b62d" level={0.62} h={2.1} r={1.25} /><Tank at={[COIN_X + 3, 0, -2.4]} c="#4ade80" level={0.62} h={2.1} r={1.25} />
     <Part g={TUBE} c="#9aa7b8" at={[COIN_X, 0.7, -2.4]} s={[0.24, 3.5, 0.24]} r={[0, 0, Math.PI / 2]} />
-    <Pill text={`${live ? live.jyve : "…"} JYVE`} at={[COIN_X - 3, 1.5, -0.7]} h={0.56} /><Pill text={`${live ? live.jusd : "…"} jUSD`} at={[COIN_X + 3, 1.5, -0.7]} h={0.56} />
-  </>);
-}
-
-function Bank({ lang }: Ctx) {
-  const t = tx(lang), r = useReserve(), live = r !== null && r !== "off" ? r : null, won = (n: number) => n.toLocaleString("en-US");
-  const gap = live ? live.bank - live.supply : 0, tilt = live ? Math.max(-0.18, Math.min(0.18, (gap / Math.max(live.supply, 1)) * 2)) : 0; // 은행 쪽이 무거우면 왼쪽으로 기운다
-  return (<>
-    <Screen at={[-1.6, 4.6, -5.7]} w={10.6} h={3.4} title={t(bi("Is every jKRW backed?", "jKRW는 모두 뒷받침되나"))} off={t(bi("The demo bank is closed right now.", "데모 은행이 지금은 닫혀 있습니다."))} note={t(bi("The bank and the won are made up", "은행도 원화도 지어낸 것입니다"))}
-      rows={rowsOf(r, (x) => [{ a: t(bi("The bank signed for", "은행이 서명한 금액")), b: `₩${won(x.bank)}` }, { a: t(bi("jKRW on the chain", "체인에 발행된 jKRW")), b: won(x.supply), c: "#f8d648" }])} />
-    <group position={[-0.6, 0, -1.4]}>
-      <Part g={TUBE} c="#e0a63c" at={[0, 1.55, 0]} s={[0.14, 2.4, 0.14]} /><Part g={BALL} c="#ffd45a" at={[0, 2.85, 0]} s={[0.24, 0.24, 0.24]} />
-      <group position={[0, 2.7, 0]} rotation={[0, 0, tilt]}>
-        <Part c="#e0a63c" at={[0, 0, 0]} s={[4.6, 0.16, 0.2]} />
-        {[-2.1, 2.1].map((x) => <group key={x} position={[x, 0, 0]} rotation={[0, 0, -tilt]}><Part g={TUBE} c="#8b7fc9" at={[0, -0.6, 0]} s={[0.03, 1.2, 0.03]} /><Part g={TUBE} c="#e0a63c" at={[0, -1.25, 0]} s={[0.85, 0.1, 0.85]} /><group position={[0, -1.2, 0]}><Kit id={x < 0 ? "won" : "jkrw"} puts={() => [{ p: "coin_stack_medium", at: [0, 0, 0], s: 1.1, ...(x < 0 ? {} : { over: "#5fd6c4" }) }]} /></group></group>)}
-      </group>
-    </group>
-    <Pill text={t(bi("Won in the bank", "은행의 원화"))} at={[-2.8, 0.7, -0.2]} h={0.56} /><Pill text="jKRW" at={[1.6, 0.7, -0.2]} h={0.56} />
-    {/* 금고 */}
-    <group position={[6.6, 2.5, -5.6]}><Part g={TUBE} c="#8b9cc9" at={[0, 0, 0]} s={[1.9, 0.5, 1.9]} r={[Math.PI / 2, 0, 0]} /><Part g={TUBE} c="#dfe9f7" at={[0, 0, 0.3]} s={[1.45, 0.2, 1.45]} r={[Math.PI / 2, 0, 0]} />{[0, 1.05, 2.1].map((a) => <Part key={a} c="#ffd84d" at={[0, 0, 0.5]} s={[1.5, 0.14, 0.14]} r={[0, 0, a]} />)}</group>
+    <Pill text={`${live ? live.jyve : "…"} JYVE`} at={[COIN_X - 3, 1.5, -0.7]} h={TAG} /><Pill text={`${live ? live.jusd : "…"} jUSD`} at={[COIN_X + 3, 1.5, -0.7]} h={TAG} />
   </>);
 }
 
@@ -185,22 +211,33 @@ function Workshop({ lang, calm }: Ctx) {
   </>);
 }
 
-function WalletShop({ lang }: Ctx) {
-  const t = tx(lang);
+/** The two counters of Wallet & Bridge: on the left the bridge between two chains, with a coin going over it, and on the right the wallets
+ *  (jay, 2027-01-01: "그 지라에 브릿지를 만들어줘", "월릿과 브릿지를 합쳐서, 하나의 스토어로 만들어줘"). */
+function WalletBridge({ lang, calm }: Ctx) {
+  const t = tx(lang), coin = useRef<THREE.Group>(null), [x0, x1] = [SHORES[0], SHORES[1]];
+  useFrame(({ clock }) => {
+    if (!coin.current) return; const s = calm ? 0.5 : (clock.elapsedTime * 0.16) % 1, k = Math.min(1, Math.max(0, (s - 0.12) / 0.76)); // 건너기 전과 건넌 뒤에 잠깐 머문다
+    coin.current.position.set(x0 + (x1 - x0) * k, SPAN.y + 0.75 + Math.sin(k * Math.PI) * SPAN.high, SPAN.z); coin.current.rotation.y = calm ? 0 : clock.elapsedTime * 2.4;
+  });
   return (<>
-    <Screen at={[-1.8, 3.6, -5.6]} w={7.4} h={5} title={t(bi("Before you sign", "서명하기 전에"))} off="" note={t(bi("An example of the preview", "미리 보기의 예입니다"))}
+    <Screen at={[BRIDGE_X, 4.6, -5.7]} w={10} h={3.8} title={t(bi("🌉 Bridge · how jUSD gets to another chain", "🌉 브릿지 · jUSD가 다른 체인으로 가는 길"))} off="" note={t(bi("The demo sends between two chains on the developer's computer", "데모는 개발자 컴퓨터 안의 두 체인 사이에서 보냅니다"))}
+      rows={[
+        { a: t(bi("1. Chain A locks your jUSD", "1. A 체인이 내 jUSD를 잠급니다")) },
+        { a: t(bi("2. A relay carries the message across", "2. 중계가 그 소식을 건너편에 나릅니다")) },
+        { a: t(bi("3. Chain B makes the same amount", "3. B 체인이 같은 양을 만듭니다")) },
+        { a: t(bi("4. It is swapped there and paid to you", "4. 거기서 바꿔서 내게 줍니다")), c: "#f8d648" },
+      ]} />
+    {SHORES.map((x, i) => <Pill key={x} text={t(i ? bi("Chain B", "B 체인") : bi("Chain A", "A 체인"))} at={[x, 0.85, SPAN.z + 1.3]} h={TAG} />)}
+    <group ref={coin} position={[x0, SPAN.y + 0.75, SPAN.z]}><Kit id="crossing coin" puts={() => [{ p: "coin", at: [0, 0, 0], r: [Math.PI / 2, 0, 0], s: [2.3, 1.6, 2.3], lift: 1.25 }]} /></group>
+    <Screen at={[WALLET_X, 4.6, -5.7]} w={10} h={3.8} title={t(bi("👛 Wallets · before you sign", "👛 지갑 · 서명하기 전에"))} off="" note={t(bi("An example of the preview", "미리 보기의 예입니다"))}
       rows={[
         { a: t(bi("What leaves your account", "나가는 것")), b: "−0.01 ETH", c: "#fb7185" },
         { a: t(bi("What arrives", "들어오는 것")), b: "+0.01 jeETH" },
         { a: t(bi("The fee for the network", "네트워크 수수료")), b: t(bi("shown", "보여 줌")), c: "#9fb0cf" },
         { a: t(bi("Anything dangerous", "위험한 것")), b: t(bi("none found", "찾지 못함")), c: "#4ade80" },
       ]} />
-    <group position={[5, 0, -4.4]}>
-      <Part c="#8b9cc9" at={[0, 1.7, 0]} s={[3, 3.4, 1.8]} /><Part c="#dfe9f7" at={[0, 1.7, 0.95]} s={[2.4, 2.8, 0.12]} />
-      <Part g={TUBE} c="#ffd84d" at={[0, 1.8, 1.08]} s={[0.55, 0.16, 0.55]} r={[Math.PI / 2, 0, 0]} />
-      {[0, 1.57].map((a) => <Part key={a} c="#4b4458" at={[0, 1.8, 1.2]} s={[0.8, 0.09, 0.08]} r={[0, 0, a]} />)}
-    </group>
-    {([[-0.8, "#3fae93"], [0.8, "#8f7fdc"], [2.4, "#f8b62d"]] as const).map(([x, c]) => <group key={x} position={[x, 1.26, -1.1]}><Part c={c} at={[0, 0.3, 0]} s={[0.95, 0.6, 0.3]} /><Part c="#ffd84d" at={[0.3, 0.32, 0.17]} s={[0.2, 0.2, 0.06]} /></group>)}
+    {([[-1.4, "#3fae93"], [0.2, "#8f7fdc"], [1.8, "#f8b62d"]] as const).map(([x, c]) => <group key={x} position={[WALLET_X + x, 1.26, -1.1]}><Part c={c} at={[0, 0.3, 0]} s={[0.95, 0.6, 0.3]} /><Part c="#ffd84d" at={[0.3, 0.32, 0.17]} s={[0.2, 0.2, 0.06]} /></group>)}
+    <group position={[WALLET_X, 0, -3.3]}><Bot color="#3fae93" seated /></group>
   </>);
 }
 
@@ -242,27 +279,6 @@ function Greenhouse({ lang, calm }: Ctx) {
       { p: "tree1", at: [0, 0, 0], s: [0.56, 0.46, 0.56], tint: { leaf: "#8fd35c" }, lift: 1.2 },
       ...([[-0.75, 2.1, 0.95], [0.6, 2.5, 0.95], [-0.2, 1.75, 1.15], [0.95, 1.85, 0.75], [-1.05, 2.65, 0.45], [0.1, 2.95, 0.75]] as V3[]).map((at) => ({ p: "coin", at, r: [Math.PI / 2, 0, 0] as V3, s: 1.25, lift: 1.25 })),
     ]} /></group>
-  </>);
-}
-
-const STOPS: { x: number; c: string; name: Bi }[] = [
-  { x: -8, c: "#f07059", name: bi("🛒 Shop", "🛒 상점") }, { x: -4, c: "#f8b62d", name: bi("🏦 Banks", "🏦 은행들") }, { x: 0, c: "#3fae93", name: bi("👛 Wallet", "👛 지갑") },
-  { x: 4, c: "#5b8fe8", name: bi("📜 Contract", "📜 컨트랙트") }, { x: 8, c: "#a99be3", name: bi("🔒 Final", "🔒 확정") },
-];
-function Settlement({ lang, calm }: Ctx) {
-  const t = tx(lang), coin = useRef<THREE.Group>(null);
-  // 동전 하나가 다섯 자리를 차례로 건너뛴다
-  useFrame(({ clock }) => {
-    if (!coin.current || calm) return;
-    const s = (clock.elapsedTime * 0.55) % 5, i = Math.floor(s), k = Math.min(1, Math.max(0, (s - i - 0.35) / 0.5)), last = i === 4;
-    coin.current.position.set(last ? 8 : -8 + (i + k) * 4, 2.55 + (last ? 0 : Math.sin(k * Math.PI) * 1.2), -1.4);
-    coin.current.rotation.y = clock.elapsedTime * 3;
-  });
-  return (<>
-    <Screen at={[0, 5.2, -5.7]} w={11.5} h={2.6} title={t(bi("One $20 card payment, five stops", "카드로 낸 20달러가 지나는 다섯 자리"))} off=""
-      rows={[{ a: t(bi("You only feel one tap. Behind it, two systems move the money.", "느끼는 것은 카드 한 번뿐이지만, 뒤에서는 두 체계가 돈을 옮깁니다.")) }]} />
-    {STOPS.map((s) => <group key={s.x}><Part g={TUBE} c={s.c} at={[s.x, 1.2, -1.8]} s={[0.98, 0.08, 0.98]} /><Pill text={t(s.name)} at={[s.x, 3.3, -2.4]} h={0.66} /></group>)}
-    <group ref={coin} position={[-8, 2.55, -1.4]}><Kit id="one coin" puts={() => [{ p: "coin", at: [0, 0, 0], r: [Math.PI / 2, 0, 0], s: [2.6, 1.7, 2.6], lift: 1.25 }]} /></group>
   </>);
 }
 
@@ -321,7 +337,7 @@ function Vault({ lang }: Ctx) {
       <Part g={TUBE} c="#ffd84d" at={[0, 0, 0.45]} s={[0.32, 0.14, 0.32]} r={[Math.PI / 2, 0, 0]} />
       {[-1, 1].map((y) => <Part key={y} c="#4b4458" at={[2.15, y * 0.9, 0.3]} s={[0.4, 0.5, 0.2]} />)}
     </group>
-    <Pill text={!v ? t(bi("🔐 JAYX vault", "🔐 JAYX 금고")) : `🔐 ${v.held === null ? "?" : tok(v.held)} JAYX`} at={[0, 2.35, -0.9]} h={0.6} bg={differ || v?.held === null ? "#ffd5dc" : "#ffffff"} />
+    <Pill text={!v ? t(bi("🔐 JAYX vault", "🔐 JAYX 금고")) : `🔐 ${v.held === null ? "?" : tok(v.held)} JAYX`} at={[0, 2.35, -0.9]} h={TAG} bg={differ || v?.held === null ? "#ffd5dc" : "#ffffff"} />
   </>);
 }
 
@@ -355,34 +371,20 @@ export const ROOMS: Record<string, Room> = {
     blocks: [[-14, -7, 14, -5.4], [7.3, -1.2, 11.5, 1.9], ...STANDS.verex],
     spots: [{ key: "maker", at: [9.4, 3.2], who: bi("🤖 Market maker", "🤖 마켓메이커"), text: bi("I always have a price ready, so you never wait for someone to trade with. After every trade I set new prices.", "저는 늘 가격을 내놓고 있어요. 그래서 거래할 상대를 기다리지 않아도 돼요. 거래가 끝날 때마다 가격을 새로 내요.") }],
   },
-  jlex: {
-    size: [19, 12, 7.2], floor: "wood", tint: "#d9c9a3", Stuff: Institute,
-    blocks: [[-9.5, -3.3, -8, 0.5], [8, -3.3, 9.5, 0.5], ...STAND_X.map((x): [number, number, number, number] => [x - 0.6, -1.7, x + 0.6, -0.8]), ...STANDS.jlex],
-    spots: DESKS.map((d, i) => ({ key: `desk${i}`, at: [STAND_X[i], 0.5], r: 1.3, href: `/live/jlex#${d[0].key}`, go: bi("Read more", "자세히"), who: deskName(d), text: deskText(d) })),
+  townhall: {
+    size: [41, 12, 7.4], floor: "wood", tint: "#d9c9a3", Stuff: TownHall,
+    blocks: [...LAW_AT.map(([x, z]): [number, number, number, number] => [x - 0.6, z - 0.5, x + 0.6, z + 0.45]), ...STOPS_X.map((x): [number, number, number, number] => [x - 0.65, -2.45, x + 0.65, -1.15]), [BANK_X - 2.9, -2.2, BANK_X + 1.3, -0.6], [MAP_X - 2.6, -2.6, MAP_X + 0.2, 0.2], [MAP_X + 2.9, -3, MAP_X + 4.7, -0.8], ...STANDS.townhall],
+    spots: [
+      ...DESKS.map((d, i): Spot => ({ key: `desk${i}`, at: [LAW_AT[i][0], LAW_AT[i][1] + 1.6], r: 1.2, href: `/live/jlex#${d[0].key}`, go: bi("Read more", "자세히"), who: deskName(d), text: deskText(d) })),
+      ...STOPS.map((s, i): Spot => ({ key: `stop${i}`, at: [STOPS_X[i], 0], r: 0.9, href: "/live/street", go: bi("See it on the old street", "옛 거리에서 보기"), who: s.name, text: s.text })),
+      { key: "scale", at: [BANK_X - 0.8, 0.9], r: 1.6, who: bi("⚖️ The bank's scale", "⚖️ 은행의 저울"), text: bi("Left is what the bank signed for. Right is how much jKRW exists. Level means every coin is backed.", "왼쪽은 은행이 서명한 금액, 오른쪽은 발행된 jKRW예요. 수평이면 모든 코인이 뒷받침된다는 뜻이에요."), href: "/live/jkrw/reserve", go: bi("See the bank's numbers", "은행의 숫자 보기") },
+      { key: "map", at: [MAP_X - 1.2, 1.4], r: 1.8, who: bi("🔭 The market map", "🔭 시장 지도"), text: bi("Every arrow on the map also says when it does not hold. It is a study aid, not advice.", "지도의 화살표마다 맞지 않는 때도 적혀 있어요. 공부하려고 만든 것이지 투자 조언은 아니에요."), href: "/live/universe", go: bi("Open the market map", "시장 지도 열기") },
+    ],
   },
   store: {
     size: [18, 12, 7], floor: "tile", tint: "#f6d9c4", Stuff: Shop,
     blocks: [[-1.1, -2.5, 1.1, -0.3], [5.5, -1.7, 7.9, 2.9], [-7.8, -5.3, -4.4, -3.9], ...STANDS.store],
     spots: [{ key: "carrot", at: [0, 0.9], who: bi("🥕 Golden Carrot", "🥕 황금 당근"), text: bi("A collectible in limited supply. The price drops when the NFT Market runs a sale.", "수량이 정해진 수집품이에요. NFT 시장이 할인하면 가격이 내려가요.") }],
-  },
-  universe: {
-    size: [18, 12, 7.2], floor: "wood", tint: "#8fa7e0", Stuff: MarketView,
-    blocks: [[-3.8, -2.4, -1, 0.4], [4.8, -2.8, 6.8, -0.6], ...STANDS.universe],
-    spots: [{ key: "scope", at: [5.4, 0.6], who: bi("🔭 The telescope", "🔭 망원경"), text: bi("Every arrow on the market map also says when it does not hold. It is a study aid, not advice.", "시장 지도의 화살표마다 맞지 않는 때도 적혀 있어요. 공부하려고 만든 것이지 투자 조언은 아니에요.") }],
-  },
-  street: {
-    size: [22, 12, 7.2], floor: "tile", tint: "#f5e3a4", Stuff: Settlement,
-    blocks: [...[-8, -4, 0, 4, 8].map((x): [number, number, number, number] => [x - 0.95, -2.75, x + 0.95, -0.85]), ...STANDS.street],
-    spots: STOPS.map((s, i) => ({
-      key: `stop${i}`, at: [s.x, 0.4], r: 1.8, who: s.name,
-      text: [
-        bi("You tap your card for a $20 hoodie. Nothing has moved yet. It is only a request.", "20달러짜리 후디를 사려고 카드를 댑니다. 아직 아무것도 움직이지 않았고, 요청일 뿐이에요."),
-        bi("The shop's bank asks your bank, through the card network: will this be paid?", "상점의 은행이 카드망을 거쳐 내 은행에 물어요. 이 돈을 낼 수 있나요?"),
-        bi("Your balance is in stablecoins. They turn into dollars on the spot, so the card network never sees any crypto.", "내 잔액은 스테이블코인이에요. 그 자리에서 달러로 바뀌기 때문에 카드망에는 크립토가 보이지 않아요."),
-        bi("A helper pays the network fee and calls the settlement contract, which moves the stablecoins.", "도우미가 네트워크 수수료를 대신 내고 정산 컨트랙트를 불러 스테이블코인을 옮겨요."),
-        bi("The block is final and the payment can't be undone. The shop's bank gets its dollars later.", "블록이 확정되면 되돌릴 수 없어요. 상점의 은행은 달러를 나중에 받아요."),
-      ][i],
-    })),
   },
   exchange: {
     size: [27, 12, 7.4], floor: "tile", tint: "#dcebdc", Stuff: ExchangeHall,
@@ -391,11 +393,6 @@ export const ROOMS: Record<string, Room> = {
       { key: "stocks", at: [STOCK_X, 0.5], r: 2.4, who: bi("📈 The stock counter", "📈 주식 창구"), text: bi("This is JYSE, a make-believe stock exchange. Other demos ask it for a stock's official price. Nothing can be bought here, and prices stop on weekends.", "여기는 지어낸 증권거래소 JYSE예요. 다른 데모들이 주식의 공식 가격을 여기에 물어봐요. 여기서 살 수 있는 것은 없고, 주말에는 가격이 멈춰요."), href: "/jyse", go: bi("See JYSE's prices", "JYSE 가격 보기") },
       { key: "coins", at: [COIN_X, 0.5], r: 2.4, who: bi("🔄 The coin counter", "🔄 코인 창구"), text: bi("Here you swap JYVE and jUSD, day and night. Measured in money, both tanks are always worth the same, so they stand level.", "여기서는 JYVE와 jUSD를 밤낮없이 바꿔요. 돈으로 치면 두 통의 값은 늘 같아서 높이도 같아요."), href: "/live/exchange", go: bi("Swap coins", "코인 바꾸러 가기") },
     ],
-  },
-  jkrw: {
-    size: [18, 12, 7.2], floor: "tile", tint: "#f3e6b0", Stuff: Bank,
-    blocks: [[-3.7, -2.5, 2.5, -0.4], [3.2, -5, 5.5, -3.4], ...STANDS.jkrw],
-    spots: [{ key: "scale", at: [-0.6, 0.8], who: bi("⚖️ The scale", "⚖️ 저울"), text: bi("Left is what the bank signed for. Right is how much jKRW exists. Level means every coin is backed.", "왼쪽은 은행이 서명한 금액, 오른쪽은 발행된 jKRW예요. 수평이면 모든 코인이 뒷받침된다는 뜻이에요.") }],
   },
   jbroker: {
     size: [18, 12, 7.2], floor: "tile", tint: "#cfdcf2", Stuff: BrokerDesk,
@@ -421,9 +418,12 @@ export const ROOMS: Record<string, Room> = {
     ],
   },
   wallet: {
-    size: [18, 12, 7.2], floor: "wood", tint: "#f0c9a0", Stuff: WalletShop,
-    blocks: [[-1.9, -2, 3.5, -0.4], [3.4, -5.4, 6.6, -3.3], ...STANDS.wallet],
-    spots: [{ key: "counter", at: [0.8, 0.8], who: bi("👛 The counter", "👛 진열대"), text: bi("One wallet lives inside the page, and one is a browser extension.", "하나는 페이지 안에 있는 지갑이고, 하나는 브라우저 확장이에요.") }],
+    size: [27, 12, 7.4], floor: "wood", tint: "#f0c9a0", Stuff: WalletBridge,
+    blocks: [[SHORES[0] - 1.6, SPAN.z - 1.2, SHORES[1] + 1.6, SPAN.z + 1.2], [WALLET_X - 2.5, -2, WALLET_X + 2.9, -0.4], [WALLET_X - 0.6, -3.9, WALLET_X + 0.6, -2.7], ...STANDS.wallet],
+    spots: [
+      { key: "bridge", at: [BRIDGE_X, 0.7], r: 2.4, who: bi("🌉 The bridge", "🌉 브릿지"), text: bi("The coin itself never crosses. One chain locks it, and the other makes the same amount.", "동전이 정말로 건너가는 것은 아니에요. 한쪽 체인이 잠그고, 다른 쪽이 같은 양을 새로 만들어요."), href: "/live/bridge", go: bi("See the bridge", "브릿지 보기") },
+      { key: "counter", at: [WALLET_X + 0.2, 0.8], r: 2.4, who: bi("👛 The wallets", "👛 지갑 진열대"), text: bi("One wallet lives inside the page, and one is a browser extension.", "하나는 페이지 안에 있는 지갑이고, 하나는 브라우저 확장이에요."), href: "/live/wallet", go: bi("See the wallets", "지갑 보기") },
+    ],
   },
   chains: {
     size: [21, 12, 7], floor: "tile", tint: "#cfdcf2", Stuff: ChainsView,

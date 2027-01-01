@@ -20,7 +20,7 @@ export const ZONES: { key: Zone; name: Bi; color: string; bot: string }[] = [
   { key: "market", name: bi("Prediction market", "예측 시장"), color: "#7b61e0", bot: "bot-market" },
   { key: "assets", name: bi("Stocks and tokens", "주식과 토큰"), color: "#e0604a", bot: "bot-assets" },
   { key: "money", name: bi("Money and shopping", "돈과 쇼핑"), color: "#e39a17", bot: "bot-money" },
-  { key: "chain", name: bi("Chains and wallets", "체인과 지갑"), color: "#2f8fd8", bot: "bot-chain" },
+  { key: "chain", name: bi("Chains and agents", "체인과 에이전트"), color: "#2f8fd8", bot: "bot-chain" },
 ];
 
 /** The paved square: `half` its width, with corners of radius `round`. The shops' fronts stand 1 m behind its edge. */
@@ -133,17 +133,18 @@ export type Place = {
   /** The middle, and the way the front looks (radians, 0 is south). `size` is the building's own: across its front, up, and deep. */
   at: XZ; turn: number; size: [w: number, h: number, d: number];
   color: string; roof: string; trim: string; // 바닥 · 유리와 지도 · 간판과 문지방
-  /** A second real page behind the same front, and then what the first one is called. */
-  here?: Bi; also?: { href: string; text: Bi };
+  /** More real pages behind the same front, one for each of its other counters from left to right, and then what the first one is called: its counter is the last on the right. */
+  here?: Bi; also?: { href: string; text: Bi }[];
 };
 
-// 북쪽 통로에서 시계 방향으로: 시장 전망대 | 거래소, 증권사, (아고라), 수탁기관, 토큰 발행사, 법률사무소 | (트인 남쪽) | 체인 전망대, 디파이, 지갑 | 스토어, (카페), 은행, 정산소 |
-// 공방, 베렉스. 구역 사이는 넓게 틔워 풀밭으로 나가는 길이 되고, 남쪽 한가운데는 처음 보는 카메라가 서는 자리라 비워 둔다.
+// 폴리마켓에서 시계 반대 방향으로: 디파이, 지갑과 브릿지, (카페), NFT 시장, 에이전트 공방, 체인 전망대 | (트인 남쪽) | 타운 홀, 토큰 발행사, 수탁기관, (아고라), 증권사, 거래소.
+// 그래서 서쪽과 동쪽에 여섯씩이다 (jay, 2027-01-01: "시계 반대 방향으로 폴리마켓, DeFi, 브릿지(월릿), 까페, NFT 시장, 에이전트 공방, 체인전망대... 이러면 동쪽에 6개 , 서쪽에 6개가 되네").
+// 구역 사이는 틔워 풀밭으로 나가는 길이 되고, 남쪽 한가운데는 처음 보는 카메라가 서는 자리라 비워 둔다.
 // 자리는 서로 겹치지 않게 한 바퀴를 고르게 나눠 구한 값이고, 앞은 저마다 광장 한가운데의 분수를 똑바로 본다(turn 은 자리에서 셈한다).
 // scripts/town-square.test.mts 가 겹침과 앞이 보는 쪽, 앞자리, 걸어가는 길을 확인한다. 지붕 유리의 색(roof)은 옆 가게와 겹치지 않게 골랐다.
 
 export const PLACES: Place[] = ([
-  // 예측 시장: 분수 너머 정면. 가장 큰 베렉스 홀이 가운데이고, 거기서 사고파는 에이전트들의 공방이 그 왼쪽에, 시장을 내다보는 전망대가 통로 건너 오른쪽에 있다
+  // 예측 시장: 분수 너머 정면의 가장 큰 베렉스 홀 하나. 통로 건너 오른쪽은 비워 두어서, 광장에서 빨간 리프트가 그대로 보인다
   {
     key: "verex", zone: "market", href: "/live/verex", icon: "🏛️", shape: "hall", at: [-17.3, -43.9], size: [17, 13, 13], color: "#ece7fb", roof: "#8f7be8", trim: "#7b61e0",
     // 간판만 누구나 아는 이름이다 (jay, 2027-01-01: "베렉스는 이름을 일단 폴리마켓으로 바꿔줘. 일단 사용자가 헤깔리지 않는게 중요하지", "간판만 바꿔달라는 얘기고. 내부에 들어가면 우리 진짜 이름은 Verex라고 뜨면 돼잖아").
@@ -152,23 +153,9 @@ export const PLACES: Place[] = ([
     name: bi("Verex Market Hall", "베렉스 마켓 홀"),
     blurb: bi("A prediction market like Polymarket. Its real name is Verex: Jay's own demo, not connected with Polymarket. It has an order book and a market maker, and settles on the chain.", "폴리마켓 같은 예측 시장입니다. 진짜 이름은 Verex이고, Polymarket과는 관계없이 Jay가 만든 데모입니다. 호가창과 마켓메이커가 있고, 정산은 체인에서 합니다."),
   },
-  {
-    // 에이전트 공방과 트레이딩 에이전트를 한 건물에 모았다 (jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?", "합쳐줘"). 하는 일이 달라서 창구를 나누고, 실제 화면도 둘 다 남겨 둔다(also)
-    key: "agent", zone: "market", href: "/live/agent", icon: "🤖", shape: "hall", at: [-32.3, -34.2], size: [11, 10, 9], color: "#fff29a", roof: "#f08a3a", trim: "#f08a3a",
-    sign: bi("Agent Workshop", "에이전트 공방"),
-    name: bi("Agent Workshop", "에이전트 공방"),
-    blurb: bi("One building, two counters. The trading agent buys on Verex from your own account, up to a total and a deadline. The shopping agent watches the NFT Market's price and buys for you, within your limits.", "한 건물에 창구가 둘입니다. 트레이딩 에이전트는 내 계정으로 베렉스에서 사 주는데, 정한 총액과 시각까지만 삽니다. 쇼핑 에이전트는 NFT 시장의 가격을 지켜보다가 내가 정한 한도 안에서 대신 삽니다."),
-    here: bi("Shopping agent", "쇼핑 에이전트"), also: { href: "/live/trader", text: bi("Trading agent", "트레이딩 에이전트") },
-  },
-  {
-    key: "universe", zone: "market", href: "/live/universe", icon: "🔭", shape: "dome", at: [15.5, -42.2], size: [9, 9, 9], color: "#d3e6ff", roof: "#5fc4d8", trim: "#a99be3",
-    sign: bi("Market Observatory", "시장 전망대"),
-    name: bi("Market Observatory", "시장 전망대"),
-    blurb: bi("The market map: pick a trigger, such as a rate move, and see which way it pushes stocks and coins.", "시장 지도입니다. 금리 인상 같은 계기를 고르면 주식과 코인을 어느 쪽으로 미는지 보여 줍니다."),
-  },
 
   // 주식과 토큰: 주식이 토큰이 되는 순서대로 선다 (jay, 2026-12-23: alice docs/tasks/plan-rabbit-stock-token-entities.md 를 "apply this in the J-Town"). 그 앞을 걸으면 이야기가 읽힌다.
-  // 발행사와 법률사무소는 처음에 JBacked(제이백트), JLex(제이렉스)라고 불렀다 (jay, 2027-01-01: "제이백트와 제이렉스 이름을 그냥 일반명사로 바꿔줘"). 실제 화면의 이름은 그대로다
+  // 발행사와 법률사무소(지금은 타운 홀의 법률 창구)는 처음에 JBacked(제이백트), JLex(제이렉스)라고 불렀다 (jay, 2027-01-01: "제이백트와 제이렉스 이름을 그냥 일반명사로 바꿔줘"). 실제 화면의 이름은 그대로다
   {
     // 코인 거래소와 증권거래소(JYSE)를 한 건물에 모았다 (jay, 2026-12-31: "한 건물로 합쳐줘"). 하는 일이 달라서 창구를 나누고, 실제 화면도 둘 다 남겨 둔다(also).
     // 무엇을 하는 거래소인지, 브리지가 아니라는 것도 그대로 적는다 (jay, 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지")
@@ -176,7 +163,7 @@ export const PLACES: Place[] = ([
     sign: bi("Exchange", "거래소"),
     name: bi("The Exchange", "거래소"),
     blurb: bi("One building, two counters. The coin counter is a decentralized exchange (DEX) for JYVE and jUSD. The stock counter is JYSE, a make-believe stock exchange. It is not a bridge to another chain.", "한 건물에 창구가 둘입니다. 코인 창구는 JYVE와 jUSD를 서로 바꾸는 탈중앙 거래소(DEX)이고, 주식 창구는 지어낸 증권거래소 JYSE입니다. 다른 체인으로 옮기는 브리지는 아닙니다."),
-    here: bi("Coin counter", "코인 창구"), also: { href: "/jyse", text: bi("Stock counter", "주식 창구") },
+    here: bi("Coin counter", "코인 창구"), also: [{ href: "/jyse", text: bi("Stock counter", "주식 창구") }],
   },
   {
     key: "jbroker", zone: "assets", href: "/jbroker", icon: "💼", shape: "shop", at: [41, -17.7], size: [8, 8, 7.5], color: "#d3e6ff", roof: "#5b8fe8", trim: "#5b9fe3",
@@ -197,26 +184,30 @@ export const PLACES: Place[] = ([
     blurb: bi("A make-believe issuer. One jJAYX for each share its custodian holds.", "지어낸 발행사입니다. 수탁 기관이 보관한 주식 한 주마다 jJAYX 하나를 발행합니다."),
   },
   {
-    // 토큰증권과 스테이블코인의 법과 법안을 정리해 둔 곳 (jay, 2026-12-23: "Gate 근처에 법률 사무소 하나 만들어서 … 법안들에 대해서 좀 알려줘").
-    // 이름은 법률사무소지만 조언은 하지 않는다. 내용은 lib/jlex.ts 하나에 있고 /live/jlex 와 방이 같이 읽는다
-    key: "jlex", zone: "assets", href: "/live/jlex", icon: "⚖️", shape: "shop", at: [24.3, 39], size: [9, 8, 8], color: "#e6efdf", roof: "#5f8f6a", trim: "#7a5a3a",
-    sign: bi("Law Office", "법률사무소"),
-    name: bi("Law Office", "법률사무소"),
-    blurb: bi("A made-up law office that sums up the laws and bills on token securities and stablecoins, in Korea and abroad. It gives no legal advice.", "지어낸 법률사무소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안을 정리해 둡니다. 법률 자문은 하지 않습니다."),
+    // 타운 홀: 법률사무소가 있던 자리다. 따로 서 있던 법률사무소와 정산소, 은행, 시장 전망대의 일을 한 건물의 네 창구로 모았다 (jay, 2027-01-01: "법률 사무소 대신 타운 홀을 만들어주고, 거기에 법률사무소와 시장 전망대를
+    // 기능을 넣어줘", "정산소는 있을 필요가 없으니까 타운홀에 그냥 넣어줘", "사실 은행도 필요없잖아. 그것도 그냥 일단 타운홀에 넣어주고 없애줘"). 시장 전망대는 북쪽 통로 곁에 서서 리프트를 가렸다 ("리프트가 시장 전망대에 가려서
+    // 안보이는데. 시장 전망대는 일단 없애줘봐"). 법의 내용은 lib/jlex.ts, 시장 지도의 내용은 app/live/universe 하나에 있다. 법률 창구는 법과 법안을 정리해 둘 뿐 조언은 하지 않는다
+    key: "townhall", zone: "assets", href: "/live/universe", icon: "🔔", shape: "hall", at: [22.8, 41.2], size: [15, 10, 9], color: "#e6efdf", roof: "#5f8f6a", trim: "#7a5a3a",
+    sign: bi("Town Hall", "타운 홀"),
+    name: bi("Town Hall", "타운 홀"),
+    blurb: bi("One building, four desks: the laws on token securities and stablecoins, how a card payment settles, the bank behind the won coin jKRW, and the market map, which shows which way a rate move pushes stocks and coins. It gives no legal or investment advice.", "한 건물에 창구가 넷입니다. 토큰증권과 스테이블코인의 법, 카드로 낸 돈이 정산되는 과정, 원화 코인 jKRW를 뒷받침하는 은행, 금리 같은 계기가 주식과 코인을 어느 쪽으로 미는지 보여 주는 시장 지도입니다. 법률 자문이나 투자 조언은 하지 않습니다."),
+    here: bi("Market map", "시장 지도"), also: [{ href: "/live/jlex", text: bi("Law", "법률") }, { href: "/live/street", text: bi("Settlement", "정산") }, { href: "/live/jkrw/reserve", text: bi("jKRW Bank", "jKRW 은행") }],
   },
 
-  // 돈과 쇼핑: 정산소는 공방 옆, 트레이딩 에이전트가 있던 자리에 선다 (jay, 2027-01-01: "합쳐줘. 그리고 남은 자리에 정산소를 만들면 좋을 듯한데"). 카페(CAFE)도 이 구역이다
+  // 돈과 쇼핑: 디파이, 지갑과 브릿지, (카페), NFT 시장
   {
-    key: "street", zone: "money", href: "/live/street", icon: "🧾", shape: "shop", at: [-40.3, -21.2], size: [8, 8, 8], color: "#f9d5d8", roof: "#ee5a72", trim: "#d9774f",
-    sign: bi("Settlement", "정산소"),
-    name: bi("Settlement Office", "정산소"),
-    blurb: bi("How the money of a card payment reaches the shop, step by step. It is told on the old street that Wonderland grew from.", "카드로 낸 돈이 어떤 단계를 거쳐 가게까지 가는지 보여 줍니다. 원더랜드가 시작된 옛 거리에서 그 과정을 볼 수 있습니다."),
+    key: "defi", zone: "money", href: "/live/defi", icon: "🌱", shape: "greenhouse", at: [-34.5, -32.7], size: [10.5, 9.8, 10], color: "#fdf0da", roof: "#6fcb84", trim: "#3f9d6e",
+    sign: bi("DeFi", "디파이"),
+    name: bi("DeFi Greenhouse", "디파이 온실"),
+    blurb: bi("jeETH: deposit ETH and it grows with staking rewards.", "jeETH입니다. ETH를 맡기면 스테이킹 보상으로 불어납니다."),
   },
   {
-    key: "jkrw", zone: "money", href: "/live/jkrw/reserve", icon: "🏦", shape: "shop", at: [-41.9, -9.3], size: [9.5, 8, 7.5], color: "#fff29a", roof: "#f2b632", trim: "#d9774f",
-    sign: bi("Bank", "은행"),
-    name: bi("jKRW Bank", "jKRW 은행"),
-    blurb: bi("What the bank signed for holding, against how much jKRW the chain says exists.", "은행이 가지고 있다고 서명한 금액과, 체인에 발행된 jKRW의 양을 나란히 보여 줍니다."),
+    // 지갑과 브릿지: 정산소가 있던 자리에 짓고, 남쪽에 따로 있던 지갑 가게를 여기로 합쳤다 (jay, 2027-01-01: "그 지라에 브릿지를 만들어줘", "월릿과 브릿지를 합쳐서, 하나의 스토어로 만들어줘")
+    key: "wallet", zone: "money", href: "/live/wallet", icon: "👛", shape: "hall", at: [-41.4, -18.6], size: [11.6, 10, 8.5], color: "#ffdfae", roof: "#ee5a72", trim: "#3fae93",
+    sign: bi("Wallet & Bridge", "지갑과 브릿지"),
+    name: bi("Wallet & Bridge", "지갑과 브릿지"),
+    blurb: bi("One shop, two counters. The wallets show what a transaction will do before you sign it. The bridge carries jUSD from one chain to another and swaps it there.", "한 가게에 창구가 둘입니다. 지갑은 서명하기 전에 거래가 무엇을 하는지 보여 줍니다. 브릿지는 jUSD를 다른 체인으로 옮기고, 도착한 곳에서 바꿔 줍니다."),
+    here: bi("Wallets", "지갑"), also: [{ href: "/live/bridge", text: bi("Bridge", "브릿지") }],
   },
   {
     key: "store", zone: "money", href: "/store", icon: "🛍️", shape: "shop", at: [-42, 8.1], size: [8, 8, 8], color: "#fdf0da", roof: "#f3a6cc", trim: "#5b9fe3",
@@ -226,21 +217,17 @@ export const PLACES: Place[] = ([
     blurb: bi("A shop for NFTs, digital collectibles you buy with jUSD. What you buy goes straight to your own account.", "디지털 수집품인 NFT를 jUSD로 사는 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다."),
   },
 
-  // 체인과 지갑
+  // 체인과 에이전트: 에이전트 공방, 체인 전망대
   {
-    key: "wallet", zone: "chain", href: "/live/wallet", icon: "👛", shape: "shop", at: [-40.2, 21.4], size: [8, 8, 8], color: "#ffdfae", roof: "#f2b632", trim: "#3fae93",
-    sign: bi("Wallet", "지갑"),
-    name: bi("Wallet", "지갑 가게"),
-    blurb: bi("A wallet inside the page and a browser extension. Both show what a transaction will do before you sign it.", "페이지 안의 지갑과 브라우저 확장입니다. 둘 다 서명하기 전에 거래가 무엇을 하는지 보여 줍니다."),
+    // 에이전트 공방과 트레이딩 에이전트를 한 건물에 모았다 (jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?", "합쳐줘"). 하는 일이 달라서 창구를 나누고, 실제 화면도 둘 다 남겨 둔다(also)
+    key: "agent", zone: "chain", href: "/live/agent", icon: "🤖", shape: "hall", at: [-37.6, 28.4], size: [11, 10, 9], color: "#fff29a", roof: "#f08a3a", trim: "#f08a3a",
+    sign: bi("Agent Workshop", "에이전트 공방"),
+    name: bi("Agent Workshop", "에이전트 공방"),
+    blurb: bi("One building, two counters. The trading agent buys on Verex from your own account, up to a total and a deadline. The shopping agent watches the NFT Market's price and buys for you, within your limits.", "한 건물에 창구가 둘입니다. 트레이딩 에이전트는 내 계정으로 베렉스에서 사 주는데, 정한 총액과 시각까지만 삽니다. 쇼핑 에이전트는 NFT 시장의 가격을 지켜보다가 내가 정한 한도 안에서 대신 삽니다."),
+    here: bi("Shopping agent", "쇼핑 에이전트"), also: [{ href: "/live/trader", text: bi("Trading agent", "트레이딩 에이전트") }],
   },
   {
-    key: "defi", zone: "chain", href: "/live/defi", icon: "🌱", shape: "greenhouse", at: [-34.6, 32.6], size: [10.5, 9.8, 10], color: "#fdf0da", roof: "#6fcb84", trim: "#3f9d6e",
-    sign: bi("DeFi", "디파이"),
-    name: bi("DeFi Greenhouse", "디파이 온실"),
-    blurb: bi("jeETH: deposit ETH and it grows with staking rewards.", "jeETH입니다. ETH를 맡기면 스테이킹 보상으로 불어납니다."),
-  },
-  {
-    key: "chains", zone: "chain", href: "/live/chains", icon: "⛓️", shape: "dome", at: [-22.4, 40.4], size: [11.5, 9, 9], color: "#d3e6ff", roof: "#5b8fe8", trim: "#ef6a5a",
+    key: "chains", zone: "chain", href: "/live/chains", icon: "⛓️", shape: "dome", at: [-25.6, 38.6], size: [11.5, 9, 9], color: "#d3e6ff", roof: "#5b8fe8", trim: "#ef6a5a",
     sign: bi("Chains Observatory", "체인 전망대"),
     name: bi("Chains Observatory", "체인 전망대"),
     blurb: bi("The networks Jayverse runs on, side by side.", "제이버스가 도는 네트워크들을 나란히 보여 줍니다."),

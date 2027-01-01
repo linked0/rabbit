@@ -2,7 +2,7 @@ import { AGORA, BEDS, BENCHES, CAFE, CAFE_BLOCKS, JAY, LANES, PLACES, POOL, SQUA
 import { ROOFS, type Model } from "./village";
 
 // 원더랜드의 땅 (jay, 2027-01-01: "앨리스가 저 랜드 가장자리로 가면 원드랜드를 둘러써 바다를 볼수 있으면 좋겠어 … 그러면 잔디도 들어갈수 있겠지?"). 광장(places.ts)은 바다에 뜬 섬의 한가운데에 있다.
-// 남쪽은 잔디밭이 곧장 모래밭과 바다로 이어지고, 북쪽에는 높은 잔디 언덕이 병풍처럼 서서 눈길을 광장으로 모은다 (jay, 같은 날, 법률사무소 뒤의 언덕과 주황빛 토끼 절벽을 찍은 그림 둘과 함께: "여기 언덕을 없애고 바로
+// 남쪽은 잔디밭이 곧장 모래밭과 바다로 이어지고, 북쪽에는 높은 잔디 언덕이 병풍처럼 서서 눈길을 광장으로 모은다 (jay, 같은 날, 법률사무소(지금의 타운 홀) 뒤의 언덕과 주황빛 토끼 절벽을 찍은 그림 둘과 함께: "여기 언덕을 없애고 바로
 // 바다가 보이도록 해주고, 그 언덕으로 토끼 절벽 부분에 대체해줘. 굳이 토끼 절벽은 필요없을 듯 좀 막힌 느낌이라서", "근데, 언덕을 좀 높게해서 사용자가 스퀘어에 집중하도록"). 언덕 위는 산티아고로 가는 들길이 난 너른 들이다.
 // 땅의 높이가 여기 한 곳에 있어서, 그리는 것(land.tsx, heights.tsx)과 걷는 것이 어긋나지 않는다.
 // 그림 없이 셈만 하므로 검사할 수 있다 (scripts/town-ground.test.mts).
@@ -97,12 +97,12 @@ export function boards(x: number, z: number, dir: number, up: boolean) { // 앞�
 export const TRAIL = curve([[0, -52], [4, -53.4], [10, -53.2], [16, -53.6]], 6);
 export const CAMINO = curve([[16, -113], [15, -122], [7, -140], [-5, -160], [-6, -182], [6, -202], [15, -222], [9, -244], [-7, -264], [-13, -286], [-10, -306], [-8, -322]], 9);
 /** The way to the beach from the square, past the law office. */
-export const SHOREWAY = curve([[17, 40], [20, 47], [25, 55], [30, 63], [33, 71]], 7);
+export const SHOREWAY = curve([[11.5, 38.6], [14.5, 47], [22, 55], [30, 63], [33, 71]], 7);
 /** The way up the front of the hill, in wide bends from the end of the passage to the lookout at the brow. */
 export const HILLWAY = curve([[-0.5, -52], [-4, -60], [-15, -68], [-27, -75], [-28, -84], [-16, -90], [-4, -95.5], [-3, -104], [-3, -112], [-3, -121]], 7);
 /** Where the other way up, over the west end of the hill, crosses the brow. */
 export const GATE: XZ = [-100, browZ(-100)];
-/** That way: out of the square between the bank and the store, round the west side of the hill, and along its brow to the field path. */
+/** That way: out of the square behind the café, north of the NFT Market, round the west side of the hill, and along its brow to the field path. */
 export const CLIMB = curve([[-39.2, -0.2], [-49, -1], [-58, -7], [-63.5, -23], [-79.5, -36], [-79, -55], [-92.5, -64], [-91.5, -80], GATE, [-97, -107], [-82, -118], [-60, -123], [-38, -124], [-19, -121.5], [-3, -121.5], [15.1, -120.5]], 7);
 /** The town at the end of the path: the spot between the two towers. */
 export const TOWN: XZ = [-8, -345];
@@ -254,7 +254,7 @@ export function hidden(x: number, y: number, z: number) {
 
 /** Where each quarter's robot walks: a part of a circle round the fountain in front of its shops (the radius, and from where to where: 0 is south, π/2 east), and how fast. */
 export const PATROL: Record<Zone, { arc: [r: number, a0: number, a1: number]; pace: number }> = {
-  market: { arc: [25, -2.5, -3.8], pace: 2.6 }, assets: { arc: [24.5, 2.2, 0.9], pace: 2.9 }, money: { arc: [24, -2.2, -1.15], pace: 2.2 }, chain: { arc: [25, -1, -0.3], pace: 2.4 },
+  market: { arc: [25, -2.62, -3.02], pace: 1.8 }, assets: { arc: [24.5, 2.2, 0.9], pace: 2.9 }, money: { arc: [24, -2.38, -1.25], pace: 2.2 }, chain: { arc: [25, -1.05, -0.45], pace: 2.2 },
 };
 
 /** Step around Jay instead of through him. */

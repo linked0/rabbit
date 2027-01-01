@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { GUESTS } from "../app/live/town/guests.ts";
 import { figures } from "../app/live/town/sitters.tsx";
 import { DEFAULT_AGENTS } from "../lib/office/spec.ts";
-import { around, errand, route, toGround, walkable, PATROL } from "../app/live/town/ground.ts";
+import { LIFT, around, errand, route, toGround, walkable, PATROL } from "../app/live/town/ground.ts";
 import { AGORA, BEDS, BENCHES, CAFE, JAY, LANES, PLACES, POOL, SPANS, SQUARE, START, ZONES, alongEdge, beyond, doorOf, edgeAt, halfEdge, inAgora, inCafe, inPlace, nearest, seatAt, seatsOf, waitAt, type Place } from "../app/live/town/places.ts";
 import { stride, type Walker } from "../app/live/town/walk.ts";
 
@@ -38,9 +38,9 @@ test("no two of the shops, the café, the Agora and its board overlap", () => {
 });
 
 // jay, 2027-01-01: "우리 스토어들의 배치를 좀 카테고리별로 한 4개로 구획을 나눠서 정리하고 … 예측시장은 내 중점 과제라서 좀 특별하게, 그걸 중심으로" · "합쳐줘. 그리고 남은 자리에 정산소를 만들면 좋을 듯한데"
-const QUARTERS = { market: ["agent", "verex", "universe"], assets: ["exchange", "jbroker", "jcustody", "jbacked", "jlex"], money: ["street", "jkrw", "store"], chain: ["wallet", "defi", "chains"] };
-test("the fourteen buildings stand off the paving, each in the quarter it belongs to", () => {
-  assert.equal(PLACES.length, 14); assert.equal(new Set(PLACES.map((p) => p.key)).size, 14); for (const gone of ["arcade", "map", "docs", "office", "jyse", "trader"]) assert.ok(!PLACES.some((p) => p.key === gone), `${gone} is gone`);
+const QUARTERS = { market: ["verex"], assets: ["exchange", "jbroker", "jcustody", "jbacked", "townhall"], money: ["defi", "wallet", "store"], chain: ["agent", "chains"] };
+test("the eleven buildings stand off the paving, each in the quarter it belongs to", () => {
+  assert.equal(PLACES.length, 11); assert.equal(new Set(PLACES.map((p) => p.key)).size, 11); for (const gone of ["arcade", "map", "docs", "office", "jyse", "trader", "universe", "jlex", "street", "jkrw"]) assert.ok(!PLACES.some((p) => p.key === gone), `${gone} is gone`);
   for (const z of ZONES) assert.deepEqual(PLACES.filter((p) => p.zone === z.key).map((p) => p.key).sort(), [...QUARTERS[z.key]].sort(), z.key);
   for (const b of SHOPS) for (const [x, z] of corners(b)) { assert.ok(beyond(x, z) > 0, `${b.key} reaches ${(-beyond(x, z)).toFixed(2)} m into the square`); for (const [x0, z0, x1, z1] of LANES) assert.ok(!(x > x0 - 1 && x < x1 + 1 && z > z0 && z < z1), `${b.key} is in the passage`); }
 });
@@ -51,9 +51,14 @@ test("the quarters follow each other round the square without mixing, and the pr
   for (const [i, a] of spans.entries()) for (const b of spans.slice(i + 1)) assert.ok(a.to < b.from || b.to < a.from, `${a.key} and ${b.key} share no metre of the edge`);
   assert.ok(spans.reduce((m, { from, to }) => m + to - from, 0) > long * 0.6, "most of the edge belongs to a quarter"); assert.equal(new Set(ZONES.map((z) => z.color)).size, 4); assert.equal(new Set(ZONES.map((z) => z.bot)).size, 4);
   const area = (p: Place) => p.size[0] * p.size[1] * p.size[2], verex = PLACES.find((p) => p.key === "verex")!; assert.ok(PLACES.every((p) => p === verex || area(p) < area(verex)), "Verex is the biggest"); assert.ok(verex.at[1] < -SQUARE.half && Math.abs(verex.at[0]) < 20, "north, ahead of whoever comes in");
-  // the settlement office has its own shop beside the workshop, and its old place is the passage out to the back
-  const near2 = PLACES.filter((p) => p.key !== "agent").sort((a, b) => near(a.at, PLACES.find((p) => p.key === "agent")!.at) - near(b.at, PLACES.find((p) => p.key === "agent")!.at)).slice(0, 2).map((p) => p.key); assert.ok(near2.includes("street"), near2.join());
   const [x0, , x1] = LANES[0]; assert.ok(x0 < 0 && x1 > 0 && walkable(0, -45) && walkable(0, -56), "the passage leads out of the square"); assert.ok(near(route([0, -30], [0, -56]).at(-1)!, [0, -56]) < 1e-6); assert.equal(route([0, -30], [0, -56]).length, 1, "straight through");
+});
+
+// jay, 2027-01-01: "시계 반대 방향으로 폴리마켓, DeFi, 브릿지(월릿), 까페, NFT 시장, 에이전트 공방, 체인전망대... 이러면 동쪽에 6개 , 서쪽에 6개가 되네"
+test("counter-clockwise from the Polymarket sign come DeFi, Wallet & Bridge, the café, the NFT Market, the Agent Workshop and the Chains Observatory, and six stand on the east side too", () => {
+  const all = [...PLACES.map((p) => ({ key: p.key, at: p.at })), { key: "café", at: CAFE.counter }, { key: "Agora", at: AGORA.at }], turned = ({ at: [x, z] }: { at: XZ }) => { const a = Math.atan2(x, z); return a < -Math.PI * 0.9 ? a + Math.PI * 2 : a; };
+  const order = all.map((p) => ({ ...p, a: turned(p) })).sort((p, q) => p.a - q.a).map((p) => p.key), west = all.filter((p) => p.at[0] < 0 && p.key !== "verex"); assert.deepEqual(order, ["verex", "defi", "wallet", "café", "store", "agent", "chains", "townhall", "jbacked", "jcustody", "Agora", "jbroker", "exchange"]);
+  assert.equal(west.length, 6); assert.equal(all.filter((p) => p.at[0] > 0).length, 6);
 });
 
 test("every building's door faces the fountain", () => {
@@ -134,7 +139,7 @@ test("held straight at a bench or a flower bed she walks around it, and a wall s
     const w = push(...from, way, 2.6), on = (w.x - x) * way[0] + (w.z - z) * way[1]; tried++; assert.ok(on > r, `stuck at the round thing at ${x}, ${z}, walking ${a.toFixed(2)}: ${on.toFixed(2)}`);
   }
   assert.ok(tried > 80, `${tried}`); const w = push(-28, 0, [1, 0], 0); assert.ok(w.x === -28);
-  const shop = PLACES.find((p) => p.key === "jkrw")!, c = Math.cos(shop.turn), k = Math.sin(shop.turn), side: XZ = [shop.at[0] + c * (shop.size[0] / 2 - 0.4) + k * (shop.size[2] / 2 + 2), shop.at[1] - k * (shop.size[0] / 2 - 0.4) + c * (shop.size[2] / 2 + 2)];
+  const shop = PLACES.find((p) => p.key === "wallet")!, c = Math.cos(shop.turn), k = Math.sin(shop.turn), side: XZ = [shop.at[0] + c * (shop.size[0] / 2 - 0.4) + k * (shop.size[2] / 2 + 2), shop.at[1] - k * (shop.size[0] / 2 - 0.4) + c * (shop.size[2] / 2 + 2)];
   const wall = push(...side, [-k, -c], 3); assert.ok(!inPlace(shop, wall.x, wall.z, 0.4), `the post at the side of an open front: ${wall.x}, ${wall.z}`);
 });
 
@@ -182,7 +187,7 @@ test("only Verex's sign says Polymarket: the door and the inside say the real na
 
 // jay, 2026-12-31: "한 건물로 합쳐줘" · 2026-12-30: "거래소도 명확해야할 것 같은데, 브릿지인지, 코인거래소인지"
 test("the Exchange is one building with a counter for coins and one for stocks, says so, and leads to both real pages", async () => {
-  const p = PLACES.find((x) => x.key === "exchange")!; assert.deepEqual([p.sign.ko, p.sign.en], ["거래소", "Exchange"]); assert.deepEqual([p.href, p.also?.href], ["/live/exchange", "/jyse"]);
+  const p = PLACES.find((x) => x.key === "exchange")!; assert.deepEqual([p.sign.ko, p.sign.en], ["거래소", "Exchange"]); assert.deepEqual([p.href, p.also?.map((a) => a.href)], ["/live/exchange", ["/jyse"]]);
   assert.match(p.blurb.ko, /코인 창구는 .*DEX.*주식 창구는 지어낸 증권거래소 JYSE.*브리지[가는] 아/); assert.match(p.blurb.en, /coin counter is .*DEX.*stock counter is JYSE, a make-believe stock exchange.*not a bridge/);
   const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); assert.match(read("app/Nav.tsx"), /site\("token", "코인 거래소", "Coin Exchange"/); assert.match(read("app/Nav.tsx"), /href: "\/jyse"/); assert.match(read("app/live/exchange/page.tsx"), /코인 거래소/);
   const { ROOMS } = await import("../app/live/town/rooms.tsx"), { size: [w, d], blocks, spots } = ROOMS.exchange; assert.deepEqual(spots.map((s) => s.href), ["/jyse", "/live/exchange"]); assert.ok(spots[0].at[0] < 0 && spots[1].at[0] > 0, "stocks on the left, coins on the right");
@@ -192,15 +197,40 @@ test("the Exchange is one building with a counter for coins and one for stocks, 
 
 // jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?" · "합쳐줘"
 test("the Agent Workshop is one building with two counters, and both real pages are a step away", async () => {
-  const p = PLACES.find((x) => x.key === "agent")!; assert.deepEqual([p.sign.ko, p.href, p.also?.href], ["에이전트 공방", "/live/agent", "/live/trader"]);
+  const p = PLACES.find((x) => x.key === "agent")!; assert.deepEqual([p.sign.ko, p.href, p.also?.map((a) => a.href)], ["에이전트 공방", "/live/agent", ["/live/trader"]]);
   const { ROOMS } = await import("../app/live/town/rooms.tsx"), { size: [w, d], blocks, spots } = ROOMS.agent; assert.ok(!("trader" in ROOMS)); assert.deepEqual(spots.map((s) => s.href).sort(), ["/live/agent", "/live/trader"]); assert.ok(Math.abs(spots[0].at[0] - spots[1].at[0]) > 8, "one on each side");
   for (const s of spots) assert.ok(Math.abs(s.at[0]) < w / 2 && Math.abs(s.at[1]) < d / 2 && !blocks.some(([x0, z0, x1, z1]) => s.at[0] > x0 - 0.5 && s.at[0] < x1 + 0.5 && s.at[1] > z0 - 0.5 && s.at[1] < z1 + 0.5), `${s.key}: she can stand there`);
 });
 
 // jay, 2027-01-01: "제이백트와 제이렉스 이름을 그냥 일반명사로 바꿔줘. 일테면 법륩사무소라든지... 토큰 발행사라든지..."
-test("the shops' signs are plain words, and the law office is made up and gives no advice", () => {
-  const sign = (k: string) => { const { sign } = PLACES.find((p) => p.key === k)!; return [sign.ko, sign.en]; }; assert.deepEqual(sign("store"), ["NFT 시장", "NFT Market"]); assert.deepEqual(["jbacked", "jlex", "street", "jbroker", "jcustody"].map(sign), [["토큰 발행사", "Token Issuer"], ["법률사무소", "Law Office"], ["정산소", "Settlement"], ["증권사", "Broker"], ["수탁기관", "Custodian"]]);
-  for (const p of PLACES) assert.doesNotMatch(p.sign.ko + p.name.ko + p.sign.en + p.name.en, /제이백트|제이렉스|JBacked|JLex/i, p.key); const law = PLACES.find((p) => p.key === "jlex")!; assert.match(law.blurb.ko, /지어낸|실제 법률/); assert.match(law.blurb.en, /made-up|make-believe|not legal advice/i);
+test("the shops' signs are plain words", () => {
+  const sign = (k: string) => { const { sign } = PLACES.find((p) => p.key === k)!; return [sign.ko, sign.en]; }; assert.deepEqual(sign("store"), ["NFT 시장", "NFT Market"]); assert.deepEqual(["jbacked", "townhall", "wallet", "jbroker", "jcustody"].map(sign), [["토큰 발행사", "Token Issuer"], ["타운 홀", "Town Hall"], ["지갑과 브릿지", "Wallet & Bridge"], ["증권사", "Broker"], ["수탁기관", "Custodian"]]);
+  for (const p of PLACES) assert.doesNotMatch(p.sign.ko + p.name.ko + p.sign.en + p.name.en, /제이백트|제이렉스|JBacked|JLex/i, p.key);
+});
+
+const free = ({ size: [w, d], blocks, spots }: { size: readonly number[]; blocks: readonly (readonly number[])[]; spots: readonly { key: string; at: readonly [number, number] }[] }) => { for (const s of spots) assert.ok(Math.abs(s.at[0]) < w / 2 && Math.abs(s.at[1]) < d / 2 && !blocks.some(([x0, z0, x1, z1]) => s.at[0] > x0 - 0.5 && s.at[0] < x1 + 0.5 && s.at[1] > z0 - 0.5 && s.at[1] < z1 + 0.5), `${s.key}: she can stand there`); };
+// jay, 2027-01-01: "법률 사무소 대신 타운 홀을 만들어주고, 거기에 법률사무소와 시장 전망대를 기능을 넣어줘" · "정산소는 있을 필요가 없으니까 타운홀에 그냥 넣어줘" · "사실 은행도 필요없잖아. 그것도 그냥 일단 타운홀에 넣어주고 없애줘"
+test("the Town Hall stands where the Law Office was and has four desks from left to right, law, settlement, the bank and the market map, each with its real page, and gives no advice", async () => {
+  const p = PLACES.find((x) => x.key === "townhall")!, { ROOMS } = await import("../app/live/town/rooms.tsx"), { spots } = ROOMS.townhall, { REGIONS } = await import("../lib/jlex.ts"); assert.ok(near(p.at, [24.3, 39]) < 4, "the same spot");
+  assert.deepEqual([...(p.also ?? []).map((a) => a.href), p.href], ["/live/jlex", "/live/street", "/live/jkrw/reserve", "/live/universe"]); for (const gone of ["jlex", "universe", "street", "jkrw"]) assert.ok(!(gone in ROOMS), gone); assert.match(p.blurb.en, /It gives no legal or investment advice/); assert.match(p.blurb.ko, /법률 자문이나 투자 조언은 하지 않습니다/);
+  const desks = ["/live/jlex", "/live/street", "/live/jkrw/reserve", "/live/universe"].map((h) => spots.filter((s) => s.href!.split("#")[0] === h)); assert.equal(desks.flat().length, spots.length); assert.ok(desks.every((d) => d.length));
+  for (const [i, d] of desks.entries()) if (i) assert.ok(Math.min(...d.map((s) => s.at[0])) > Math.max(...desks[i - 1].map((s) => s.at[0])), `desk ${i + 1} is right of desk ${i}`);
+  for (const r of REGIONS) assert.ok(desks[0].some((s) => s.who.ko.includes(r.name.ko) && s.text.ko.includes(r.room.ko)), `${r.key} has a table`); free(ROOMS.townhall);
+});
+
+// jay, 2027-01-01: "그 지라에 브릿지를 만들어줘" · "월릿과 브릿지를 합쳐서, 하나의 스토어로 만들어줘"
+test("Wallet & Bridge is one shop with two counters, the bridge on the left and the wallets on the right, and both real pages are a step away", async () => {
+  const p = PLACES.find((x) => x.key === "wallet")!, { ROOMS } = await import("../app/live/town/rooms.tsx"), { spots } = ROOMS.wallet; assert.deepEqual([...(p.also ?? []).map((a) => a.href), p.href], ["/live/bridge", "/live/wallet"]);
+  assert.deepEqual([...spots].sort((a, b) => a.at[0] - b.at[0]).map((s) => s.href), ["/live/bridge", "/live/wallet"]); assert.ok(near(p.at, [-41.4, -18.6]) < 1, "where the settlement office was"); free(ROOMS.wallet);
+});
+
+test("the mini map names the four ways", () => {
+  const hud = readFileSync(new URL("../app/live/town/hud.tsx", import.meta.url), "utf8"); assert.match(hud, /\["n", "북", "N"\], \["e", "동", "E"\], \["s", "남", "S"\], \["w", "서", "W"\]/); assert.match(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"), /\.jt-map \.jt-way \{[^}]*pointer-events: none/);
+});
+
+// jay, 2027-01-01: "리프트가 시장 전망대에 가려서 안보이는데. 시장 전망대는 일단 없애줘봐"
+test("from the first spot, and from either side of the fountain, no building stands before the lift", () => {
+  for (const from of [START, [-9, 15.5], [9, 15.5], [0, 27]] as XZ[]) for (const side of [-2.2, 0, 2.2]) for (let k = 0; k <= 1; k += 0.01) { const x = from[0] + (LIFT.at[0] + side - from[0]) * k, z = from[1] + (LIFT.at[1] - from[1]) * k; for (const p of PLACES) assert.ok(!inPlace(p, x, z), `${p.key} hides it from ${from}`); }
 });
 
 // The two model files that git doesn't have go up with a deploy and are never committed, and the font comes with its licence

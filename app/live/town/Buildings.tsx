@@ -56,8 +56,8 @@ export function Building({ p, lang, near, read, onPick, onGate, onOver }: {
           onClick={(e) => { if (e.delta > 8 || !shown(e.eventObject)) return; e.stopPropagation(); onGate(p); }}
           onPointerOver={(e) => { if (!shown(e.eventObject)) return; e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
         {STAFF[p.key]?.map(({ at, c }) => <group key={c} position={at}><Bot color={c} /></group>)}
-        {/* 창구가 둘인 가게는 창구마다 이름을 건다: 왼쪽이 둘째 화면(also), 오른쪽이 첫 화면(here) */}
-        {p.also && p.here && [p.also.text, p.here].map((b, i) => <Words key={i} text={t(b)} at={[(i - 0.5) * w * 0.5, h - 1.25, z + 0.12]} w={2.6} h={0.62} bg={p.trim} />)}
+        {/* 창구가 여럿인 가게는 창구마다 이름을 건다: 왼쪽부터 다른 화면들(also), 맨 오른쪽이 첫 화면(here) */}
+        {p.also && p.here && [...p.also.map((x) => x.text), p.here].map((b, i, all) => <Words key={i} text={t(b)} at={[((i + 0.5) / all.length - 0.5) * w, h - 1.25, z + 0.12]} w={2.6} h={0.62} bg={p.trim} />)}
         {/* 예측 시장의 두 답. 천은 houses.ts 의 crown 에 있다 */}
         {p.key === "verex" && ([["YES", "#34b27b"], ["NO", "#e8506e"]] as const).map(([text, c], i) => <Words key={text} text={text} at={[(i * 2 - 1) * p.size[0] * 0.385, 3.9, z + 0.68]} w={1.9} h={1} bg={c} />)}
         {!read && <Sign text={`${p.icon} ${t(p.sign)}`} near={near} at={[0, up, out]} wide={wide} tall={tall} />}

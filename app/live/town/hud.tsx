@@ -39,7 +39,7 @@ export function DoorSigns({ at, on, place, lang, enter, site }: { at: RefObject<
     <div ref={at} className="jt-door" data-on={on || undefined}>
       <div className="jt-over" aria-live="polite"><b>{place.icon} {pick(lang, place.name.ko, place.name.en)}</b><p>{pick(lang, place.blurb.ko, place.blurb.en)}</p></div>
       <button type="button" className="jt-go" data-kind="in" onClick={enter}><span>🚪 {pick(lang, "안으로 들어가기", "Go inside")}</span> <kbd>Enter ↵</kbd></button>
-      {site}
+      <div className="jt-sites">{site}</div>
     </div>
   );
 }
@@ -63,10 +63,12 @@ const points = (l: XZ[]) => l.map(([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`)
 const steps = (from: number, to: number, n: number, at: (v: number) => XZ) => Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n));
 /** The outline of each quarter along the square's edge, of the island, of the high hill at three heights (the higher, the darker), and of the fields on top of it. */
 const BANDS = ZONES.map(({ key, color }) => ({ key, color, line: points(steps(...SPANS[key], 40, (s) => { const { x, z } = edgeAt(s, -0.6); return [x, z]; })) }));
+/** The four ways, written on the map's edges. */
+const WAYS: [key: "n" | "e" | "s" | "w", ko: string, en: string][] = [["n", "북", "N"], ["e", "동", "E"], ["s", "남", "S"], ["w", "서", "W"]];
 const SIDE = 128, back = (z: number): XZ[] => [[-SIDE, z], [SIDE, z]], ISLE = points(SHORELINE), RISE = [0.08, 0.42, 0.78].map((k) => points([...steps(SIDE, -SIDE, 64, (x) => [x, hillLine(x, k)]), ...back(-130)])), FIELDS = points([...steps(SIDE, -SIDE, 64, (x) => [x, browZ(x)]), ...back(-340)]);
 
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
- *  bigger"). North is up. The cursor tells what a click does (jay, 2026-12-23: "맵위에서 플러스/마이너스 아이콘일때는 맵을 확장/축소하고,
+ *  bigger"). North is up, and the four ways are written on its edges (jay, 2027-01-01: "맵에 동서남북 표시해줘"). The cursor tells what a click does (jay, 2026-12-23: "맵위에서 플러스/마이너스 아이콘일때는 맵을 확장/축소하고,
  *  손가락 모양일때는 그 지점으로 가도록", "도로와 스토어를 찍을때만 손가락으로 바뀌고, 나머지는 플러스/마이너스"): over a store (the café is one), a lookout, the lift
  *  or the paving it is a finger, and a click walks Alice there (to the door, or to that spot) and leaves the map as big as it is.
  *  Everywhere else (the grass, the sea) it is a magnifier, and a click makes the map twice as big, or small
@@ -86,7 +88,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
     <button key={key} type="button" title={label} aria-label={label} data-key={key} data-mark={side || "under"} style={on(mx, mz, 0, 0, SHEETS[sheet])} onClick={choose(go)}><span aria-hidden>{icon}</span>{name && <em aria-hidden>{name}</em>}</button>;
   const up = t("리프트 타고 토끼 언덕 위로", "Ride the lift up Rabbit Hill"), sea = t("바닷가로", "Down to the beach"), climb = t("토끼 언덕을 걸어서 오르기", "Walk up Rabbit Hill"), west = t("서쪽으로 돌아 토끼 언덕 위로", "Up Rabbit Hill by the west way");
   return (
-    <div className="jt-map" data-sheet={sheet} data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={t("작은 지도. 건물이나 표시를 고르면 그 앞까지, 광장을 누르면 그 자리까지 걸어갑니다. 풀밭이나 바다를 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building or a mark to walk to it, or click the square to walk to that spot. Click the grass or the sea to make the map bigger or smaller.")}>
+    <div className="jt-map" data-sheet={sheet} data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={t("작은 지도. 위쪽이 북쪽입니다. 건물이나 표시를 고르면 그 앞까지, 광장을 누르면 그 자리까지 걸어갑니다. 풀밭이나 바다를 누르면 지도가 커지거나 작아집니다.", "Mini map. North is up. Choose a building or a mark to walk to it, or click the square to walk to that spot. Click the grass or the sea to make the map bigger or smaller.")}>
       {sheet === "square" ? (<>
         {/* 광장과 북쪽 통로. 광장의 모퉁이는 실제와 같은 만큼 둥글고, 가장자리에 구역마다 그 색의 띠를 두른다 */}
         {LANES.map(([x0, z0, x1, z1]) => <i key={z0} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 2, z1 - z0)} onClick={walk} />)}
@@ -103,7 +105,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
         <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 10, 13)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{t("카페", "Café")}</em></button>
         {/* 분수 오른쪽의 아고라 (agora.tsx) */}
         <button type="button" title={agoraName} aria-label={agoraName} data-key="agora" style={on(AGORA.at[0], AGORA.at[1], AGORA.r * 2, AGORA.r * 2)} onClick={choose(onAgora)}><span aria-hidden>{AGORA_ICON}</span><em aria-hidden>{t("아고라", "Agora")}</em></button>
-        {mark("lift", "🛗", "", up, [4.8, -48.4], onLift)}{mark("climb", OUTLOOKS.ridge.icon, "", climb, [-4.8, -48.4], () => onView("town"))}{mark("sea", OUTLOOKS.sea.icon, "", sea, [22.5, 46.4], () => onView("sea"))}
+        {mark("lift", "🛗", "", up, [4.6, -44.4], onLift)}{mark("climb", OUTLOOKS.ridge.icon, "", climb, [-4.6, -44.4], () => onView("town"))}{mark("sea", OUTLOOKS.sea.icon, "", sea, [12.5, 46.6], () => onView("sea"))}
       </>) : sheet === "land" ? (<>
         <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden>
           <polygon points={ISLE} data-part="sand" /><polygon points={ISLE} data-part="grass" />{HILLS.map(([a, b, , r]) => <circle key={`${a}`} cx={a} cy={b} r={r * 1.1} data-part="hill" />)}{RISE.map((l) => <polygon key={l} points={l} data-part="hill" data-high />)}
@@ -116,6 +118,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
         {mark("lift", "🛗", t("리프트", "Lift"), t("리프트 타고 광장으로", "Ride the lift down to the square"), [LIFT.top[0], LIFT.top[1] + 2], onLift, "beside")}{mark("ridge", OUTLOOKS.ridge.icon, t("서쪽 끝", "West end"), t(OUTLOOKS.ridge.name.ko, OUTLOOKS.ridge.name.en), [VIEWS[3].at[0] - 2, VIEWS[3].at[1] - 2], () => onView("ridge"), "beside")}{mark("town", OUTLOOKS.town.icon, t("전망 자리", "Lookout"), t(OUTLOOKS.town.name.ko, OUTLOOKS.town.name.en), [VIEWS[2].at[0] - 16, VIEWS[2].at[1] - 2], () => onView("town"))}
         {mark("santiago", "⛪", t("산티아고 가는 길", "Way to Santiago"), t("들길 끝까지 걷기", "Walk to the end of the field path"), [CAMINO[CAMINO.length - 1][0], CAMINO[CAMINO.length - 1][1] + 2], () => onWalk(...CAMINO[CAMINO.length - 1]))}
       </>)}
+      {WAYS.map(([key, ko, en]) => <span key={key} className="jt-way" data-way={key} aria-hidden>{t(ko, en)}</span>)}
       <div ref={me} className="jt-me" aria-hidden />
     </div>
   );

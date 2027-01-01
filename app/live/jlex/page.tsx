@@ -7,7 +7,7 @@ import { AS_OF, REGIONS, STATE, TOPIC, type Law } from "@/lib/jlex";
 
 // JLex 규제연구소 (/live/jlex, 2026-12-23, jay: "Gate 근처에 법률 사무소 하나 만들어서 들어가면 한국이나 외국의 토큰증권, 스테이블코인 등에 대한
 // 법률안이나 논의되는 법안들에 대해서 좀 알려줘" → "탑메뉴에도 넣어주고"). 연구소는 지어냈지만 법과 날짜는 진짜라서, 항목마다 출처와 그 날짜를 단다.
-// 내용은 lib/jlex.ts 하나에 있고 원더랜드의 법률사무소(app/live/town/rooms.tsx 의 Institute)도 그것을 읽는다. 법이 바뀌면 그 파일과 AS_OF 를 고친다.
+// 내용은 lib/jlex.ts 하나에 있고 원더랜드 타운 홀의 법률 창구(app/live/town/rooms.tsx 의 TownHall)도 그것을 읽는다. 법이 바뀌면 그 파일과 AS_OF 를 고친다.
 // 검색에는 내보내지 않는다: 날짜가 지나면 틀린 요약이 될 수 있다.
 export const metadata = {
   title: "JLex Policy Institute",
@@ -28,8 +28,8 @@ export default function JLexPage() {
         <h1>⚖️ {t("제이렉스 규제연구소", "JLex Policy Institute")}</h1>
         <p className="sub">
           {t(
-            `원더랜드의 법률사무소에 자료를 대는 지어낸 연구소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안이 지금 어디까지 왔는지 정리합니다. ${AS_OF}에 확인했습니다. 공부를 돕는 요약일 뿐 법률 조언이 아닙니다. 법과 날짜는 바뀌니 출처를 꼭 확인하세요.`,
-            `A made-up institute, behind the Law Office in Wonderland. It sums up where the laws and bills on token securities and stablecoins stand, in Korea and abroad. Checked on ${AS_OF}. It is a summary for learning, not legal advice. Laws and dates change, so follow the sources.`,
+            `원더랜드 타운 홀의 법률 창구에 자료를 대는 지어낸 연구소입니다. 한국과 해외에서 토큰증권과 스테이블코인을 다루는 법과 법안이 지금 어디까지 왔는지 정리합니다. ${AS_OF}에 확인했습니다. 공부를 돕는 요약일 뿐 법률 조언이 아닙니다. 법과 날짜는 바뀌니 출처를 꼭 확인하세요.`,
+            `A made-up institute, behind the law desk of the Town Hall in Wonderland. It sums up where the laws and bills on token securities and stablecoins stand, in Korea and abroad. Checked on ${AS_OF}. It is a summary for learning, not legal advice. Laws and dates change, so follow the sources.`,
           )}
         </p>
 

@@ -7,6 +7,7 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with
 
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
 const { GUESTS, tableOf } = await import("../app/live/town/guests.ts");
+const { PILGRIMS } = await import("../app/live/town/pilgrims.ts");
 const { SHOWN, within } = await import("../app/live/town/nearby.ts");
 const { PLACES, ZONES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
@@ -14,7 +15,7 @@ const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf, introOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
 const { pickFirst, shortOf } = await import("../app/live/town/model.tsx");
 const { chatModelChoices } = await import("../lib/ai-provider.ts");
-const { BATCH, DAY_CAP, guestOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
+const { BATCH, DAY_CAP, newsOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
 const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
 const { existsSync, readdirSync, readFileSync } = await import("node:fs");
@@ -137,8 +138,8 @@ test("four questions show at a time; for Jay an answered one makes room for the 
 });
 
 // The café's four (jay, 2026-12-31: "1,2 번 질문은 핵심적인 준비된 한20 가지의 질문을 준비해주고, 이미 행해진 질문은 그냥 새롭게 갱신해줘", and before that "the last two is the totally new temporary question every time")
-test("each of the café's four has twenty questions ready, short enough for the board, and all different", () => {
-  for (const g of GUESTS) { assert.equal(g.asks.length, 20, g.key); assert.deepEqual(usable(g.asks, []).map((q) => q.en), g.asks.map((q) => q.en), `${g.key}: they pass the check that the model's own questions have to pass`); for (const q of g.asks) assert.ok(q.ko.length <= 26 && q.en.length <= 58, q.ko); }
+test("each of the café's four and of the five pilgrims has twenty questions ready, short enough for the board, and all different", () => {
+  for (const g of [...GUESTS, ...PILGRIMS]) { assert.equal(g.asks.length, 20, g.key); assert.deepEqual(usable(g.asks, []).map((q) => q.en), g.asks.map((q) => q.en), `${g.key}: they pass the check that the model's own questions have to pass`); for (const q of g.asks) assert.ok(q.ko.length <= 26 && q.en.length <= 58, q.ko); }
   for (const q of GUESTS[0].asks) assert.doesNotMatch(`${q.ko} ${q.en}`, /당신|\byou\b|\byour\b/i, "nobody asks the host as if he were the writer");
 });
 test("what has been asked goes to the end of the line, and what was asked the longest ago comes back first", () => {
@@ -172,13 +173,16 @@ test("what the model writes is checked before it goes on the board", () => {
   assert.deepEqual(usable([ok, { ...ok }], []), [ok], "twice in one batch counts once"); for (const x of [undefined, null, "x", {}]) assert.deepEqual(usable(x, []), []);
 });
 
-test("new questions are only for the four at the café, and the model is told who sits there and what was asked before", () => {
-  for (const g of GUESTS) { assert.equal(guestOf(g.key), g); const { system, user } = questionPrompt(g, g.asks); for (const f of g.facts as { en: string }[]) assert.ok(system.includes(f.en)); for (const q of g.asks) assert.ok(user.includes(q.ko) && user.includes(q.en)); assert.ok(user.includes(`${BATCH} new`));
+test("new questions are only for the four at the café and the pilgrims, and the model is told who that is and what was asked before", () => {
+  for (const g of [...GUESTS, ...PILGRIMS]) { assert.equal(newsOf(g.key), g); const { system, user } = questionPrompt(g, g.asks); for (const f of g.facts as { en: string }[]) assert.ok(system.includes(f.en)); for (const q of g.asks) assert.ok(user.includes(q.ko) && user.includes(q.en)); assert.ok(user.includes(`${BATCH} new`));
     assert.equal(/Never speak to him as if he were de Botton/.test(system), g.key === "host", g.key); assert.match(system, /nothing about suicide/); }
-  for (const x of ["jay", "barista", "rabbit", "toString", "", undefined, 3]) assert.equal(guestOf(x), undefined, String(x));
+  for (const x of ["jay", "barista", "rabbit", "toString", "", undefined, 3]) assert.equal(newsOf(x), undefined, String(x));
   // 두 개씩 꺼내 주므로, 짝마다 하루살이의 물음 하나와 그 사람에 대한 물음 하나다
   assert.deepEqual(paired([1, 2, 3], ["a", "b", "c"]), [1, "a", 2, "b", 3, "c"]); assert.deepEqual(paired([1, 2, 3], ["a"]), [1, "a", 2, 3], "none is lost when one of the lists is shorter"); assert.deepEqual(paired([], []), []);
-  assert.ok(DAY_CAP <= 0.1, "a day's new questions cost ten cents at most");
+  assert.ok(DAY_CAP <= 0.2, "a day's new questions, for nine people, cost twenty cents at most");
+  // jay, 2027-01-01, with a picture of a pilgrim's board: "이 부분도 철학자 대화처럼. 무작위로 질문이 생성되도록 해줘"
+  for (const p of PILGRIMS) { const { system } = questionPrompt(p, p.asks); assert.match(system, /stop beside a walking pilgrim/); assert.match(system, /Never ask for a price, a date/); assert.doesNotMatch(system, /for a café|table opposite|de Botton/); }
+  for (const g of GUESTS) assert.doesNotMatch(questionPrompt(g, g.asks).system, /pilgrim|Camino/);
 });
 
 test("the address for new questions is public, and refuses anybody who isn't at a table before it looks for any", async () => {

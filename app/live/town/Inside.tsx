@@ -85,7 +85,7 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, an
       <Kit id={`walls ${place.key}`} puts={() => walls(place, room.size)} cast={false} />
       <Kit id={`inside ${place.key}`} puts={FURNITURE[place.key]} />
       <Part c="#ef5148" at={[0, 0.04, D / 2 - 0.75]} s={[3, 0.08, 1.3]} cast={false} />
-      <Words text={pick(lang, "나가는 곳 ↓", "WAY OUT ↓")} at={[0, 0.1, D / 2 - 0.75]} r={[-Math.PI / 2, 0, 0]} w={2.7} h={0.95} bg="#ef5148" />
+      <Words text={pick(lang, "나가는 곳 ↓", "WAY OUT ↓")} at={[0, 0.1, D / 2 - 0.75]} r={[-Math.PI / 2, 0, 0]} w={2.7} h={0.95} letter={0.36} bg="#ef5148" />
       {/* 서서 읽는 자리 */}
       {room.spots.map((s) => (
         <mesh key={s.key} rotation={[-Math.PI / 2, 0, 0]} position={[s.at[0], 0.07, s.at[1]]}>
