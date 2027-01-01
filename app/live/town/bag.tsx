@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lit, solid, type V3 } from "./art";
-import { bag } from "./walk";
+import { afoot, bag } from "./walk";
 
 // 앨리스의 크로스백이자 지갑 (jay, 2026-12-27: "앨리스 배에서 코인이 나오는 모습이 이상한데, 그냥 지갑을 하나 들고 다니는건 어때?", "약간 미니백같은거", 같은 날 "저런 백말고 크로스백에
 // 낫지 않을까?"). 끈이 왼쪽 어깨를 넘어 오른쪽 골반까지 몸에 붙어 내려오고, 두 손은 늘 비어 있다. 돈이 오갈 때는 오른손으로 뚜껑을 열고, 동전은 그 안에서 나오고 그 안으로 들어간다 (coins.tsx).
@@ -69,7 +69,7 @@ export function CrossBag({ calm }: { calm: boolean }) {
     bag.lift += ((bag.open ? 1 : 0) - bag.lift) * to(9);
     bag.hang!.getWorldPosition(v); her.worldToLocal(v); o.position.copy(v);
     way.set(0, 0, 1).applyQuaternion(bag.hang!.getWorldQuaternion(q).premultiply(her.getWorldQuaternion(q2).invert()));
-    const running = !her.userData.seated && Math.hypot(her.position.x - x.x, her.position.z - x.z) > 0.004; x.x = her.position.x; x.z = her.position.z;
+    const running = afoot(her, x);
     x.go += ((running && !calm ? 1 : 0) - x.go) * to(9); x.t += dt * 11; // 걸음(vivi.tsx)과 같은 빠르기
     o.rotation.set(-Math.abs(Math.sin(x.t)) * BOUNCE * x.go, Math.atan2(way.x, way.z), Math.cos(x.t) * BOUNCE * 0.5 * x.go, "YXZ"); // 한 걸음마다 골반에서 떴다가 내려앉는다
     flap.current!.rotation.x = OPEN * bag.lift; money.current!.visible = bag.lift > 0.1; // 닫힌 뚜껑 위로 동전이 비어져 나오지 않게

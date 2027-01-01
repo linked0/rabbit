@@ -8,7 +8,7 @@ import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
 import { CrossBag, OUT, STRAP, strap } from "./bag";
 import { sipOf } from "./body";
 import { Vivi } from "./vivi";
-import { SEAT, bag, held } from "./walk";
+import { SEAT, afoot, bag, held } from "./walk";
 
 // 방문자 앨리스. 보통은 vivi.tsx 의 모델이 나오고, 그 파일을 받지 못하면 아래에서 코드로 빚은 앨리스가 대신 나온다.
 // 코드로 빚은 앨리스 (jay, 2026-12-21: "a user is alice who explore the Jverse like wonderland", "more anime looking … currently the alice looks
@@ -188,8 +188,8 @@ function Alice({ calm }: { calm: boolean }) {
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
     if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
-    const seated = !!p.userData.seated, walking = !seated && Math.hypot(p.position.x - l.x, p.position.z - l.z) > 0.004;
-    l.x = p.position.x; l.z = p.position.z; l.go += ((walking ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
+    const seated = !!p.userData.seated, walking = afoot(p, l);
+    l.go += ((walking ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
     const go = l.go, s = Math.sin(l.t), c = Math.cos(l.t), rest = Math.sin(now * 1.7);
     [1, -1].forEach((k) => {
       j[`hip${k}`]!.rotation.x = -k * s * 0.72 * go; j[`knee${k}`]!.rotation.x = Math.max(0, k * c) * 1.05 * go + 0.04; // 앞으로 나올 때 무릎이 굽는다

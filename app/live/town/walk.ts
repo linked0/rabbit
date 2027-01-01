@@ -71,10 +71,17 @@ export function stride(w: Walker, [dx, dz]: [number, number], dt: number, free: 
 export function pose(g: Object3D, w: Walker, moved: boolean, calm: boolean, dt: number) {
   const u = g.userData, s = w.seat, x = s ? s.x : w.x, z = s ? s.z : w.z, y = w.y + (moved && !calm && !s ? Math.abs(Math.sin(w.step * 11)) * 0.1 : 0);
   if (!!s !== !!u.seated) { u.seated = !!s; u.glide = 0.4; }
+  u.carried = w.ride?.stage === "ride";
   u.glide = Math.max(0, (u.glide ?? 0) - dt);
   if (u.glide > 0 && !calm) { const k = Math.min(1, dt * 12); g.position.set(g.position.x + (x - g.position.x) * k, y, g.position.z + (z - g.position.z) * k); }
   else g.position.set(x, y, z);
   g.rotation.y += wrap((s ? s.heading : w.heading) - g.rotation.y) * Math.min(1, dt * 12);
+}
+
+/** Does she go on her own feet? Her body, her hair and her bag move as in walking only then. On a chair and on the lift, which carries her along, she keeps still (jay, 2027-01-01: "리프트 타면 가만히 좀 서 있도록 해줘. 계속 걷고 있는데"). `was` is where she was the last time. */
+export function afoot(her: Object3D, was: { x: number; z: number }) {
+  const { x, z } = her.position, went = Math.hypot(x - was.x, z - was.z) > 0.004; was.x = x; was.z = z;
+  return went && !her.userData.seated && !her.userData.carried;
 }
 
 /** Turn the visitor to look at the camera, or away again if they already do. The camera stands on the `yaw` side of them. */

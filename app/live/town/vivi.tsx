@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import { HIP, OUT, STRAP, strap } from "./bag";
 import { FORK_GRIP, enjoy, gripAt, lap, reach, walk } from "./body";
-import { SEAT, bag, held } from "./walk";
+import { SEAT, afoot, bag, held } from "./walk";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
 // 적혀 있다 (https://github.com/madjin/vrm-samples). 파란 원피스를 무릎까지 늘이고, 금발에 흰 스타킹으로 바꾸고, 쓰지 않는 표정을 빼고
@@ -94,8 +94,8 @@ export function Vivi({ calm, onFail }: { calm: boolean; onFail: () => void }) {
     if (!vrm || !p) return;
     vrm.expressionManager?.setValue("relaxed", 0.45);
     if (calm) { const seated = !!p.userData.seated; act(vrm, 0, 0, now, seated, true); g.current!.position.y = seated ? -drop : 0; vrm.update(0); return; } // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
-    const seated = !!p.userData.seated, running = !seated && Math.hypot(p.position.x - l.x, p.position.z - l.z) > 0.004;
-    l.x = p.position.x; l.z = p.position.z; l.go += ((running ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
+    const seated = !!p.userData.seated, running = afoot(p, l);
+    l.go += ((running ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
     act(vrm, l.go, l.t, now, seated);
     g.current!.position.y += ((seated ? -drop : 0) - g.current!.position.y) * Math.min(1, dt * 10); // 의자에 앉으면 몸을 내린다
     vrm.expressionManager?.setValue("blink", Math.max(0, 1 - Math.abs((now % 4.3) - 0.09) / 0.08));
