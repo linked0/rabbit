@@ -20,9 +20,9 @@ const both = (f: (l: "ko" | "en") => string): Bi => bi(f("en"), f("ko"));
 const range = (l: Treat[]) => { const p = l.map((x) => x.price); return `${Math.min(...p)}~${priced(Math.max(...p))}`; };
 
 /** The line of a building's own guide worth hearing at its door, where there is one that makes sense from outside. */
-const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1 };
+const TIP: Record<string, number> = { verex: 1, townhall: 1, store: 1, exchange: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1 };
 /** Where to go after a building: the one its story goes on in. */
-const THEN: Record<string, string> = { verex: "agent", agent: "verex", store: "street", jlex: "jbacked", universe: "verex", street: "jkrw", exchange: "jbroker", jkrw: "store", jbroker: "jcustody", jcustody: "jbacked", jbacked: "exchange", wallet: "chains", chains: "wallet", defi: "exchange" };
+const THEN: Record<string, string> = { verex: "agent", agent: "verex", defi: "wallet", wallet: "store", store: "agent", chains: "exchange", exchange: "jbroker", jbroker: "jcustody", jcustody: "jbacked", jbacked: "townhall", townhall: "verex" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
   ["order", "☕", bi("Sit down with a philosopher at the café, and order", "카페에서 철학자와 마주 앉아 주문하기"), "cafe"],

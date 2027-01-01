@@ -714,7 +714,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   /** The way to the real page, on every door and in every room. */
   const site = (p: Place, into: boolean) => <>
     <Link href={p.href} className="jt-go" data-kind="site" onClick={() => remember(p, into)}><span>{p.here ? tx(p.here) : pick(lang, "실제 사이트 열기", "Open the real site")}{"\u00a0"}↗</span> <kbd>O</kbd></Link>
-    {p.also && <Link href={p.also.href} className="jt-go" data-kind="site" onClick={() => remember(p, into)}><span>{tx(p.also.text)}{"\u00a0"}↗</span></Link>}
+    {p.also?.map((x) => <Link key={x.href} href={x.href} className="jt-go" data-kind="site" onClick={() => remember(p, into)}><span>{tx(x.text)}{"\u00a0"}↗</span></Link>)}
   </>;
 
   return (
@@ -736,7 +736,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
           <Land night={night} still={calm} names={zones} onPick={onGround} onLift={board} />
           <Fountain night={night} still={calm} />
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} near={p.key === near} read={faced && p.key === near} onPick={onBuilding} onGate={enter} onOver={onOver} />)}
-          <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "어서 오세요! 우리 대화를 시작해요!", "Welcome to Wonderland! Let's talk!")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
+          <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "안녕하세요, 저는 제이예요.", "Hello, I'm Jay.")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
           <Cafe lang={lang} walker={walker} order={order} call={call} still={calm} asking={asking} answer={asker.now?.state} sitting={sitting} folk={folk} robot={robot} onStage={onStage} onLanded={onLanded} onWhere={onCafeAt} onBarista={onCafe} onGuest={onGuest} onSit={setSitting} onLeft={onLeft} />
           <Agora player={player} owner={owner} lang={lang} close={agora} still={calm} onSpeak={onSpeak} onTopic={onTopic} onUse={toAgora} />
           {ZONES.map(({ key, color, bot }) => <Stroller key={bot} id={bot} {...PATROL[key]} color={color} still={calm} asked={asking === bot} alice={walker} folk={folk} onPick={meet} />)}

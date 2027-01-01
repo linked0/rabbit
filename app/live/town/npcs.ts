@@ -64,20 +64,31 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
     topic: bi("What is Verex?", "Verex가 뭐예요?"),
     facts: [ENDS],
   },
-  jlex: {
+  townhall: {
     lines: [
-      bi("Welcome to the Law Office! We follow the laws and bills on token securities and stablecoins.", "법률사무소에 오신 걸 환영해요! 토큰증권과 스테이블코인을 다루는 법과 법안을 살펴요."),
-      bi("Each desk holds one place: Korea, the US, the EU, Japan, Hong Kong with Singapore, and the UK.", "탁자마다 한 곳씩 맡아요. 한국, 미국, EU, 일본, 홍콩과 싱가포르, 영국이에요."),
-      bi("It is a summary, not legal advice. Laws change, so check the sources on our page.", "요약일 뿐 법률 조언은 아니에요. 법은 바뀌니 저희 페이지의 출처를 꼭 확인하세요."),
+      bi("Welcome to the Town Hall! From left to right: law, settlement, the jKRW bank and the market map.", "타운 홀에 오신 걸 환영해요! 왼쪽부터 법률, 정산, jKRW 은행, 시장 지도예요."),
+      bi("The tables on the left hold each place's rules on token securities and stablecoins. Beside them a coin follows a $20 card payment to the shop.", "왼쪽 탁자에는 토큰증권과 스테이블코인의 규칙이 나라마다 놓여 있어요. 그 옆의 동전은 카드로 낸 20달러가 가게로 가는 길을 따라가요."),
+      bi("The scale compares the won in the bank with the jKRW on the chain. One jKRW is meant to be worth one won.", "저울은 은행의 원화와 체인의 jKRW를 견줘 봐요. jKRW 하나는 1원의 값을 하도록 만들었어요."),
+      bi("On the right, pick a trigger and follow the push down to stocks and coins. All of it is for learning, not legal or investment advice.", "오른쪽에서는 계기를 하나 고르면 그 힘이 주식과 코인까지 어떻게 내려가는지 보여요. 모두 공부를 돕는 자료이고, 법률 자문이나 투자 조언은 아니에요."),
     ],
     asks: [
       bi("When do token securities become legal in Korea?", "한국에서 토큰증권은 언제부터 합법이에요?"),
-      bi("Where does Korea's won-stablecoin bill stand?", "원화 스테이블코인 법안은 어디까지 왔어요?"),
-      bi("What does the US stablecoin law say?", "미국의 스테이블코인 법은 어떤 내용이에요?"),
-      bi("How do the EU and Japan treat stablecoins?", "EU와 일본은 스테이블코인을 어떻게 다뤄요?"),
+      bi("What happens when I tap my card?", "카드를 대면 무슨 일이 일어나요?"),
+      bi("How do I know every jKRW is backed?", "jKRW마다 진짜 돈이 있는지 어떻게 알아요?"),
+      bi("What does the market map show?", "시장 지도는 뭘 보여 줘요?"),
     ],
     facts: [
-      "The law office is made up; the laws and dates are real. It sums them up and gives no legal advice. Sources are on its page, JLex (/live/jlex).",
+      "The Town Hall has four desks. It is made up; the laws and dates at the law desk are real. That desk sums them up and gives no legal advice. Its sources are on its page, JLex (/live/jlex).",
+      "The settlement desk follows one $20 card payment through five stops. It is a picture of how such a payment settles; no real payment is made here. Its page is /live/street.",
+      "1 Shop: you tap your card for a $20 hoodie. Nothing has moved yet; it is only a request.",
+      "2 Banks: the shop's bank asks your bank, through the card network, whether the payment will be made.",
+      "3 Wallet: your balance is in stablecoins. They turn into dollars on the spot, so the card network never sees any crypto.",
+      "4 Contract: a helper pays the network fee and calls the settlement contract, which moves the stablecoins.",
+      "5 Final: once the block is final, the transfer on the chain can't be undone. The shop's bank gets its dollars later.",
+      "The bank desk is about jKRW, a made-up won coin. For every jKRW the bank needs one won. The scale compares what the bank signed for holding with how much jKRW the chain says exists; level means every coin is backed. The bank and the won are made up. Its page is /live/jkrw/reserve.",
+      "The market map is the page /live/universe. You pick a trigger, such as a rate rise, and it lights up which way stocks, coins, bond yields and the dollar tend to be pushed.",
+      "Each arrow says up or down, why, and when it does not hold. An arrow is a tendency, never a promise.",
+      "The map is a study aid. It is not investment advice, and you never tell anyone to buy or sell.",
     ],
   },
   store: {
@@ -93,43 +104,6 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
       bi("Can I buy the golden carrot right now?", "황금 당근을 지금 바로 살 수 있어요?"),
     ],
     topic: bi("What is the Jayverse NFT Market and its golden carrot?", "NFT 시장의 황금 당근이 뭐예요?"),
-  },
-  universe: {
-    lines: [
-      bi("Welcome to the Market Observatory! From here you watch what moves the markets.", "시장 전망대에 오신 걸 환영해요! 무엇이 시장을 움직이는지 내다보는 곳이에요."),
-      bi("Pick a trigger and follow the push, step by step, down to stocks and coins.", "계기를 하나 고르면 그 힘이 주식과 코인까지 어떻게 내려가는지 따라갈 수 있어요."),
-    ],
-    asks: [
-      bi("What does the market map show?", "시장 지도는 뭘 보여 줘요?"),
-      bi("What tends to happen when rates go up?", "금리가 오르면 보통 어떻게 돼요?"),
-      bi("How do I read an arrow on the map?", "지도의 화살표는 어떻게 읽어요?"),
-      bi("Can I invest by following this map?", "이 지도를 보고 투자해도 돼요?"),
-    ],
-    facts: [
-      "The market map is the page /live/universe. You pick a trigger, such as a rate rise, and it lights up which way stocks, coins, bond yields and the dollar tend to be pushed.",
-      "Each arrow says up or down, why, and when it does not hold. An arrow is a tendency, never a promise.",
-      "It is a study aid. It is not investment advice, and you never tell anyone to buy or sell.",
-    ],
-  },
-  street: {
-    lines: [
-      bi("Welcome to the Settlement Office! Watch the coin: that is a $20 card payment.", "정산소에 오신 걸 환영해요! 저 동전을 보세요. 카드로 낸 20달러예요."),
-      bi("Stand at any stop to hear what happens there.", "자리마다 서 보면 거기서 무슨 일이 일어나는지 들려 드려요."),
-    ],
-    asks: [
-      bi("What happens when I tap my card?", "카드를 대면 무슨 일이 일어나요?"),
-      bi("When does the shop get its money?", "가게는 돈을 언제 받아요?"),
-      bi("What do stablecoins do in this payment?", "이 결제에서 스테이블코인은 무슨 일을 해요?"),
-      bi("Can this payment be undone?", "이 결제는 되돌릴 수 있어요?"),
-    ],
-    facts: [
-      "The room follows one $20 card payment through five stops. It is a picture of how such a payment settles; no real payment is made here.",
-      "1 Shop: you tap your card for a $20 hoodie. Nothing has moved yet; it is only a request.",
-      "2 Banks: the shop's bank asks your bank, through the card network, whether the payment will be made.",
-      "3 Wallet: your balance is in stablecoins. They turn into dollars on the spot, so the card network never sees any crypto.",
-      "4 Contract: a helper pays the network fee and calls the settlement contract, which moves the stablecoins.",
-      "5 Final: once the block is final, the transfer on the chain can't be undone. The shop's bank gets its dollars later.",
-    ],
   },
   exchange: {
     lines: [
@@ -148,19 +122,6 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
       "Two different exchanges share this building. The coin counter is a decentralized exchange (DEX): a pool on one chain where JYVE and jUSD are swapped at any hour, with a fee of 0.30%. It is not a bridge. Its real page is /live/exchange.",
       "The stock counter is JYSE, a make-believe stock exchange. It only tells the official price of made-up stocks, in New York hours; nothing can be bought there. JBroker and the demos ask it for prices. Its real page is /jyse.",
     ],
-  },
-  jkrw: {
-    lines: [
-      bi("Welcome to the jKRW Bank! One jKRW is meant to be worth one won.", "jKRW 은행에 오신 걸 환영해요! jKRW 하나는 1원의 값을 하도록 만들었어요."),
-      bi("For that to hold, the bank needs a won for every jKRW. The scale compares the two.", "그러려면 jKRW 하나마다 은행에 1원이 있어야 해요. 저울이 둘을 견줘 봐요."),
-    ],
-    asks: [
-      bi("What is jKRW?", "jKRW가 뭐예요?"),
-      bi("How do I know every jKRW is backed?", "jKRW마다 진짜 돈이 있는지 어떻게 알아요?"),
-      bi("Can I change jKRW into real won?", "jKRW를 진짜 원화로 바꿀 수 있어요?"),
-      bi("What if the bank has too little won?", "은행에 원화가 모자라면 어떻게 돼요?"),
-    ],
-    topic: bi("What is jKRW?", "jKRW가 뭐예요?"),
   },
   jbroker: {
     lines: [
@@ -228,18 +189,21 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   wallet: {
     lines: [
-      bi("Welcome to the Wallet shop! Our wallets try a transaction out before you sign it.", "지갑 가게에 오신 걸 환영해요! 저희 지갑은 서명하기 전에 거래를 먼저 돌려 봐요."),
-      bi("Then they tell you in plain words what would leave, what would arrive and what looks dangerous.", "그리고 무엇이 나가고 무엇이 들어오는지, 위험해 보이는 것은 없는지 쉬운 말로 알려 줘요."),
+      bi("Welcome to Wallet & Bridge! The bridge is on the left, and the wallets are on the right.", "지갑과 브릿지에 오신 걸 환영해요! 왼쪽은 브릿지, 오른쪽은 지갑이에요."),
+      bi("Our wallets try a transaction out before you sign it, and tell you in plain words what would leave and what would arrive.", "저희 지갑은 서명하기 전에 거래를 먼저 돌려 보고, 무엇이 나가고 무엇이 들어오는지 쉬운 말로 알려 줘요."),
+      bi("The bridge locks jUSD on one chain and makes the same amount on the other.", "브릿지는 한 체인에 jUSD를 잠그고, 다른 체인에 같은 양을 만들어 줘요."),
     ],
     asks: [
-      bi("What is special about the Jayverse wallet?", "제이버스 지갑은 뭐가 달라요?"),
       bi("What does the wallet show before I sign?", "서명하기 전에 지갑이 뭘 보여 줘요?"),
       bi("How are your two wallets different?", "지갑 두 개는 뭐가 달라요?"),
+      bi("How does jUSD get to another chain?", "jUSD는 어떻게 다른 체인으로 건너가요?"),
       bi("Does the wallet hold real money?", "이 지갑에 진짜 돈이 들어 있어요?"),
     ],
     topic: bi("What is the Jayverse Wallet?", "Jayverse 지갑이 뭐예요?"),
     facts: [
       "There are two wallets: one lives inside the page /live/wallet, and one is a browser extension. Both try a transaction out before you sign it.",
+      "The bridge counter shows the demo on /live/bridge. On one chain you give jUSD to a sender contract with an instruction. A router locks it and records a message, a relay carries the message across, and the router on the other chain mints the same amount and swaps it on Uniswap. If the swap can't reach the least you asked for, you get the jUSD there instead.",
+      "That demo uses the interface of CCIP, Chainlink's service for messages between chains, but Chainlink has no part in it: the routers and the relay are ours, and both of its chains run on the developer's own computer. So the page can send only there; anywhere else it explains the steps.",
     ],
   },
   chains: {
@@ -300,8 +264,8 @@ const OUTSIDE: Npc[] = [
     facts: [
       "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. It comes along into every building too. A click on it, anywhere, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
       "The visitor is Alice, and this game is called Wonderland: Jayverse, the ecosystem, seen as a storybook square on an island, with a rabbit as her guide. All the buildings are glass shops round one square. Each is open at the front, with its name on the roof, and every front faces the fountain in the middle, white marble with a golden rabbit on top. West of the fountain is the café, and east of it is the Agora.",
-      "The shops stand in four quarters, and a robot walks in front of each and knows its shops: the prediction market to the north (Verex, the biggest hall, is straight past the fountain; its sign says Polymarket, a name people know, but it is Jay's own demo and not connected with Polymarket), stocks and tokens to the east, money and shopping to the west, chains and wallets to the south-west.",
-      "Wonderland is an island. Between the shops she can walk out on the grass. To the south it runs straight down to the beach, where dolphins play and a cruise ship goes by; a path leads there past the Law Office. To the north stands Rabbit Hill, high and green. The passage at the north end of the square leads to a red lift, which carries her up Rabbit Hill with a view of the whole square. There are two ways up on foot too: the winding path that starts at the end of the same passage, and a longer one in the west, which leaves the square between the Bank and the NFT Market. At the top a field path runs towards Santiago, like the Camino in Spain, and pilgrims walk along it. She can stop beside any of them and talk: Ana, Jonas, Naoko, Minho and Bia, five made-up people from Spain, Germany, Japan, Korea and Brazil.",
+      "The shops stand in four quarters, and a robot walks in front of each and knows its shops: the prediction market to the north (Verex, the biggest hall, is straight past the fountain; its sign says Polymarket, a name people know, but it is Jay's own demo and not connected with Polymarket), stocks and tokens to the east, money and shopping to the west, chains and agents to the south-west. From the prediction market counter-clockwise come the DeFi Greenhouse, Wallet & Bridge, the café, the NFT Market, the Agent Workshop and the Chains Observatory; on the east side, from north to south, the Exchange, the Broker, the Agora, the Custodian, the Token Issuer and the Town Hall.",
+      "Wonderland is an island. Between the shops she can walk out on the grass. To the south it runs straight down to the beach, where dolphins play and a cruise ship goes by; a path leads there past the Town Hall. To the north stands Rabbit Hill, high and green. The passage at the north end of the square leads to a red lift, which carries her up Rabbit Hill with a view of the whole square. There are two ways up on foot too: the winding path that starts at the end of the same passage, and a longer one in the west, which leaves the square behind the café, just north of the NFT Market. At the top a field path runs towards Santiago, like the Camino in Spain, and pilgrims walk along it. She can stop beside any of them and talk: Ana, Jonas, Naoko, Minho and Bia, five made-up people from Spain, Germany, Japan, Korea and Brazil.",
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Walk in through a shop's open front, or stop before it and press Enter; O opens the real page. Escape leaves a building. The mini map has three sheets: the square, the island, and the top of Rabbit Hill. The ❔ button shows the controls again.",
       "You can walk up to anyone here, Jay, a robot or a pilgrim, and ask them a question. In a building, open the rabbit's card to ask about that building.",
@@ -337,38 +301,39 @@ const OUTSIDE: Npc[] = [
     ] },
   // 구역마다 하나씩, 그 앞을 오가며 제 구역의 가게들을 안내한다 (jay, 2027-01-01: "그 카테고리에 대한 에이전트가 있었으면 좋겠는데"). 이름과 색은 places.ts 의 구역과 같다
   { key: "bot-market", icon: "🤖", name: bi("The prediction market robot", "예측 시장 로봇"), color: zoneOf("market").color, topic: bi("What is Verex?", "Verex가 뭐예요?"),
-    hello: bi("Hi! I'm the prediction market robot. At Verex you buy Yes or No on what will happen, and the workshop's agents trade too. What shall I tell you?", "안녕하세요! 저는 예측 시장 로봇이에요. 베렉스에서는 앞일에 ‘예’나 ‘아니요’를 사고, 공방의 에이전트도 거래해요. 무엇이 궁금하세요?"),
-    about: bi("It looks after the prediction market: Verex (the hall with the Polymarket sign), the Agent Workshop and the Market Observatory.", "예측 시장 구역을 맡고 있어요. 폴리마켓 간판이 걸린 베렉스와 에이전트 공방, 시장 전망대를 잘 알아요."),
+    hello: bi("Hi! I'm the prediction market robot. In the hall with the Polymarket sign you buy Yes or No on what will happen. What shall I tell you?", "안녕하세요! 저는 예측 시장 로봇이에요. 폴리마켓 간판이 걸린 홀에서는 앞일에 ‘예’나 ‘아니요’를 사요. 무엇이 궁금하세요?"),
+    about: bi("It looks after the prediction market, Verex: the hall with the Polymarket sign.", "예측 시장 구역을 맡고 있어요. 폴리마켓 간판이 걸린 베렉스를 잘 알아요."),
     asks: [bi("What is a prediction market?", "예측시장이 뭐예요?"), bi("What does buying Yes on Verex mean?", "베렉스에서 ‘예’를 산다는 게 뭐예요?"), bi("What does the Verex market maker do?", "베렉스의 마켓메이커는 무슨 일을 해요?"), bi("What can AI agents do on Verex?", "AI 에이전트는 베렉스에서 뭘 해요?")],
     facts: [ENDS, shopsOf("market"),
-      "Verex is the heart of Wonderland, so its hall is the biggest one and stands straight past the fountain. The sign on its roof says Polymarket, the best-known prediction market, so that visitors can tell at once what it is; the real name is Verex, it is Jay's own demo, and it isn't connected with Polymarket. The trading agent of the workshop next door buys there for its owner, with a key approved for a total and a deadline. The Market Observatory, across the passage, shows which way events tend to push stocks and coins; it is a study aid, not advice."] },
+      "Verex is the heart of Wonderland, so its hall is the biggest one and stands straight past the fountain. The sign on its roof says Polymarket, the best-known prediction market, so that visitors can tell at once what it is; the real name is Verex, it is Jay's own demo, and it isn't connected with Polymarket. The trading agent of the Agent Workshop, in the south-west of the square, buys there for its owner, with a key approved for a total and a deadline. The market map, which shows which way events tend to push stocks and coins, is in the Town Hall; it is a study aid, not advice."] },
   { key: "bot-assets", icon: "🤖", name: bi("The stocks and tokens robot", "주식과 토큰 로봇"), color: zoneOf("assets").color, topic: bi("What are the JYVE token, its exchange and JBacked?", "JYVE 토큰과 거래소, JBacked가 뭐예요?"),
     hello: bi("Nice to meet you! I'm the stocks and tokens robot. Walk along my side of the square and watch a share become a token. What can I tell you?", "반가워요! 저는 주식과 토큰 로봇이에요. 제 구역을 따라 걸으면 주식이 토큰이 되는 과정이 보여요. 뭘 알려 드릴까요?"),
-    about: bi("It looks after stocks and tokens: the Exchange, the Broker, the Custodian, the Token Issuer and the Law Office.", "주식과 토큰 구역을 맡고 있어요. 거래소와 증권사, 수탁기관, 토큰 발행사, 법률사무소를 잘 알아요."),
+    about: bi("It looks after stocks and tokens: the Exchange, the Broker, the Custodian, the Token Issuer and the Town Hall.", "주식과 토큰 구역을 맡고 있어요. 거래소와 증권사, 수탁기관, 토큰 발행사, 타운 홀을 잘 알아요."),
     asks: [bi("How does a share become a token here?", "여기서 주식은 어떻게 토큰이 돼요?"), bi("What can I do at the Exchange?", "거래소에서는 뭘 할 수 있어요?"), bi("What is the JYVE bridge?", "JYVE 브리지가 뭐예요?"), bi("Who are the agents at the Agora?", "아고라의 에이전트들은 누구예요?")],
     facts: [
       shopsOf("assets"),
-      "From north to south: the Exchange, the Broker, then the Agora with its big board on the east edge of the square, the Custodian, the Token Issuer and the Law Office. The Exchange is one building with two counters: coins (a DEX pool that swaps JYVE and jUSD on one chain, not a bridge) and stocks (JYSE, the make-believe stock exchange, which only tells prices). The broker (JBroker), the custodian (JCustody), the token issuer (JBacked) and the law office (JLex) are all made up.",
+      "From north to south: the Exchange, the Broker, then the Agora with its big board on the east edge of the square, the Custodian, the Token Issuer and the Town Hall, which has desks for law, settlement and the jKRW bank, and the market map. The Exchange is one building with two counters: coins (a DEX pool that swaps JYVE and jUSD on one chain, not a bridge) and stocks (JYSE, the make-believe stock exchange, which only tells prices). The broker (JBroker), the custodian (JCustody), the token issuer (JBacked) and the Town Hall's law desk (JLex) are all made up.",
       "A share becomes a token in that order: the broker buys the JAYX share on JYSE, the custodian keeps it and reports the number of shares to the chain, and the issuer makes one jJAYX for each share.",
       AGORA_FACT,
     ] },
   { key: "bot-money", icon: "🤖", name: bi("The money and shopping robot", "돈과 쇼핑 로봇"), color: zoneOf("money").color, topic: bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"),
-    hello: bi("Hello! I'm the money and shopping robot. I know how you pay here, and where the money goes after that. Where shall we start?", "안녕하세요! 저는 돈과 쇼핑 로봇이에요. 여기서 돈을 어떻게 내고, 낸 돈이 어디로 가는지 알려 드려요. 뭐부터 들어 볼래요?"),
-    about: bi("It looks after money and shopping: the Settlement Office, the Bank and the NFT Market, with the café between them.", "돈과 쇼핑 구역을 맡고 있어요. 정산소와 은행, NFT 시장을 잘 알고, 카페도 그 사이에 있어요."),
-    asks: [bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("Where does the money go when I pay by card?", "카드로 내면 그 돈은 어디로 가요?"), bi("What can I buy here?", "여기서는 뭘 살 수 있어요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?")],
+    hello: bi("Hello! I'm the money and shopping robot. I know how money grows, moves and gets spent on my side of the square. Where shall we start?", "안녕하세요! 저는 돈과 쇼핑 로봇이에요. 돈을 맡기고 옮기고 쓰는 일을 알려 드려요. 뭐부터 들어 볼래요?"),
+    about: bi("It looks after money and shopping: the DeFi Greenhouse, Wallet & Bridge and the NFT Market, with the café between them.", "돈과 쇼핑 구역을 맡고 있어요. 디파이 온실, 지갑과 브릿지, NFT 시장을 잘 알고, 카페도 그 사이에 있어요."),
+    asks: [bi("What is DeFi?", "디파이가 뭐예요?"), bi("What does a bridge do?", "브릿지는 무슨 일을 해요?"), bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("What should I check before I sign?", "서명하기 전에 뭘 확인해야 해요?")],
     facts: [
       shopsOf("money"),
+      "DeFi, decentralized finance, means financial services such as swapping, lending and staking that run as programs on a blockchain, without a bank in the middle.",
       "At the NFT Market people pay in jUSD for the golden carrot, and at the open-air café Alice pays for a drink and a cake in JYVE. Both are test tokens, so no real money is spent.",
-      "The Settlement Office follows a $20 card payment in five steps: the shop asks, the banks agree, the wallet's stablecoins turn into dollars, a contract moves the stablecoins on the chain, and it is final. The shop's bank gets its dollars later.",
+      "The settlement desk in the Town Hall follows a $20 card payment in five steps: the shop asks, the banks agree, the wallet's stablecoins turn into dollars, a contract moves the stablecoins on the chain, and it is final. The shop's bank gets its dollars later.",
     ] },
-  { key: "bot-chain", icon: "🤖", name: bi("The chains and wallets robot", "체인과 지갑 로봇"), color: zoneOf("chain").color, topic: bi("What is the Jayverse Wallet?", "Jayverse 지갑이 뭐예요?"),
-    hello: bi("Welcome! I'm the chains and wallets robot. I know which chains this place runs on and what a wallet does. What are you curious about?", "어서 오세요! 저는 체인과 지갑 로봇이에요. 여기가 어떤 체인에서 도는지, 지갑은 무엇을 하는지 알려 드려요. 어떤 게 궁금하세요?"),
-    about: bi("It looks after chains and wallets: the Wallet shop, the DeFi Greenhouse and the Chains Observatory.", "체인과 지갑 구역을 맡고 있어요. 지갑 가게와 디파이 온실, 체인 전망대를 잘 알아요."),
-    asks: [bi("What is a smart account?", "스마트 계정이 뭐예요?"), bi("What should I check before I sign?", "서명하기 전에 뭘 확인해야 해요?"), bi("What is DeFi?", "디파이가 뭐예요?"), bi("Which chains does Jayverse run on?", "제이버스는 어떤 체인에서 돌아요?")],
+  { key: "bot-chain", icon: "🤖", name: bi("The chains and agents robot", "체인과 에이전트 로봇"), color: zoneOf("chain").color, topic: bi("Which chains does Jayverse run on?", "제이버스는 어떤 체인에서 돌아요?"),
+    hello: bi("Welcome! I'm the chains and agents robot. I know this place's chains, and how an agent buys for you within limits. What are you curious about?", "어서 오세요! 저는 체인과 에이전트 로봇이에요. 이곳의 체인과, 대신 사 주는 에이전트를 잘 알아요. 어떤 게 궁금하세요?"),
+    about: bi("It looks after chains and agents: the Agent Workshop and the Chains Observatory.", "체인과 에이전트 구역을 맡고 있어요. 에이전트 공방과 체인 전망대를 잘 알아요."),
+    asks: [bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?"), bi("What is a smart account?", "스마트 계정이 뭐예요?"), bi("What can stop an agent from spending too much?", "에이전트가 너무 많이 쓰는 건 어떻게 막아요?"), bi("Which chains does Jayverse run on?", "제이버스는 어떤 체인에서 돌아요?")],
     facts: [
       shopsOf("chain"),
       "A smart account is a blockchain account run by a program, so it can have rules an ordinary account can't: a spending limit, an expiry date, or a key that may do only one thing.",
-      "DeFi, decentralized finance, means financial services such as swapping, lending and staking that run as programs on a blockchain, without a bank in the middle.",
+      "An agent never holds the owner's money. The owner approves a key with a total and a deadline, the contract checks both on every purchase, and the owner can take the key back at any time.",
       "Jayverse runs on three test chains: its own devnet, Sepolia, and a local chain on the developer's computer. None of them carries real money.",
     ] },
 ];
@@ -391,5 +356,7 @@ const guides: Npc[] = PLACES.filter((p) => GUIDES[p.key]).map((p) => {
 });
 
 export const NPCS: Record<string, Npc> = Object.fromEntries([...OUTSIDE, ...GUESTS, ...PILGRIMS, PAYER, ...guides].map((n) => [n.key, n]));
+/** Two of the four questions on their board are written anew for every visit: the café's four and the pilgrims (lib/town-questions.ts). */
+export const getsNews = (npc: Npc) => !!(npc.guest || npc.pilgrim);
 /** One of ours, or undefined. The server is handed any string, so names an object has by itself ("constructor") must not pass. */
 export const npcOf = (key: unknown): Npc | undefined => (typeof key === "string" && Object.hasOwn(NPCS, key) ? NPCS[key] : undefined);
