@@ -343,8 +343,8 @@ function useNight() {
   return night;
 }
 
-// 지금은 다른 건물의 한 부분이 된 곳으로 가던 링크: 따로 서 있던 트레이딩 에이전트와 증권거래소
-const MOVED: Record<string, string> = { trader: "agent", jyse: "exchange" };
+// 지금은 다른 건물의 한 부분이 된 곳으로 가던 링크: 따로 서 있던 트레이딩 에이전트와 증권거래소, 타운 홀로 들어간 법률 사무소 · 시장 전망대 · 정산소 · 은행
+const MOVED: Record<string, string> = { trader: "agent", jyse: "exchange", jlex: "townhall", universe: "townhall", street: "townhall", jkrw: "townhall" };
 /** Where a visit starts: the square, a building's front (`into` false) or just inside it. Every one of them has a room. */
 function spotOf(key: string | null, into: boolean): { inside: Place | null; walker: { x: number; y: number; z: number; heading: number; seat?: Seat }; view: View } {
   if (key === "agora" || key === "office") { const [x, z] = toGround(...AGORA.stand); return { inside: null, walker: { x, y: 0, z, heading: LISTENS, seat: { ...HERS } }, view: { yaw: AGORA.turn, to: AGORA.turn, lift: 0, front: false, zoom: 0, agora: true } }; } // office: 에이전트 오피스가 건물이던 때의 링크
