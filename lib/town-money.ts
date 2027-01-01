@@ -12,14 +12,15 @@ export const townChain = defineChain({
   rpcUrls: { default: { http: [DEVNET_RPC] } },
 });
 
-/** The JYVE contract on the devnet, from its Registry: the address changes when the devnet is reset. */
-export async function jyveAddress(): Promise<Address | null> {
+/** The JYVE contract on the devnet and the pool that swaps it for jUSD, from the Registry: the addresses change when the devnet is reset. */
+export async function townContracts(): Promise<{ jyve: Address | null; pool: Address | null }> {
   const status = await fetchStatus();
   const registry = status.registry?.registry;
-  if (!registry || !isAddress(registry)) return null;
-  const { book } = await fetchRegistry(registry as Address, ["JYVE"]);
-  return book.JYVE ?? null;
+  if (!registry || !isAddress(registry)) return { jyve: null, pool: null };
+  const { book } = await fetchRegistry(registry as Address, ["JYVE", "Exchange"]);
+  return { jyve: book.JYVE ?? null, pool: book.Exchange ?? null };
 }
+export const jyveAddress = async () => (await townContracts()).jyve;
 
 export async function balances(who: Address, jyve: Address) {
   const [eth, tokens] = await Promise.all([

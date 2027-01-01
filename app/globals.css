@@ -2272,7 +2272,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-tell .jt-genie-box { padding: 10px 14px 11px; font-size: 15px; }
 .jt-tell b { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5b4ab8; }
 .jt-tell p { margin: 3px 0 9px; font-weight: 600; word-break: keep-all; }
-.jt-tell .jt-genie-box > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jt-tell .jt-genie-box > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
 .jt-tell .jt-go { padding: 5px 11px; font-size: 13.5px; }
 .jt-tell-next { padding: 5px 4px; border: 0; background: none; color: #6b6380; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .jt-tell-next:hover, .jt-tell-next:focus-visible { color: #5b4ab8; background: none; }
@@ -2321,3 +2321,92 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-genie-said { color: #4b3fb8; font-weight: 600; }
 .jt-genie-fine { font-size: 12px; color: #6b6380; margin-bottom: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .jt-genie-box, .jt-chat[data-on="listen"] .jt-chat-go, .jt-ask-free .jt-ask-ear[data-on="listen"] { animation: none; } }
+
+/* Verex 홀의 거래 창구 (desk.tsx, jay 2027-01-01: "전체 목록이 텍스트로 나오고 선택하면 상세 내용이 나오고 …"). 넓은 화면에서는 오른쪽 위에 서고, 폰에서는 화면을 거의 다 쓴다.
+   머리와 지갑 줄은 그대로 있고 그 아래만 넘어간다. 살 때의 큰 단추는 글이 길어도 늘 보인다 */
+.jt-desk { --in: #7b61e0; position: absolute; z-index: 5; top: 14px; right: 16px; box-sizing: border-box; display: flex; flex-direction: column; width: min(396px, 100% - 32px); max-height: calc(100% - 28px); overflow: hidden;
+  border: 2px solid var(--in); border-radius: 16px; background: #fffdf5; color: #2a2238; box-shadow: 0 10px 28px rgba(40, 20, 90, .28); font-size: 14.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.jt-desk :is(button, input) { font: inherit; }
+.jt-desk button { cursor: pointer; opacity: 1; }
+.jt-desk button:disabled { cursor: default; }
+.jt-desk :is(button, input, summary, a):focus-visible { outline: 3px solid #ffb020; outline-offset: 1px; }
+.jt-desk > header { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 8px 8px 16px; background: var(--in); color: #fff; }
+.jt-desk > header b { font-size: 16.5px; }
+.jt-desk > header i { padding: 1px 9px; border-radius: 999px; background: rgb(255 255 255 / .2); font-style: normal; font-size: 12.5px; }
+.jt-desk > header button { margin-left: auto; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 22px; line-height: 1; }
+.jt-desk > header button:hover { background: rgb(255 255 255 / .2); }
+.jt-desk p { margin: 0; }
+.jt-desk-purse { flex: none; padding: 7px 16px; border-bottom: 1px solid #e4def7; background: #f5f1ff; font-variant-numeric: tabular-nums; }
+.jt-desk-in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; }
+.jt-desk-in > * { flex: none; }
+.jt-desk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.jt-desk-tabs button { min-height: 36px; padding: 4px 8px; border: 2px solid #d9d0f5; border-radius: 10px; background: #fff; color: #4b3fb8; font-weight: 700; }
+.jt-desk-tabs button[aria-selected="true"] { border-color: var(--in); background: var(--in); color: #fff; }
+.jt-desk-list h3 { margin: 2px 0 4px; font-size: 13px; font-weight: 700; color: #5b4ab8; }
+.jt-desk :is(.jt-desk-list, .jt-desk-mine, .jt-desk-job) :is(ul, ol), .jt-desk-mine { list-style: none; margin: 0; padding: 0; }
+.jt-desk-list li + li { border-top: 1px solid #ebe5fa; }
+.jt-desk-list li button { display: block; width: 100%; padding: 8px 6px 9px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; white-space: normal; word-break: keep-all; }
+.jt-desk-list li button:hover { background: #f1ecff; }
+.jt-desk-list li b { display: block; font-weight: 600; line-height: 1.4; }
+.jt-desk-list li span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; font-size: 13.5px; }
+.jt-desk-list:not([data-on]) li { opacity: .72; }
+.jt-desk em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.jt-desk em[data-side="Yes"] { color: #0b7a52; } .jt-desk em[data-side="No"] { color: #b93246; }
+.jt-desk small { font-size: 12.5px; font-weight: 400; color: #6b6380; }
+.jt-desk-list li small { margin-left: auto; }
+.jt-desk-n { font-size: 13px; line-height: 1.5; color: #5f5775; }
+.jt-desk a { color: #4b3fb8; text-decoration: underline; text-underline-offset: 3px; }
+.jt-desk-replay { min-height: 36px; padding: 5px 12px; border: 1px dashed #b9a9f0; border-radius: 10px; background: #fff; color: #4b3fb8; font-size: 13.5px; white-space: normal; }
+.jt-desk-replay:hover, .jt-desk-back:hover { background: #f1ecff; }
+.jt-desk-back { align-self: flex-start; margin: -2px 0 -2px -6px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: #4b3fb8; font-weight: 700; }
+.jt-desk-q { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.35; text-wrap: pretty; }
+.jt-desk-t { font-size: 13px; color: #5f5775; }
+.jt-desk-t i { margin-right: 4px; padding: 1px 9px; border-radius: 999px; background: #ece7fb; color: #4b3fb8; font-style: normal; font-weight: 700; }
+.jt-desk-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.jt-desk-sides button { min-height: 46px; border: 2px solid #ddd6ee; border-radius: 12px; background: #fff; color: #2a2238; font-size: 17px; font-variant-numeric: tabular-nums; }
+.jt-desk-sides button[aria-checked="true"][data-side="Yes"] { border-color: #0b7a52; background: #e2f6ec; color: #075a3c; }
+.jt-desk-sides button[aria-checked="true"][data-side="No"] { border-color: #b93246; background: #fdeaec; color: #8d2031; }
+.jt-desk-stake { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 10px; }
+.jt-desk-stake input { box-sizing: border-box; width: 82px; min-height: 36px; margin: 0 2px 0 4px; padding: 4px 8px; border: 2px solid #ddd6ee; border-radius: 10px; background: #fff; color: #2a2238; font-size: 16px; font-weight: 700; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+.jt-desk-stake input::-webkit-inner-spin-button { display: none; }
+.jt-desk-stake > span { display: flex; gap: 5px; }
+.jt-desk-stake > span button { min-width: 38px; min-height: 32px; padding: 2px 7px; border: 1px solid #d9d0f5; border-radius: 999px; background: #fff; color: #4b3fb8; font-variant-numeric: tabular-nums; }
+.jt-desk-stake > span button[aria-pressed="true"] { border-color: var(--in); background: #ece7fb; font-weight: 700; }
+.jt-desk-sum { margin: 0; padding: 8px 12px; border-radius: 12px; background: #f5f1ff; }
+.jt-desk-sum > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.jt-desk-sum dt { color: #5f5775; }
+.jt-desk-sum dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.jt-desk [data-good] { color: #0b7a52; }
+.jt-desk-go { position: sticky; bottom: -2px; z-index: 1; min-height: 48px; padding: 8px 14px; border: 0; border-radius: 12px; background: #0b7a52; color: #fff; font-size: 16.5px; font-weight: 800; white-space: normal; box-shadow: 0 0 0 6px #fffdf5; }
+.jt-desk .jt-desk-go { font-size: 16.5px; font-weight: 800; }
+.jt-desk-go[data-side="No"] { background: #b93246; }
+.jt-desk-go:hover:enabled { filter: brightness(1.1); }
+.jt-desk-go:disabled { background: #cfc8e0; color: #574f6b; }
+.jt-desk-job { scroll-margin: 10px; padding: 9px 12px 10px; border: 2px solid #cbbdf7; border-radius: 12px; background: #fff; }
+.jt-desk-job[data-end="done"] { border-color: #0b7a52; background: #effaf4; }
+.jt-desk-job[data-end="stop"] { border-color: #d68a1c; background: #fff7e6; }
+.jt-desk-job li { display: flex; align-items: baseline; gap: 8px; color: #6b6380; }
+.jt-desk-job li > span { flex: none; width: 16px; text-align: center; font-weight: 800; }
+.jt-desk-job li[data-state="doing"] { color: #2a2238; font-weight: 700; }
+.jt-desk-job li[data-state="done"] { color: #0b7a52; } .jt-desk-job li[data-state="stop"] { color: #9a5b00; font-weight: 700; }
+.jt-desk-job p { margin-top: 6px; }
+.jt-desk-book summary { width: fit-content; cursor: pointer; font-size: 13.5px; font-weight: 700; color: #4b3fb8; }
+.jt-desk-book table { width: 100%; margin-top: 5px; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.jt-desk-book :is(th, td) { width: 50%; padding: 3px 6px; border-bottom: 1px solid #ebe5fa; text-align: left; font-weight: 400; }
+.jt-desk-book th { color: #5f5775; font-size: 12.5px; }
+.jt-desk-book td:first-child b { color: #0b7a52; } .jt-desk-book td:last-child b { color: #b93246; }
+.jt-desk-mine { display: grid; gap: 8px; }
+.jt-desk-mine li { display: grid; gap: 3px; padding: 9px 12px 10px; border: 1px solid #e0d8f6; border-radius: 12px; background: #fff; }
+.jt-desk-mine li b { font-weight: 600; line-height: 1.4; }
+.jt-desk-mine li button { justify-self: start; min-height: 36px; margin-top: 3px; padding: 4px 14px; border: 2px solid var(--in); border-radius: 999px; background: #fff; color: #4b3fb8; font-weight: 700; white-space: normal; }
+.jt-desk-mine li button[data-sure] { background: var(--in); color: #fff; }
+.jt-desk-mine li button:disabled { border-color: #cfc8e0; color: #6b6380; }
+.jt-desk-open { position: absolute; z-index: 1; top: 14px; right: 16px; }
+@media (max-width: 700px) {
+  .jt-desk { top: 10px; left: 8px; right: 8px; width: auto; max-height: calc(100% - 20px); }
+  .jt-stage:has(.jt-desk) :is(.jt-top, .jt-pad) { visibility: hidden; } /* 창구가 그 자리를 쓴다 */
+  .jt-desk > header button { width: 44px; height: 44px; margin-block: -4px; }
+  .jt-desk :is(.jt-desk-tabs, .jt-desk-mine li, .jt-desk-stake > span) button, .jt-desk-replay, .jt-desk-stake input, .jt-desk-back { min-height: 44px; }
+  .jt-desk-stake > span button { min-width: 44px; }
+  .jt-desk-open { top: 10px; right: 10px; min-height: 44px; }
+}

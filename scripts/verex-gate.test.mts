@@ -116,7 +116,7 @@ test("another site's page is refused", async () => {
 
 test("spending paths stop at the limit, per visitor", async () => {
   const { SPEND_LIMITS } = await import("../lib/verex-gate");
-  for (const [path, kind] of [["/faucet", "faucet"], ["/relayer/7702/setup", "relayer"], ["/relayer/safe/exec", "relayer"], ["/aa/bundler", "aa"]] as const) {
+  for (const [path, kind] of [["/faucet", "faucet"], ["/relayer/7702/setup", "relayer"], ["/relayer/safe/exec", "relayer"], ["/aa/bundler", "aa"], ["/orders", "order"]] as const) {
     const ip = { "x-forwarded-for": `10.${path.length}.0.1` };
     const [, each] = SPEND_LIMITS[kind];
     for (let i = 0; i < each; i++) await passed(1, () => call("POST", path, { address: ME }, ip), 200);

@@ -13,7 +13,7 @@ import { BANK_X, BRIDGE_X, LAW_AT, LAW_X, MAP_X, PAY_X, SHORES, SPAN, STANDS, ST
 import { Kit, Monitor, Screen, Tank, Turning, Words, type Row } from "./kit";
 import { useBlock, useBroker, useCustody, useMarkets, usePool, useReserve, useShop, useVault, type Live } from "./live";
 import { Bot } from "./people";
-import { Trade, type Play } from "./trade";
+import { OpenBoards, Trade, type Play } from "./trade";
 import type { Floor } from "./walk";
 
 // 건물 안 (jay, 2026-12-21: "for the rabbit to enter the house and see the space where what the venue provides like prediction market or
@@ -30,6 +30,8 @@ export type Ctx = {
   play: Play; trader: MutableRefObject<{ x: number; z: number }>; onThere: () => void; onNext: () => void;
   /** Whose questions are open (a key of npcs.ts), and where Alice is, so whoever she asks can look at her. */
   asking: string; alice: MutableRefObject<{ x: number; z: number; ask?: string }>; onPayer: () => void;
+  /** The Verex hall: the made-up replay instead of the real markets, and which market is open at the trading desk. */
+  replay: boolean; picked: string; onMarket: (slug: string) => void;
 };
 /** A place to stand and read. `href` opens something other than the building's own page. */
 export type Spot = { key: string; at: [number, number]; r?: number; who: Bi; text: Bi; href?: string; go?: Bi };
@@ -44,13 +46,15 @@ const TAG = 0.4; // 물건 위에 띄우는 이름표의 높이 (jay, 2027-01-01
 
 /* ── the rooms with something of their own to say ─────────────────────────── */
 
-function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPayer }: Ctx) {
+function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPayer, replay, picked, onMarket }: Ctx) {
   const t = tx(lang), markets = useMarkets();
   return (<>
     <Screen at={[0, 7.45, -6.75]} w={15} h={3.9} title={t(bi("Verex · open now", "Verex · 지금 열린 시장"))} off={t(QUIET)}
-      rows={rowsOf(markets, (l) => l.slice(0, 5).map((m) => ({ a: m.title, b: `${t(bi("Yes", "예"))} ${Math.round(m.yes * 100)}¢` })))} />
-    <Words text={t(bi("REPLAY · made-up sample", "다시 보기 · 지어낸 예시"))} at={[0, 5.02, -6.1]} w={5.4} h={0.44} bg="#8f7fdc" />
-    <Trade play={play} spot={trader} lang={lang} calm={calm} asked={asking === "payer"} alice={alice} onPick={onPayer} onThere={onThere} onNext={onNext} />
+      rows={rowsOf(markets, (l) => l.filter((m) => m.open).slice(0, 5).map((m) => ({ a: t(m.title), b: `${t(bi("Yes", "예"))} ${Math.round(m.sides.Yes.price * 100)}¢` })))} />
+    {replay ? <>
+      <Words text={t(bi("REPLAY · made-up sample", "다시 보기 · 지어낸 예시"))} at={[0, 5.02, -6.1]} w={5.4} h={0.44} bg="#8f7fdc" />
+      <Trade play={play} spot={trader} lang={lang} calm={calm} asked={asking === "payer"} alice={alice} onPick={onPayer} onThere={onThere} onNext={onNext} />
+    </> : Array.isArray(markets) && <OpenBoards markets={markets} picked={picked} lang={lang} onPick={onMarket} />}
     <Monitor at={[8.5, 1.15, 1.1]} /><Monitor at={[10.2, 1.15, 1.1]} c="#fb7185" />
     <group position={[9.4, 0, -0.5]}><Bot color="#f08a3a" seated /></group>
   </>);

@@ -6,7 +6,7 @@
 //   2. 운영자의 일은 넘기지 않는다. Verex 는 0번 계좌를 운영자로 여기므로, 0번을 가리키는 요청도 넘기지 않는다.
 //      결과 확정만은 운영자 지갑의 서명이 있을 때 다른 길로 간다 (lib/verex-resolve.ts, 2026-12-24).
 //   3. 본문은 JSON 만, 정해진 크기까지만 받는다. 판정한 값을 다시 적어 보내므로 Verex 가 읽는 것은 우리가 본 것이다.
-//   4. 릴레이어, 페이마스터, 포싯처럼 남의 돈을 쓰는 경로는 방문자마다 횟수를 센다.
+//   4. 릴레이어, 페이마스터, 포싯, 주문처럼 남의 돈을 쓰는 경로는 방문자마다 횟수를 센다. 주문은 2027-01-01 부터다: 원더랜드의 홀에서 누구나 단추 하나로 주문할 수 있게 되었다.
 
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -39,7 +39,7 @@ const RULES: Rule[] = [
   { method: "GET", path: at(`/wallet/${INDEX}/redeems`) },
   { method: "GET", path: at("/redeems/pending") },
   { method: "GET", path: at("/orders") },
-  { method: "POST", path: at("/orders") },
+  { method: "POST", path: at("/orders"), spends: "order" }, // 체결된 주문을 체인에 올리는 가스는 운영자가 낸다
   { method: "DELETE", path: at(`/orders/${SEG}`) },
   { method: "POST", path: at("/trade") },
   { method: "POST", path: at("/redeem") },
@@ -136,7 +136,7 @@ export function judge(method: string, rawPath: string, query: URLSearchParams, r
 
 // ── 남의 돈을 쓰는 경로의 횟수 ────────────────────────────────────────────
 
-export type SpendKind = "relayer" | "aa" | "faucet";
+export type SpendKind = "relayer" | "aa" | "faucet" | "order";
 
 /// [창의 길이(초), 방문자 한 사람, 사이트 전체]. 스마트 계정 거래 한 번이 aa 를 열 번 남짓 부르므로 그 통만 넉넉하다.
 /// 메모리에 센다. rabbit 은 인스턴스가 하나이고, Verex API 도 소유자마다의 횟수와 하루 예산을 따로 지킨다.
@@ -144,6 +144,7 @@ export const SPEND_LIMITS: Record<SpendKind, [number, number, number]> = {
   relayer: [600, 10, 100],
   aa: [600, 120, 1200],
   faucet: [600, 5, 100],
+  order: [600, 30, 300],
 };
 
 const used = new Map<string, number[]>();

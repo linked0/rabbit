@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { LANDING, pageAt } from "@/lib/landing";
 import { useTownWallet } from "@/lib/town-wallet";
+import { TradingDesk } from "./desk";
+import { useMarkets } from "./live";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import { ALICE } from "@/lib/office/spec";
 import { bi, type Bi } from "@/lib/demo-scenarios";
@@ -409,6 +411,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   const [line, setLine] = useState(0);
   const [play, setPlay] = useState<Play>({ tick: 0, there: false, playing: !calm, speed: 1 });
   const [card, setCard] = useState(() => matchMedia("(min-width: 1000px)").matches);
+  const [desk, setDesk] = useState(() => matchMedia("(min-width: 1000px)").matches), [market, setMarket] = useState(""), [replay, setReplay] = useState(false); // Verex 홀의 거래 창구: 열려 있는지, 고른 시장, 그리고 지어낸 다시 보기로 바꿨는지
   const [order, setOrder] = useState<Order | null>(null); // 카페에서 시킨 것
   const [trouble, setTrouble] = useState<Bi | null>(null); // 값을 못 치른 까닭
   const [cafeAt, setCafeAt] = useState<CafeAt>("");
@@ -448,7 +451,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
     Object.assign(walker.current, s.walker, { path: [], face: undefined, turn: undefined, into: undefined, meet: undefined, ask: undefined, chair: undefined, seat: undefined, ride: undefined, then: undefined, busy: false, fresh: true }); view.current = { ...s.view }; lift.riding = false;
     if (into) did(`enter:${p.key}`);
     setOrder((o) => (o && settling(o) ? { ...o, stage: "making" } : o)); // 값을 내다가 건물로 들어갔으면, 시킨 것은 그대로 만든다
-    setAgora(false); setAsking(""); setSheet("square"); setOut(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setGenie(false); setReady(false); setSitting(-1);
+    setAgora(false); setAsking(""); setSheet("square"); setOut(""); setReplay(false); setMarket(""); folk.current.barista = undefined; setInside(into ? p : null); setNear(""); setFaced(false); setSpot(""); setLine(0); setGenie(false); setReady(false); setSitting(-1);
   }, [did]);
   const leave = useCallback((p: Place) => {
     if (pass.current) { soon.current = true; return; } // 방이 나타나는 동안 누른 것은 다 나타난 뒤에 듣는다
@@ -532,6 +535,8 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
     w.path = [[x + Math.sin(turn) * 1.7, z + Math.cos(turn) * 1.7]]; w.turn = turn + Math.PI; w.ask = who;
     if (w.x > x) w.path.unshift([x + 0.3, z + 1.75]); // 오른쪽에서 오면 앞으로 돌아서 간다
   }, []);
+  /** A board in the hall was pressed: its market opens at the desk. */
+  const onMarket = useCallback((slug: string) => { setMarket(slug); setDesk(true); }, []);
   const meetPayer = useCallback(() => meetIn("payer", trader.current.x, trader.current.z, -0.7), [meetIn]);
   // 작은 토끼 가이드는 처음부터 앨리스의 어깨에 타고 함께 다닌다. 분수 앞의 큰 토끼와 "어깨에 태우고 다니기" 버튼은 없앴다 (jay, 2026-12-27: "저 토끼 없애주고, 그냥 처음부터 작은 토끼 가이드를
   // 기본적으로 같이 다니도록 하자. 그럼 \"어깨에 태우고 다니기\"도 지우고"). 어깨의 토끼는 언제 눌러도 그 자리에 있고 카드만 뜬다 (genie.tsx)
@@ -541,7 +546,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   /** What the rabbit has to say about the room she is in, a line at a time (`line`), while nothing else in it has her attention and its card is closed. */
   const told = inside ? GUIDES[inside.key].lines : [], telling = !spot && !asking && !popped && line < told.length;
   const onGenie = useCallback(() => { offAgora(); setHello(false); setAsking(""); setGenie(!shown.current); }, [offAgora]);
-  const purse = useTownWallet(popped || !!cafeAt); // 카드를 열거나 카페에 들어설 때 지갑을 찾아 잔액을 읽는다
+  const purse = useTownWallet(popped || !!cafeAt || inside?.key === "verex"); // 카드를 열거나, 카페나 Verex 홀에 들어설 때 지갑을 찾아 잔액을 읽는다
   const fairy = useMemo(() => new THREE.Vector3(), []), her = useMemo(() => new THREE.Vector3(), []), [gift, setGift] = useState<CoinRun | null>(null);
   /** The JYVE the rabbit gives, as coins flying down from it into Alice's cross-body bag. */
   const onGift = useCallback(() => setGift({ id: Date.now(), n: GIFT, from: () => fairy, to: () => her.copy(bag.mouth as THREE.Vector3) }), [fairy, her]);
@@ -708,7 +713,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
 
   const village = kit === "here" && VILLAGE.on && !inside; // 산골 마을은 하늘이 옅고 멀리가 뿌옇다 (village.ts)
   const sky = inside ? (night ? "#171a2e" : "#efe6da") : night ? "#141b3c" : village ? "#dce9ec" : "#d3edfc";
-  const trading = inside?.key === "verex"; // 거래 기록과 재생 막대는 가격판이 있는 베렉스 홀에서만
+  const hall = inside?.key === "verex", trading = hall && replay; // 홀에서는 진짜 시장을 사고판다. 거래 기록과 재생 막대는 지어낸 다시 보기를 눌렀을 때만
   const tx = (b: Bi) => pick(lang, b.ko, b.en), zones = useMemo(() => Object.fromEntries(ZONES.map((q) => [q.key, pick(lang, q.name.ko, q.name.en)])) as Record<Zone, string>, [lang]);
   const hint = !inside && !agora && (help ?? (!moved && !small)); // 폰에서는 좁아서 단추를 눌렀을 때만 편다
   /** The way to the real page, on every door and in every room. */
@@ -731,7 +736,7 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
             follow={askFollow} answering={answering} cardAt={cardAt} onAsk={onAsk}
-            ctx={{ lang, night, calm, facts, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer }} />
+            ctx={{ lang, night, calm, facts, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer, replay, picked: market, onMarket }} />
         ) : (<>
           <Land night={night} still={calm} names={zones} onPick={onGround} onLift={board} />
           <Fountain night={night} still={calm} />
@@ -789,7 +794,9 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
 
       {!inside && !asking && !agora && <MiniMap me={me} sheet={sheet} near={near} lang={lang} onPick={onBuilding} onCafe={onCafe} onAgora={toAgora} onWalk={onGround} onView={toView} onLift={onLift} cafe={!!cafeAt} />}
 
+      {hall && !replay && <HallDesk lang={lang} purse={purse} picked={market} onPick={setMarket} open={desk} onOpen={setDesk} onReplay={() => { setReplay(true); stage.current?.focus({ preventScroll: true }); }} />}
       {trading && <div className="jt-side">
+        <button type="button" className="jt-go" data-kind="ask" onClick={() => setReplay(false)}>↩ {pick(lang, "진짜 시장으로 돌아가기", "Back to the real markets")}</button>
         <button type="button" className="jt-tick-btn" aria-expanded={card} onClick={() => setCard((c) => !c)}>ⓘ {pick(lang, "거래 기록", "Trades")}</button>
         {card && <TickCard play={play} lang={lang} />}
       </div>}
@@ -814,6 +821,9 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
     </div>
   );
 }
+
+/** The trading desk with the live list of markets, which is read only while she is in the hall. */
+const HallDesk = (p: Omit<ComponentProps<typeof TradingDesk>, "markets">) => <TradingDesk {...p} markets={useMarkets()} />;
 
 /** In somebody's talk box: ask them something. */
 function AskButton({ onClick, lang }: { onClick: () => void; lang: Lang }) {
