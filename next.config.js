@@ -25,11 +25,11 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    // 홈(/) = 프로필 페이지(/home, linked0.github.io 미러)를 URL 유지한 채 서빙.
+    // 첫 화면(/) = 원더랜드 (jay, 2027-01-01). 주소는 / 그대로 둔다. 그 전까지는 프로필 페이지(/home)였고, 지금은 상단바의 홈이 /home 으로 간다 (lib/landing.ts).
     // (기존 워크스페이스 인덱스는 /know.html 에서 계속 접근 가능)
     return {
       beforeFiles: [
-        { source: "/", destination: "/home" },
+        { source: "/", destination: "/live/town" },
       ],
     };
   },

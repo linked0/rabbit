@@ -9,7 +9,7 @@ import { JAYVERSE } from "@/lib/jayverse";
 import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 
-// Task 5 — www.jaylabs.xyz 홈 (공개). linked0.github.io 미러 + verex 링크.
+// Task 5 — jay 를 소개하는 홈 (공개). linked0.github.io 미러 + verex 링크. 2027-01-01 까지 사이트의 첫 화면이었고, 이제 첫 화면은 원더랜드다 (lib/landing.ts).
 export const metadata = {
   title: `${PROFILE.name} — jaylabs.xyz`,
   description: PROFILE.tagline,

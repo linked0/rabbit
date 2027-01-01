@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext } from "react";
 import type { Bi } from "@/lib/demo-scenarios";
+import { pageAt } from "@/lib/landing";
 import { useLang } from "./LangContext";
 
 // 메뉴 링크 — 현재 언어(ko/en)에 맞는 라벨을 고른다. 필터링(pub/오너)은 서버 Nav에서 끝냄.
@@ -40,7 +41,7 @@ export const JayverseSection = createContext<{ open: boolean; leave: () => void 
 // fallback 도 같이 suspend 하기 때문이다. BackLink/BackLinkClient 와 같은 구조.
 export default function NavLinks({ items, fromLive = false }: { items: NavItem[]; fromLive?: boolean }) {
   const { lang } = useLang();
-  const pathname = usePathname();
+  const pathname = pageAt(usePathname());
   const section = useContext(JayverseSection);
   // 라이브에서 들어왔으면 라이브가 켜진다 (경로가 /poc/... 여도 방문자가 온 곳도, 되돌아갈 곳도 라이브다).
   const lit = litTab(items, (section?.open ?? fromLive) ? "/live" : pathname);

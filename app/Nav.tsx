@@ -11,6 +11,7 @@ import { getLang } from "@/lib/lang";
 import { pick } from "@/lib/i18n";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { jayverse } from "@/lib/jayverse";
+import { HOME } from "@/lib/landing";
 
 // Target IA 최상단 메뉴 (docs/features/README.md).
 // `pub` 항목(홈·프로젝트·PoCs)만 비로그인 방문자에게 보인다. 나머지는 오너(= ALLOWED_EMAILS
@@ -172,7 +173,7 @@ export default async function Nav() {
       {/* 로고 | 메뉴 | 단추 세 칸. 바깥 두 칸의 너비가 같아서 메뉴가 화면 가운데에 온다 (jay, 2026-12-21). globals.css 의 .topbar */}
       <div className="topbar">
         {/* 로고 옆에 글자로도 "Home" (jay, 2026-12-21: "Add the text "Home" next to Jay logo"). 보이는 글자가 이름이라 aria-label 은 뺐다. */}
-        <Link href="/" className="nav-home">
+        <Link href={HOME} className="nav-home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.png" alt="" width={24} height={24} />
           <span>{pick(lang, "홈", "Home")}</span>
