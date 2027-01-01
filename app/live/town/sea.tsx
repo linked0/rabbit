@@ -9,11 +9,11 @@ import { Kit } from "./kit";
 import type { Put } from "./pieces";
 
 // 원더랜드를 둘러싼 바다 (jay, 2027-01-01: "원드랜드를 둘러써 바다를 볼수 있으면 좋겠어", "제이렉스 뒤쪽의 잔디 언덕에 올라가면 돌고래와 유람선이 지니가는 멋진 바다로 만들어줘").
-// 법률사무소 뒤의 언덕에서 보이는 쪽에 돌고래 떼가 뛰고, 그 너머로 유람선이 지나간다. 모두 여기서 지은 모양이다.
+// 그 언덕은 없어지고 (jay, 같은 날: "여기 언덕을 없애고 바로 바다가 보이도록 해주고") 이제는 광장에서도 바다가 바로 보인다. 남쪽 바닷가 앞에서 돌고래 떼가 뛰고, 그 너머로 유람선이 지나간다. 모두 여기서 지은 모양이다.
 
-const HILL = VIEWS.find((v) => v.key === "sea")!, LOOK = [-Math.sin(HILL.yaw), -Math.cos(HILL.yaw)], SIDE = [LOOK[1], -LOOK[0]];
-/** A spot `m` metres out from the sea hill along the way it looks, and `k` metres to the side. */
-const off = (m: number, k: number): [number, number] => [HILL.at[0] + LOOK[0] * m + SIDE[0] * k, HILL.at[1] + LOOK[1] * m + SIDE[1] * k];
+const BEACH = VIEWS.find((v) => v.key === "sea")!, LOOK = [-Math.sin(BEACH.yaw), -Math.cos(BEACH.yaw)], SIDE = [LOOK[1], -LOOK[0]];
+/** A spot `m` metres out from the lookout on the beach along the way it looks, and `k` metres to the side. */
+const off = (m: number, k: number): [number, number] => [BEACH.at[0] + LOOK[0] * m + SIDE[0] * k, BEACH.at[1] + LOOK[1] * m + SIDE[1] * k];
 
 /** Waves from above: two blues with thin bright crests. The picture joins up with itself on every side. */
 const waves = (strong: boolean) => {
@@ -60,7 +60,7 @@ const dolphin = (): Put[] => [
   ...[-1, 1].flatMap((k): Put[] => [{ p: "@ball", at: [k * 0.44, 0.08, -2.5], r: [0, k * 0.55, 0], s: [0.5, 0.06, 0.24], tint: flat(BACK) }, { p: "@ball", at: [k * 0.62, -0.28, 0.62], r: [0, k * 0.6, k * 0.5], s: [0.5, 0.06, 0.2], tint: flat(BACK) }]),
 ];
 // 저마다 다른 때에, 오른쪽으로 헤엄쳐 가며 뛴다
-const POD = [[66, -20, 0, 1], [70, -12, 0.9, 1.1], [62, -4, 1.7, 0.95], [74, 4, 2.5, 1.15], [67, 13, 3.3, 1]] as const, LEAP = 5.2, RUN = 30;
+const POD = [[38, -20, 0, 1], [42, -12, 0.9, 1.1], [35, -4, 1.7, 0.95], [46, 4, 2.5, 1.15], [39, 13, 3.3, 1]] as const, LEAP = 5.2, RUN = 30;
 
 /* ── the cruise ship ── */
 
@@ -93,7 +93,7 @@ export function Sea({ night, still }: { night: boolean; still: boolean }) {
       const y = k < 0.5 ? Math.sin(up * Math.PI) * 4.6 * size - 0.5 : -2.4; g.position.set(x, SEA + y, z); g.visible = k < 0.53; g.rotation.set(0, Math.atan2(SIDE[0], SIDE[1]), 0); g.children[0].rotation.x = k < 0.5 ? -Math.cos(up * Math.PI) * 0.95 : 0.9; g.scale.setScalar(size);
       const w = splash.current!.children[i], s = ((k - 0.47 + 1) % 1) / 0.3; w.visible = s < 1; w.position.set(x, SEA + 0.1, z); w.scale.setScalar(0.6 + s * 2.6);
     });
-    const go = ((t * 5.2) % 820) - 380, [x, z] = off(150, go); liner.current!.position.set(x, SEA + Math.sin(t * 0.5) * 0.25, z); liner.current!.rotation.set(Math.sin(t * 0.4) * 0.008, Math.atan2(-SIDE[1], SIDE[0]), 0);
+    const go = ((t * 5.2) % 820) - 380, [x, z] = off(118, go); liner.current!.position.set(x, SEA + Math.sin(t * 0.5) * 0.25, z); liner.current!.rotation.set(Math.sin(t * 0.4) * 0.008, Math.atan2(-SIDE[1], SIDE[0]), 0);
   });
   return (
     <group>

@@ -1932,6 +1932,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-jay img { border-radius: 5px; }
 .jt-jay:hover, .jt-jay:focus-visible { box-shadow: 0 0 0 3px #f7b3d2; outline: none; }
 .jt-ask-h span { font-size: 14px; color: #6d6275; }
+.jt-ask-h .jt-ask-r { padding: 2px 9px; border-radius: 999px; background: #f3e3c3; color: #6b4a1c; font-size: 13px; font-weight: 700; }
 .jt-ask-x { position: absolute; right: 8px; top: 7px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6d6275; font-size: 16px; line-height: 1; cursor: pointer; }
 .jt-ask-x:hover { background: #f3e6cf; color: #2b2430; }
 .jt-ask-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -1964,9 +1965,10 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-ask-f small { margin-left: auto; font-size: 13px; color: #6d6275; }
 .jt-ask-back { padding: 5px 12px; border: 2px solid #3b3340; border-radius: 999px; background: #fff; color: #2b2430; font: inherit; font-size: 14px; line-height: 1.3; cursor: pointer; }
 .jt-ask-back:hover { background: #ffd84d; }
-.jt-ask-free { display: flex; gap: 7px; margin: 0; }
-.jt-ask-free input { flex: 1; min-width: 0; margin: 0; padding: 8px 11px; border: 2px solid #e2cda6; border-radius: 10px; background: #fff; color: #2b2430; font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
-.jt-ask-free input:focus { outline: none; border-color: #3b3340; }
+.jt-ask-free { display: flex; align-items: flex-end; gap: 7px; margin: 0; }
+.jt-ask-free textarea { display: block; min-height: 40px; line-height: 1.4; overflow-wrap: anywhere; }
+.jt-ask-free :is(input, textarea) { flex: 1; min-width: 0; margin: 0; padding: 7px 11px; border: 2px solid #e2cda6; border-radius: 10px; background: #fff; color: #2b2430; font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.jt-ask-free :is(input, textarea):focus { outline: none; border-color: #3b3340; }
 .jt-ask-free button { flex: none; min-height: 40px; padding: 0 15px; border: 0; border-radius: 10px; background: #db2777; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
 .jt-ask-free .jt-ask-ear { width: 44px; padding: 0; border: 2px solid #3b3340; background: #fff; font-size: 19px; line-height: 1; }
 .jt-ask-free .jt-ask-ear:hover { background: #ffd84d; }
@@ -2058,16 +2060,16 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 /* 아고라: 분수 오른쪽의 둥근 바닥 */
 .jt-map [data-key="agora"] { gap: .4cqw; border-radius: 50%; background: #f6d9a8; font-size: 3.6cqw; }
 .jt-map .jt-mark { pointer-events: none; } /* 분수는 표시만: 누르면 아래의 광장이 받는다 (hud.tsx) */
-/* 그림으로 그린 땅: 구역의 띠, 그리고 섬과 절벽 위의 장 (jay, 2027-01-01). 누르는 것은 그 아래와 위의 것들이 받는다 */
+/* 그림으로 그린 땅: 구역의 띠, 그리고 섬과 토끼 언덕 위의 장 (jay, 2027-01-01). 누르는 것은 그 아래와 위의 것들이 받는다 */
 .jt-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .jt-map polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.jt-map { --sand: #f0deb0; --grass: #cfe7b6; --hill: #b6d996; --rock: #c9b8a6; --path: #e9cf9c; --paving: #fbf3e3; }
+.jt-map { --sand: #f0deb0; --grass: #cfe7b6; --hill: #a5ce82; --path: #e9cf9c; --paving: #fbf3e3; }
 .jt-map [data-part="sand"] { fill: var(--sand); stroke: var(--sand); stroke-width: 9; stroke-linejoin: round; }
-.jt-map [data-part="grass"] { fill: var(--grass); } .jt-map [data-part="hill"] { fill: var(--hill); } .jt-map [data-part="rock"] { fill: var(--rock); }
-.jt-map [data-part="path"] { stroke: var(--path); stroke-width: 4; } .jt-map [data-part="paving"] { fill: var(--paving); }
+.jt-map [data-part="grass"] { fill: var(--grass); } .jt-map [data-part="hill"] { fill: var(--hill); } .jt-map [data-part="hill"][data-high] { fill-opacity: .62; }
+.jt-map [data-part="path"] { stroke: var(--path); stroke-width: 4; } .jt-map [data-part="path"][data-wide] { stroke-width: 5.5; } .jt-map [data-part="path"][data-wide="most"] { stroke-width: 8.5; } .jt-map [data-part="paving"] { fill: var(--paving); }
 .jt-map[data-sheet="land"] { background: #8fd0ec; }
 .jt-map[data-sheet="top"] { background: #a8c987; }
-/* 광장 밖의 표시: 리프트, 바다 언덕, 산티아고 가는 길. 이름은 아이콘 아래나 오른쪽에 */
+/* 광장 밖의 표시: 리프트, 토끼 언덕, 바닷가, 산티아고 가는 길. 이름은 아이콘 아래나 오른쪽에 */
 .jt-map button[data-mark] { width: 8cqw; height: 8cqw; margin: -4cqw 0 0 -4cqw; border-radius: 50%; background: #fff; font-size: 4.6cqw; }
 .jt-map button[data-mark] em { position: absolute; top: 100%; left: 50%; margin-top: .6cqw; transform: translateX(-50%); font-size: 3.6cqw; font-weight: 700; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 .jt-map button[data-mark="beside"] em { top: 50%; left: 100%; margin: 0 0 0 .8cqw; transform: translateY(-50%); }
@@ -2078,7 +2080,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-stage[data-time="night"] .jt-map { background: #3f6a4c; box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 3px rgb(255 255 255 / .12); }
 .jt-stage[data-time="night"] .jt-map i { background: #8d7f97; }
 .jt-stage[data-time="night"] .jt-map b, .jt-stage[data-time="night"] .jt-map button[data-mark] em { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
-.jt-stage[data-time="night"] .jt-map { --sand: #7d7566; --grass: #3f6a4c; --hill: #4d7c56; --rock: #66606f; --path: #93866c; --paving: #8d7f97; }
+.jt-stage[data-time="night"] .jt-map { --sand: #7d7566; --grass: #3f6a4c; --hill: #5a8d62; --path: #93866c; --paving: #8d7f97; }
 .jt-stage[data-time="night"] .jt-map[data-sheet="land"] { background: #1f3f66; }
 .jt-stage[data-time="night"] .jt-map[data-sheet="top"] { background: #30523c; }
 .jt-stage[data-in=""] .jt-top { right: 332px; }

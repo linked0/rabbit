@@ -15,8 +15,8 @@ import { PILGRIMS, type Pilgrim } from "./pilgrims";
 import { wrap, type Walker } from "./walk";
 
 // 들길을 걷는 순례자들 (jay, 2027-01-01: "이 사람들과도 대화할 수 있도록 이들은 산티아고 여행자들이야"). 누구인지는 pilgrims.ts 에 있다. 처음에는 원뿔과 공으로 만든 작은 인형이었는데, 마주 서서
-// 이야기하려고 사람으로 바꿨다. 잔디 능선의 꼭대기에서 들어서서 벼랑을 따라 걷고, 들을 지나 대성당의 마을까지 간다. 말을 걸거나 누르면 멈춰서 앨리스를 보고, 앨리스가 가면 다시 걷는다.
-// 다섯 사람의 파일은 모두 5 MB 쯤이라, 앨리스가 리프트를 타거나 능선을 오르기 시작할 때에야 받는다.
+// 이야기하려고 사람으로 바꿨다. 토끼 언덕의 서쪽 끝에서 들어서서 언덕 위를 걷고, 들을 지나 대성당의 마을까지 간다. 말을 걸거나 누르면 멈춰서 앨리스를 보고, 앨리스가 가면 다시 걷는다.
+// 다섯 사람의 파일은 모두 5 MB 쯤이라, 앨리스가 리프트를 타거나 언덕을 오르기 시작할 때에야 받는다.
 
 const FILES = Object.fromEntries(PILGRIMS.map(({ key, walks }) => [key, once(async () => {
   const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
@@ -53,7 +53,7 @@ function Walking({ who, vrm, all, still, asked, saying, greeting, alice, folk, o
     if (me.held && !a.path.length && d > 7) me.held = false; // 앨리스가 다른 데로 가 버렸다
     if (!me.held && !still) {
       if (me.m < END) me.m = Math.min(END, me.m + dt * pace * s.go);
-      else { const from = alongWay(0); if (Math.hypot(a.x - from.x, a.z - from.z) > UNSEEN_AT && d > UNSEEN_AT) { me.m = 0; me.side = side; } } // 마을에 닿으면 기다렸다가, 보는 이가 없을 때 능선에서 다시 들어선다
+      else { const from = alongWay(0); if (Math.hypot(a.x - from.x, a.z - from.z) > UNSEEN_AT && d > UNSEEN_AT) { me.m = 0; me.side = side; } } // 마을에 닿으면 기다렸다가, 보는 이가 없을 때 언덕 서쪽 끝에서 다시 들어선다
     }
     me.side += (aside(me, side, Object.values(all)) - me.side) * Math.min(1, dt * 1.6);
     const spot = alongWay(me.m), x = spot.x - Math.cos(spot.turn) * me.side, z = spot.z + Math.sin(spot.turn) * me.side, y = heightAt(x, z);

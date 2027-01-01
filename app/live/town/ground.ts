@@ -1,35 +1,38 @@
 import { AGORA, BEDS, BENCHES, CAFE, CAFE_BLOCKS, JAY, LANES, PLACES, POOL, SQUARE, START, beyond, edgeAt, halfEdge, inPlace, inRect, type Place, type XZ, type Zone } from "./places";
 import { ROOFS, type Model } from "./village";
 
-// 원더랜드의 땅 (jay, 2027-01-01: "앨리스가 저 랜드 가장자리로 가면 원드랜드를 둘러써 바다를 볼수 있으면 좋겠어. 저 산위에서 말야. 그러면 잔디도 들어갈수 있겠지?", "언덕을 올라가거나 하면서 말야 토끼 절벽도
-// 올라갈수 있도록"). 광장(places.ts)은 바다에 뜬 섬의 한가운데에 있다. 광장 둘레는 평평하고, 밖으로 갈수록 언덕이 솟았다가 모래밭을 지나 바다에 잠긴다. 북쪽에는 토끼를 새긴 절벽이 서고,
-// 그 위는 산티아고로 가는 들길이 난 너른 들이다. 땅의 높이가 여기 한 곳에 있어서, 그리는 것(land.tsx, cliff.tsx, heights.tsx)과 걷는 것이 어긋나지 않는다.
+// 원더랜드의 땅 (jay, 2027-01-01: "앨리스가 저 랜드 가장자리로 가면 원드랜드를 둘러써 바다를 볼수 있으면 좋겠어 … 그러면 잔디도 들어갈수 있겠지?"). 광장(places.ts)은 바다에 뜬 섬의 한가운데에 있다.
+// 남쪽은 잔디밭이 곧장 모래밭과 바다로 이어지고, 북쪽에는 높은 잔디 언덕이 병풍처럼 서서 눈길을 광장으로 모은다 (jay, 같은 날, 법률사무소 뒤의 언덕과 주황빛 토끼 절벽을 찍은 그림 둘과 함께: "여기 언덕을 없애고 바로
+// 바다가 보이도록 해주고, 그 언덕으로 토끼 절벽 부분에 대체해줘. 굳이 토끼 절벽은 필요없을 듯 좀 막힌 느낌이라서", "근데, 언덕을 좀 높게해서 사용자가 스퀘어에 집중하도록"). 언덕 위는 산티아고로 가는 들길이 난 너른 들이다.
+// 땅의 높이가 여기 한 곳에 있어서, 그리는 것(land.tsx, heights.tsx)과 걷는 것이 어긋나지 않는다.
 // 그림 없이 셈만 하므로 검사할 수 있다 (scripts/town-ground.test.mts).
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** 0 at `a`, 1 at `b`, and a soft curve between. */
 export const ease = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-/* ── the cliff, and the heights behind it ── */
+/* ── the high hill, and the heights behind its brow ── */
 
 const FOOT = -110;
-/** The foot of the cliff: z for each x. It bends south at both ends, and the sea is beyond them. */
-export const cliffZ = (x: number) => FOOT + Math.max(0, Math.abs(x) - 60) ** 2 / 110;
-/** How far the cliff's front reaches to the left and the right. There it turns the corner and runs back along the sea. */
-export const CLIFF_W = 124;
-/** The height of its edge. It is level behind the rabbit. */
-export const cliffH = (x: number) => { const calm = clamp((Math.abs(x) - 24) / 16); return 42 + calm * (4.4 * Math.sin(x * 0.045) + 2 * Math.sin(x * 0.1 + 1) - 2.4); };
-/** How far back the heights go, and how wide they are `d` metres behind the edge (half of it). */
-export const TOP_DEEP = 262, topHalf = (d: number) => CLIFF_W + 34 * ease(d, 20, 190);
-/** The heights: level at the edge, then a wide dip of fields, and a long rise to the town at the end of the path. */
+/** The brow of the hill: z for each x. South of it the hill falls to the square, north of it lie the heights. It bends a little south at both ends. */
+export const browZ = (x: number) => FOOT + 25 * ease(Math.abs(x), 58, 134);
+/** How far the hill reaches to the left and the right at its brow. Out there it comes down to the sea. */
+export const HILL_W = 168;
+/** How high the brow is. In the middle it is level. */
+export const browH = (x: number) => { const calm = clamp((Math.abs(x) - 24) / 16); return 32 + calm * (3.6 * Math.sin(x * 0.045) + 1.6 * Math.sin(x * 0.1 + 1) - 1.6); };
+/** How far back the heights go, and how wide they are `d` metres behind the brow (half of it). */
+export const TOP_DEEP = 262, topHalf = (d: number) => HILL_W + 30 * ease(d, 20, 190);
+/** How much of the hill is left near its two ends: all of it in the middle, and none at the sea. */
+const FALL = 60, ends = (x: number, d: number) => ease(topHalf(d) - Math.abs(x), 0, FALL), BED = -4.2; // BED: 바다 밑의 깊이
+/** The heights: level at the brow, then a wide dip of fields, and a long rise to the town at the end of the path. */
 const topAt = (x: number, z: number) => {
-  const d = cliffZ(x) - z, far = ease(d, 6, 46);
-  return cliffH(x) + 0.5 - 7.5 * far * (1 - ease(d, 120, 215)) + 9 * ease(d, 150, 225) + far * (2.4 * Math.sin(x * 0.041 + 0.6) * Math.cos(z * 0.033) + 1.5 * Math.sin(z * 0.06 + x * 0.027)) * (1 - 0.8 * ease(d, 190, 225));
+  const d = browZ(x) - z, far = ease(d, 6, 46);
+  return BED + (browH(x) + 0.5 - 7.5 * far * (1 - ease(d, 120, 215)) + 9 * ease(d, 150, 225) + far * (2.4 * Math.sin(x * 0.041 + 0.6) * Math.cos(z * 0.033) + 1.5 * Math.sin(z * 0.06 + x * 0.027)) * (1 - 0.8 * ease(d, 190, 225)) - BED) * ends(x, d);
 };
 
 /* ── the island ── */
 
-const SHORE = { ax: 114, south: 122, north: 128, mid: -8 };
+const SHORE = { ax: 114, south: 94, north: 128, mid: -8 }; // 남쪽 바다는 광장에서 가깝다
 /** How far inland a spot of the low land is (m, about). Past the shore it is negative. */
 export function inland(x: number, z: number) {
   const dz = z - SHORE.mid, a = Math.atan2(x, dz), f = Math.cbrt(Math.abs(x / SHORE.ax) ** 3 + Math.abs(dz / (dz > 0 ? SHORE.south : SHORE.north)) ** 3);
@@ -37,77 +40,93 @@ export function inland(x: number, z: number) {
 }
 /** How high the sea stands. The square is at 0. */
 export const SEA = -1.35;
-/** The hills: the middle, how high, and how wide (most of a hill is within twice that). The first is the one to see the sea from, behind the law office. */
-export const HILLS: [x: number, z: number, h: number, wide: number][] = [
-  [46, 74, 15, 17], [-84, 16, 12, 16], [-58, 72, 10, 15], [82, 8, 9, 15], [82, -52, 8.5, 16], [-80, -48, 10, 16], [4, 92, 5, 15],
-];
+/** The low hills left and right of the square: the middle, how high, and how wide (most of a hill is within twice that). South of the square there are none: from there the sea is in sight. */
+export const HILLS: [x: number, z: number, h: number, wide: number][] = [[-88, 10, 9, 15], [88, 4, 8, 15]];
 export type Way = XZ[];
 /** A smooth line through the points, with `n` steps from each to the next. */
 const curve = (pts: XZ[], n: number): XZ[] => pts.slice(0, -1).flatMap((b, i) => { const a = pts[Math.max(0, i - 1)], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; return Array.from({ length: n }, (_, k): XZ => { const t = k / n, f = (j: 0 | 1) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); return [f(0), f(1)]; }); }).concat([pts[pts.length - 1]]);
 const by = (way: XZ[], x: number, z: number) => { let d = Infinity; for (let i = 1; i < way.length; i++) { const [a, b] = way[i - 1], [c, e] = way[i], l = (c - a) ** 2 + (e - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (e - b)) / l); d = Math.min(d, Math.hypot(x - a - (c - a) * t, z - b - (e - b) * t)); } return d; };
 
-// 절벽을 걸어서 오르는 능선 (jay, 2027-01-01, 절벽의 왼쪽 끝이 바다 위에 따로 선 그림과 함께: "우리가 리프트가 있기는 하지만, 자연스럽게 연결해서 올라갈수 있으면 좋을것 같은데", "걸어서 올라갈 수 있도록 말야...
-// 잔디와 절벽이라서 좀 어렵기는 할 것 같은데"). 광장 서쪽의 잔디에서 등성이 하나가 솟아 절벽의 왼쪽 끝까지 이어진다. 등은 걸을 만하게 오르고, 양옆은 가팔라서 바위가 드러나고 바깥쪽은 바다로 떨어진다.
-// 꼭대기에서는 낮은 땅의 높이가 절벽 위의 높이와 같아서, GATE 에서만 벼랑 없이 그대로 걸어 넘어간다.
-/** Where the ridge meets the heights: the spot on the cliff's edge, and how far to each side of it she can walk across (along x). */
-export const GATE = { at: [-100, cliffZ(-100)] as XZ, half: 7.5 };
-/** Does the ridge meet the cliff's edge at this x, with no drop between? */
-export const atGate = (x: number) => Math.abs(x - GATE.at[0]) < GATE.half;
-const BACK = curve([[-58, 6], [-60, -6], [-70, -26], [-82, -50], [-93, -75], GATE.at, [-108, -116]], 5), FLAT = 10, DEEP = 6; // 등의 가운데 줄, 등의 반 너비, 능선이 땅속에서 시작하는 깊이
-const RUN = { long: 104, top: 14, foot: 18 }, GRADE = 1 / (RUN.long - (RUN.top + RUN.foot) / 2);
-/** How much of the height is left `d` metres out from the edge: level at the edge, then an even slope, and a soft foot. */
-const left = (d: number) => (d <= 0 ? 1 : d >= RUN.long ? 0 : d < RUN.top ? 1 - (GRADE * d * d) / (2 * RUN.top) : d < RUN.long - RUN.foot ? 1 - GRADE * (d - RUN.top / 2) : (GRADE * (RUN.long - d) ** 2) / (2 * RUN.foot));
-/** The ridge's own height. Away from it, it is `DEEP` under the ground. */
-export function ridgeAt(x: number, z: number) {
-  if (x > -36 || z > 14 || z < cliffZ(x) - 16) return -DEEP;
-  const lean = (2 * Math.max(0, -x - 60)) / 110, d = (z - cliffZ(x)) / Math.hypot(1, lean), H = (cliffH(x) + 0.5 + DEEP) * left(d);
-  return H * (1 - ease(by(BACK, x, z), FLAT, FLAT + 8 + 0.85 * H)) * ease(beyond(x, z), 13, 26) - DEEP - (d < 0 ? Math.min(0.04, -d * 0.1) + 0.7 * Math.max(0, -d - 3) : 0); // 벼랑 안쪽에서는 절벽 위의 땅 밑으로 숨는다
-}
-/** The higher of two grounds, with the crease between them rounded off. */
-const merged = (a: number, b: number) => { const k = 4, h = Math.max(0, 1 - Math.abs(a - b) / k); return Math.max(a, b) + (h * h * k) / 4; };
-const lowAt = (x: number, z: number) => {
+/** How long the hill's slope is from the brow down to its foot: short behind the square, long out west and east, where it runs out round it. */
+const slopeLong = (x: number) => 60 + (x < 0 ? 44 : 30) * ease(Math.abs(x), 36, 94), BROW = 14, SKIRT = 18; // 꼭대기와 발치의 둥근 데
+/** How much of the height is left `d` metres out from the brow, on a slope `long` metres long: level at the brow, then an even slope, and a soft foot. */
+const left = (d: number, long: number) => { const g = 1 / (long - (BROW + SKIRT) / 2); return d <= 0 ? 1 : d >= long ? 0 : d < BROW ? 1 - (g * d * d) / (2 * BROW) : d < long - SKIRT ? 1 - g * (d - BROW / 2) : (g * (long - d) ** 2) / (2 * SKIRT); };
+// 리프트의 아래 정거장은 언덕 발치를 조금 깎아 낸 평평한 자리에 있다
+const YARD: [x: number, z: number, high: number, r0: number, r1: number] = [16, -57.5, 0.7, 3.6, 14];
+/** The island by itself, without the high hill: flat round the square, low hills left and right, and sand where it goes under the sea. */
+const island = (x: number, z: number) => {
   const out = beyond(x, z); if (out < 13) return 0;
   const c = inland(x, z), up = ease(out, 13, 30) * ease(c, 5, 26); let h = 0.55 * up * (1 + Math.sin(x * 0.07 + 1) * Math.cos(z * 0.06));
   for (const [a, b, H, w] of HILLS) { const q = ((x - a) ** 2 + (z - b) ** 2) / (2 * w * w); if (q < 7) h += up * H * Math.exp(-q); }
-  return merged(-4.2 + (h + 4.2) * ease(c, -11, 8), ridgeAt(x, z));
+  return BED + (h - BED) * ease(c, -11, 8);
+};
+/** How much of the high hill stands at a spot: 1 at its brow, 0 past its foot. `hillLine` is the z where that much of it is left. */
+export const hillAt = (x: number, z: number) => { const d = z - browZ(x); return d <= 0 ? 1 : d >= 104 ? 0 : left(d, slopeLong(x)) * ease(beyond(x, z), 12, 20); };
+export const hillLine = (x: number, k: number) => { let lo = browZ(x), hi = lo + 104; for (let i = 0; i < 14; i++) { const z = (lo + hi) / 2; if (hillAt(x, z) > k) lo = z; else hi = z; } return lo; };
+/** The land south of the brow. The hill is laid over the island, and at the brow it is as high as the heights, so there is no step between the two. */
+const lowAt = (x: number, z: number) => {
+  const d = browZ(x) - z; if (d > 0) return topAt(x, browZ(x)) - Math.min(0.04, d * 0.1) - 0.7 * Math.max(0, d - 3); // 등마루 안쪽에서는 위의 땅 밑으로 숨는다
+  const land = island(x, z), k = hillAt(x, z); if (!k) return land;
+  const h = land + (topAt(x, browZ(x)) - land) * k, [a, b, high, r0, r1] = YARD, far = Math.hypot(x - a, z - b); return far < r1 ? high + (h - high) * ease(far, r0, r1) : h;
 };
 /** How steep the low land is there (m a metre). */
 export const slopeAt = (x: number, z: number) => Math.hypot(lowAt(x + 0.5, z) - lowAt(x - 0.5, z), lowAt(x, z + 0.5) - lowAt(x, z - 0.5));
-/** On the heights, behind the cliff's edge. */
-export const onTop = (x: number, z: number) => z < cliffZ(x);
+/** On the heights, behind the hill's brow. */
+export const onTop = (x: number, z: number) => z < browZ(x);
 /** How high the ground is (m). */
 export const heightAt = (x: number, z: number) => (onTop(x, z) ? topAt(x, z) : lowAt(x, z));
-/** The low land's own height, also where the cliff stands on it, and the heights' own, also past their edge. */
-export const lowland = lowAt, highland = topAt;
+/** The low land's own height, also where it runs on under the heights. */
+export const lowland = lowAt;
 
 /* ── the lift ── */
 
-// 절벽을 오르내리는 리프트 (jay, 2027-01-01: "토끼 절벽에서 절벽 위로 올라갈때, 리프트를 타고 올라갈 수 있도록 하고, 올라갈때는 원더랜드 전망이 보이도록 해줘"). 토끼 얼굴의 오른쪽에 서고, 광장의 북쪽 통로에서 길이 이어진다.
-/** The lift beside the rabbit: where its platform is, how wide it is, where you step on it from below (`low`) and above (`top`), and how high it goes. */
-export const LIFT = { at: [16, -102] as XZ, r: 2.3, low: [16, -98] as XZ, top: [16, -114.2] as XZ, up: 42.5 };
+// 언덕을 오르내리는 리프트 (jay, 2027-01-01: "리프트를 타고 올라갈 수 있도록 하고, 올라갈때는 원더랜드 전망이 보이도록 해줘"). 절벽이던 때에는 곧게 섰고, 이제는 스키장의 리프트처럼 줄에 매달려 잔디 비탈 위를 비스듬히 오른다.
+/** The lift over the hill's slope: where its platform waits below and above (`at`, `end`), how wide it is, and where you step on it on each level (`low`, `top`). */
+export const LIFT = { at: [16, -57.5] as XZ, end: [16, -110] as XZ, r: 2.3, low: [16, -53.6] as XZ, top: [16, -114.2] as XZ };
+/** The platform on its way: `k` is 0 below and 1 above. It hangs over the grass, higher in the middle of the way, and its side towards the hill never touches the slope. */
+export function liftAt(k: number) {
+  const x = LIFT.at[0], z = LIFT.at[1] + (LIFT.end[1] - LIFT.at[1]) * k, y0 = heightAt(...LIFT.at) + 0.24, y1 = heightAt(...LIFT.end) + 0.24, over = Math.max(...[0, 1, 2].map((i) => heightAt(x, z - (i * (LIFT.r + 0.6)) / 2)));
+  return { x, z, y: Math.max(y0, Math.min(y1 + 1.2, over + 0.35 + 1.9 * Math.sin(Math.PI * k))) * (1 - ease(k, 0.9, 1)) + y1 * ease(k, 0.9, 1) };
+}
+/** Does somebody at x, z who walks towards `dir` get on the lift? On the step before it always, and anywhere round the platform (up there also a little farther off) when they walk at it. */
+export function boards(x: number, z: number, dir: number, up: boolean) { // 앞의 디딤돌 한 점에 꼭 맞춰 서지 않아도 탄다 (jay, 2027-01-01: "지금 리프트 타기가 너무 어렵거든")
+  const [px, pz] = up ? LIFT.top : LIFT.low, [ax, az] = up ? LIFT.end : LIFT.at, by = Math.hypot(x - px, z - pz), dx = ax - x, dz = az - z, d = Math.hypot(dx, dz);
+  return by < 1.3 || ((d < LIFT.r + 1 || (up && by < 2.6)) && (Math.sin(dir) * dx + Math.cos(dir) * dz) / d > 0.6);
+}
 /** The path from the passage to the lift, and the field path from the lift to where it ends before the town. */
-export const TRAIL = curve([[0, -52], [1, -62], [8, -76], [15, -88], [16, -98]], 8);
+export const TRAIL = curve([[0, -52], [4, -53.4], [10, -53.2], [16, -53.6]], 6);
 export const CAMINO = curve([[16, -113], [15, -122], [7, -140], [-5, -160], [-6, -182], [6, -202], [15, -222], [9, -244], [-7, -264], [-13, -286], [-10, -306], [-8, -322]], 9);
-/** The way to the hill from the square, past the law office, and its top. */
-export const HILLWAY = curve([[17, 40], [20, 49], [29, 58], [38, 65], [45, 73]], 7);
-/** The way up on foot: out of the square between the bank and the store, in bends up the ridge, over the edge at the gate, and along the cliff to the field path. */
-export const CLIMB = curve([[-39.2, -0.2], [-49, -1], [-58, -7], [-63.5, -23], [-79.5, -36], [-79, -55], [-92.5, -64], [-91.5, -80], GATE.at, [-97, -107], [-82, -118], [-60, -123], [-38, -124], [-19, -121.5], [-3, -121.5], [15.1, -120.5]], 7);
+/** The way to the beach from the square, past the law office. */
+export const SHOREWAY = curve([[17, 40], [20, 47], [25, 55], [30, 63], [33, 71]], 7);
+/** The way up the front of the hill, in wide bends from the end of the passage to the lookout at the brow. */
+export const HILLWAY = curve([[-0.5, -52], [-4, -60], [-15, -68], [-27, -75], [-28, -84], [-16, -90], [-4, -95.5], [-3, -104], [-3, -112], [-3, -121]], 7);
+/** Where the other way up, over the west end of the hill, crosses the brow. */
+export const GATE: XZ = [-100, browZ(-100)];
+/** That way: out of the square between the bank and the store, round the west side of the hill, and along its brow to the field path. */
+export const CLIMB = curve([[-39.2, -0.2], [-49, -1], [-58, -7], [-63.5, -23], [-79.5, -36], [-79, -55], [-92.5, -64], [-91.5, -80], GATE, [-97, -107], [-82, -118], [-60, -123], [-38, -124], [-19, -121.5], [-3, -121.5], [15.1, -120.5]], 7);
 /** The town at the end of the path: the spot between the two towers. */
 export const TOWN: XZ = [-8, -345];
-/** The pilgrims' whole way: from the top of the ridge along the cliff's edge, and on over the fields to the town. `alongWay` is the spot `m` metres along it and the way it runs there. */
+/** The pilgrims' whole way: from the top of the west way along the brow, and on over the fields to the town. `alongWay` is the spot `m` metres along it and the way it runs there. */
 const WAY: XZ[] = [...CLIMB.filter((p) => onTop(...p) && p[0] < 11.5), [12.8, -121], [14, -122.2], [14, -123.9], ...CAMINO.filter(([, z]) => z < -125)], // 두 길이 만나는 모퉁이는 둥글게 돈다
   WAY_M = WAY.reduce<number[]>((m, [x, z], i) => [...m, i ? m[i - 1] + Math.hypot(x - WAY[i - 1][0], z - WAY[i - 1][1]) : 0], []);
 export const WAY_LONG = WAY_M[WAY_M.length - 1];
 const onWay = (at: number): XZ => { const m = Math.max(0, Math.min(WAY_LONG, at)), i = Math.max(1, WAY_M.findIndex((v) => v >= m)), [a, b] = WAY[i - 1], [c, d] = WAY[i], k = (m - WAY_M[i - 1]) / (WAY_M[i] - WAY_M[i - 1]); return [a + (c - a) * k, b + (d - b) * k]; };
 export function alongWay(m: number) { const at = Math.max(0, Math.min(WAY_LONG, m)), [x, z] = onWay(at), [a, b] = onWay(at - 1), [c, d] = onWay(at + 1); return { x, z, turn: Math.atan2(c - a, d - b) }; }
-/** How far a spot is from the nearest path (m). */
-export const offPath = (x: number, z: number) => Math.min(by(CLIMB, x, z), onTop(x, z) ? by(CAMINO, x, z) : Math.min(by(TRAIL, x, z), by(HILLWAY, x, z)));
+// 들길은 세 배로 넓다 (jay, 2027-01-01, 꽃이 길 위까지 자란 그림과 함께: "길이 좁아서 좀 답답하네", "세배로 넓게 해줘"). 리프트에서 내리는 자리와 가게 사이에서는 좁게 시작해 넓어지고, 비탈에서는 그보다 좁다.
+const grows = (way: Way, ...at: [i: number, w: number][]) => way.map((_, i) => { const k = at.findIndex(([j]) => j >= i), [j1, b] = at[k < 0 ? at.length - 1 : k], [j0, a] = at[Math.max(0, (k < 0 ? at.length : k) - 1)]; return j1 === j0 ? b : a + (b - a) * ease(i, j0, j1); });
+/** How wide each path is at each of its points (m). */
+export const WIDE = { trail: TRAIL.map(() => 2.9), shore: grows(SHOREWAY, [0, 2.6], [9, 4.4]), hill: grows(HILLWAY, [0, 2.9], [7, 4.4]), climb: grows(CLIMB, [0, 2.6], [9, 5.2], [57, 5.2], [68, 8.7]), camino: grows(CAMINO, [0, 2.9], [9, 8.7]) };
+const past = (way: Way, wide: number[], x: number, z: number) => { let d = Infinity; for (let i = 1; i < way.length; i++) { const [a, b] = way[i - 1], [c, e] = way[i], l = (c - a) ** 2 + (e - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (e - b)) / l); d = Math.min(d, Math.hypot(x - a - (c - a) * t, z - b - (e - b) * t) - (wide[i - 1] + (wide[i] - wide[i - 1]) * t) / 2); } return d; };
+/** How far a spot is from the edge of the nearest path (m). On a path it is below 0. */
+export const offEdge = (x: number, z: number) => Math.min(past(CLIMB, WIDE.climb, x, z), past(HILLWAY, WIDE.hill, x, z), onTop(x, z) ? past(CAMINO, WIDE.camino, x, z) : Math.min(past(TRAIL, WIDE.trail, x, z), past(SHOREWAY, WIDE.shore, x, z)));
+/** How far a spot is from the middle of the nearest path (m). */
+export const offPath = (x: number, z: number) => Math.min(by(CLIMB, x, z), by(HILLWAY, x, z), onTop(x, z) ? by(CAMINO, x, z) : Math.min(by(TRAIL, x, z), by(SHOREWAY, x, z)));
 
 /** Spots with a view. When Alice stops in one, the camera turns to it. `yaw` is the side the camera stands on. */
 export type Outlook = { key: "sea" | "camino" | "town" | "ridge"; at: XZ; r: number; yaw: number; y: number; back: number; tilt: number };
 export const VIEWS: Outlook[] = [
-  { key: "sea", at: [46, 74], r: 8, yaw: Math.atan2(-0.42, -0.9), y: 6.6, back: 13, tilt: 7 },
-  { key: "camino", at: [14, -124], r: 7, yaw: 0, y: 6.4, back: 12, tilt: 9 },
+  { key: "sea", at: [33, 71], r: 7, yaw: Math.atan2(-0.24, -0.97), y: 5.6, back: 12, tilt: 5 },
+  { key: "camino", at: [14, -124], r: 7, yaw: 0, y: 6, back: 9, tilt: 9 },
   { key: "town", at: [-2, -114.5], r: 6, yaw: Math.PI, y: 6.4, back: 9, tilt: 22 },
   { key: "ridge", at: [-98.5, -101], r: 5, yaw: -2.4, y: 6.6, back: 10, tilt: 19 },
 ];
@@ -136,21 +155,23 @@ export const GAPS = (() => {
   return out.filter(({ wide }) => wide > 0.5);
 })();
 export const WAY_OUT = 3.6;
+/** The south of the island, between the square and the sea. No tree and no house stands there: the sea is seen straight from the square (jay, 2027-01-01: "여기 언덕을 없애고 바로 바다가 보이도록 해주고"). */
+const seaward = (x: number, z: number) => z > 30 && Math.abs(x) < 24 + (z - 30) * 1.2;
 /** The places of a row of things behind the shops: it follows the square, and leaves the south open, where the camera stands at the start. */
 const behind = (grow: number, every: number, s0: number): [number, number, number][] => {
   const n = Math.floor((2 * halfEdge(grow)) / every);
-  return Array.from({ length: n }, (_, i): [number, number, number] => { const { x, z } = edgeAt(-halfEdge(grow) + (i + 0.5) * every + (rnd() - 0.5) * 3, grow + (rnd() - 0.5) * 3, SQUARE.round + grow); return [x, z, s0 + rnd() * 0.3]; }).filter(([x, z]) => !taken(x, z, 2.4) && !onLane(x, z, 3.5) && offPath(x, z) > 4.5 && !(Math.abs(x) < 13 && z > 34));
+  return Array.from({ length: n }, (_, i): [number, number, number] => { const { x, z } = edgeAt(-halfEdge(grow) + (i + 0.5) * every + (rnd() - 0.5) * 3, grow + (rnd() - 0.5) * 3, SQUARE.round + grow); return [x, z, s0 + rnd() * 0.3]; }).filter(([x, z]) => !taken(x, z, 2.4) && !onLane(x, z, 3.5) && offPath(x, z) > 4.5 && !seaward(x, z));
 };
 /** Every tree: x, z and size. The pines stand farther out, and a few of them on the hills' slopes. */
 export const TREES = behind(18, 10.5, 0.95);
 const slopes = HILLS.flatMap(([a, b, , w], i): [number, number, number][] => Array.from({ length: i ? 6 : 4 }, (_, k): [number, number, number] => { const t = i * 1.3 + (k / (i ? 6 : 4)) * Math.PI * 2, r = w * (0.9 + 0.5 * rnd()); return [a + Math.sin(t) * r, b + Math.cos(t) * r, 1.1 + rnd() * 0.4]; }));
-export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-8.4, -58, 1.1], [13.5, -60, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !onTop(x, z - 9) && !VIEWS.some((v) => v.key === "sea" && Math.hypot(x - v.at[0] - 7, z - v.at[1] - 16) < 16)) as [number, number, number][];
+export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-11, -58, 1.1], [24.5, -58, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !seaward(x, z) && hillAt(x, z) < 0.3 && Math.hypot(x - LIFT.at[0], z - LIFT.at[1]) > 6) as [number, number, number][];
 /** The bushes that fill the narrow gaps between the shops. The wide ones stay open. */
 export const BUSHES = GAPS.filter(({ wide }) => wide < WAY_OUT).map(({ s, wide }) => { const { x, z } = edgeAt(s, 2.6); return { x, z, k: Math.min(1.15, 0.45 + wide * 0.32) }; });
 /** Lamps at the edge of the paving, one in each narrow gap and one on each side of a way out. They look at the square. */
 export const LAMPS: { x: number; z: number; r: number }[] = [
   ...GAPS.flatMap(({ s, wide }) => (wide < WAY_OUT ? [s] : [s - wide / 2 + 0.5, s + wide / 2 - 0.5]).map((a) => { const { x, z, out } = edgeAt(a, 0.5); return { x, z, r: out + Math.PI }; })).filter(({ x, z }) => !(Math.abs(x) < 14 && z > 30) && !(Math.abs(z - AGORA.at[1]) < 8 && x > 30)),
-  ...[-1, 1].map((k) => ({ x: k * 5.1, z: -51, r: k < 0 ? Math.PI / 2 : -Math.PI / 2 })), { x: 12.4, z: -96.5, r: Math.PI / 2 }, { x: 19.6, z: -96.5, r: -Math.PI / 2 },
+  ...[-1, 1].map((k) => ({ x: k * 5.1, z: -51, r: k < 0 ? Math.PI / 2 : -Math.PI / 2 })), { x: 11.8, z: -56.6, r: Math.PI / 2 }, { x: 20.2, z: -56.6, r: -Math.PI / 2 },
 ];
 /** How much the ground rises or falls within `r` metres. */
 const spread = (x: number, z: number, r: number) => { const h = [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]].map(([a, b]) => lowAt(x + a, z + b)); return Math.max(...h) - Math.min(...h); };
@@ -159,7 +180,7 @@ export const HOUSES: { m: Model; at: XZ; r: number; roof: string; k: number }[] 
   const out: { m: Model; at: XZ; r: number; roof: string; k: number }[] = [], kinds: Model[] = ["machiya", "shop", "kura", "teahouse", "minka", "servery"];
   for (let x = -100; x <= 100; x += 13.5) for (let z = -92; z <= 78; z += 13) {
     const px = x + (rnd() - 0.5) * 4, pz = z + (rnd() - 0.5) * 3, m = kinds[Math.floor(rnd() * 6)], roof = ROOFS[Math.floor(rnd() * ROOFS.length)], r = Math.floor(rnd() * 4) * (Math.PI / 2) + (rnd() - 0.5) * 0.3, k = 0.9 + rnd() * 0.25, some = rnd();
-    if (some < 0.25 || beyond(px, pz) < 33 || offPath(px, pz) < 11 || (Math.abs(px) < 24 && pz > 20) || onTop(px, pz - 14) || inland(px, pz) < 20 || lowAt(px, pz) > 3.2 || Math.hypot(px - 46, pz - 74) < 36 || spread(px, pz, 4.2) > 1.1) continue;
+    if (some < 0.25 || beyond(px, pz) < 26 || offPath(px, pz) < 10 || seaward(px, pz) || pz > 50 || inland(px, pz) < 14 || lowAt(px, pz) > 3.2 || hillAt(px, pz) > 0.06 || spread(px, pz, 4.2) > 1.1) continue;
     out.push({ m, at: [px, pz], r, roof, k });
   }
   return out;
@@ -168,10 +189,11 @@ export const HOUSES: { m: Model; at: XZ; r: number; roof: string; k: number }[] 
 export const TALL: [x: number, z: number, s: number, side: number][] = CAMINO.flatMap(([x, z], i): [number, number, number, number][] => {
   if (i % 7 !== 3 || z >= -128 || z <= -312) return [];
   const [vx, vz] = VIEWS[1].at, line = vx + ((TOWN[0] - vx) * (z - vz)) / (TOWN[1] - vz), a = i % 2 ? 1 : -1, side = (x + a * 8 - line) * a > 7 ? a : -a; // 전망 자리에서 대성당까지의 시선은 비워 둔다
-  return [[x + side * 9 + rnd() * 3 - 1.5, z + rnd() * 4, 1 + rnd() * 0.4, side]];
+  let px = x + side * 9 + rnd() * 3 - 1.5; const pz = z + rnd() * 4; while (offEdge(px, pz) < 3) px += side * 0.5; // 굽이에서는 넓은 길이 나무 쪽으로 들어온다
+  return [[px, pz, 1 + rnd() * 0.4, side]];
 });
 /** The woods on the heights, left and right of the fields: they stop where the path goes through. */
-export const WOODS: [x: number, z: number, s: number, kind: number][] = Array.from({ length: 300 }, (_, i): [number, number, number, number] => { const x = (rnd() * 2 - 1) * (CLIFF_W - 4), d = 5 + rnd() ** 1.6 * 70; return [x, cliffZ(x) - d, 1.5 + rnd() * 0.8, i % 3]; }).filter(([x, z]) => Math.abs(x - 6) > 27 + (cliffZ(x) - z) * 0.5 && offPath(x, z) > 3.4 && by(CLIMB, x, z) > 9 && Math.hypot(x - VIEWS[3].at[0] + 5, z - VIEWS[3].at[1] + 5) > 11);
+export const WOODS: [x: number, z: number, s: number, kind: number][] = Array.from({ length: 300 }, (_, i): [number, number, number, number] => { const x = (rnd() * 2 - 1) * 120, d = 5 + rnd() ** 1.6 * 70; return [x, browZ(x) - d, 1.5 + rnd() * 0.8, i % 3]; }).filter(([x, z]) => Math.abs(x - 6) > 27 + (browZ(x) - z) * 0.5 && offEdge(x, z) > 2 && by(CLIMB, x, z) > 9 && Math.hypot(x - VIEWS[3].at[0] + 5, z - VIEWS[3].at[1] + 5) > 11);
 
 /* ── walking ── */
 
@@ -201,18 +223,17 @@ export const DOORWAY = 1.9;
 export const stepIn = (x: number, z: number) => PLACES.find((p) => inPlace(p, x, z, -0.7));
 export function walkable(x: number, z: number): boolean {
   if (beyond(x, z) < 0) return !inPool(x, z, EDGE) && !CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) && !ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) && !blocked(x, z);
-  const d = cliffZ(x) - z;
-  if (d > 0) return (d > 2.2 || atGate(x)) && Math.abs(x) < topHalf(d) - 6 && z > -316 && !blocked(x, z);
-  if ((d > -3 && !atGate(x)) || steep(x, z) || heightAt(x, z) < SEA + 0.45 || Math.hypot(x - LIFT.at[0], z - LIFT.at[1]) < LIFT.r + 0.3) return false;
-  if (CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) || ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) || blocked(x, z) || PLACES.some((p) => inShop(p, x, z))) return false;
+  if (z < -316 || steep(x, z) || heightAt(x, z) < SEA + 0.45 || blocked(x, z)) return false;
+  if ([LIFT.at, LIFT.end].some(([a, b]) => Math.hypot(x - a, z - b) < LIFT.r + 0.3)) return false;
+  if (onTop(x, z)) return true;
+  if (CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) || ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) || PLACES.some((p) => inShop(p, x, z))) return false;
   return !inHouse(x, z, BODY);
 }
 
-/** The ridge's sides, too steep to walk on. */
+/** Too steep to walk on: where the hill and the heights fall to the sea. */
 const sides = new Map<number, boolean>(), steep = (x: number, z: number) => {
-  if (x > -36 || z > 14) return false;
   const a = Math.round(x * 2), b = Math.round(z * 2), key = a * 1000 + b, had = sides.get(key); if (had !== undefined) return had; // 반 미터 칸마다 한 번만 잰다
-  const is = ridgeAt(a / 2, b / 2) > 1 - DEEP && slopeAt(a / 2, b / 2) > 0.92; sides.set(key, is); return is;
+  const px = a / 2, pz = b / 2, is = Math.hypot(heightAt(px + 0.5, pz) - heightAt(px - 0.5, pz), heightAt(px, pz + 0.5) - heightAt(px, pz - 0.5)) > 0.94; sides.set(key, is); return is;
 };
 /** What a house out on the grass covers, with `m` metres round it. */
 const inHouse = (x: number, z: number, m: number) => HOUSES.some(({ at: [a, b], r, k }) => { const dx = x - a, dz = z - b; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) return false; const c = Math.cos(r), s = Math.sin(r); return Math.abs(dx * c - dz * s) < 3.9 * k + m && Math.abs(dx * s + dz * c) < 3.1 * k + m; });
@@ -222,12 +243,13 @@ export const WOOD_CROWNS = WOODS.map(([x, z, s, kind]): [x: number, z: number, r
 const crowns = new Map<string, [x: number, z: number, r: number, high: number][]>();
 for (const [x, z, r, high] of [...[...TREES, ...PINES, ...TALL].map(([x, z, s]) => [x, z, 2.1 * s, 9]), ...WOOD_CROWNS.map(([x, z, r], i) => [x, z, r, 9 * WOODS[i][2]])])
   for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) crowns.set(`${a} ${b}`, [...(crowns.get(`${a} ${b}`) ?? []), [x, z, r, high]]);
-/** Would a camera at this spot, `y` high, be in the ground, in the rock of the cliff, in a house or among a tree's leaves? `up` says on which level the one it looks at stands. */
-export function hidden(x: number, y: number, z: number, up: boolean) {
-  const d = cliffZ(x) - z;
-  if (!up && d > -1.2 && y < cliffH(x) + 1.5) return true;
-  const ground = d > 0 ? topAt(x, z) : lowAt(x, z);
-  return y < ground + 1.1 || (y < ground + 7.2 && !(d > 0) && inHouse(x, z, 0.9)) || !!crowns.get(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`)?.some(([a, b, r, high]) => y < ground + high && Math.hypot(x - a, z - b) < r);
+/** The two red frames at the ends of the lift, where the beam over the way on and off is: the camera doesn't go into it (lift.tsx draws it). */
+export const FRAMES = [LIFT.at[1] + LIFT.r + 0.7, LIFT.end[1] - LIFT.r - 0.7];
+const inFrame = (x: number, y: number, z: number) => Math.abs(x - LIFT.at[0]) < LIFT.r + 1.6 && FRAMES.some((at) => Math.abs(z - at) < 0.9 && y > heightAt(x, at) + 2.6 && y < heightAt(x, at) + 7);
+/** Would a camera at this spot, `y` high, be in the ground, in a house, in the lift's frame or among a tree's leaves? */
+export function hidden(x: number, y: number, z: number) {
+  const ground = heightAt(x, z);
+  return y < ground + 1.1 || inFrame(x, y, z) || (y < ground + 7.2 && !onTop(x, z) && inHouse(x, z, 0.9)) || !!crowns.get(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`)?.some(([a, b, r, high]) => y < ground + high && Math.hypot(x - a, z - b) < r);
 }
 
 /** Where each quarter's robot walks: a part of a circle round the fountain in front of its shops (the radius, and from where to where: 0 is south, π/2 east), and how fast. */
@@ -316,7 +338,7 @@ function overland(from: XZ, to: XZ): XZ[] | null {
   while (at < all.length - 1) { let k = at + 1, hop = 1; while (at + hop < all.length && clear(all[at], all[at + hop])) { k = at + hop; hop = hop < 4 ? hop + 1 : Math.ceil(hop * 1.4); } for (let j = Math.min(all.length - 1, at + hop - 1); j > k; j--) if (clear(all[at], all[j])) { k = j; break; } out.push(all[k]); at = k; }
   return out;
 }
-/** Where to turn on the way from one spot to another, ending there: the short way round whatever is between them. Up the cliff it goes over the ridge, the only way on foot; the lift is TownScene's. */
+/** Where to turn on the way from one spot to another, ending there: the short way round whatever is between them. It knows nothing of paths: for a long way up or down the hill there is `hike`, and the lift is TownScene's. */
 export function route(from: XZ, to: XZ): XZ[] {
   if (clear(from, to)) return [to];
   return (beyond(...from) < 1 && beyond(...to) < 1 && across(from, to)) || overland(from, to) || across(from, to) || [to];
@@ -324,13 +346,16 @@ export function route(from: XZ, to: XZ): XZ[] {
 
 /** How long a way is (m). */
 export const metres = (from: XZ, way: XZ[]) => way.reduce((m, p, i) => m + apart(i ? way[i - 1] : from, p), 0);
-const TOP_STEP = CLIMB.findIndex((p) => onTop(...p)), ALONG = CLIMB.reduce<number[]>((m, p, i) => [...m, i ? m[i - 1] + apart(CLIMB[i - 1], p) : 0], []);
-/** From one level to the other on foot. Near the gate she goes straight there; from farther off she takes the path, from where it is the least out of her way to where it is again. */
+const UPS = [HILLWAY, CLIMB].map((way) => ({ way, step: way.findIndex((p) => onTop(...p)), along: way.reduce<number[]>((m, p, i) => [...m, i ? m[i - 1] + apart(way[i - 1], p) : 0], []) }));
+/** From one level to the other on foot. Near the brow she goes straight there; from farther off she takes the shorter of the two paths up the hill, from where it is the least out of her way to where it is again. */
 export function hike(from: XZ, to: XZ): XZ[] {
   if (apart(from, to) < 30) return route(from, to);
-  const up = onTop(...to), [low, high] = up ? [from, to] : [to, from], off = (a: XZ, i: number) => apart(a, CLIMB[i]) * 1.4 + Math.abs(ALONG[i] - ALONG[TOP_STEP]); // 길 밖은 가팔라서 길보다 멀게 친다
-  const best = (a: XZ, i0: number, i1: number) => { let k = i0; for (let i = i0; i <= i1; i++) if (off(a, i) < off(a, k)) k = i; return k; }, i = best(low, 0, TOP_STEP), j = best(high, TOP_STEP, CLIMB.length - 1);
-  const mid = CLIMB.slice(i, j + 1).filter((_, k, all) => k % 3 === 0 || k === all.length - 1); if (!up) mid.reverse();
+  const up = onTop(...to), [low, high] = up ? [from, to] : [to, from];
+  const [{ way, i, j }] = UPS.map(({ way, step, along }) => { // 길 밖은 가팔라서 길보다 멀게 친다
+    const best = (a: XZ, i0: number, i1: number) => { const off = (i: number) => apart(a, way[i]) * 1.4 + Math.abs(along[i] - along[step]); let k = i0; for (let i = i0; i <= i1; i++) if (off(i) < off(k)) k = i; return k; }, i = best(low, 0, step), j = best(high, step, way.length - 1);
+    return { way, i, j, m: apart(low, way[i]) * 1.4 + along[j] - along[i] + apart(way[j], high) * 1.4 };
+  }).sort((a, b) => a.m - b.m);
+  const mid = way.slice(i, j + 1).filter((_, k, all) => k % 3 === 0 || k === all.length - 1); if (!up) mid.reverse();
   return [...route(from, mid[0]), ...mid.slice(1), ...route(mid[mid.length - 1], to)];
 }
 
@@ -341,5 +366,9 @@ export function errand(from: XZ, to: XZ): XZ[] {
   return [...(apart(a, from) > 0.01 ? [a] : []), ...route(a, b), ...(apart(b, to) > 0.01 ? [to] : [])];
 }
 
-/** The shore as a line on the map, from the cliff's left end round the south to its right end. Where the ridge runs out into the sea, it goes round that too. */
-export const SHORELINE: XZ[] = (() => { const out: XZ[] = [], at = (a: number, r: number): XZ => [Math.sin(a) * r, SHORE.mid + Math.cos(a) * r], dry = (a: number, r: number) => { const [x, z] = at(a, r); return inland(x, z) > 0 || ridgeAt(x, z) > SEA; }; for (let i = 0; i <= 128; i++) { const a = -2.62 + (i / 128) * 5.24; let lo = 60; while (lo < 170 && dry(a, lo + 1)) lo++; let hi = lo + 1; for (let k = 0; k < 12; k++) { const r = (lo + hi) / 2; if (dry(a, r)) lo = r; else hi = r; } out.push(at(a, lo)); } return out; })();
+/** Where the land goes under the sea, as a line: down the left side of the heights from their back, round the south of the island, and up the right side again. */
+export const SHORELINE: XZ[] = (() => {
+  const dry = (x: number, z: number) => heightAt(x, z) > SEA, edge = (at: (r: number) => XZ, lo: number): XZ => { while (lo < 240 && dry(...at(lo + 1))) lo++; let hi = lo + 1; for (let k = 0; k < 12; k++) { const r = (lo + hi) / 2; if (dry(...at(r))) lo = r; else hi = r; } return at(lo); };
+  const round = Array.from({ length: 129 }, (_, i) => { const a = (i / 64 - 1) * 1.96; return edge((r) => [Math.sin(a) * r, SHORE.mid + Math.cos(a) * r], 60); }), side = (k: number, z0: number) => { const n = Math.ceil((z0 + 372) / 8); return Array.from({ length: n }, (_, i) => edge((r) => [k * r, z0 - ((i + 1) * (z0 + 370)) / n], 100)); };
+  return [...side(-1, round[0][1]).reverse(), ...round, ...side(1, round[128][1])];
+})();

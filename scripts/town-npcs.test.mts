@@ -29,7 +29,7 @@ const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
 const prompt = (q: string, npc?: string) => buildChatSystemMessage(q, undefined, npc).content;
 
 test("everybody has four questions or more, each in Korean and in English, none twice", () => {
-  assert.equal(all.length, PLACES.length + 17, `${all.length} characters`); // the rabbit in every building, out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and the four robots, one for each quarter, and the five pilgrims above the cliff
+  assert.equal(all.length, PLACES.length + 17, `${all.length} characters`); // the rabbit in every building, out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and the four robots, one for each quarter, and the five pilgrims on the hill
   for (const n of all) {
     assert.ok(n.asks.length >= 4, n.key);
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);
@@ -227,14 +227,20 @@ test("Jay speaks as himself, from the same notes as Jay Chat, and says who answe
     assert.match(s, /Speak AS him, in the first person/); assert.match(s, /This replaces the third-person rule above, for this scene only/); assert.match(s, /an AI answers for him here/);
   }
   const career = "경력을 요약해 주세요";
-  assert.ok(prompt(career, "jay").includes(ownerNotes(career, undefined, 4)), "the résumé notes are Jay Chat's own");
+  assert.ok(prompt(career, "jay").includes(ownerNotes(career, undefined, 4, true)), "the résumé notes are Jay Chat's own");
 });
 
-test("Jay has words ready for what nobody wrote down, in the language of the question, and only he does", () => {
+// jay, 2027-01-01, with a picture of Jay saying that he had spoken "확인된 근거 없이": "이렇게 불분명하게 말하지 말고, 더 궁금한건 linked0@me.com에 물어보라고 해."
+test("Jay sends what nobody wrote down to his e-mail, in the language of the question, and only he does", () => {
   const ko = sceneOf("jay", "ko")!.text, en = sceneOf("jay", "en")!.text;
-  assert.match(ko, /그건 적어 둔 게 없어서/); assert.doesNotMatch(ko, /I haven't written that down/);
-  assert.match(en, /I haven't written that down/); assert.doesNotMatch(en, /그건 적어 둔 게 없어서/);
-  for (const k of Object.keys(NPCS)) if (k !== "jay") assert.doesNotMatch(sceneOf(k, "ko")!.text, /적어 둔 게 없어서/, k);
+  assert.match(ko, /그건 linked0@me\.com으로 물어봐 주세요!/); assert.doesNotMatch(ko, /Please ask me that by email/);
+  assert.match(en, /Please ask me that by email, at linked0@me\.com!/); assert.doesNotMatch(en, /물어봐 주세요!/);
+  for (const k of Object.keys(NPCS)) if (k !== "jay") assert.doesNotMatch(sceneOf(k, "ko")!.text, /그건 linked0@me\.com으로/, k);
+});
+
+test("an answer about Jay is never taken back: his career is in the notes at every turn, and the rules forbid talk of what is confirmed", () => {
+  for (const [q, was] of [["가장 자신 있는 건 뭐예요?", "경력을 요약해주세요"], ["What are you best at?", "Can you sum up your career?"], ["오늘 날씨 좋네요", ""]]) { const s = buildChatSystemMessage(q, was || undefined, "jay").content; assert.match(s, /[가-힣]/.test(q) ? /주요 경력 요약/ : /Summarize his career/, `${q}: the compact career is in his notes`); }
+  const rules = prompt("Who is Jay?"); assert.match(rules, /never take back|don't take back|do not take back/i); assert.match(rules, /더 궁금한 건 linked0@me\.com으로 물어봐 주세요\./); assert.match(rules, /For anything more, please write to linked0@me\.com\./);
 });
 
 test("nobody else is given the résumé, whatever the question", () => {
@@ -347,9 +353,9 @@ test("each quarter has one robot that looks after it: it names every shop there,
 // jay, 2027-01-01: "위에서 보기 메뉴 옆에 기본모델 설정을 해줄래? … 아고라는 현재대로 유지하고, 나머지 에이전트나, 제이, 철학자들에 대한 기본 설정"
 test("the default model: the picked one answers for everybody but the Agora, and a pick that isn't offered changes nothing", () => {
   const two = chatModelChoices({ OPEN_MODEL_ENDPOINT: "http://127.0.0.1:4300/v1", OPEN_MODEL_NAME: "qwen4:35b-a3b-nvfp4" }), ids = (m: typeof two) => m.map((x) => x.id);
-  assert.deepEqual(ids(two), ["jayi", "claude"]); assert.deepEqual(ids(pickFirst(two, "claude")), ["claude", "jayi"]); assert.deepEqual(ids(two), ["jayi", "claude"], "what is offered stays as it was");
-  for (const id of ["jayi", "", "auto", "gpt"]) assert.equal(pickFirst(two, id)[0].id, "jayi", id); assert.deepEqual(ids(pickFirst([two[1]], "jayi")), ["claude"], "not on a site that has only Claude");
-  assert.equal(shortOf(two[0]), "Qwen4"); assert.equal(shortOf({ id: "claude", label: "Claude Sonnet 5.5" }), "Sonnet 5.5");
+  assert.deepEqual(ids(two), ["claude", "jayi"], "Sonnet unless somebody picks the other (jay: \"기본 모델을 소네트로 해줘\")"); assert.deepEqual(ids(pickFirst(two, "jayi")), ["jayi", "claude"]); assert.deepEqual(ids(two), ["claude", "jayi"], "what is offered stays as it was");
+  for (const id of ["claude", "", "auto", "gpt"]) assert.equal(pickFirst(two, id)[0].id, "claude", id); assert.deepEqual(ids(pickFirst([two[0]], "jayi")), ["claude"], "not on a site that has only Claude");
+  assert.equal(shortOf(two[1]), "Qwen4"); assert.equal(shortOf({ id: "claude", label: "Claude Sonnet 5.5" }), "Sonnet 5.5");
   const src = (f: string) => readFileSync(new URL(`../app/live/town/${f}`, import.meta.url), "utf8"), scene = src("TownScene.tsx");
   assert.match(scene, /\[models, setModel\] = useModels\(offered\)/); for (const who of ["useAsk(asking, lang, models)", "<GeniePanel lang={lang} models={models}", "asker={asker} models={models}"]) assert.ok(scene.includes(who), who);
   assert.ok(scene.includes("useTalk(lang, owner)"), "the Agora's agents keep their own models"); assert.match(scene, /data-kind="help"[^\n]*\n\s*<ModelPick offered=\{offered\} now=\{models\[0\]\?\.id\}/);

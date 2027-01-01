@@ -1,5 +1,5 @@
 // 원더랜드의 뒷마을 (jay, 2026-12-23: "Can you apply this Naruto style to our town?"): 흰 회벽에 청록 · 주황 · 황토 · 남색 지붕을 얹은 집들이 서고, 둥근 원통 집과
-// 물탱크가 솟고, 마을 뒤로 사암 절벽이 선다. 그림체만 빌리고, 그 만화의 표식(얼굴 바위, 불 火 자)은 쓰지 않는다. 절벽에는 원더랜드의 토끼를 새긴다.
+// 물탱크가 솟는다. 그림체만 빌리고, 그 만화의 표식(얼굴 바위, 불 火 자)은 쓰지 않는다. 마을 뒤의 사암 절벽은 2027-01-01 에 잔디 언덕이 되었다(ground.ts).
 // 광장의 가게들도 이 모델로 짓다가, 2026-12-30 에 모두 유리집으로 바꾸었다(houses.ts). 이제 여기에는 서비스가 없는 집만 남았다(land.tsx 의 BACK).
 
 /** The bought models came, so the town is built with them. pieces.ts sets it once jp.bin has loaded. */

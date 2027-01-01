@@ -9,6 +9,7 @@ import { pick, type Lang } from "@/lib/i18n";
 import type { ChatModelChoice } from "@/lib/ai-provider";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import type { Purse } from "@/lib/town-wallet";
+import { AskArea, shown } from "../../AskArea";
 import { chatText } from "../../ChatText";
 import { useAsk } from "./ask";
 import { LINE, useBeside } from "./beside";
@@ -168,13 +169,13 @@ function TalkBlock({ lang, models, aside, room }: { lang: Lang; models: ChatMode
     <div className="jt-chat" data-on={talk.state || (busy ? "think" : undefined)}>
       <button type="button" className="jt-chat-go" aria-pressed={talk.on} onClick={talk.on ? talk.stop : talk.hear}>{talk.on ? <>⏹ {t("그만하기", "Stop")}</> : <>🎙️ {t("말로 이야기하기", "Talk with me")}</>}</button>
       {(turns.length > 0 || talk.words) && <div ref={box} className="jt-chat-log" data-scroll aria-live="polite">
-        {turns.map((x) => <div key={x.q}><p className="jt-chat-q">{x.q}</p><p className="jt-chat-a">{x.state === "wait" ? t("생각하는 중…", "Thinking…") : x.state === "fail" ? x.why : chatText(x.a)}{x.by && x.state === "done" && <small>{x.by}</small>}</p></div>)}
+        {turns.map((x) => <div key={x.q}><p className="jt-chat-q">{shown(x.q, lang)}</p><p className="jt-chat-a">{x.state === "wait" ? t("생각하는 중…", "Thinking…") : x.state === "fail" ? x.why : chatText(x.a)}{x.by && x.state === "done" && <small>{x.by}</small>}</p></div>)}
         {talk.words && <p className="jt-chat-q" data-now>{talk.words}…</p>}
       </div>}
       <p className="jt-chat-s" role="status">{talkLine(talk, lang)}</p>
       {asks.length > 0 && <ul className="jt-asks">{asks.map((q) => { const s = pick(lang, q.ko, q.en); return <li key={s}><button type="button" onClick={() => { talk.stop(); put(s); }}>💬 {s}</button></li>; })}</ul>}
       <form className="jt-ask-free" onSubmit={send}>
-        <input type="text" value={own} maxLength={500} placeholder={t("글로 물어봐도 돼요", "Or type a question")} aria-label={t("토끼에게 글로 물어보기", "Type a question for the rabbit")} onChange={(e) => setOwn(e.target.value)} />
+        <AskArea value={own} lang={lang} placeholder={t("글로 물어봐도 돼요", "Or type a question")} aria-label={t("토끼에게 글로 물어보기", "Type a question for the rabbit")} onText={setOwn} />
         <button type="submit" disabled={!own.trim()}>{t("묻기", "Ask")}</button>
       </form>
       <p className="jt-genie-fine">{t(`${models[0]?.id === "claude" ? "AI" : "jayi"}가 답하고, 틀릴 수 있어요. 목소리는 브라우저가 글로 바꿔요. 크롬은 그때 구글로 보내요.`, `${models[0]?.id === "claude" ? "An AI" : "jayi"} answers, and it can be wrong. Your browser turns your voice into text; Chrome sends it to Google for that.`)}</p>

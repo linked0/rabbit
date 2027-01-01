@@ -8,7 +8,7 @@ import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
 import { CAFE_NAME } from "./menu";
 import { AGORA, AGORA_ICON, AGORA_NAME, CAFE, LANES, PLACES, POOL, SPANS, SQUARE, START, ZONES, edgeAt, frame, type Place, type XZ } from "./places";
-import { CAMINO, CLIFF_W, CLIMB, GATE, HILLS, HILLWAY, LIFT, SHORELINE, TOP_DEEP, TRAIL, VIEWS, cliffZ, onTop, topHalf, type Outlook } from "./ground";
+import { CAMINO, CLIMB, HILLS, HILLWAY, LIFT, SHORELINE, SHOREWAY, TRAIL, VIEWS, browZ, hillLine, onTop, type Outlook } from "./ground";
 import { OUTLOOKS } from "./nearby";
 import { toneOf } from "./agora";
 import { drawSketch, sketchText } from "./sketch";
@@ -44,9 +44,9 @@ export function DoorSigns({ at, on, place, lang, enter, site }: { at: RefObject<
   );
 }
 
-// 작은 지도는 세 장이다: 광장, 광장을 둘러싼 섬, 절벽 위의 들. 앨리스가 있는 곳의 장이 펴진다 (jay, 2027-01-01 에 광장 밖으로도 걷게 되면서). 모두 정사각형이고, 저마다 담는 땅은 (m) 왼쪽 위 모퉁이와 너비다
+// 작은 지도는 세 장이다: 광장, 광장을 둘러싼 섬, 토끼 언덕 위의 들. 앨리스가 있는 곳의 장이 펴진다 (jay, 2027-01-01 에 광장 밖으로도 걷게 되면서). 모두 정사각형이고, 저마다 담는 땅은 (m) 왼쪽 위 모퉁이와 너비다
 export type Sheet = "square" | "land" | "top";
-const SHEETS: Record<Sheet, { x: number; z: number; w: number }> = { square: { x: -52, z: -53, w: 104 }, land: { x: -128, z: -126, w: 256 }, top: { x: -122, z: -340, w: 244 } };
+const SHEETS: Record<Sheet, { x: number; z: number; w: number }> = { square: { x: -52, z: -53, w: 104 }, land: { x: -128, z: -126, w: 256 }, top: { x: -122, z: -333, w: 244 } };
 /** The sheet of the map that shows a spot. */
 export const sheetOf = (x: number, z: number): Sheet => (onTop(x, z) ? "top" : Math.abs(x) < 50 && z > -52 && z < 49 ? "square" : "land");
 const on = (x: number, z: number, w = 0, d = 0, { x: X, z: Z, w: W } = SHEETS.square): CSSProperties => ({ left: `${((x - w / 2 - X) / W) * 100}%`, top: `${((z - d / 2 - Z) / W) * 100}%`, ...(w && { width: `${(w / W) * 100}%`, height: `${(d / W) * 100}%` }) });
@@ -61,10 +61,9 @@ const nameAt = ({ key, at: [x, z], turn, size: [, , d] }: Place): CSSProperties 
 };
 const points = (l: XZ[]) => l.map(([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`).join(" ");
 const steps = (from: number, to: number, n: number, at: (v: number) => XZ) => Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n));
-/** The outline of each quarter along the square's edge, of the island, and of the heights. */
+/** The outline of each quarter along the square's edge, of the island, of the high hill at three heights (the higher, the darker), and of the fields on top of it. */
 const BANDS = ZONES.map(({ key, color }) => ({ key, color, line: points(steps(...SPANS[key], 40, (s) => { const { x, z } = edgeAt(s, -0.6); return [x, z]; })) }));
-const BROW = steps(CLIFF_W, -CLIFF_W, 48, (x) => [x, cliffZ(x)]), ISLE = points([...SHORELINE, ...BROW]), ROCK = points([...BROW, [-CLIFF_W, -130], [CLIFF_W, -130]]);
-const FIELDS = points([...BROW, ...steps(0, TOP_DEEP, 30, (d) => [-topHalf(d), cliffZ(-topHalf(d)) - d]), ...steps(TOP_DEEP, 0, 30, (d) => [topHalf(d), cliffZ(topHalf(d)) - d])]);
+const SIDE = 128, back = (z: number): XZ[] => [[-SIDE, z], [SIDE, z]], ISLE = points(SHORELINE), RISE = [0.08, 0.42, 0.78].map((k) => points([...steps(SIDE, -SIDE, 64, (x) => [x, hillLine(x, k)]), ...back(-130)])), FIELDS = points([...steps(SIDE, -SIDE, 64, (x) => [x, browZ(x)]), ...back(-340)]);
 
 /** The mini map in the top right corner, with every shop's name (jay, 2026-12-21: "show the name of the stores by making it a little bit
  *  bigger"). North is up. The cursor tells what a click does (jay, 2026-12-23: "맵위에서 플러스/마이너스 아이콘일때는 맵을 확장/축소하고,
@@ -85,7 +84,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
   /** A place out on the land or up on the heights that a click walks to. */
   const mark = (key: string, icon: string, name: string, label: string, [mx, mz]: XZ, go: () => void, side = "") =>
     <button key={key} type="button" title={label} aria-label={label} data-key={key} data-mark={side || "under"} style={on(mx, mz, 0, 0, SHEETS[sheet])} onClick={choose(go)}><span aria-hidden>{icon}</span>{name && <em aria-hidden>{name}</em>}</button>;
-  const up = t("리프트 타고 절벽 위로", "Ride the lift up the cliff"), sea = t(OUTLOOKS.sea.name.ko, OUTLOOKS.sea.name.en), climb = t("능선을 걸어서 절벽 위로", "Walk up the ridge to the top of the cliff");
+  const up = t("리프트 타고 토끼 언덕 위로", "Ride the lift up Rabbit Hill"), sea = t("바닷가로", "Down to the beach"), climb = t("토끼 언덕을 걸어서 오르기", "Walk up Rabbit Hill"), west = t("서쪽으로 돌아 토끼 언덕 위로", "Up Rabbit Hill by the west way");
   return (
     <div className="jt-map" data-sheet={sheet} data-big={big || undefined} onClick={() => setBig((b) => !b)} role="group" aria-label={t("작은 지도. 건물이나 표시를 고르면 그 앞까지, 광장을 누르면 그 자리까지 걸어갑니다. 풀밭이나 바다를 누르면 지도가 커지거나 작아집니다.", "Mini map. Choose a building or a mark to walk to it, or click the square to walk to that spot. Click the grass or the sea to make the map bigger or smaller.")}>
       {sheet === "square" ? (<>
@@ -104,17 +103,17 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
         <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 10, 13)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{t("카페", "Café")}</em></button>
         {/* 분수 오른쪽의 아고라 (agora.tsx) */}
         <button type="button" title={agoraName} aria-label={agoraName} data-key="agora" style={on(AGORA.at[0], AGORA.at[1], AGORA.r * 2, AGORA.r * 2)} onClick={choose(onAgora)}><span aria-hidden>{AGORA_ICON}</span><em aria-hidden>{t("아고라", "Agora")}</em></button>
-        {mark("lift", "🛗", "", up, [0, -49.4], onLift)}{mark("climb", OUTLOOKS.ridge.icon, "", climb, [-48.4, -0.6], () => onView("ridge"))}{mark("sea", OUTLOOKS.sea.icon, "", sea, [44.5, 45.5], () => onView("sea"))}
+        {mark("lift", "🛗", "", up, [4.8, -48.4], onLift)}{mark("climb", OUTLOOKS.ridge.icon, "", climb, [-4.8, -48.4], () => onView("town"))}{mark("sea", OUTLOOKS.sea.icon, "", sea, [22.5, 46.4], () => onView("sea"))}
       </>) : sheet === "land" ? (<>
         <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden>
-          <polygon points={ISLE} data-part="sand" /><polygon points={ISLE} data-part="grass" />{HILLS.map(([a, b, , r]) => <circle key={`${a}`} cx={a} cy={b} r={r * 1.1} data-part="hill" />)}<polygon points={ROCK} data-part="rock" />
-          {[TRAIL, HILLWAY, CLIMB].map((l, i) => <polyline key={i} points={points(l)} data-part="path" />)}<rect x={-SQUARE.half} y={-SQUARE.half} width={SQUARE.half * 2} height={SQUARE.half * 2} rx={SQUARE.round} data-part="paving" /><rect x={-4} y={-52} width={8} height={20} data-part="paving" />
+          <polygon points={ISLE} data-part="sand" /><polygon points={ISLE} data-part="grass" />{HILLS.map(([a, b, , r]) => <circle key={`${a}`} cx={a} cy={b} r={r * 1.1} data-part="hill" />)}{RISE.map((l) => <polygon key={l} points={l} data-part="hill" data-high />)}
+          {[TRAIL, SHOREWAY, HILLWAY, CLIMB].map((l, i) => <polyline key={i} points={points(l)} data-part="path" data-wide={l === CLIMB || undefined} />)}<rect x={-SQUARE.half} y={-SQUARE.half} width={SQUARE.half * 2} height={SQUARE.half * 2} rx={SQUARE.round} data-part="paving" /><rect x={-4} y={-52} width={8} height={20} data-part="paving" />
           {PLACES.map((p) => { const { W, D } = frame(p); return <rect key={p.key} x={p.at[0] - W / 2} y={p.at[1] - D / 2} width={W} height={D} rx={1} fill={p.roof} transform={`rotate(${(-p.turn * 180) / Math.PI} ${p.at[0]} ${p.at[1]})`} />; })}
         </svg>
-        {mark("home", "⛲", t("광장", "Square"), t("광장으로", "To the square"), [0, 2], () => onWalk(...START))}{mark("lift", "🛗", t("리프트", "Lift"), up, [LIFT.at[0], LIFT.at[1] + 1], onLift, "beside")}{mark("climb", OUTLOOKS.ridge.icon, t("걸어서 오르는 길", "Way up on foot"), climb, [GATE.at[0] + 8, GATE.at[1] + 26], () => onView("ridge"))}{mark("sea", OUTLOOKS.sea.icon, t("바다 언덕", "Sea hill"), sea, VIEWS[0].at, () => onView("sea"))}
+        {mark("home", "⛲", t("광장", "Square"), t("광장으로", "To the square"), [0, 2], () => onWalk(...START))}{mark("lift", "🛗", t("리프트", "Lift"), up, [LIFT.at[0], LIFT.at[1] + 1], onLift, "beside")}{mark("climb", OUTLOOKS.ridge.icon, t("토끼 언덕", "Rabbit Hill"), climb, [-22, -86], () => onView("town"))}{mark("west", "🥾", t("서쪽 길", "West way"), west, [-91, -66], () => onView("ridge"))}{mark("sea", OUTLOOKS.sea.icon, t("바닷가", "Beach"), sea, VIEWS[0].at, () => onView("sea"))}
       </>) : (<>
-        <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden><polygon points={FIELDS} data-part="grass" /><polyline points={points(CAMINO)} data-part="path" /><polyline points={points(CLIMB)} data-part="path" /></svg>
-        {mark("lift", "🛗", t("리프트", "Lift"), t("리프트 타고 광장으로", "Ride the lift down to the square"), [LIFT.top[0], LIFT.top[1] + 2], onLift, "beside")}{mark("ridge", OUTLOOKS.ridge.icon, t("능선 길", "The ridge"), t(OUTLOOKS.ridge.name.ko, OUTLOOKS.ridge.name.en), [VIEWS[3].at[0] - 2, VIEWS[3].at[1] - 2], () => onView("ridge"))}{mark("town", OUTLOOKS.town.icon, t("전망 자리", "Lookout"), t(OUTLOOKS.town.name.ko, OUTLOOKS.town.name.en), [VIEWS[2].at[0] - 16, VIEWS[2].at[1] - 2], () => onView("town"))}
+        <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden><polygon points={FIELDS} data-part="grass" /><polyline points={points(CAMINO)} data-part="path" data-wide="most" /><polyline points={points(CLIMB)} data-part="path" data-wide /></svg>
+        {mark("lift", "🛗", t("리프트", "Lift"), t("리프트 타고 광장으로", "Ride the lift down to the square"), [LIFT.top[0], LIFT.top[1] + 2], onLift, "beside")}{mark("ridge", OUTLOOKS.ridge.icon, t("서쪽 끝", "West end"), t(OUTLOOKS.ridge.name.ko, OUTLOOKS.ridge.name.en), [VIEWS[3].at[0] - 2, VIEWS[3].at[1] - 2], () => onView("ridge"), "beside")}{mark("town", OUTLOOKS.town.icon, t("전망 자리", "Lookout"), t(OUTLOOKS.town.name.ko, OUTLOOKS.town.name.en), [VIEWS[2].at[0] - 16, VIEWS[2].at[1] - 2], () => onView("town"))}
         {mark("santiago", "⛪", t("산티아고 가는 길", "Way to Santiago"), t("들길 끝까지 걷기", "Walk to the end of the field path"), [CAMINO[CAMINO.length - 1][0], CAMINO[CAMINO.length - 1][1] + 2], () => onWalk(...CAMINO[CAMINO.length - 1]))}
       </>)}
       <div ref={me} className="jt-me" aria-hidden />
