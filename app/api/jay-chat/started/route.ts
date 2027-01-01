@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { burstLimited } from "@/lib/jay-chat";
 import { TICKET_COOKIE, ticketsConfigured, verifyTicket } from "@/lib/jay-chat-ticket";
 import { clientIp, foreignOrigin, ipPrefix } from "@/lib/client-ip";
+import { isOwn } from "@/lib/own-device";
 import { notifyChatStart } from "@/lib/visitor-notify";
 
 // 원더랜드의 Jay 에게는 답이 미리 적혀 있는 질문이 있다 (npcs.ts 의 `ready`, 첫 질문 "당신은 누구인가요?" 가 그렇다). 그 답은 브라우저에서 바로 나와
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   if (typeof question !== "string" || !question.trim() || question.length > 2000) return new Response(null, { status: 400 });
   const ticket = verifyTicket(req.headers.get("cookie")?.match(new RegExp(`${TICKET_COOKIE}=([^;]+)`))?.[1]);
   if (ticketsConfigured() && !ticket) return new Response(null, { status: 403 });
-  if ((await auth())?.user) return nothing(); // 오너가 물은 것은 알리지 않는다
+  if (await isOwn(req, Boolean((await auth())?.user))) return nothing(); // jay 가 물은 것은 알리지 않는다
   await notifyChatStart({ place: "town", who: ticket?.id ?? ipPrefix(ip), question });
   return nothing();
 }
