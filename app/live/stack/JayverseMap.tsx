@@ -221,7 +221,9 @@ export default function JayverseMap({ lang, initialTab }: { lang: Lang; initialT
   // "the lines of tabs could be expandable" — 줄 수에 제한 없이 폭에 맞춰 접힌다. 전체 이름은 툴팁과 탭 안 제목에.
   // 탭은 네 묶음이고, 같은 묶음은 글자 색이 같다 (jay, 2026-12-22: "The following group should have same color in text. group1 :
   // Detail to ACP Checkout, move Issuer/STO to last which will be Group last with the scenario for the JBlacked. Group 2: jKRW to CRE,
-  // You can remove Harness/Loop"). g 가 묶음 번호이고 CSS 의 .jv-tab.g1 · g2 · g3 · g4 · g5(노랑, 2026-12-22) 가 색을 정한다. lib/jayverse-docs.ts 의 순서도 같다.
+  // You can remove Harness/Loop"). g 가 묶음 번호이고 CSS 의 .jv-tab.g1 · g2 · g3 · g4 · g5 가 색을 정한다. lib/jayverse-docs.ts 의 순서도 같다.
+  // 화면에 나오는 차례대로 빨강(g1), 노랑(g2), 파랑(g3), 금(g5), 은(g4)이다. 묶음이 더 생기면 주황, 보라, 연두를 쓴다 (jay, 2027-01-01). 이 아래의 주석이 부르는
+  // 색 이름은 그전 것이라서, 파란 묶음은 g1, 초록은 g2, 주황은 g3, 노란 묶음은 g5, 빨간 묶음은 g4 다.
   // 빨간 묶음은 Duet, On-call, Model Mix, Project Flow (jay, 2026-12-22: "Add this scenario to this table as red color", "Move Duet to Red group"; 2026-12-23: "이거 Red group에 넣어주고").
   const demoTab = (d: JvDemo, g: 2 | 3) => ({ id: d.id, g, label: d.label, title: t(`${d.label} 데모의 시나리오 ${d.scenarios.length}개`, `The ${d.scenarios.length} scenarios of the ${d.label} demo`) });
   const TABS: { id: string; g: 1 | 2 | 3 | 4 | 5; label: string; title: string }[] = [
