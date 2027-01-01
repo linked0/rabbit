@@ -2,8 +2,9 @@
 //   NODE_OPTIONS="--require ./scripts/trader-no-env.cjs" npx tsx --test scripts/jayi-cloud.test.mts
 //
 // S3: on Cloud Run the open model opens only with all three of OPEN_MODEL_REMOTE=1, a key and a loopback proxy, and then
-//     every request to jayi carries the key and goes through the proxy. Locally nothing changes. The Agora stays local.
+//     every request to jayi carries the key and goes through the proxy. Locally nothing changes.
 // S4: "auto" answers with jayi when it is healthy, free and quick, and otherwise says why and leaves it to Claude.
+// The Agora's Qwen goes the same way (2027-01-01), for everybody, within the same numbers a day.
 // No DB here: the ChatSpend ledger falls back to memory, which is what these counts and caps run on.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -14,11 +15,14 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) {
   throw new Error("run it with NODE_OPTIONS=--require ./scripts/trader-no-env.cjs (Prisma would read .env)");
 }
 
-const { openModel, localOpenModel, chatModelChoices, pickChatModel } = await import("../lib/ai-provider.ts");
+const { openModel, chatModelChoices, pickChatModel } = await import("../lib/ai-provider.ts");
 const { streamJayChat } = await import("../lib/jay-chat.ts");
-const { tryJayi, autoJayi, dailyCounts, whoKey, autoSettings, _resetAuto } = await import("../lib/jayi-auto.ts");
+const { tryJayi, autoJayi, takeSeat, dailyCounts, whoKey, autoSettings, _resetAuto } = await import("../lib/jayi-auto.ts");
 const { kstDay, _memoryStore } = await import("../lib/jay-chat-spend.ts");
 const { answeredLabel } = await import("../app/JayChatClient.tsx");
+const { JayiAway, JayiBusy, askLocal } = await import("../lib/office/local-model.ts");
+const { reachable } = await import("../lib/office/engine.ts");
+const { DEFAULT_AGENTS } = await import("../lib/office/spec.ts");
 
 const KEY = "k".repeat(40);
 const LOCAL = { OPEN_MODEL_ENDPOINT: "http://127.0.0.1:4300/v1", OPEN_MODEL_NAME: "qwen-test" };
@@ -56,10 +60,6 @@ test("on Cloud Run it stays shut unless the switch, a long enough key and a loop
   assert.equal(p.endpoint, "http://100.100.100.100:4301/v1/chat/completions");
 });
 
-test("the Agora keeps jayi local even when Jay Chat may use it in the cloud", () => {
-  assert.equal(localOpenModel(CLOUD_ON), null);
-  assert.ok(localOpenModel(LOCAL));
-});
 
 test("cloud choices: auto and Claude for those allowed (D2), Claude alone for the rest; jayi by hand is refused", () => {
   assert.deepEqual(chatModelChoices(CLOUD_ON, { signedIn: true }).map((c) => c.id), ["auto", "claude"]);
@@ -73,7 +73,7 @@ test("cloud choices: auto and Claude for those allowed (D2), Claude alone for th
 });
 
 // ── A stand-in for jayi's remote listener, and for tailscaled's HTTP proxy ───────────────
-type Jayi = { healthy?: boolean; status?: number; delayFirstMs?: number; words?: string[]; seen: { auth?: string; path?: string }[]; closedEarly: number };
+type Jayi = { healthy?: boolean; status?: number; delayFirstMs?: number; words?: string[]; line?: string; seen: { auth?: string; path?: string }[]; closedEarly: number };
 
 async function fakeJayi(opts: Omit<Jayi, "seen" | "closedEarly">) {
   const state: Jayi = { ...opts, seen: [], closedEarly: 0 };
@@ -85,6 +85,7 @@ async function fakeJayi(opts: Omit<Jayi, "seen" | "closedEarly">) {
     req.on("data", (c) => (raw += c));
     req.on("end", async () => {
       if (state.status && state.status !== 200) return res.writeHead(state.status, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { message: "busy" } }));
+      if (!JSON.parse(raw).stream) return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: state.line ?? "" } }] }));
       res.on("close", () => { if (!res.writableFinished) state.closedEarly++; });
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       if (state.delayFirstMs) await new Promise((r) => setTimeout(r, state.delayFirstMs));
@@ -134,6 +135,64 @@ test("in the cloud every jayi request carries the key and goes through the proxy
     jayi.close();
     proxy.close();
   }
+});
+
+// ── The Agora's Qwen on the public site (jay, 2027-01-01) ──────────────────────────────
+const LINE = '{"text":"Start with one task.","ko":"일 하나부터 시작해요."}';
+
+test("the Agora's Qwen on the site: its line is asked of jayi with the key, through the proxy", async () => {
+  const jayi = await fakeJayi({ line: LINE }), proxy = await fakeProxy();
+  try {
+    assert.equal((await askLocal(cloudProvider(jayi.base, proxy.url), "S", "U")).ko, "일 하나부터 시작해요.");
+    assert.deepEqual(proxy.asked, [`POST ${jayi.base}/chat/completions`]);
+    assert.equal(jayi.state.seen[0].auth, `Bearer ${KEY}`);
+  } finally { jayi.close(); proxy.close(); }
+  const here = await fakeJayi({ line: LINE }); // on this Mac there is no key and no proxy
+  try { await assert.rejects(askLocal(openModel({ ...LOCAL, OPEN_MODEL_ENDPOINT: here.base })!, "S", "U"), /HTTP 401/); assert.equal(here.state.seen[0].auth, undefined); } finally { here.close(); }
+});
+
+test("the Agora's Qwen: a Mac that is off is an empty chair, one that is writing is busy, and anything else is a fault", async () => {
+  const off = await fakeJayi({ line: LINE }), busy = await fakeJayi({ status: 429 }), odd = await fakeJayi({ status: 400 }), proxy = await fakeProxy();
+  off.close();
+  try {
+    await assert.rejects(askLocal(cloudProvider(off.base, proxy.url), "S", "U"), JayiAway); // the proxy is up, and the Mac behind it isn't
+    await assert.rejects(askLocal(openModel({ ...LOCAL, OPEN_MODEL_ENDPOINT: off.base })!, "S", "U"), JayiAway);
+    await assert.rejects(askLocal(cloudProvider(busy.base, proxy.url), "S", "U"), JayiBusy);
+    await assert.rejects(askLocal(cloudProvider(odd.base, proxy.url), "S", "U"), (e) => !(e instanceof JayiAway) && !(e instanceof JayiBusy));
+  } finally { busy.close(); odd.close(); proxy.close(); }
+  await assert.rejects(askLocal(cloudProvider(off.base, proxy.url), "S", "U"), JayiAway); // no proxy either
+});
+
+test("the Agora's Qwen can be asked on the site only while the Mac answers; on this Mac nobody checks first", async () => {
+  const well = await fakeJayi({}), sick = await fakeJayi({ healthy: false }), proxy = await fakeProxy(), qwen = DEFAULT_AGENTS.find((a) => a.by === "qwen")!, was = { ...process.env };
+  const as = async (env: Record<string, string>) => { _resetAuto(); Object.assign(process.env, env); try { return await reachable(qwen); } finally { for (const k of Object.keys(env)) if (k in was) process.env[k] = was[k]; else delete process.env[k]; } };
+  try {
+    const on = { ...CLOUD_ON, OPEN_MODEL_PROXY: proxy.url };
+    assert.equal(await as({ ...on, OPEN_MODEL_ENDPOINT: well.base }), true);
+    assert.equal(await as({ ...on, OPEN_MODEL_ENDPOINT: sick.base }), false);
+    assert.equal(await as({ ...on, OPEN_MODEL_ENDPOINT: well.base, OPEN_MODEL_REMOTE: "0" }), false);
+    const n = well.state.seen.length; assert.equal(await as({ ...LOCAL, OPEN_MODEL_ENDPOINT: well.base }), true); assert.equal(well.state.seen.length, n);
+  } finally { well.close(); sick.close(); proxy.close(); }
+});
+
+test("a seat for the Agora's Qwen: open to everybody, one at a time together with Jay Chat, and only answers count", async () => {
+  const jayi = await fakeJayi({ delayFirstMs: 50 }), proxy = await fakeProxy(), env = { ...CLOUD_ON, OPEN_MODEL_ENDPOINT: jayi.base, OPEN_MODEL_PROXY: proxy.url, JAYI_FOR: "signed-in", JAYI_DAY_PER_USER: "2", JAYI_DAY_TOTAL: "3" };
+  const p = openModel(env)!, used = (who: string) => _memoryStore.get(`jayi:${who}:${kstDay()}`)?.used ?? 0, me = { signedIn: true, email: "a@b.c", ip: "1.2.3.4" };
+  const sit = async (who: string) => { const s = await takeSeat(p, who, env); assert.ok(s.ok, who); return s; };
+  try {
+    const first = await sit("office:1.2.3");
+    assert.deepEqual(await takeSeat(p, "office:9.9.9", env), { ok: false, reason: "busy" });
+    assert.deepEqual(await autoJayi(Q, p, me, { env }), { ok: false, reason: "busy" }, "Jay Chat waits for no one: Claude answers");
+    await first.done(false); await first.done(false); // no answer came: nothing is used up, and the place is free once
+    assert.deepEqual([used("office:1.2.3"), used("site")], [0, 0]);
+    const second = await sit("office:1.2.3"); assert.deepEqual(await takeSeat(p, "office:9.9.9", env), { ok: false, reason: "busy" }, "and still only one"); await second.done(true);
+    await (await sit("office:1.2.3")).done(true);
+    assert.deepEqual(await takeSeat(p, "office:1.2.3", env), { ok: false, reason: "daily-cap" });
+    await (await sit("office:9.9.9")).done(true);
+    assert.deepEqual(await takeSeat(p, "office:9.9.9", env), { ok: false, reason: "site-cap" });
+    assert.deepEqual([used("office:1.2.3"), used("office:9.9.9"), used("site")], [2, 1, 3]);
+    _memoryStore.clear(); await (await sit("office:9.9.9")).done(true); // a refusal never keeps the place
+  } finally { jayi.close(); proxy.close(); }
 });
 
 // ── S4: auto ──────────────────────────────────────────────────────────────────────────

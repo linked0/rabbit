@@ -5,8 +5,12 @@
 // JSON 하나를 꺼내 검사한다(parseOpinion). 꼴이 틀리거나 한국어 줄에 한자가 섞이면 한 번만 다시 묻는다. 그래도 안 되면 던진다 —
 // 화면은 실패를 그대로 알린다. 몰래 Claude 로 넘기지 않는다 (plan-jayi-local-chat.md §6: "Do not switch silently.").
 //
+// 공개 사이트에서는 그 Mac 이 tailnet 안에만 있어서, Jay Chat 과 같은 길로 간다: 키를 들고 컨테이너 안의 프록시를 거친다 (jay, 2027-01-01:
+// "아고라 크웬이 로컬에서 도는 qwen llm을 쓰도록"). 누가 몇 번 물을 수 있는지는 ../jayi-auto.ts 의 takeSeat 가 본다.
+//
 // 돈이 들지 않으므로 하루 상한(장부)에 예약도 정산도 하지 않는다. effort 도 없다 — jayi 는 생각을 끈 채로 돈다.
 import type { AiProvider } from "../ai-provider";
+import { fetchMaybeProxied, type ProxyInit } from "../proxy-fetch";
 import { sketchOf, type Sketch } from "./sketch";
 import { stepOf } from "./steps";
 
@@ -46,10 +50,15 @@ export function parseOpinion(raw: string): Opinion | null {
   return { text: text.trim(), ko: typeof ko === "string" && ko.trim() ? ko.trim() : null, sketch: sketchOf(sketch), settled, open };
 }
 
-type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+type FetchLike = (url: string, init: ProxyInit) => Promise<Response>;
+
+/** jayi can't be reached now: the Mac sleeps, its program is off, or the way there is down. That is an empty chair, not a fault. */
+export class JayiAway extends Error {}
+/** jayi is writing as many answers as it can. */
+export class JayiBusy extends Error {}
 
 /** jayi 에게 의견 하나를 청한다. 꼴이 틀리면(또는 한국어 줄에 한자가 있으면) 한 번만 다시 묻는다. 실패하면 던진다. */
-export async function askLocal(provider: AiProvider, system: string, user: string, doFetch: FetchLike = fetch): Promise<Opinion> {
+export async function askLocal(provider: AiProvider, system: string, user: string, doFetch: FetchLike = (url, init) => fetchMaybeProxied(url, init, provider.proxy)): Promise<Opinion> {
   const sys = system + JSON_RULE;
   if (sys.length > MESSAGE_MAX || user.length > MESSAGE_MAX) throw new Error("the conversation is too long for the local model");
   const messages = [
@@ -58,13 +67,18 @@ export async function askLocal(provider: AiProvider, system: string, user: strin
   ];
   let last = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
+    const signal = AbortSignal.timeout(LOCAL_TIMEOUT_MS);
     const res = await doFetch(provider.endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(provider.key ? { authorization: `Bearer ${provider.key}` } : {}) },
       body: JSON.stringify({ model: provider.model, messages, max_tokens: LOCAL_MAX_TOKENS, temperature: 0.7, stream: false }),
-      signal: AbortSignal.timeout(LOCAL_TIMEOUT_MS),
+      signal,
+    }).catch((e: unknown) => {
+      if (signal.aborted) throw e; // 닿기는 했는데 너무 오래 걸렸다
+      throw new JayiAway(e instanceof Error ? e.message : String(e));
     });
-    if (!res.ok) throw new Error(`the local model answered HTTP ${res.status}`);
+    // 프록시는 Mac 에 닿지 못하면 502 로 답한다. jayi 도 모델 서버가 꺼져 있으면 502 나 503 이다
+    if (!res.ok) throw new (res.status === 429 ? JayiBusy : [502, 503, 504].includes(res.status) ? JayiAway : Error)(`the local model answered HTTP ${res.status}`);
     const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     last = body.choices?.[0]?.message?.content ?? "";
     const op = parseOpinion(last);

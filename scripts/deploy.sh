@@ -176,7 +176,7 @@ AI_ENV="${AI_ENV},AI_PROVIDER=${CLOUD_AI_PROVIDER},AI_MODEL=${AI_MODEL:-}"
 echo "▶ LLM 제공자: ${CLOUD_AI_PROVIDER}${AI_MODEL:+ ($AI_MODEL)}"
 
 # jayi — Jay Chat 의 "자동"이 jay 의 Mac 에 있는 오픈 모델을 먼저 쓴다 (2026-12-19, alice plan-rabbit-cloud-chat-via-local-llm
-# S3/S5). **deploy.env 에 CLOUD_OPEN_MODEL_REMOTE=1 이 있을 때만** 켠다. 시크릿 둘은 jay 가 손으로 만든다(S2):
+# S3/S5). 2027-01-01 부터 아고라의 Qwen 도 이 길로 답한다. **deploy.env 에 CLOUD_OPEN_MODEL_REMOTE=1 이 있을 때만** 켠다. 시크릿 둘은 jay 가 손으로 만든다(S2):
 #   rabbit-ts-authkey  재사용·임시(ephemeral)·사전 승인, tag:rabbit-prod 태그의 Tailscale 인증 키
 #   rabbit-jayi-key    Mac 의 ~/.config/jayi/remote-key 와 같은 값
 # 이 스크립트는 두 값을 읽지도 쓰지도 않는다 — 있는지와 읽기 권한만 본다. Mac 의 tailnet 주소(CLOUD_OPEN_MODEL_ENDPOINT)는
@@ -191,7 +191,7 @@ if [ "${CLOUD_OPEN_MODEL_REMOTE:-0}" = "1" ]; then
       --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor >/dev/null
   done
   SECRETS="$SECRETS,TS_AUTHKEY=rabbit-ts-authkey:latest,JAYI_REMOTE_KEY=rabbit-jayi-key:latest"
-  JAYI_ENV=",OPEN_MODEL_REMOTE=1,OPEN_MODEL_ENDPOINT=${CLOUD_OPEN_MODEL_ENDPOINT},OPEN_MODEL_NAME=${CLOUD_OPEN_MODEL_NAME:-qwen3.8:27b},OPEN_MODEL_PROXY=http://localhost:1055"
+  JAYI_ENV=",OPEN_MODEL_REMOTE=1,OPEN_MODEL_ENDPOINT=${CLOUD_OPEN_MODEL_ENDPOINT},OPEN_MODEL_NAME=${CLOUD_OPEN_MODEL_NAME:-qwen4:35b-a3b-nvfp4},OPEN_MODEL_PROXY=http://localhost:1055"
   JAYI_ENV="${JAYI_ENV},JAYI_FOR=${JAYI_FOR:-signed-in},JAYI_QUEUE=${JAYI_QUEUE:-},JAYI_FIRST_TOKEN_MS=${JAYI_FIRST_TOKEN_MS:-},JAYI_DAY_PER_USER=${JAYI_DAY_PER_USER:-},JAYI_DAY_TOTAL=${JAYI_DAY_TOTAL:-}"
   echo "▶ jayi: 켬 (Tailscale → Mac, 쓸 수 있는 사람: ${JAYI_FOR:-signed-in})"
 fi
