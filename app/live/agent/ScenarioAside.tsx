@@ -117,8 +117,8 @@ function ConsoleNote({ lang }: { lang: Lang }) {
       {t("실행은 ", "Run them in the ")}
       <a href="/live/agent/console" style={{ textDecoration: "underline" }}>{t("조작판", "operator console")}</a>
       {t(
-        "의 시나리오 패널에서 합니다. 단계에 나오는 버튼이 거기에 있고, 스토어가 있는 로컬 체인이 도는 컴퓨터에서만 열립니다.",
-        "'s Scenarios panel, which has the buttons the steps mention. It opens only on the computer that runs the Store's local chain.",
+        "의 시나리오 패널에서 합니다. 단계에 나오는 버튼이 거기에 있고, NFT 시장이 있는 로컬 체인이 도는 컴퓨터에서만 열립니다.",
+        "'s Scenarios panel, which has the buttons the steps mention. It opens only on the computer that runs the NFT Market's local chain.",
       )}
     </p>
   );

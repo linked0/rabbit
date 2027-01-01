@@ -157,7 +157,7 @@ export const PLACES: Place[] = ([
     key: "agent", zone: "market", href: "/live/agent", icon: "🤖", shape: "hall", at: [-32.3, -34.2], size: [11, 10, 9], color: "#fff29a", roof: "#f08a3a", trim: "#f08a3a",
     sign: bi("Agent Workshop", "에이전트 공방"),
     name: bi("Agent Workshop", "에이전트 공방"),
-    blurb: bi("One building, two counters. The trading agent buys on Verex from your own account, up to a total and a deadline. The shopping agent watches the Store's price and buys for you, within your limits.", "한 건물에 창구가 둘입니다. 트레이딩 에이전트는 내 계정으로 베렉스에서 사 주는데, 정한 총액과 시각까지만 삽니다. 쇼핑 에이전트는 스토어의 가격을 지켜보다가 내가 정한 한도 안에서 대신 삽니다."),
+    blurb: bi("One building, two counters. The trading agent buys on Verex from your own account, up to a total and a deadline. The shopping agent watches the NFT Market's price and buys for you, within your limits.", "한 건물에 창구가 둘입니다. 트레이딩 에이전트는 내 계정으로 베렉스에서 사 주는데, 정한 총액과 시각까지만 삽니다. 쇼핑 에이전트는 NFT 시장의 가격을 지켜보다가 내가 정한 한도 안에서 대신 삽니다."),
     here: bi("Shopping agent", "쇼핑 에이전트"), also: { href: "/live/trader", text: bi("Trading agent", "트레이딩 에이전트") },
   },
   {
@@ -220,9 +220,10 @@ export const PLACES: Place[] = ([
   },
   {
     key: "store", zone: "money", href: "/store", icon: "🛍️", shape: "shop", at: [-42, 8.1], size: [8, 8, 8], color: "#fdf0da", roof: "#f3a6cc", trim: "#5b9fe3",
-    sign: bi("Store", "스토어"),
-    name: bi("Store", "스토어"),
-    blurb: bi("Collectibles you buy with jUSD. What you buy goes straight to your own account.", "jUSD로 사는 수집품 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다."),
+    // 파는 것은 황금 당근 하나이고, 그것은 디지털 수집품 토큰(ERC-1155)이다. 그래서 NFT 시장이라 부른다 (jay, 2027-01-01: "스토어에를 RWA 시장 이라고 해줘", 이어서 "NFT 시장이 맞겠지?")
+    sign: bi("NFT Market", "NFT 시장"),
+    name: bi("NFT Market", "NFT 시장"),
+    blurb: bi("A shop for NFTs, digital collectibles you buy with jUSD. What you buy goes straight to your own account.", "디지털 수집품인 NFT를 jUSD로 사는 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다."),
   },
 
   // 체인과 지갑

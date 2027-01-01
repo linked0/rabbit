@@ -18,3 +18,10 @@ test("at / the menu, the left panel and the floating rabbit behave as they do in
   assert.equal(pageAt("/"), LANDING); for (const p of [LANDING, HOME, "/live/verex", "/know.html"]) assert.equal(pageAt(p), p);
   for (const f of ["app/NavLinks.tsx", "app/live/LiveShell.tsx", "app/JayiFloat.tsx"]) assert.match(src(f), /pageAt\(/, f); assert.match(src("app/Nav.tsx"), /\bHOME\b/); assert.doesNotMatch(src("app/Nav.tsx"), /href="\/"/, "no link in the menu leads to the game by the name of Home");
 });
+
+// jay, 2027-01-01: "원더랜드 탭을 제이버스 앞으로"
+test("Wonderland is the first tab of the top menu, right before Jayverse", () => {
+  const tabs = [...src("app/Nav.tsx").matchAll(/^  (?:\{ href: "[^"]+",(?: match: "[^"]+",)? ko: "([^"]+)"|site\("\w+", "([^"]+)")/gm)].map((m) => m[1] ?? m[2]); assert.ok(tabs.length > 10, tabs.join()); assert.equal(tabs.filter((t) => t === "원더랜드").length, 1);
+  assert.equal(tabs.indexOf("제이버스") - tabs.indexOf("원더랜드"), 1, tabs.join());
+  assert.ok(tabs.includes("NFT 시장") && !tabs.includes("스토어"), "the shop is called what it sells");
+});

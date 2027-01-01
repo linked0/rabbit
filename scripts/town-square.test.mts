@@ -199,7 +199,7 @@ test("the Agent Workshop is one building with two counters, and both real pages 
 
 // jay, 2027-01-01: "제이백트와 제이렉스 이름을 그냥 일반명사로 바꿔줘. 일테면 법륩사무소라든지... 토큰 발행사라든지..."
 test("the shops' signs are plain words, and the law office is made up and gives no advice", () => {
-  const sign = (k: string) => { const { sign } = PLACES.find((p) => p.key === k)!; return [sign.ko, sign.en]; }; assert.deepEqual(["jbacked", "jlex", "street", "jbroker", "jcustody"].map(sign), [["토큰 발행사", "Token Issuer"], ["법률사무소", "Law Office"], ["정산소", "Settlement"], ["증권사", "Broker"], ["수탁기관", "Custodian"]]);
+  const sign = (k: string) => { const { sign } = PLACES.find((p) => p.key === k)!; return [sign.ko, sign.en]; }; assert.deepEqual(sign("store"), ["NFT 시장", "NFT Market"]); assert.deepEqual(["jbacked", "jlex", "street", "jbroker", "jcustody"].map(sign), [["토큰 발행사", "Token Issuer"], ["법률사무소", "Law Office"], ["정산소", "Settlement"], ["증권사", "Broker"], ["수탁기관", "Custodian"]]);
   for (const p of PLACES) assert.doesNotMatch(p.sign.ko + p.name.ko + p.sign.en + p.name.en, /제이백트|제이렉스|JBacked|JLex/i, p.key); const law = PLACES.find((p) => p.key === "jlex")!; assert.match(law.blurb.ko, /지어낸|실제 법률/); assert.match(law.blurb.en, /made-up|make-believe|not legal advice/i);
 });
 

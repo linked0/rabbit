@@ -98,7 +98,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
           const { W, D } = frame(p), name = t(p.name.ko, p.name.en), turn = `${((p.turn * 180) / Math.PI).toFixed(1)}deg`;
           return <button key={p.key} type="button" title={name} aria-label={name} data-key={p.key} data-near={p.key === near || undefined} style={{ ...on(p.at[0], p.at[1], W, Math.max(D, 7)), background: p.roof, transform: `rotate(-${turn})`.replace("--", "") }} onClick={choose(() => onPick(p))}><span aria-hidden style={{ transform: `rotate(${turn})` }}>{p.icon}</span></button>;
         })}
-        {PLACES.map((p) => <b key={p.key} data-name={p.key} style={nameAt(p)} aria-hidden>{t(p.sign.ko, p.sign.en)}</b>)}
+        {PLACES.map((p) => <b key={p.key} data-name={p.key} data-long={t(p.sign.ko, p.sign.en).length > 16 || undefined} style={nameAt(p)} aria-hidden>{t(p.sign.ko, p.sign.en)}</b>)}
         {/* 광장 서쪽의 노천카페 (cafe.tsx) */}
         <button type="button" title={cafeName} aria-label={cafeName} data-key="cafe" data-near={cafe || undefined} style={on((CAFE.rect[0] + CAFE.rect[2]) / 2 - 0.6, (CAFE.rect[1] + CAFE.rect[3]) / 2, 10, 13)} onClick={choose(onCafe)}><span aria-hidden>☕</span><em aria-hidden>{t("카페", "Café")}</em></button>
         {/* 분수 오른쪽의 아고라 (agora.tsx) */}

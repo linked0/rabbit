@@ -87,12 +87,12 @@ export const NODES: JvNode[] = [
     parts: [
       { ko: "Jay Chat — 중요한 서비스라 아래에 칸을 따로 그렸다", en: "Jay Chat — drawn as its own box below, as a key service" },
       { ko: "결제 · 지갑 데모 — 7702 검사기, AA 세션 키(데브넷) · thirdweb 4337(Sepolia), AP2(Stripe 테스트), 토스, 권한 감사기, 가짜 편지", en: "payment · wallet demos — 7702 inspector, AA session key (devnet) · thirdweb 4337 (Sepolia), AP2 (Stripe test), Toss, Authority Auditor, fake letter" },
-      { ko: "스토어(/store)와 두 에이전트의 페이지 — 쇼핑(/live/agent), 트레이딩(/live/trader). 조작은 오너만", en: "the Store (/store) and the two agents' pages: shopping (/live/agent) and trading (/live/trader); owner-only actions" },
+      { ko: "NFT 시장(/store)과 두 에이전트의 페이지 — 쇼핑(/live/agent), 트레이딩(/live/trader). 조작은 오너만", en: "the NFT Market (/store) and the two agents' pages: shopping (/live/agent) and trading (/live/trader); owner-only actions" },
       { ko: "Bird View · Metaverse View · Game View — 지출 한 건의 각본 판, 그리고 이 지도", en: "Bird View · Metaverse View · Game View — the one-spend scripts, and this map" },
       { ko: "/market · /xyz · /til — Hyperliquid 호가, MEV-Boost 릴레이 관찰, LMSR 노트", en: "/market · /xyz · /til — Hyperliquid book, MEV-Boost relay watching, the LMSR note" },
       { ko: "/live/chains — 로컬 Anvil · 데브넷 · Sepolia 상태, 데브넷 주소록, 서비스 생존 점검", en: "/live/chains — local Anvil, devnet and Sepolia status, the devnet address book, service liveness" },
     ],
-    note: { ko: "포털은 돈다. 스토어와 두 에이전트의 조작판은 로컬에서 돌릴 때만 쓸 수 있다.", en: "The portal runs; the Store and the two agents' consoles work only when it runs locally." },
+    note: { ko: "포털은 돈다. NFT 시장과 두 에이전트의 조작판은 로컬에서 돌릴 때만 쓸 수 있다.", en: "The portal runs; the NFT Market and the two agents' consoles work only when it runs locally." },
   },
   {
     id: "chat", col: 0, row: 3, status: "live",
@@ -113,10 +113,10 @@ export const NODES: JvNode[] = [
     repo: { name: "rabbit", open: true },
     title: { ko: "자율 에이전트", en: "Autonomous agents" },
     sub: { ko: "쇼핑 · 트레이딩", en: "shopping · trading" },
-    role: { ko: "사람 대신 움직이는 에이전트 둘. 쇼핑 에이전트는 스토어의 가격을 보다가 정한 값까지 내려오면 소유자의 계정으로 산다. 트레이딩 에이전트는 소유자가 거래소에 승인해 둔 키로 Verex 매수 주문에 서명한다. 둘 다 돈을 맡아 두지 않는다. 돈은 소유자의 계정에서 바로 나가고 산 것도 그 계정으로 들어오며, 금액과 기한은 체인이 지킨다.", en: "Two agents that act instead of a person. The Shopping Agent watches the price at the Store and buys from the owner's account when it drops to the limit. The Trading Agent signs Verex buy orders with a key the owner approved on the exchange. Neither one holds money: it leaves the owner's account directly, what is bought lands there, and the chain enforces the amount and the deadline." },
+    role: { ko: "사람 대신 움직이는 에이전트 둘. 쇼핑 에이전트는 NFT 시장의 가격을 보다가 정한 값까지 내려오면 소유자의 계정으로 산다. 트레이딩 에이전트는 소유자가 거래소에 승인해 둔 키로 Verex 매수 주문에 서명한다. 둘 다 돈을 맡아 두지 않는다. 돈은 소유자의 계정에서 바로 나가고 산 것도 그 계정으로 들어오며, 금액과 기한은 체인이 지킨다.", en: "Two agents that act instead of a person. The Shopping Agent watches the price at the NFT Market and buys from the owner's account when it drops to the limit. The Trading Agent signs Verex buy orders with a key the owner approved on the exchange. Neither one holds money: it leaves the owner's account directly, what is bought lands there, and the chain enforces the amount and the deadline." },
     runs: { ko: "Rabbit 서버 안의 타이머 · 조작판은 로컬에서만", en: "timers inside the Rabbit server · the consoles open only locally" },
     parts: [
-      { ko: "쇼핑 에이전트(/live/agent) — 스토어의 buy 만 허락하는 ERC-7710 위임과 jUSD 허용량", en: "Shopping Agent (/live/agent) — an ERC-7710 delegation for the Store's buy only, plus a jUSD allowance" },
+      { ko: "쇼핑 에이전트(/live/agent) — NFT 시장의 buy 만 허락하는 ERC-7710 위임과 jUSD 허용량", en: "Shopping Agent (/live/agent) — an ERC-7710 delegation for the NFT Market's buy only, plus a jUSD allowance" },
       { ko: "트레이딩 에이전트(/live/trader) — 금액과 기한이 정해진 세션 키", en: "Trading Agent (/live/trader) — a session key with an amount and a deadline" },
       { ko: "x402 구매 — scripts/x402-buy.mts 가 EIP-3009 서명으로 견적 값을 낸다(가스 0)", en: "x402 purchases — scripts/x402-buy.mts pays for a quote with an EIP-3009 signature (no gas)" },
     ],
@@ -743,9 +743,9 @@ export const NODES: JvNode[] = [
   {
     id: "store", col: 1, row: 13, status: "partial", url: "/store",
     repo: { name: "jayverse-token · rabbit", open: false },
-    title: { ko: "Jayverse 스토어", en: "Jayverse Store" },
+    title: { ko: "NFT 시장", en: "Jayverse NFT Market" },
     sub: { ko: "황금 당근 · jUSD", en: "Golden Carrot · jUSD" },
-    role: { ko: "황금 당근을 jUSD 에 파는 가게. 사람이 자기 지갑으로 살 수도 있고, 쇼핑 에이전트가 소유자의 계정으로 대신 살 수도 있다. 컨트랙트(JayverseStore, ERC-1155)가 jUSD 를 받으면서 바로 물건을 준다. 사는 쪽이 정한 값보다 비싸졌거나 품절이면 거절한다.", en: "A shop that sells the Golden Carrot for jUSD. A person can buy with their own wallet, or the Shopping Agent can buy from the owner's account. The contract (JayverseStore, ERC-1155) takes the jUSD and hands over the item in one step, and refuses if the price went above the buyer's limit or the stock is gone." },
+    role: { ko: "수집품 NFT 인 황금 당근을 jUSD 에 파는 가게. 사람이 자기 지갑으로 살 수도 있고, 쇼핑 에이전트가 소유자의 계정으로 대신 살 수도 있다. 컨트랙트(JayverseStore, ERC-1155)가 jUSD 를 받으면서 바로 물건을 준다. 사는 쪽이 정한 값보다 비싸졌거나 품절이면 거절한다.", en: "A shop that sells the Golden Carrot, a collectible NFT, for jUSD. A person can buy with their own wallet, or the Shopping Agent can buy from the owner's account. The contract (JayverseStore, ERC-1155) takes the jUSD and hands over the item in one step, and refuses if the price went above the buyer's limit or the stock is gone." },
     runs: { ko: "로컬 Sepolia 포크의 컨트랙트 · 페이지는 Rabbit 안의 /store", en: "a contract on a local Sepolia fork · the page is /store inside Rabbit" },
     note: { ko: "로컬 체인에만 있어서 아직 방문자는 살 수 없다. 데브넷이나 Sepolia 에 올리는 일은 다음이다.", en: "It exists only on a local chain, so visitors can't buy yet. Putting it on the devnet or Sepolia comes later." },
   },
@@ -806,7 +806,7 @@ export const EDGES: JvEdge[] = [
   { a: "rabbit", b: "agent", kind: "link", via: "/live/agent · /live/trader", what: { ko: "두 에이전트의 페이지와 조작판 — 에이전트가 Rabbit 앱 안에서 돈다", en: "the two agents' pages and consoles — the agents run inside the Rabbit app" } },
   { a: "agent", b: "verex", kind: "run", via: "REST + EIP-712", what: { ko: "트레이딩 에이전트의 서명된 매수 주문과 호가 읽기 — 쇼핑 에이전트는 Verex 를 쓰지 않는다", en: "the Trading Agent's signed buy orders and quote reads; the Shopping Agent does not use Verex" } },
   { a: "agent", b: "store", kind: "run", via: "ERC-7710", what: { ko: "쇼핑 에이전트가 위임받은 대로 소유자의 계정에서 산다(redeemDelegations → buy)", en: "the Shopping Agent buys from the owner's account, inside its delegation (redeemDelegations → buy)" } },
-  { a: "rabbit", b: "store", kind: "link", via: "/store", what: { ko: "스토어 페이지 — 손님의 지갑이 직접 산다", en: "the Store page, where a customer's own wallet buys" } },
+  { a: "rabbit", b: "store", kind: "link", via: "/store", what: { ko: "NFT 시장 페이지 — 손님의 지갑이 직접 산다", en: "the NFT Market page, where a customer's own wallet buys" } },
   { a: "store", b: "devnet", kind: "plan", via: "deploy", what: { ko: "방문자도 살 수 있게 데브넷에 올린다(계획) — 지금은 로컬 포크에만", en: "deploying it there so visitors can buy (planned); today it is only on a local fork" } },
   // x402 — 에이전트가 사고, 상점이 팔고, facilitator 가 정산한다 (2026-12-01)
   { a: "agent", b: "shop", kind: "run", via: "HTTP 402 · x402", what: { ko: "견적 하나를 0.01 jUSD 에 산다 — 402 를 받고 EIP-3009 서명으로 낸다(가스 0)", en: "buys one quote for 0.01 jUSD — gets a 402, pays with an EIP-3009 signature (no gas)" } },

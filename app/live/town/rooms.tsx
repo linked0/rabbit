@@ -83,7 +83,7 @@ function Institute({ lang }: Ctx) {
 function Shop({ lang, calm }: Ctx) {
   const t = tx(lang), shop = useShop();
   return (<>
-    <Screen at={[0, 4.6, -5.7]} w={8.4} h={3.2} title={t(bi("Golden Carrot", "황금 당근"))} off={t(bi("The Store's chain isn't answering.", "스토어의 체인이 답하지 않습니다."))}
+    <Screen at={[0, 4.6, -5.7]} w={8.4} h={3.2} title={t(bi("Golden Carrot", "황금 당근"))} off={t(bi("The NFT Market's chain isn't answering.", "NFT 시장의 체인이 답하지 않습니다."))}
       rows={rowsOf(shop, (s) => [{ a: t(bi("Price", "가격")), b: `${s.price.toFixed(2)} jUSD` }, { a: t(bi("Left in stock", "남은 수")), b: String(s.stock), c: "#f8d648" }])} />
     <group position={[0, 1.35, -1.4]}><Turning still={calm}><Kit id="golden carrot" puts={() => [{ p: "food_ingredient_carrot", at: [0, 0.98, 0], s: 1.6, tint: { flat: "#cdff4a" }, lift: 2 }]} /></Turning></group>
     <group position={[7.6, 0, 0.6]} rotation={[0, RIGHT, 0]}><Bot color="#f07059" /></group>
@@ -175,10 +175,10 @@ function Workshop({ lang, calm }: Ctx) {
     <group position={[TRADE_X, 0, -3.2]}><Bot color="#a855f7" seated /></group>
     <Screen at={[BENCH_X, 4.6, -5.7]} w={10} h={3.8} title={t(bi("🛒 Shopping agent · its limits, and who keeps them", "🛒 쇼핑 에이전트 · 한도와 그것을 지키는 쪽"))} off=""
       rows={[
-        { a: t(bi("Buy, and only at this Store", "이 스토어에서 사는 일만")), b: t(bi("the delegation", "위임")) },
+        { a: t(bi("Buy, and only at this NFT Market", "이 NFT 시장에서 사는 일만")), b: t(bi("the delegation", "위임")) },
         { a: t(bi("Until the time you set", "정한 시각까지만")), b: t(bi("the delegation", "위임")) },
         { a: t(bi("Up to the amount you set", "정한 금액까지만")), b: t(bi("the jUSD token", "jUSD 토큰")), c: "#f8d648" },
-        { a: t(bi("Not if the price has gone up", "결정한 뒤 값이 오르면 사지 않기")), b: t(bi("the Store", "스토어")), c: "#4da3ff" },
+        { a: t(bi("Not if the price has gone up", "결정한 뒤 값이 오르면 사지 않기")), b: t(bi("the NFT Market", "NFT 시장")), c: "#4da3ff" },
       ]} />
     <group position={[BENCH_X - 1.2, 1.15, -1.9]} rotation={[0, 0.35, 0]} scale={0.62}><Bot color="#f8b62d" /></group>
     <group position={[11.4, 0, 0.6]}><Turning still={calm} speed={0.5} bob={0.05}><Bot color="#4da3ff" /></Turning></group>
@@ -363,7 +363,7 @@ export const ROOMS: Record<string, Room> = {
   store: {
     size: [18, 12, 7], floor: "tile", tint: "#f6d9c4", Stuff: Shop,
     blocks: [[-1.1, -2.5, 1.1, -0.3], [5.5, -1.7, 7.9, 2.9], [-7.8, -5.3, -4.4, -3.9], ...STANDS.store],
-    spots: [{ key: "carrot", at: [0, 0.9], who: bi("🥕 Golden Carrot", "🥕 황금 당근"), text: bi("A collectible in limited supply. The price drops when the Store runs a sale.", "수량이 정해진 수집품이에요. 스토어가 할인하면 가격이 내려가요.") }],
+    spots: [{ key: "carrot", at: [0, 0.9], who: bi("🥕 Golden Carrot", "🥕 황금 당근"), text: bi("A collectible in limited supply. The price drops when the NFT Market runs a sale.", "수량이 정해진 수집품이에요. NFT 시장이 할인하면 가격이 내려가요.") }],
   },
   universe: {
     size: [18, 12, 7.2], floor: "wood", tint: "#8fa7e0", Stuff: MarketView,
@@ -417,7 +417,7 @@ export const ROOMS: Record<string, Room> = {
     blocks: [[TRADE_X - 2.9, -3.9, TRADE_X + 2.9, -0.7], [BENCH_X - 3.1, -3, BENCH_X + 3.1, -1], [10.8, 0, 12, 1.2], ...STANDS.agent],
     spots: [
       { key: "trade", at: [TRADE_X, 0.6], r: 2.4, who: bi("💹 The trading agent", "💹 트레이딩 에이전트"), text: bi("I only sign orders. The tokens land in my owner's account, and the money never passes through me.", "저는 주문에 서명만 해요. 산 토큰은 주인의 계정으로 들어가고, 돈은 저를 거치지 않아요."), href: "/live/trader", go: bi("See the trading agent", "트레이딩 에이전트 보기") },
-      { key: "bench", at: [BENCH_X, 0.3], r: 2.4, who: bi("🛒 The shopping agent", "🛒 쇼핑 에이전트"), text: bi("It checks the Store's price again and again, and buys once the price drops to your limit.", "스토어의 가격을 거듭 확인하다가, 내가 정한 값까지 내려오면 사요."), href: "/live/agent", go: bi("See the shopping agent", "쇼핑 에이전트 보기") },
+      { key: "bench", at: [BENCH_X, 0.3], r: 2.4, who: bi("🛒 The shopping agent", "🛒 쇼핑 에이전트"), text: bi("It checks the NFT Market's price again and again, and buys once the price drops to your limit.", "NFT 시장의 가격을 거듭 확인하다가, 내가 정한 값까지 내려오면 사요."), href: "/live/agent", go: bi("See the shopping agent", "쇼핑 에이전트 보기") },
     ],
   },
   wallet: {

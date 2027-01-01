@@ -82,17 +82,17 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
   },
   store: {
     lines: [
-      bi("Welcome to the Store! We sell one thing: the Golden Carrot.", "스토어에 오신 걸 환영해요! 저희는 딱 하나, 황금 당근만 팔아요."),
+      bi("Welcome to the NFT Market! We sell one thing, a digital collectible called the Golden Carrot.", "NFT 시장에 오신 걸 환영해요! 저희는 딱 하나, 디지털 수집품인 황금 당근만 팔아요."),
       bi("You pay in jUSD, and the carrot goes straight to your own account.", "jUSD로 내면 당근이 내 계정으로 바로 들어와요."),
       bi("An agent can shop here for you too. They build it in the Agent Workshop.", "에이전트가 대신 사러 오기도 해요. 그 에이전트는 에이전트 공방에서 만들어요."),
     ],
     asks: [
-      bi("What does the Store sell?", "스토어에서는 뭘 팔아요?"),
+      bi("What does the NFT Market sell?", "NFT 시장에서는 뭘 팔아요?"),
       bi("How do I pay for the golden carrot?", "황금 당근은 어떻게 사요?"),
       bi("Can an agent buy the golden carrot for me?", "에이전트가 황금 당근을 대신 사 줄 수 있어요?"),
       bi("Can I buy the golden carrot right now?", "황금 당근을 지금 바로 살 수 있어요?"),
     ],
-    topic: bi("What is the Jayverse Store and its golden carrot?", "Jayverse 스토어의 황금 당근이 뭐예요?"),
+    topic: bi("What is the Jayverse NFT Market and its golden carrot?", "NFT 시장의 황금 당근이 뭐예요?"),
   },
   universe: {
     lines: [
@@ -222,7 +222,7 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
     ],
     topic: bi("What do the trading agent on Verex and the shopping agent do?", "트레이딩 에이전트와 쇼핑 에이전트가 뭘 해요?"),
     facts: [
-      "Two agents share this building. The counter on the left is the trading agent: it signs buy orders on Verex with a key the owner approved once, with a total and a deadline. Its real page is /live/trader. The bench on the right is the shopping agent: it watches a price in the Store and buys when it drops to the limit. Its real page is /live/agent.",
+      "Two agents share this building. The counter on the left is the trading agent: it signs buy orders on Verex with a key the owner approved once, with a total and a deadline. Its real page is /live/trader. The bench on the right is the shopping agent: it watches a price in the NFT Market and buys when it drops to the limit. Its real page is /live/agent.",
       "Neither of them holds money. It leaves the owner's own account, and the chain enforces the amounts and the deadline.",
     ],
   },
@@ -301,7 +301,7 @@ const OUTSIDE: Npc[] = [
       "From the moment Alice arrives, the rabbit rides on her shoulder as a small rabbit guide. It comes along into every building too. A click on it, anywhere, opens its card: what is around her now, three things to do next, her wallet, a button for free JYVE (a test token), and a 🎙️ button to talk with the rabbit out loud.",
       "The visitor is Alice, and this game is called Wonderland: Jayverse, the ecosystem, seen as a storybook square on an island, with a rabbit as her guide. All the buildings are glass shops round one square. Each is open at the front, with its name on the roof, and every front faces the fountain in the middle, white marble with a golden rabbit on top. West of the fountain is the café, and east of it is the Agora.",
       "The shops stand in four quarters, and a robot walks in front of each and knows its shops: the prediction market to the north (Verex, the biggest hall, is straight past the fountain; its sign says Polymarket, a name people know, but it is Jay's own demo and not connected with Polymarket), stocks and tokens to the east, money and shopping to the west, chains and wallets to the south-west.",
-      "Wonderland is an island. Between the shops she can walk out on the grass. To the south it runs straight down to the beach, where dolphins play and a cruise ship goes by; a path leads there past the Law Office. To the north stands Rabbit Hill, high and green. The passage at the north end of the square leads to a red lift, which carries her up Rabbit Hill with a view of the whole square. There are two ways up on foot too: the winding path that starts at the end of the same passage, and a longer one in the west, which leaves the square between the Bank and the Store. At the top a field path runs towards Santiago, like the Camino in Spain, and pilgrims walk along it. She can stop beside any of them and talk: Ana, Jonas, Naoko, Minho and Bia, five made-up people from Spain, Germany, Japan, Korea and Brazil.",
+      "Wonderland is an island. Between the shops she can walk out on the grass. To the south it runs straight down to the beach, where dolphins play and a cruise ship goes by; a path leads there past the Law Office. To the north stands Rabbit Hill, high and green. The passage at the north end of the square leads to a red lift, which carries her up Rabbit Hill with a view of the whole square. There are two ways up on foot too: the winding path that starts at the end of the same passage, and a longer one in the west, which leaves the square between the Bank and the NFT Market. At the top a field path runs towards Santiago, like the Camino in Spain, and pilgrims walk along it. She can stop beside any of them and talk: Ana, Jonas, Naoko, Minho and Bia, five made-up people from Spain, Germany, Japan, Korea and Brazil.",
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Walk in through a shop's open front, or stop before it and press Enter; O opens the real page. Escape leaves a building. The mini map has three sheets: the square, the island, and the top of Rabbit Hill. The ❔ button shows the controls again.",
       "You can walk up to anyone here, Jay, a robot or a pilgrim, and ask them a question. In a building, open the rabbit's card to ask about that building.",
@@ -354,11 +354,11 @@ const OUTSIDE: Npc[] = [
     ] },
   { key: "bot-money", icon: "🤖", name: bi("The money and shopping robot", "돈과 쇼핑 로봇"), color: zoneOf("money").color, topic: bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"),
     hello: bi("Hello! I'm the money and shopping robot. I know how you pay here, and where the money goes after that. Where shall we start?", "안녕하세요! 저는 돈과 쇼핑 로봇이에요. 여기서 돈을 어떻게 내고, 낸 돈이 어디로 가는지 알려 드려요. 뭐부터 들어 볼래요?"),
-    about: bi("It looks after money and shopping: the Settlement Office, the Bank and the Store, with the café between them.", "돈과 쇼핑 구역을 맡고 있어요. 정산소와 은행, 스토어를 잘 알고, 카페도 그 사이에 있어요."),
+    about: bi("It looks after money and shopping: the Settlement Office, the Bank and the NFT Market, with the café between them.", "돈과 쇼핑 구역을 맡고 있어요. 정산소와 은행, NFT 시장을 잘 알고, 카페도 그 사이에 있어요."),
     asks: [bi("How are jUSD and jKRW different?", "jUSD와 jKRW는 뭐가 달라요?"), bi("Where does the money go when I pay by card?", "카드로 내면 그 돈은 어디로 가요?"), bi("What can I buy here?", "여기서는 뭘 살 수 있어요?"), bi("How can an agent pay without holding my money?", "돈을 맡지 않고 에이전트가 어떻게 돈을 내요?")],
     facts: [
       shopsOf("money"),
-      "At the Store people pay in jUSD for the golden carrot, and at the open-air café Alice pays for a drink and a cake in JYVE. Both are test tokens, so no real money is spent.",
+      "At the NFT Market people pay in jUSD for the golden carrot, and at the open-air café Alice pays for a drink and a cake in JYVE. Both are test tokens, so no real money is spent.",
       "The Settlement Office follows a $20 card payment in five steps: the shop asks, the banks agree, the wallet's stablecoins turn into dollars, a contract moves the stablecoins on the chain, and it is final. The shop's bank gets its dollars later.",
     ] },
   { key: "bot-chain", icon: "🤖", name: bi("The chains and wallets robot", "체인과 지갑 로봇"), color: zoneOf("chain").color, topic: bi("What is the Jayverse Wallet?", "Jayverse 지갑이 뭐예요?"),

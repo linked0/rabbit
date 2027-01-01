@@ -2070,6 +2070,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-map[data-sheet="land"] { background: #8fd0ec; }
 .jt-map[data-sheet="top"] { background: #a8c987; }
 /* 광장 밖의 표시: 리프트, 토끼 언덕, 바닷가, 산티아고 가는 길. 이름은 아이콘 아래나 오른쪽에 */
+.jt-map b[data-long] { width: min-content; white-space: normal; } /* 영어로는 긴 이름이 있다: 옆 가게의 이름과 겹치지 않게 두 줄로 */
 .jt-map button[data-mark] { width: 8cqw; height: 8cqw; margin: -4cqw 0 0 -4cqw; border-radius: 50%; background: #fff; font-size: 4.6cqw; }
 .jt-map button[data-mark] em { position: absolute; top: 100%; left: 50%; margin-top: .6cqw; transform: translateX(-50%); font-size: 3.6cqw; font-weight: 700; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 .jt-map button[data-mark="beside"] em { top: 50%; left: 100%; margin: 0 0 0 .8cqw; transform: translateY(-50%); }
