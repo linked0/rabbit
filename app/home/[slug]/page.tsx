@@ -22,7 +22,7 @@ export default function ProjectPage({ params }: { params: { slug: string } }) {
       <Nav />
       <main>
         <p style={{ marginBottom: 12 }}>
-          <Link href="/">← {pick(lang, "홈", "Home")}</Link>
+          <Link href="/home">← {pick(lang, "홈", "Home")}</Link>
         </p>
       <h1>{project.title}</h1>
       <p className="sub">

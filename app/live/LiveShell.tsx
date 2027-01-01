@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { JayverseSection, litTab, type NavItem } from "../NavLinks";
 import { useLang } from "../LangContext";
 import { pick } from "@/lib/i18n";
+import { pageAt } from "@/lib/landing";
 import LiveRail, { type RailSection } from "./LiveRail";
 import { PANEL_COOKIE } from "./panel";
 
@@ -27,7 +28,7 @@ export default function LiveShell({ label, sections, tabs, closed: closedAtFirst
     setClosed(close);
     document.cookie = close ? `${PANEL_COOKIE}=closed; path=/; max-age=31536000; samesite=lax` : `${PANEL_COOKIE}=; path=/; max-age=0; samesite=lax`;
   };
-  const path = usePathname();
+  const path = pageAt(usePathname());
   const sp = useSearchParams();
   const fromLive = sp.get("from") === "live";
   // 제 탭이 없는 페이지(시장 지도, 거래 에이전트, 데모)는 언제나 Jayverse 다.

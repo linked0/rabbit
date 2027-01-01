@@ -47,7 +47,7 @@ export default function LoginPage({
           callbackUrl 로 되돌리지 않고 홈으로 보낸다: 미들웨어가 보호 라우트에서 튕겨낸
           경우라면 callbackUrl 이 다시 /login 으로 리다이렉트돼 제자리걸음이 되기 때문. */}
       <p style={{ marginBottom: 8 }}>
-        <Link href="/" className="ghost">
+        <Link href="/home" className="ghost">
           ← {pick(lang, "홈으로", "Back to home")}
         </Link>
       </p>

@@ -1,0 +1,20 @@
+// Tests for the site's first page (lib/landing.ts): "/" shows Wonderland, and the page about Jay is under Home.
+// jay, 2027-01-01: "사용자는 jaylabs.xyz에 오면 원더랜드가 뜨고, 상단에서 홈으로 이동할 수 있는건데"
+//   npx tsx --test scripts/landing.test.mts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { HOME, LANDING, pageAt } from "../lib/landing.ts";
+
+const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+test("the first address shows Wonderland without changing the address, and both pages exist", async () => {
+  const { rewrites, redirects } = createRequire(import.meta.url)("../next.config.js"), first = (await rewrites()).beforeFiles; assert.deepEqual(first, [{ source: "/", destination: LANDING }]);
+  assert.ok(!(await redirects()).some((r: { source: string }) => r.source === "/"), "no redirect: the address stays clean"); for (const p of [LANDING, HOME]) assert.ok(existsSync(new URL(`../app${p}/page.tsx`, import.meta.url)), p); assert.ok(!existsSync(new URL("../app/page.tsx", import.meta.url)), "nothing else claims /");
+});
+
+test("at / the menu, the left panel and the floating rabbit behave as they do in Wonderland, and Home leads to the page about Jay", () => {
+  assert.equal(pageAt("/"), LANDING); for (const p of [LANDING, HOME, "/live/verex", "/know.html"]) assert.equal(pageAt(p), p);
+  for (const f of ["app/NavLinks.tsx", "app/live/LiveShell.tsx", "app/JayiFloat.tsx"]) assert.match(src(f), /pageAt\(/, f); assert.match(src("app/Nav.tsx"), /\bHOME\b/); assert.doesNotMatch(src("app/Nav.tsx"), /href="\/"/, "no link in the menu leads to the game by the name of Home");
+});

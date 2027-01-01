@@ -4,7 +4,7 @@ import { auth, isOwnerEmail } from "@/auth";
 // (= ALLOWED_EMAILS 의 구글 계정) 로그인 필요 → 아니면 /login (2026-07-25, jay).
 // app/Nav.tsx 의 `pub` 플래그와 짝을 이룬다 — 메뉴에서 숨긴 페이지는 URL 직접 입력도 막힌다.
 const PUBLIC_PATHS = new Set([
-  "/",
+  "/", // 첫 화면 — 원더랜드 (2027-01-01, lib/landing.ts)
   "/login",
   "/live", // 라이브 허브 — 돌아가는 카드만 (Nav pub, 2026-08-11)
   "/algorithms", // 알고리즘 허브 — 수학·알고리즘 노트 (Nav pub, 2026-08-11)
@@ -39,6 +39,7 @@ const PUBLIC_PATHS = new Set([
   "/live/ap2", // AP2 — Stripe 정산 데모 (test mode) — 메뉴에선 PoCs 허브 카드로만 노출 (라우트는 공개)
   "/api/town/fund", // 원더랜드 지니 토끼가 주는 devnet JYVE (2026-12-26) — 시험용 토큰, 라우트가 양과 IP·주소별 횟수를 막는다
   "/api/town/questions", // 카페의 네 사람에게 물어볼 새 질문 (2026-12-31) — 라우트가 출처·입장권·횟수를 보고, 모델에 쓰는 돈은 하루 상한이 막는다
+  "/api/town/visit", // 원더랜드에 누가 들어왔다는 알림 (2027-01-01, 텔레그램). 같은 출처와 입장권이 있어야 하고, 라우트가 jay 의 기기를 뺀다
   "/api/town/pay", // 카페에서 JYVE 로 내는 값 (2026-12-27) — 방문자가 서명한 것만 전달하고, 카페 값이 아닌 송금은 라우트가 거절한다
   "/api/ap2/checkout", // /live/ap2 용 Stripe Checkout 세션 생성 — 공개(로그인 불필요, 테스트 결제만)
   "/live/toss", // Toss Payments — KRW 정산 데모 (test mode) — /live/ap2와 동일하게 PoCs 허브 카드로만 노출
@@ -88,7 +89,7 @@ const DEMO_APIS = ["/api/bridge/", "/api/jkrw/", "/api/hooks/", "/api/combo/", "
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  // /home(= www.jaylabs.xyz 홈, Task 5)은 공개 — 정확히 /home 과 /home/* 만 (느슨한 prefix 방지)
+  // /home(jay 를 소개하는 홈, Task 5)은 공개 — 정확히 /home 과 /home/* 만 (느슨한 prefix 방지)
   const isHome = pathname === "/home" || pathname.startsWith("/home/");
   if (PUBLIC_PATHS.has(pathname) || isHome || isPublicDemoPath(pathname) || DEMO_APIS.some((p) => pathname.startsWith(p)) || pathname.startsWith("/api/auth/")) return;
   if (!isOwnerEmail(req.auth?.user?.email)) {
