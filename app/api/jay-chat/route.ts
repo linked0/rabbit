@@ -1,15 +1,17 @@
 import { buildChatSystemMessage } from "@/lib/jay-chat-prompt";
 import {
   streamJayChat, acquire, burstLimited, estimateInputTokens, maxOutputTokens,
-  anonSpentThisHour, noteAnonSpend, Overloaded, OverBudget, OpenModelUnavailable, type ChatMessage, type Lease,
+  anonSpentThisHour, noteAnonSpend, Overloaded, OverBudget, OpenModelUnavailable, ClaudeLimited, type ChatMessage, type Lease,
 } from "@/lib/jay-chat";
 import { admit, rollHour } from "@/lib/jay-chat-gate";
 import { TICKET_COOKIE, verifyTicket, ticketsConfigured } from "@/lib/jay-chat-ticket";
-import { worstCaseCost, pickChatModel } from "@/lib/ai-provider";
-import { autoJayi, type FallbackReason } from "@/lib/jayi-auto";
+import { worstCaseCost, pickChatModel, openModel } from "@/lib/ai-provider";
+import { autoJayi, jayiInstead, type FallbackReason } from "@/lib/jayi-auto";
+import { ASK_MAX, BODY_MAX, tailOf } from "@/lib/chat-limits";
 import { auth } from "@/auth";
 import { npcOf } from "@/app/live/town/npcs";
 import { clientIp, foreignOrigin, ipPrefix } from "@/lib/client-ip";
+import { isOwn } from "@/lib/own-device";
 import { notifyChatStart, type ChatPlace } from "@/lib/visitor-notify";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
@@ -25,18 +27,8 @@ export const dynamic = "force-dynamic";
 // validation error. Cost is bounded by HISTORY_TURNS below (only the tail is sent upstream),
 // not by this, so this can be generous: 150 ⇒ ~75 questions.
 const MAX_MESSAGES = 150;
-// 2000자 제한은 **user 메시지에만** 건다 (2026-08-12). 원래는 모든 메시지에 걸었는데,
-// 출력 상한을 1500토큰으로 올리자 어시스턴트 답변이 한국어 기준 2000자를 넘기 시작했고
-// — 클라이언트가 매 턴 전체 히스토리를 재전송하므로 — 긴 답변 하나가 나오면 그 다음
-// 질문부터 전부 400으로 거부되는 자충수가 됐다 (jay 스크린샷으로 발견).
-const MAX_MESSAGE_CHARS = 2000; // caps a single USER message's size
-// 어시스턴트 히스토리는 거부 대신 잘라서 통과 — 정상 답변은 이 안에 다 들어오고
-// (1500토큰 ≈ 한국어 ~2000-3000자), 조작된 초대형 페이로드만 비용 없이 무력화된다.
-const MAX_ASSISTANT_CHARS = 8000;
-// 업스트림으로 나가는 **꼬리 전체**의 상한 (T1 §1.8, 2026-10-30). 지금까지 상한은 메시지
-// 하나씩에만 있어서(user 2,000자 · assistant 8,000자), 꼬리 6개를 꽉 채우면 한 요청이
-// 48,000자 ≈ 20k 토큰까지 갔다. 요청 하나의 최악 비용을 눌러야 예약(acquire)도 정확해진다.
-const MAX_TOTAL_CHARS = 12000;
+// 질문 하나는 20,000자까지, 지난 글은 모두 합쳐 12,000자까지 (lib/chat-limits.ts 에 까닭이 있다). 답에는 길이 제한을 걸지 않고 잘라서 통과시킨다 (2026-08-12): 클라이언트가 지난 답을
+// 다시 보내므로, 긴 답 하나가 나오면 그 다음 질문부터 전부 400 으로 거부되던 일이 있었다.
 
 export async function POST(req: Request) {
   const ip = clientIp(req);
@@ -46,6 +38,8 @@ export async function POST(req: Request) {
   if (burstLimited(ip)) {
     return Response.json({ error: "너무 빠릅니다 — 잠시 후 다시 시도해주세요." }, { status: 429 });
   }
+
+  if (Number(req.headers.get("content-length")) > BODY_MAX) return Response.json({ error: "보낸 글이 너무 큽니다." }, { status: 413 });
 
   // 검증 실패는 원인별로 다른 메시지를 준다 — 예전엔 전부 "messages 배열이 필요합니다"로
   // 뭉뚱그려서, 길이 위반이 구조 오류로 위장해 디버깅을 막았다 (2026-08-12).
@@ -82,9 +76,9 @@ export async function POST(req: Request) {
     if (typeof m?.content !== "string" || (m.role !== "user" && m.role !== "assistant")) {
       return Response.json({ error: "messages 형식이 올바르지 않습니다." }, { status: 400 });
     }
-    if (m.role === "user" && m.content.length > MAX_MESSAGE_CHARS) {
+    if (m.role === "user" && m.content.length > ASK_MAX) {
       return Response.json(
-        { error: `질문이 너무 깁니다 — 최대 ${MAX_MESSAGE_CHARS}자입니다.` },
+        { error: `질문이 너무 깁니다 — 최대 ${ASK_MAX.toLocaleString("ko-KR")}자입니다.` },
         { status: 400 }
       );
     }
@@ -92,27 +86,9 @@ export async function POST(req: Request) {
 
   const [question, previous] = messages.filter((m) => m.role === "user").map((m) => m.content).reverse();
 
-  // Only send the tail of the conversation upstream. The client resends the FULL history every
-  // turn, so without this the token cost grows quadratically — measured 2026-08-02: question 20
-  // cost 8× question 1, and a 30k/hour budget ran out at ~question 11. Keeping the last few
-  // turns preserves follow-up context ("그럼 그건 언제였죠?") while keeping per-question cost flat.
-  // The RAG context is rebuilt from the latest question each time, so older turns matter less.
-  const HISTORY_TURNS = 6; // messages, i.e. ~3 question/answer pairs
-  const recent = messages.slice(-HISTORY_TURNS).map((m) =>
-    m.role === "assistant" && m.content.length > MAX_ASSISTANT_CHARS
-      ? { ...m, content: m.content.slice(0, MAX_ASSISTANT_CHARS) }
-      : m
-  );
-  // 꼬리 전체가 MAX_TOTAL_CHARS 를 넘으면 **오래된 쪽부터** 떨군다. 마지막 질문은 언제나
-  // 남는다 — 그게 없으면 답할 대상이 사라진다.
-  const bounded: ChatMessage[] = [];
-  let total = 0;
-  for (let i = recent.length - 1; i >= 0; i--) {
-    const len = recent[i].content.length;
-    if (bounded.length && total + len > MAX_TOTAL_CHARS) break;
-    bounded.unshift(recent[i]);
-    total += len;
-  }
+  // Only the tail goes upstream: the question whole, and the last few turns as far as they fit. A client may resend everything it has,
+  // and without this the cost of a question grew with the talk (measured 2026-08-02: question 20 cost 8× question 1).
+  const bounded = tailOf(messages);
   const system = buildChatSystemMessage(question ?? "", previous, npcOf(npc)?.key);
   const outgoing = [system, ...bounded];
 
@@ -143,21 +119,18 @@ export async function POST(req: Request) {
 
   // 대화의 첫 질문이면 jay 에게 텔레그램으로 알린다 (lib/visitor-notify.ts). 답을 부르는 동안 함께 보내고, 응답을 돌려주기 전에 끝을 본다:
   // Cloud Run 은 응답이 끝나면 CPU 를 거둬 간다. 실패해도 던지지 않고 3초 안에 끝난다. 한도에 걸려 답하지 못하는 질문도 알린다.
+  // jay 의 기기와 집, 사무실에서 물은 것은 로그인하지 않았어도 알리지 않는다 (lib/own-device.ts).
   const place: ChatPlace | null = npc === "jay" ? "town" : npc === undefined && from === "home" ? "home" : null;
   const told = place && !owner && messages.filter((m) => m.role === "user").length === 1
-    ? notifyChatStart({ place, who: ticket?.id ?? ipPrefix(ip), question: question ?? "" }) : Promise.resolve();
+    ? isOwn(req, false).then((own) => own ? undefined : notifyChatStart({ place, who: ticket?.id ?? ipPrefix(ip), question: question ?? "" })) : Promise.resolve();
 
   // ── 자동: jayi 먼저, 안 되면 Claude (2026-12-19, lib/jayi-auto.ts) ────────────────────
   // 공개 사이트의 기본값(D4). jayi 가 첫 글자를 내면 jayi 의 답을 그대로 보내고, 못 하면 아래의 Claude 길로
   // 그대로 내려간다 — 그 길의 지출 게이트와 시간 예산을 모두 받는다. 어느 쪽이 썼는지는 헤더로 알린다.
   let fellBack: FallbackReason | null = null;
+  const viewer = { signedIn: owner, email: session?.user?.email, cookieId: ticket?.id ?? null, ip };
   if (choice.id === "auto") {
-    const tried = await autoJayi(
-      outgoing,
-      choice.provider,
-      { signedIn: owner, email: session?.user?.email, cookieId: ticket?.id ?? null, ip },
-      { signal: req.signal }
-    );
+    const tried = await autoJayi(outgoing, choice.provider, viewer, { signal: req.signal });
     if (tried.ok) {
       await told;
       return new Response(tried.stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi" } });
@@ -167,12 +140,25 @@ export async function POST(req: Request) {
   }
   const answeredBy: Record<string, string> = { "X-Answered-By": "claude", ...(fellBack ? { "X-Jayi-Fallback": fellBack } : {}) };
 
+  // ── Claude 의 한도가 찼으면 jayi 가 대신 (jay, 2027-01-01: "소네트 한도가 찻을때, 크웬으로 자동 전환되도록") ────────────
+  // 이 사이트의 상한(주 · 하루 · 한 사람 · 한 시간)이든 Anthropic 쪽의 한도든 같다. 막힌 주소(403)와 잠깐 몰린 때는 아니다. 이미 jayi 가 못 한 질문도
+  // 다시 청하지 않는다. jayi 도 못 하면 null 이고, 그러면 전처럼 한도에 걸렸다고 말한다.
+  const stand = async () => {
+    const open = fellBack ? null : openModel();
+    const tried = open && (await jayiInstead(outgoing, open, viewer, { signal: req.signal }));
+    return tried?.ok ? new Response(tried.stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi", "X-Claude-Fallback": "limit" } }) : null;
+  };
+
   const estInput = estimateInputTokens(outgoing);
   const gate = await admit(
     { ip, cookieId: ticket?.id ?? null, returning: Boolean(ticket?.returning), owner },
     estInput
   );
-  if (!gate.ok) { await told; return Response.json({ error: gate.message }, { status: gate.status }); }
+  if (!gate.ok) {
+    const instead = gate.status === 429 ? await stand() : null;
+    await told;
+    return instead ?? Response.json({ error: gate.message }, { status: gate.status });
+  }
 
   // 시간 상한(인메모리)은 그 안쪽 층이다 — 게이트를 통과한 뒤에 잡는다.
   const estCost = worstCaseCost(gate.model, estInput, gate.maxTokens);
@@ -186,7 +172,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "지금 처리 중인 요청이 많습니다 — 잠시 후 다시 시도해주세요." }, { status: 429 });
     }
     if (e instanceof OverBudget) {
-      return Response.json({ error: "이번 시간의 채팅 한도에 도달했습니다 — 정각에 다시 열립니다." }, { status: 429 });
+      return (await stand()) ?? Response.json({ error: "이번 시간의 채팅 한도에 도달했습니다 — 정각에 다시 열립니다." }, { status: 429 });
     }
     throw e;
   }
@@ -213,6 +199,8 @@ export async function POST(req: Request) {
   } catch (e) {
     await told;
     lease.settle(); // 업스트림이 이미 과금했을 수 있다 — 추정치로 물고 자리를 돌려준다
+    const instead = e instanceof ClaudeLimited ? await stand() : null;
+    if (instead) return instead;
     return Response.json({ error: String(e) }, { status: 502 });
   }
 }

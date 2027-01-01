@@ -5,8 +5,11 @@ import { usePathname } from "next/navigation";
 import { useLang } from "./LangContext";
 import { pick } from "@/lib/i18n";
 import { answeredLabel } from "./JayChatClient";
+import { AskArea, shown } from "./AskArea";
+import { TURNS } from "@/lib/chat-limits";
 import { chatText } from "./ChatText";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
+import { LANDING, pageAt } from "@/lib/landing";
 
 // The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
 // pill under it. Drag the rabbit to move it anywhere; the place is kept in this browser. The
@@ -95,7 +98,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const penRef = useRef<HTMLButtonElement>(null);
   const backToPen = useRef(false);
@@ -200,7 +203,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   // 원더랜드에서는 이 토끼가 게임 안에서 앨리스의 어깨에 타고 있고, 누르면 그 자리에서 이야기한다 (app/live/town/genie.tsx, jay 2026-12-26: "J-Town말고
   // 다른 페이지에서는 저 이모지는 계속 보이도록"). 그래서 여기서는 연필까지 통째로 감춘다 (jay, 2026-12-28: "토끼 플로팅 이미지는 사라졌는데, 쓰기 이미지는
   // 남아 있음"). 나누던 이야기와 자리는 그대로여서, 다른 페이지로 가면 이어진다.
-  const inTown = usePathname() === "/live/town";
+  const inTown = pageAt(usePathname()) === LANDING; // 사이트의 첫 화면도 원더랜드다
   // Hidden it has no size, so it is put back on screen once it can be measured again.
   useEffect(() => {
     if (!inTown) setPos((p) => (p ? clamp(p) : p));
@@ -229,7 +232,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: history.map(({ role, content }) => ({ role, content })),
+          messages: history.slice(-TURNS - 1).map(({ role, content }) => ({ role, content })),
           // Same as Jay Chat: `model` goes out only when the server offers a choice.
           ...(models.length > 1 ? { model: using } : {}),
         }),
@@ -568,7 +571,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                     {m.content
                       ? m.role === "assistant"
                         ? chatText(m.content)
-                        : m.content
+                        : shown(m.content, lang, 1200)
                       : busy && i === messages.length - 1
                         ? <span style={{ color: "var(--muted)" }}>{pick(lang, "생각 중…", "Thinking…")}</span>
                         : ""}
@@ -616,16 +619,16 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
                 <path d="M12 5v14M5 12h14" />
               </svg>
             </button>
-            <input
-              ref={inputRef}
+            <AskArea
+              area={inputRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onText={setInput}
+              lang={lang}
+              tall={160}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               placeholder={placeholder}
               aria-label={placeholder}
-              maxLength={2000}
-              enterKeyHint="send"
               style={{ flex: 1, minWidth: 0, border: 0, boxShadow: "none", background: "transparent", padding: "6px 4px", fontSize: 15 }}
             />
             <button

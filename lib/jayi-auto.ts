@@ -220,15 +220,11 @@ export async function takeSeat(provider: AiProvider, who: string, env: Env = pro
 // ── 전체 ─────────────────────────────────────────────────────────────────────────────
 export type Viewer = { signedIn: boolean; email?: string | null; cookieId?: string | null; ip: string };
 
-/** "자동" 한 번. jayi 가 쓰면 그 스트림을, 아니면 Claude 로 넘길 까닭을 돌려준다. 하루 횟수도 여기서 센다. */
-export async function autoJayi(
-  messages: ChatMessage[],
-  provider: AiProvider,
-  viewer: Viewer,
-  opts: { signal?: AbortSignal; env?: Env } = {}
-): Promise<JayiTry> {
+type Opts = { signal?: AbortSignal; env?: Env; firstTokenMs?: number };
+/** 한 번 청한다: 쓸 수 있는 사람인지, 오늘 몫이 남았는지, 살아 있고 비어 있는지를 차례로 본다. */
+async function attempt(messages: ChatMessage[], provider: AiProvider, viewer: Viewer, opts: Opts): Promise<JayiTry> {
   const env = opts.env ?? process.env;
-  const settings = autoSettings(env);
+  const settings = { ...autoSettings(env), ...(opts.firstTokenMs ? { firstTokenMs: opts.firstTokenMs } : {}) };
   let result: JayiTry;
   if (!jayiAllowed(viewer, env)) result = { ok: false, reason: "signed-out" };
   else {
@@ -239,7 +235,21 @@ export async function autoJayi(
     else result = await tryJayi(messages, provider, { signal: opts.signal, settings });
     if (!result.ok) await Promise.all([mine?.(), site?.()]); // 하루 몫은 jayi 가 실제로 쓴 답만 센다
   }
+  return result;
+}
+
+/** "자동" 한 번. jayi 가 쓰면 그 스트림을, 아니면 Claude 로 넘길 까닭을 돌려준다. 하루 횟수도 여기서 센다. */
+export async function autoJayi(messages: ChatMessage[], provider: AiProvider, viewer: Viewer, opts: Opts = {}): Promise<JayiTry> {
+  const result = await attempt(messages, provider, viewer, opts);
   await count(result.ok ? "jayi" : `claude:${result.reason}`);
+  return result;
+}
+
+/** Claude 의 한도가 찼을 때 jayi 가 대신 답한다 (jay, 2027-01-01: "혹시 소네트 한도가 찻을때, 크웬으로 자동 전환되도록 해주고"). 막는 것은 "자동"과 같다: D2, 한 사람과 사이트의 하루 몫, 한 번에 한 답.
+ *  대신할 모델이 더 없으므로 첫 글자는 더 오래(60초) 기다린다. 로컬에서는 누구인지 보지 않는다: 거기서는 jayi 를 누구나 고를 수 있다. */
+export async function jayiInstead(messages: ChatMessage[], provider: AiProvider, viewer: Viewer, opts: Opts = {}): Promise<JayiTry> {
+  const env = opts.env ?? process.env, result = await attempt(messages, provider, env.K_SERVICE ? viewer : { ...viewer, signedIn: true }, { firstTokenMs: 60_000, ...opts });
+  if (result.ok) await count("jayi");
   return result;
 }
 

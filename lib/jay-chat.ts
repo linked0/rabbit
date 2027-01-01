@@ -120,11 +120,12 @@ export type Lease = {
   settle(actualCost?: number): void | Promise<void>;
 };
 
-/** 보수적인 입력 토큰 추정. 한국어는 1–1.5자/토큰, 영어는 ~4자/토큰이라 2자/토큰으로 잡는다
- *  — 과소 추정이 유일하게 위험한 방향이므로 한국어 쪽에 맞춰 둔다. */
+/** 보수적인 입력 토큰 추정. 한글은 한 자를 1토큰(실제 1–1.5자/토큰), 그 밖은 세 자를 1토큰(실제 ~4자/토큰)으로 친다.
+ *  과소 추정이 유일하게 위험한 방향이다: 20,000자짜리 질문을 받게 되면서, 모두 2자/토큰으로 치던 것을 둘로 갈랐다 (2027-01-01). */
 export function estimateInputTokens(messages: ChatMessage[]): number {
-  const chars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0);
-  return Math.ceil(chars / 2) + 200; // + 포맷 오버헤드
+  let wide = 0, rest = 0;
+  for (const { content } of messages) { const w = content?.match(/[^\x00-\u02ff\u2000-\u2bff]/g)?.length ?? 0; wide += w; rest += (content?.length ?? 0) - w; }
+  return Math.ceil(wide + rest / 3) + 200; // + 포맷 오버헤드
 }
 
 export function maxOutputTokens(): number {
@@ -197,6 +198,11 @@ export type StreamOpts = { model?: string; maxTokens?: number; provider?: AiProv
 /// 오픈 모델이 응답하지 않을 때 던진다. 라우트가 이것만 골라 "Claude 로 다시 묻기"를 권한다.
 export class OpenModelUnavailable extends Error {
   constructor(message: string) { super(message); this.name = "OpenModelUnavailable"; }
+}
+
+/// Claude 가 한도 때문에 답하지 못했다(크레딧이 떨어졌거나 너무 잦다). 라우트가 이것을 보고 jayi 로 넘긴다.
+export class ClaudeLimited extends Error {
+  constructor(message: string) { super(message); this.name = "ClaudeLimited"; }
 }
 
 export async function streamJayChat(
@@ -394,7 +400,7 @@ async function streamClaude(messages: ChatMessage[], lease?: Lease, opts: Stream
     lease?.settle();
     await reportClaudeLimit(e);
     const c = classifyClaudeError(e);
-    throw new Error(`${model} 오류: HTTP ${c.status} (api.anthropic.com)`);
+    throw new (c.kind ? ClaudeLimited : Error)(`${model} 오류: HTTP ${c.status} (api.anthropic.com)`);
   }
 
   const encoder = new TextEncoder();

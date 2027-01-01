@@ -176,7 +176,7 @@ const PRICES: Record<string, ModelPrice> = {
   "claude-sonnet-5": { input: 2.0, cacheWrite: 2.5, cacheRead: 0.2, output: 10.0 },
   "claude-sonnet-4-6": { input: 3.0, cacheWrite: 3.75, cacheRead: 0.3, output: 15.0 },
   // 공개: $0.10 / $0.50 (10만 토큰 이하 프롬프트). 그 위는 $0.50 / $2.50 — 우리 요청은
-  // 꼬리를 12,000자로 묶어 두므로 늘 아래 구간이다. 캐시 값은 파생.
+  // 질문 20,000자와 지난 글 12,000자가 끝이므로(chat-limits.ts) 늘 아래 구간이다. 캐시 값은 파생.
   "claude-haiku-5-5": { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 },
   "claude-haiku-4-5": { input: 1.0, cacheWrite: 1.25, cacheRead: 0.1, output: 5.0 },
   // 공개: $4 / $20, 캐시 읽기 $0.20. cacheWrite 파생.
@@ -280,18 +280,18 @@ export function jayiAllowed(viewer: { signedIn: boolean }, env: Env = process.en
   return env.JAYI_FOR === "everyone" || viewer.signedIn;
 }
 
-/// 페이지가 보여 줄 선택지. **첫째가 기본값**이다: 쓸 수 있으면 언제나 jayi (jay, 2026-12-20: "jayi is default selected").
-/// 하나뿐이면 고르는 단추를 그리지 않는다.
-///   로컬:      jayi | Claude            (jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다)
-///   Cloud Run: 자동 | Claude            (자동 = jayi 먼저, 안 되면 Claude. 이름은 jayi 로 보이고, 답마다 실제로 쓴 모델이 표시된다)
+/// 페이지가 보여 줄 선택지. **첫째가 기본값**이다: 언제나 Claude (jay, 2027-01-01: "기본 모델을 소네트로 해줘... qwen 이 좀 느리네."
+/// 2026-12-20 부터 그때까지는 jayi 였다). Claude 의 한도가 차면 서버가 jayi 로 넘긴다 (app/api/jay-chat/route.ts). 하나뿐이면 고르는 단추를 그리지 않는다.
+///   로컬:      Claude | jayi            (jayi 가 실패하면 그렇다고 말하고 Claude 를 권한다)
+///   Cloud Run: Claude | 자동            (자동 = jayi 먼저, 안 되면 Claude. 이름은 jayi 로 보이고, 답마다 실제로 쓴 모델이 표시된다)
 /// 클라우드에서 jayi 를 쓸 수 없는 사람(D2)에게는 Claude 하나만 보인다.
 export function chatModelChoices(env: Env = process.env, viewer: { signedIn: boolean } = { signedIn: false }): ChatModelChoice[] {
   const claude: ChatModelChoice = { id: "claude", label: aiModelLabel() };
   const open = openModel(env);
   if (!open) return [claude];
   const jayi = `jayi (${open.model})`;
-  if (env.K_SERVICE) return jayiAllowed(viewer, env) ? [{ id: "auto", label: jayi, jayiLabel: jayi }, claude] : [claude];
-  return [{ id: "jayi", label: jayi }, claude];
+  if (env.K_SERVICE) return jayiAllowed(viewer, env) ? [claude, { id: "auto", label: jayi, jayiLabel: jayi }] : [claude];
+  return [claude, { id: "jayi", label: jayi }];
 }
 
 /// 요청 본문의 `model` 을 가른다. 없으면 기본값 Claude — 예전 클라이언트도 그대로 통한다.

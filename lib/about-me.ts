@@ -300,12 +300,16 @@ const REASON: Chunk = {
     'no further details, no opinion about the company. In Korean answer with exactly this sentence: "회사의 임금체불 때문에 퇴사했습니다."',
 };
 
-/** 채팅의 시스템 메시지에 붙일 이력 조각들. 일상 질문이면 프로필 한 조각만 준다. */
-export function ownerNotes(query: string, previous?: string, k = 4): string {
+// 회사와 해를 한 줄씩 적은 요약. 이력 이야기를 하는 동안에는 늘 붙인다: 다음 질문에서 빠지면, 모델이 앞에서 맞게 한 말을 근거가 없다며 거둬들였다 (2027-01-01)
+const CAREER = { ko: /주요 경력 요약/, en: /How to answer "Summarize his career"/ };
+
+/** 채팅의 시스템 메시지에 붙일 이력 조각들. 일상 질문이면 프로필 한 조각만 준다. him: 원더랜드의 Jay 에게 묻는 말이라, 무엇을 물어도 그에 대한 이야기다. */
+export function ownerNotes(query: string, previous?: string, k = 4, him = false): string {
   let found = retrieve(query, k);
   const missed = found.length > k + 1; // 겹친 것이 없어 핵심 묶음이 통째로 온 경우
   if (missed && previous && ABOUT_HIM.test(previous)) found = retrieve(`${query} ${previous}`, k);
   else if (missed && !ABOUT_HIM.test(query)) found = found.filter((c) => c.source === "profile");
   if (WHY_HE_LEFT.test(query) && ABOUT_HIM.test(query)) found = [...found, REASON];
+  if (him || ABOUT_HIM.test(query) || (previous && ABOUT_HIM.test(previous))) found = [...found, ...corpus().filter((c) => CAREER[/[가-힣]/.test(query) ? "ko" : "en"].test(c.source) && !found.includes(c))];
   return found.map((c) => `- [${c.source}] ${c.text}`).join("\n");
 }

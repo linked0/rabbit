@@ -51,13 +51,14 @@ test("settings on Cloud Run: one choice, no radio buttons, jayi refused", () => 
   assert.equal(pickChatModel("jayi", ON_CLOUD_RUN).ok, false);
 });
 
-test("settings off Cloud Run: two choices, two radio buttons, jayi checked", () => {
+// jay, 2027-01-01: "기본 모델을 소네트로 해줘... qwen 이 좀 느리네."
+test("settings off Cloud Run: two choices, two radio buttons, Claude checked", () => {
   const choices = chatModelChoices(SETTINGS);
-  assert.deepEqual(choices.map((c) => c.id), ["jayi", "claude"]); // the first is the default
+  assert.deepEqual(choices.map((c) => c.id), ["claude", "jayi"]); // the first is the default
   assert.equal(radios(choices), 2);
   const html = renderToStaticMarkup(createElement(JayChatClient, { models: choices }));
-  assert.match(html, /<input[^>]*checked=""[^>]*value="jayi"/);
-  assert.doesNotMatch(html, /<input[^>]*checked=""[^>]*value="claude"/);
+  assert.match(html, /<input[^>]*checked=""[^>]*value="claude"/);
+  assert.doesNotMatch(html, /<input[^>]*checked=""[^>]*value="jayi"/);
   const picked = pickChatModel("jayi", SETTINGS);
   assert.ok(picked.ok && picked.id === "jayi");
   assert.equal(picked.provider.endpoint, "http://open-model.test/v1/chat/completions");

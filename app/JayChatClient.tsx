@@ -6,6 +6,8 @@ import { pick } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
 import { chatText } from "./ChatText";
+import { AskArea, shown } from "./AskArea";
+import { TURNS } from "@/lib/chat-limits";
 
 // label: 답한 모델의 이름 — 선택지가 둘일 때 답마다 적는다 (2026-12-18). 서버로는 보내지 않는다.
 type Msg = { role: "user" | "assistant"; content: string; label?: string };
@@ -23,6 +25,8 @@ const FALLBACK_WHY: Record<string, [string, string]> = {
 };
 export function answeredLabel(headers: Headers, using: ChatModelId, models: ChatModelChoice[], lang: Lang): string {
   const of = (id: ChatModelId) => models.find((m) => m.id === id);
+  // Claude 의 한도가 차서 jayi 가 대신 답했다 (2027-01-01)
+  if (headers.get("X-Claude-Fallback")) return `${of("auto")?.jayiLabel ?? of("jayi")?.label ?? "jayi"} · ${pick(lang, `${of("claude")?.label ?? "Claude"} 한도가 차서 대신 답함`, `${of("claude")?.label ?? "Claude"} has reached its limit`)}`;
   if (using !== "auto") return of(using)?.label ?? models[0]?.label ?? "";
   if (headers.get("X-Answered-By") === "jayi") return of("auto")?.jayiLabel ?? "jayi";
   const why = FALLBACK_WHY[headers.get("X-Jayi-Fallback") ?? ""];
@@ -35,7 +39,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 첫째 — 있으면 언제나 jayi (2026-12-20,
+  // 모델 고르기 (2026-12-18). 선택지가 둘일 때만 라디오 버튼이 보이고, 기본은 첫째 — 언제나 Claude (2027-01-01,
   // lib/ai-provider.ts chatModelChoices). 모델을 바꿔도 대화는 그대로 이어진다 — 다음 질문부터 고른 모델이 답한다.
   const choosing = models.length > 1;
   const [model, setModel] = useState<ChatModelId>(models[0]?.id ?? "claude");
@@ -81,7 +85,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
         headers: { "Content-Type": "application/json" },
         // 역할과 내용만 보낸다. 선택지가 하나면 model 도 보내지 않는다 — 예전과 똑같은 요청.
         body: JSON.stringify({
-          messages: history.map(({ role, content }) => ({ role, content })),
+          messages: history.slice(-TURNS - 1).map(({ role, content }) => ({ role, content })), // 서버도 이만큼만 쓴다. 긴 글이 쌓여도 보내는 양이 늘지 않게
           from: "home", // 첫 질문이면 서버가 jay 에게 알린다 (lib/visitor-notify.ts). 떠 있는 토끼는 보내지 않는다
           ...(choosing ? { model: using } : {}),
         }),
@@ -90,7 +94,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
         const data = await res.json().catch(() => null);
         throw new Error(data?.error ?? `HTTP ${res.status}`);
       }
-      if (using === "auto") {
+      if (choosing) {
         const by = answeredLabel(res.headers, using, models, lang);
         setMessages((cur) => cur.map((m, i) => (i === cur.length - 1 ? { ...m, label: by } : m)));
       }
@@ -246,6 +250,13 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
               " jayi 는 이 사이트 주인의 컴퓨터에서 돌고, 거기에도 내용은 남기지 않습니다. 바쁘거나 꺼져 있으면 Claude 가 대신 답합니다.",
               " jayi runs on the site owner's own computer, which keeps no record of it either. When it is busy or off, Claude answers instead."
             )}
+          {model === "claude" &&
+            choosing &&
+            pick(
+              lang,
+              " 한도가 차면 이 사이트 주인의 컴퓨터에서 도는 jayi 가 대신 답합니다.",
+              " When its limit is reached, jayi answers instead, on the site owner's own computer."
+            )}
         </p>
       </div>
       {choosing && (
@@ -296,7 +307,7 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
               {m.content
                 ? m.role === "assistant"
                   ? chatText(m.content)
-                  : m.content
+                  : shown(m.content, lang, 1200)
                 : busy && i === messages.length - 1
                   ? pick(lang, "생각 중…", "Thinking…")
                   : ""}
@@ -320,10 +331,12 @@ export default function JayChatClient({ models }: { models: ChatModelChoice[] })
         style={{ display: "flex", gap: 8, marginTop: 12 }}
       >
         {/* 홈을 열 때 커서를 여기 두지 않는다: 화면이 맨 위에서 시작하게 (jay, 2026-12-30: "I want the focus just on the top of the page") */}
-        <input
+        <AskArea
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={pick(lang, "질문을 입력하세요", "Type your question")}
+          onText={setInput}
+          lang={lang}
+          tall={260}
+          placeholder={pick(lang, "질문을 입력하세요. 긴 글을 붙여 넣어도 돼요", "Type your question, or paste a long text")}
           disabled={busy}
         />
         <button type="submit" disabled={busy}>
