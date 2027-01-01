@@ -8,6 +8,7 @@
 // No DB here: the ChatSpend ledger falls back to memory, which is what these counts and caps run on.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -17,7 +18,7 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) {
 
 const { openModel, chatModelChoices, pickChatModel } = await import("../lib/ai-provider.ts");
 const { streamJayChat } = await import("../lib/jay-chat.ts");
-const { tryJayi, autoJayi, takeSeat, dailyCounts, whoKey, autoSettings, _resetAuto } = await import("../lib/jayi-auto.ts");
+const { tryJayi, autoJayi, jayiInstead, takeSeat, dailyCounts, whoKey, autoSettings, _resetAuto } = await import("../lib/jayi-auto.ts");
 const { kstDay, _memoryStore } = await import("../lib/jay-chat-spend.ts");
 const { answeredLabel } = await import("../app/JayChatClient.tsx");
 const { JayiAway, JayiBusy, askLocal } = await import("../lib/office/local-model.ts");
@@ -39,7 +40,7 @@ test("locally nothing changes: no key, no proxy, both choices, jayi accepted", (
   const p = openModel(LOCAL)!;
   assert.equal(p.key, undefined);
   assert.equal(p.proxy, undefined);
-  assert.deepEqual(chatModelChoices(LOCAL).map((c) => c.id), ["jayi", "claude"]);
+  assert.deepEqual(chatModelChoices(LOCAL).map((c) => c.id), ["claude", "jayi"]);
   assert.equal(pickChatModel("jayi", LOCAL).ok, true);
   assert.equal(pickChatModel("auto", LOCAL).ok, true); // so auto can be tried on :3100 too
 });
@@ -62,11 +63,11 @@ test("on Cloud Run it stays shut unless the switch, a long enough key and a loop
 
 
 test("cloud choices: auto and Claude for those allowed (D2), Claude alone for the rest; jayi by hand is refused", () => {
-  assert.deepEqual(chatModelChoices(CLOUD_ON, { signedIn: true }).map((c) => c.id), ["auto", "claude"]);
+  assert.deepEqual(chatModelChoices(CLOUD_ON, { signedIn: true }).map((c) => c.id), ["claude", "auto"]);
   assert.deepEqual(chatModelChoices(CLOUD_ON, { signedIn: false }).map((c) => c.id), ["claude"]);
-  assert.deepEqual(chatModelChoices({ ...CLOUD_ON, JAYI_FOR: "everyone" }).map((c) => c.id), ["auto", "claude"]);
+  assert.deepEqual(chatModelChoices({ ...CLOUD_ON, JAYI_FOR: "everyone" }).map((c) => c.id), ["claude", "auto"]);
   assert.deepEqual(chatModelChoices(CLOUD, { signedIn: true }).map((c) => c.id), ["claude"]); // switch off
-  assert.equal(chatModelChoices(CLOUD_ON, { signedIn: true })[0].jayiLabel, "jayi (qwen-test)");
+  assert.equal(chatModelChoices(CLOUD_ON, { signedIn: true })[1].jayiLabel, "jayi (qwen-test)");
   assert.equal(pickChatModel("jayi", CLOUD_ON).ok, false);
   assert.equal(pickChatModel("auto", CLOUD_ON).ok, true);
   assert.equal(pickChatModel("auto", CLOUD).ok, false);
@@ -381,6 +382,24 @@ test("a turn that falls back to Claude is given back", async () => {
     sick.close();
     proxy.close();
   }
+});
+
+// jay, 2027-01-01: "혹시 소네트 한도가 찻을때, 크웬으로 자동 전환되도록 해주고"
+test("when Claude's limit is reached jayi stands in: for whoever may use it, within the same numbers a day, and it waits longer for the first word", async () => {
+  const jayi = await fakeJayi({ delayFirstMs: 400 }), proxy = await fakeProxy();
+  const env = { ...CLOUD_ON, OPEN_MODEL_ENDPOINT: jayi.base, OPEN_MODEL_PROXY: proxy.url, JAYI_DAY_PER_USER: "1", JAYI_FIRST_TOKEN_MS: "100" }, p = openModel(env)!, me = { signedIn: true, email: "someone@example.com", ip: "1.2.3.4" };
+  try {
+    assert.deepEqual(await jayiInstead(Q, p, { signedIn: false, ip: "1.2.3.4" }, { env }), { ok: false, reason: "signed-out" }, "D2 holds on the site");
+    assert.deepEqual(await autoJayi(Q, p, me, { env }), { ok: false, reason: "slow" }, "with Claude waiting behind it, a slow start is given up");
+    const r = await jayiInstead(Q, p, me, { env }); assert.ok(r.ok, "with nobody behind it, it isn't"); assert.equal(await readAll(r.stream), "안녕하세요");
+    assert.deepEqual(await jayiInstead(Q, p, me, { env }), { ok: false, reason: "daily-cap" }); const counts = await dailyCounts(kstDay()); assert.equal(counts.jayi, 1); assert.equal(counts.fallbacks["daily-cap"], 0, "it didn't go to Claude, so it isn't counted as that");
+    const here = { OPEN_MODEL_ENDPOINT: jayi.base, OPEN_MODEL_NAME: "qwen-test" }, local = await jayiInstead(Q, { ...openModel(here)!, key: KEY }, { signedIn: false, ip: "::1" }, { env: here }); assert.ok(local.ok, "on this Mac anybody may"); await readAll(local.stream);
+  } finally {
+    jayi.close(); proxy.close();
+  }
+  const models = chatModelChoices(CLOUD_ON, { signedIn: true }), h = new Headers({ "X-Answered-By": "jayi", "X-Claude-Fallback": "limit" }), claude = models[0].label;
+  assert.equal(answeredLabel(h, "claude", models, "ko"), `jayi (qwen-test) · ${claude} 한도가 차서 대신 답함`); assert.equal(answeredLabel(h, "claude", chatModelChoices(LOCAL), "en"), `jayi (qwen-test) · ${claude} has reached its limit`);
+  const route = readFileSync(new URL("../app/api/jay-chat/route.ts", import.meta.url), "utf8"); assert.match(route, /gate\.status === 429 \? await stand\(\) : null/, "an address that is shut out (403) gets nothing from jayi either"); assert.match(route, /const open = fellBack \? null : openModel\(\)/); assert.equal(route.match(/await stand\(\)/g)?.length, 3);
 });
 
 test("each answer is labelled with the model that wrote it, and why when it fell back", () => {

@@ -1,3 +1,4 @@
+import { PROFILE } from "./home-content";
 import { pick, type Lang } from "./i18n";
 import { AS_OF, REGIONS } from "./jlex";
 import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, type Treat } from "@/app/live/town/menu";
@@ -41,7 +42,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
     text: `${where} Jay, who is 이현재 himself. In this scene you play him. Speak AS him, in the first person: "I" and "my" in English, "저는" and "제가" in Korean, in polite 해요체. ` +
       "This replaces the third-person rule above, for this scene only. Every other rule stays: only facts from the context, nothing invented, nothing about age or private life. " +
       // 모델은 "제일 어려웠던 건?" 같은 물음에 없는 이야기를 지어냈다 (2026-12-26). 할 말을 그대로 정해 준다
-      `Nothing here says what was hardest for him, what he likes, feels, regrets or expects. To a question like that, your whole answer is: "${pick(lang, "그건 적어 둔 게 없어서, 여기서 지어내지는 않을게요. 메일로 직접 물어봐 주세요!", "I haven't written that down, so I won't make something up here. Please ask me by email!")}" ` +
+      `Nothing here says what was hardest for him, what he likes, feels, regrets or expects. To a question like that, your whole answer is: "${pick(lang, `그건 ${PROFILE.email}으로 물어봐 주세요!`, `Please ask me that by email, at ${PROFILE.email}!`)}" ` +
       `If they ask whether you are really Jay, say that an AI answers for him here. ${TALK}`,
   };
   // 카페의 네 사람 (guests.ts): 제이버스가 아니라 저마다의 생각으로 이야기한다. 위의 규칙은 Jay 와 이 사이트에 대한 것이라, "당신"이 누구인지부터 다시 정해 준다
@@ -55,10 +56,10 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
       `Jay (이현재) built this square. Bring him up only when they ask about him, and then speak of him in the third person. ${SITTING}\n` +
       known(npc, lang).map((x) => `- ${x}`).join("\n"),
   };
-  // 절벽 위의 순례자들 (pilgrims.ts): 지어낸 사람이고, 산티아고 가는 길과 제 이야기만 안다. 없는 숫자나 큰일을 지어내지 않게 한다
+  // 토끼 언덕 위의 순례자들 (pilgrims.ts): 지어낸 사람이고, 산티아고 가는 길과 제 이야기만 안다. 없는 숫자나 큰일을 지어내지 않게 한다
   if (npc.pilgrim) return {
     jay, topic,
-    text: `this scene]\nThe visitor is in Wonderland, the little 3D game on this website. They play Alice. On top of the cliff over the square runs a field path like the Camino de Santiago, and on it they have stopped beside a walking pilgrim, "${npc.name.en}" (${npc.name.ko}). In this scene you play that pilgrim: speak as them, in the first person; in Korean, polite 해요체. ` +
+    text: `this scene]\nThe visitor is in Wonderland, the little 3D game on this website. They play Alice. On top of Rabbit Hill, the high green hill behind the square, runs a field path like the Camino de Santiago, and on it they have stopped beside a walking pilgrim, "${npc.name.en}" (${npc.name.ko}). In this scene you play that pilgrim: speak as them, in the first person; in Korean, polite 해요체. ` +
       "Whatever the visitor asks here, they ask this pilgrim: \"you\" is the pilgrim, not Jay, and everyday questions are answered the way this pilgrim sees them. The lines below say who they are and what they know about the way. " +
       "You may add what is generally known about the Camino, but a number, a date, a price or a rule only if it is in the lines below: otherwise say that you don't know it exactly and that the Pilgrim's Office in Santiago does. Keep to this life as the lines tell it, and add no big event to it, such as an illness, a death or a love story. " +
       "You have stopped for them on the way, so it is a talk between two walkers: stay with what they said, and now and then ask them something back. " +
