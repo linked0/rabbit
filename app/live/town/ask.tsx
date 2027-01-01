@@ -15,8 +15,8 @@ import { talkLine, useTalk } from "./voice";
 // 누군가에게 다가가면 뜨는 물음판 (jay, 2026-12-26 손그림: 네 칸). 앨리스가 하나를 고르면 상대가 답한다.
 // 묻는 것은 앨리스이니 물음판은 앨리스 곁에, 답은 답하는 동안에만 상대 곁에 뜬다 (jay, 2026-12-27: "that question box should be next Alice instead of
 // NPC because that questions are going out from Alice", "answer box should be displayed when NPC is answering").
-// 답은 Jay Chat 과 같은 곳(/api/jay-chat)에서 온다: 있으면 jayi, 아니면 Claude. 브라우저는 물음과 누구인지(npc)만 보낸다.
-// 한 번에 한 명만 답한다. 다른 물음을 고르면 먼저 것은 그만둔다. 끝까지 들은 답은 이 방문 동안 간직해서, 다시 물으면 모델을 또 부르지 않는다.
+// 답은 Jay Chat 과 같은 곳(/api/jay-chat)에서 온다: 기본 모델로 고른 것, 고르지 않았으면 있으면 jayi, 아니면 Claude. 브라우저는 물음과 누구인지(npc)만 보낸다.
+// 한 번에 한 명만 답한다. 다른 물음을 고르면 먼저 것은 그만둔다. 끝까지 들은 답은 이 방문 동안 간직해서, 다시 물으면 모델을 또 부르지 않는다. 그사이 기본 모델을 바꿨으면(model.tsx) 새로 묻는다.
 // Jay 에게는 직접 써서 물을 수도 있고, 앞에 나눈 말을 이어서 물을 수 있다. 여기가 Jay Chat 이다. 그 줄의 🎙️ 를 누르면 말로 묻고 답을 소리로 듣는다
 // (jay, 2026-12-27: "여기 스피커 버튼이 있으면 좋을 듯").
 
@@ -57,7 +57,7 @@ export function boxRoom(camera: THREE.PerspectiveCamera, size: Size, at: Person,
   return { width, two, aside: -move / them.m || 0 };
 }
 
-export type Turn = { q: string; a: string; state: "wait" | "say" | "done" | "fail"; by?: string; why?: string; claude?: boolean };
+export type Turn = { q: string; a: string; state: "wait" | "say" | "done" | "fail"; by?: string; why?: string; claude?: boolean; using?: ChatModelId };
 const NONE: Turn[] = [];
 
 const answered = (t: Turn) => t.state === "done";
@@ -82,14 +82,14 @@ export function useAsk(key: string, lang: Lang, models: ChatModelChoice[], follo
     if (!key) return;
     setOpen((s) => ({ ...s, [key]: q }));
     const before = mine.current[key] ?? NONE, same = before.find((t) => t.q === q);
-    if (same && ((answered(same) && !aside) || (live.current?.key === key && live.current.q === q))) return; // 들은 답이거나, 지금 답하는 중
+    if (same && ((answered(same) && !aside && (same.using ?? using) === using) || (live.current?.key === key && live.current.q === q))) return; // 이 모델에게서 들은 답이거나, 지금 답하는 중
     if (live.current) { const l = live.current; l.stop.abort(); put(l.key, l.q, () => null); live.current = null; }
     const ready = readyFor(key, q, lang);
     if (ready && key === "jay" && !before.length) void fetch("/api/jay-chat/started", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }), keepalive: true }).catch(() => {}); // 모델을 부르지 않는 답이라, 대화를 시작했다고 따로 알린다
     if (ready) { setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: ready, state: "done" }] })); return; }
     const stop = new AbortController(), me = { key, q, stop }; live.current = me;
     const said = follow ? before.filter((t) => answered(t) && t.q !== q).slice(-3).flatMap((t) => [{ role: "user", content: t.q }, { role: "assistant", content: t.a }]) : [];
-    setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: "", state: "wait" }] }));
+    setAll((s) => ({ ...s, [key]: [...(s[key] ?? NONE).filter((t) => t.q !== q), { q, a: "", state: "wait", using }] }));
     let a = "", status = 0;
     try {
       const res = await fetch("/api/jay-chat", { method: "POST", headers: { "Content-Type": "application/json" }, signal: stop.signal,

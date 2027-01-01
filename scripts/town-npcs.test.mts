@@ -12,6 +12,8 @@ const { PLACES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf, introOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
+const { pickFirst, shortOf } = await import("../app/live/town/model.tsx");
+const { chatModelChoices } = await import("../lib/ai-provider.ts");
 const { BATCH, DAY_CAP, guestOf, paired, questionPrompt, usable } = await import("../lib/town-questions.ts");
 const { ASKS_REACH, ASKS_WHO, PAGES, REACH, addresses } = await import("../lib/chat-links.ts");
 const { DOCS, docHref } = await import("../lib/jayverse-docs.ts");
@@ -330,4 +332,16 @@ test("a robot says who it is before Alice asks, and doesn't say it again once it
   }
   for (const k of ["jay", "rabbit", "barista", "nietzsche", guideKey("verex")]) assert.equal(introOf(NPCS[k], [], "ko"), undefined, `${k} has their own way`);
   const board = readFileSync(new URL("../app/live/town/ask.tsx", import.meta.url), "utf8"); assert.match(board, /\[spoken, setSpoken\] = useState\(!intro\)/); assert.match(board, /!alone && \(spoken \|\| now\) && <div ref=\{asks\}/); assert.match(board, /alone && spoken && <>\{list\}/);
+});
+
+// jay, 2027-01-01: "위에서 보기 메뉴 옆에 기본모델 설정을 해줄래? … 아고라는 현재대로 유지하고, 나머지 에이전트나, 제이, 철학자들에 대한 기본 설정"
+test("the default model: the picked one answers for everybody but the Agora, and a pick that isn't offered changes nothing", () => {
+  const two = chatModelChoices({ OPEN_MODEL_ENDPOINT: "http://127.0.0.1:4300/v1", OPEN_MODEL_NAME: "qwen4:35b-a3b-nvfp4" }), ids = (m: typeof two) => m.map((x) => x.id);
+  assert.deepEqual(ids(two), ["jayi", "claude"]); assert.deepEqual(ids(pickFirst(two, "claude")), ["claude", "jayi"]); assert.deepEqual(ids(two), ["jayi", "claude"], "what is offered stays as it was");
+  for (const id of ["jayi", "", "auto", "gpt"]) assert.equal(pickFirst(two, id)[0].id, "jayi", id); assert.deepEqual(ids(pickFirst([two[1]], "jayi")), ["claude"], "not on a site that has only Claude");
+  assert.equal(shortOf(two[0]), "Qwen4"); assert.equal(shortOf({ id: "claude", label: "Claude Sonnet 5.5" }), "Sonnet 5.5");
+  const src = (f: string) => readFileSync(new URL(`../app/live/town/${f}`, import.meta.url), "utf8"), scene = src("TownScene.tsx");
+  assert.match(scene, /\[models, setModel\] = useModels\(offered\)/); for (const who of ["useAsk(asking, lang, models)", "<GeniePanel lang={lang} models={models}", "asker={asker} models={models}"]) assert.ok(scene.includes(who), who);
+  assert.ok(scene.includes("useTalk(lang, owner)"), "the Agora's agents keep their own models"); assert.match(scene, /data-kind="high"[^\n]*\n\s*\{!high && <ModelPick offered=\{offered\} now=\{models\[0\]\?\.id\}/);
+  assert.match(src("ask.tsx"), /answered\(same\) && !aside && \(same\.using \?\? using\) === using/, "an answer heard from one model is asked again of the other");
 });
