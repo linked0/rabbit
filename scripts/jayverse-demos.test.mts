@@ -1,5 +1,6 @@
 // Jayverse 지도의 데모 탭이 데모와 맞는지 (2026-12-19). npx tsx --test scripts/jayverse-demos.test.mts
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { EDGES, NODES } from "../app/live/stack/jayverse";
 import { DEMOS, JBACKED } from "../app/live/stack/jayverse-demos";
@@ -222,4 +223,14 @@ test("the red group ends with Model Mix and Project Flow, honest about sources a
   const text = JSON.stringify([PROJECT_FLOW, NODES.filter((n) => n.id === "plandoc" || n.id === "checks")]);
   assert.doesNotMatch(text, /now\.md|current-plan|morning-report|\.sh\b|tmux|Secret Manager|\/Users\//);
   for (const s of PROJECT_FLOW) if (s.basedOn) assert.match(s.basedOn.url!, /^https:\/\//, s.id);
+});
+
+// jay, 2027-01-01: "이거 색깔을 다음과 같이: 빨강, 노랑, 파랑, 금, 은, 주황, 보라, 연두 순으로 바꿔줘" — 묶음이 다섯이라 은까지 쓴다
+test("the tab groups are red, yellow, blue, gold and silver, in the order they stand in, and every label can be read", () => {
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), map = read("app/live/stack/JayverseMap.tsx"), css = read("app/globals.css"), tabs = map.slice(map.indexOf("const TABS:"), map.indexOf("const tabNo"));
+  const order = [...new Set([...tabs.replace(/^\s*\/\/.*$/gm, "").matchAll(/\bg: (\d)|demoTab\(\w+, (\d)\)/g)].map((m) => m[1] ?? m[2]))]; assert.deepEqual(order, ["1", "2", "3", "5", "4"]);
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), lum = (h: string) => { const [r, g, b] = rgb(h).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const hue = (h: string) => { const [r, g, b] = rgb(h), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return { h: ((hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60), s: d / hi, v: hi }; };
+  const look = order.map((g) => { const [, color, fill, line] = new RegExp(`\\n\\.jv-tab\\.g${g} \\{ color: (#\\w{6}); background: ([^;]+); border-color: (#\\w{6}); \\}`).exec(css)!; for (const on of fill.match(/#\w{6}/g)!) { const [a, b] = [lum(color), lum(on)].sort((x, y) => y - x); assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `g${g}: ${color} on ${on}`); } assert.match(css, new RegExp(`data-theme="dark"\\] \\.jv-tab\\.g${g} \\{`)); return hue(line); });
+  const [red, yellow, blue, gold, silver] = look; assert.ok(red.h < 12 || red.h > 348, "red"); assert.ok(yellow.h > 45 && yellow.h < 60 && yellow.v > 0.9, "yellow"); assert.ok(blue.h > 200 && blue.h < 230, "blue"); assert.ok(gold.h > 35 && gold.h < 50 && gold.v < 0.8, "gold, darker than the yellow"); assert.ok(silver.s < 0.16, "silver has almost no colour");
 });
