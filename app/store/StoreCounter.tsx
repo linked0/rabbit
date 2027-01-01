@@ -75,7 +75,7 @@ export default function StoreCounter({ first }: { first: StoreView }) {
     const jusd = { address: v.token, abi: JUSD_ABI } as const;
     const allowed = await read.readContract({ ...jusd, functionName: "allowance", args: [from, v.store] });
     if (allowed < price) {
-      setStatus({ kind: "busy", text: t(`1/2 · 스토어가 ${money(price)} jUSD를 가져가도록 지갑에서 허용해 주세요.`, `1 of 2 · Let the Store take ${money(price)} jUSD, in your wallet.`) });
+      setStatus({ kind: "busy", text: t(`1/2 · NFT 시장이 ${money(price)} jUSD를 가져가도록 지갑에서 허용해 주세요.`, `1 of 2 · Let the NFT Market take ${money(price)} jUSD, in your wallet.`) });
       await settled(read, await write.writeContract({ ...jusd, functionName: "approve", args: [v.store, price] }), lang);
     }
     const step = allowed < price ? ["2/2 · ", "2 of 2 · "] : ["", ""];
@@ -153,14 +153,14 @@ export default function StoreCounter({ first }: { first: StoreView }) {
                   {me && !me.hasGas ? t("이 계정에는 로컬 체인에서 가스로 낼 ETH가 없습니다.", "This account has no ETH on the local chain to pay for gas.")
                     : poor ? t("jUSD가 모자랍니다. 이 체인의 jUSD는 시험용이라 누구나 받을 수 있습니다.", "You don't have enough jUSD. On this chain it's a test token, so anyone can get some.")
                     : allowed >= BigInt(view.price) ? t("이미 허용해 둔 금액으로 사므로 트랜잭션은 한 번입니다.", "There is one transaction, because the amount you already allowed covers it.")
-                    : t("트랜잭션은 두 번입니다. 먼저 딱 이 가격만큼만 스토어에 허용하고, 그다음에 삽니다.", "There are two transactions. The first lets the Store take exactly this price, and the second buys.")}
+                    : t("트랜잭션은 두 번입니다. 먼저 딱 이 가격만큼만 NFT 시장에 허용하고, 그다음에 삽니다.", "There are two transactions. The first lets the NFT Market take exactly this price, and the second buys.")}
                   {view.symbol !== "jUSD" && ` ${t(`이 체인의 jUSD는 예전 버전이라 지갑에는 ${view.symbol}로 보입니다.`, `Your wallet shows this jUSD as ${view.symbol}, because it's an older version.`)}`}
                 </p>
                 {allowed > 0n && !soldOut && (
                   <p className={s.shared}>
                     {t(
-                      `이 계정은 스토어에 ${money(allowed)} jUSD를 이미 허용해 두었습니다. 쇼핑 에이전트에게 준 예산이라면, 여기서 손으로 사는 것도 그 예산을 씁니다. 사고 나면 에이전트에게 ${money(left)} jUSD가 남습니다.`,
-                      `This account already lets the Store take ${money(allowed)} jUSD. If that's your shopping agent's budget, buying here uses it too and leaves the agent ${money(left)} jUSD.`,
+                      `이 계정은 NFT 시장에 ${money(allowed)} jUSD를 이미 허용해 두었습니다. 쇼핑 에이전트에게 준 예산이라면, 여기서 손으로 사는 것도 그 예산을 씁니다. 사고 나면 에이전트에게 ${money(left)} jUSD가 남습니다.`,
+                      `This account already lets the NFT Market take ${money(allowed)} jUSD. If that's your shopping agent's budget, buying here uses it too and leaves the agent ${money(left)} jUSD.`,
                     )}
                   </p>
                 )}

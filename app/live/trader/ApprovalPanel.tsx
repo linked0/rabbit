@@ -259,8 +259,8 @@ export default function ApprovalPanel({ onOwner, preset }: { onOwner: (o: Trader
           {me.accountOk && Number(me.jusd) === 0 && (
             <p className="sub" style={{ margin: "10px 0 0" }}>
               {t(
-                "이 계정에는 Verex의 jUSD가 없습니다. 스토어의 jUSD는 이름만 같은 다른 토큰입니다. 승인은 할 수 있지만, Verex의 jUSD가 들어올 때까지 에이전트는 살 수 없습니다.",
-                "This account has none of Verex's jUSD. The Store's jUSD is a different token with the same name. You can approve, but the agent can't buy until some of Verex's arrives.",
+                "이 계정에는 Verex의 jUSD가 없습니다. NFT 시장의 jUSD는 이름만 같은 다른 토큰입니다. 승인은 할 수 있지만, Verex의 jUSD가 들어올 때까지 에이전트는 살 수 없습니다.",
+                "This account has none of Verex's jUSD. The NFT Market's jUSD is a different token with the same name. You can approve, but the agent can't buy until some of Verex's arrives.",
               )}
             </p>
           )}

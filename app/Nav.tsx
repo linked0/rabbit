@@ -75,6 +75,10 @@ const MENU: NavItem[] = [
   //   { href: "/poc", ko: "PoCs", en: "PoCs", code: "ETC", pub: true },
   // 배포 env 의 `ALLOW_ETC` 는 이제 아무 메뉴도 제어하지 않는다(지워도 무해).
   //
+  // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town") → J-Square → 원더랜드 (jay, 2026-12-30: "Our ecosystem is jverse but the game is worderland"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과
+  // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
+  // 사이트의 첫 화면이라서 맨 앞에 둔다 (jay, 2027-01-01: "원더랜드 탭을 제이버스 앞으로").
+  { href: "/live/town", ko: "원더랜드", en: "Wonderland", role: bi("3D square of the services", "서비스를 모은 3D 광장"), code: "LIVE", pub: true },
   // 라이브 — 실제로 돌아가는 카드만. 이제 카드로 들어가는 **유일한** 메뉴다.
   // ⚠️ 새 메뉴는 `ALLOW_LIVE=true` 가 있어야 뜬다 — .env 에 넣었고, deploy.sh 가
   // ALLOW_* 를 전부 Cloud Run env 로 전달하므로 배포 시 자동으로 따라간다.
@@ -89,8 +93,8 @@ const MENU: NavItem[] = [
   // 이어서 "Autonomous Agent is too long. Just Agent"). 왼쪽 패널에는 "Autonomous Agent" 그대로 있고 ?from=live 로 열린다.
   // Agent Office(/office)는 2026-12-18 부터 이 자리의 탭이었다. 2026-12-30 에 아고라(/agora)가 되어 원더랜드의 분수 옆 아고라에서 들어간다.
   { href: "/live/agent", ko: "에이전트", en: "Agent", role: bi("AI shopping agent", "AI 쇼핑 에이전트"), code: "LIVE", pub: true },
-  // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다.
-  { href: "/store", ko: "스토어", en: "Store", role: bi("Collectibles shop", "수집품 가게"), code: "STORE", pub: true },
+  // 스토어 — 황금 당근을 파는 가게 (jay, 2026-12-15: 상단 메뉴 "Store"). `ALLOW_STORE=true` 가 있어야 뜬다. 이름은 스토어였다 (jay, 2027-01-01: "스토어에를 RWA 시장 이라고 해줘", 이어서 "NFT 시장이 맞겠지?" — 황금 당근은 실물을 담은 토큰이 아니라 수집품 토큰이다).
+  { href: "/store", ko: "NFT 시장", en: "NFT Market", role: bi("Digital collectibles shop", "디지털 수집품 가게"), code: "STORE", pub: true },
   // JYSE — 지어낸 증권거래소 (jay, 2026-12-19: "The site can be shown in top menu"). code 는 Jayverse 와 같은 ALLOW_LIVE 를 쓴다.
   // 이름 뒤의 "(가짜)" 는 뺐다 (jay, 같은 날: "가짜 제거"). 지어낸 곳이라는 말은 페이지가 한다.
   { href: "/jyse", ko: "증권거래소", en: "JYSE", role: bi("Stock exchange", "주식 거래소"), code: "LIVE", pub: true },
@@ -131,9 +135,6 @@ const MENU: NavItem[] = [
   site("token", "코인 거래소", "Coin Exchange", bi("Decentralized exchange (DEX) for JYVE and jUSD", "JYVE와 jUSD를 바꾸는 탈중앙 거래소(DEX)")),
   site("defi", "디파이", "DeFi", bi("Liquid staking", "유동 스테이킹")),
   site("verex", "베렉스", "Verex", bi("Prediction market", "예측 시장")),
-  // 토끼굴 탭 → J-Town (jay, 2026-12-21, 손그림: "Rabbit Hole to J-Town") → J-Square → 원더랜드 (jay, 2026-12-30: "Our ecosystem is jverse but the game is worderland"). 서비스마다 건물이 있는 동네이고, Unity 토끼굴(/live/hole)과
-  // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
-  { href: "/live/town", ko: "원더랜드", en: "Wonderland", role: bi("3D square of the services", "서비스를 모은 3D 광장"), code: "LIVE", pub: true },
   // 체인은 상단 탭에만 있다. 왼쪽 패널에서는 뺐다 (jay, 2026-12-21: "We don't need Chains in Ecosystem which is already on topmenu").
   { href: "/live/chains", ko: "체인", en: "Chains", role: bi("Blockchain networks", "블록체인 네트워크"), code: "LIVE", pub: true },
   // jKRW 준비금은 탭이 아니라 왼쪽 패널의 jKRW 아래에 있다 (jay, 2026-12-21: "jKRW 준비금 to Ecosystem"). app/live/layout.tsx.

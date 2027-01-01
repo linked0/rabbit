@@ -28,8 +28,8 @@ export default function ExchangePage() {
           <h2>{t("알아 둘 것", "Good to know")}</h2>
           <p style={{ fontSize: 14, lineHeight: 1.7, margin: 0 }}>
             {t(
-              "공개 시험망 Sepolia에서 움직입니다. 두 토큰 모두 값이 없습니다. 여기 jUSD는 이 거래소의 시험용 토큰이라 Verex나 스토어에서 쓰는 jUSD와는 다른 것이고, 서로 옮길 수 없습니다.",
-              "This runs on Sepolia, a public test network. Neither token has any value. The jUSD here is this exchange's own test token. It isn't the jUSD that Verex and the Store use, and it can't be moved there.",
+              "공개 시험망 Sepolia에서 움직입니다. 두 토큰 모두 값이 없습니다. 여기 jUSD는 이 거래소의 시험용 토큰이라 Verex나 NFT 시장에서 쓰는 jUSD와는 다른 것이고, 서로 옮길 수 없습니다.",
+              "This runs on Sepolia, a public test network. Neither token has any value. The jUSD here is this exchange's own test token. It isn't the jUSD that Verex and the NFT Market use, and it can't be moved there.",
             )}
           </p>
           <p style={{ fontSize: 14, lineHeight: 1.7, margin: "10px 0 0" }}>

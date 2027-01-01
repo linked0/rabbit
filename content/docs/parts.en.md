@@ -26,7 +26,7 @@ A round table of AI agents, each speaking through a different company's model: C
 
 ### Autonomous agents {{status:agent}}
 
-Two agents act for a person. The Shopping Agent watches a price in the Store and buys when it drops to the limit. The Trading Agent signs buy orders on Verex with a key the owner approved. Neither one holds money: it leaves the owner's account directly, and the chain enforces the amount and the deadline. Both run only on a local chain for now.
+Two agents act for a person. The Shopping Agent watches a price in the NFT Market and buys when it drops to the limit. The Trading Agent signs buy orders on Verex with a key the owner approved. Neither one holds money: it leaves the owner's account directly, and the chain enforces the amount and the deadline. Both run only on a local chain for now.
 
 ## Services
 
@@ -50,9 +50,9 @@ EtherFi's liquid staking, rebuilt from scratch to study it: a staking token whos
 
 It is meant to move JYVE between the devnet and Sepolia. That bridge is still a design. What runs is a local demo, [Bridge & Swap](/live/bridge), which sends jUSD from one test chain to another and swaps it on arrival.
 
-### Jayverse Store {{status:store}}
+### Jayverse NFT Market {{status:store}}
 
-A shop that sells one item, the Golden Carrot, for jUSD. A person can buy with a wallet, or the Shopping Agent can buy for them. It runs only on a local chain, so visitors can look at [the Store](/store) but can't buy yet.
+A shop that sells one digital collectible (an NFT), the Golden Carrot, for jUSD. A person can buy with a wallet, or the Shopping Agent can buy for them. It runs only on a local chain, so visitors can look at [the NFT Market](/store) but can't buy yet.
 
 ### jKRW, a won stablecoin {{status:issuer}}
 

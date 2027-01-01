@@ -9,7 +9,7 @@ import { readStore } from "@/lib/store-chain";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Jayverse Store",
+  title: "Jayverse NFT Market",
   description: "Buy a Golden Carrot with jUSD. It lands in your own account as an ERC-1155 item.",
 };
 
@@ -20,9 +20,9 @@ export default async function StorePage() {
     <>
       <Nav />
       <main>
-        <h1>Jayverse Store</h1>
+        <h1>{pick(lang, "NFT 시장", "NFT Market")}</h1>
         <p className="sub">
-          {pick(lang, "jUSD로 사는 수집품 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다.", "Collectibles you buy with jUSD. What you buy goes straight to your own account.")}
+          {pick(lang, "디지털 수집품인 NFT를 jUSD로 사는 가게입니다. 산 아이템은 내 계정으로 바로 들어옵니다.", "A shop for NFTs, digital collectibles you buy with jUSD. What you buy goes straight to your own account.")}
         </p>
         <StoreCounter first={first} />
       </main>

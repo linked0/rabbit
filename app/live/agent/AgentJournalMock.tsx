@@ -21,10 +21,10 @@ type Row = { time: string; price: number; verdict: string; reason: string; ko: s
 // 열한 번의 확인이 할인 세 번을 지난다: 사기, 같은 할인에서 참기, 품절, 다시 사기, 예산 부족, 기한 끝.
 const SCRIPT: Row[] = [
   { time: "09:00", price: 5, verdict: "SKIP_NOT_CROSSED", reason: OVER, ko: "아직 비쌉니다. 대부분의 줄이 이렇습니다.", en: "Still too expensive. Most rows look like this." },
-  { time: "10:00", price: 3, verdict: "TRADED", reason: `${WITHIN} → buying 1 → bought for 3.00 jUSD`, ko: "할인이 시작됐습니다. 3 jUSD는 내 계정에서 스토어로 바로 가고, 당근은 내 계정에 들어옵니다.", en: "A sale started. The 3 jUSD go straight from your account to the Store, and the carrot lands in your account." },
+  { time: "10:00", price: 3, verdict: "TRADED", reason: `${WITHIN} → buying 1 → bought for 3.00 jUSD`, ko: "할인이 시작됐습니다. 3 jUSD는 내 계정에서 NFT 시장으로 바로 가고, 당근은 내 계정에 들어옵니다.", en: "A sale started. The 3 jUSD go straight from your account to the NFT Market, and the carrot lands in your account." },
   { time: "11:00", price: 3, verdict: "SKIP_NOT_ARMED", reason: `${WITHIN}, but the rule already bought in this sale → it waits until the price goes back over the limit`, ko: "할인이 이어지지만 한 번만 삽니다.", en: "The sale goes on, but it buys only once." },
   { time: "12:00", price: 5, verdict: "SKIP_NOT_CROSSED", reason: `${OVER} (the rule can buy again at the next sale)`, ko: "할인이 끝났습니다. 다음 할인을 기다립니다.", en: "The sale is over. It waits for the next one." },
-  { time: "13:00", price: 3, verdict: "SKIP_EDGE", reason: `${WITHIN} → buying 1 → refused on chain: not enough stock`, ko: "사려고 했지만 품절이라 스토어가 거절했습니다. 나간 돈은 없습니다.", en: "It tried, but the Store was sold out and refused. No money left your account." },
+  { time: "13:00", price: 3, verdict: "SKIP_EDGE", reason: `${WITHIN} → buying 1 → refused on chain: not enough stock`, ko: "사려고 했지만 품절이라 NFT 시장이 거절했습니다. 나간 돈은 없습니다.", en: "It tried, but the NFT Market was sold out and refused. No money left your account." },
   { time: "14:00", price: 3, verdict: "TRADED", reason: `${WITHIN} → buying 1 → bought for 3.00 jUSD`, ko: "물건이 다시 들어오자 샀습니다.", en: "The carrots were back in stock, so it bought one." },
   { time: "15:00", price: 5, verdict: "SKIP_NOT_CROSSED", reason: `${OVER} (the rule can buy again at the next sale)`, ko: "할인이 또 끝났습니다.", en: "That sale is over too." },
   { time: "16:00", price: 3, verdict: "SKIP_BUDGET", reason: "1 for 3.00 jUSD, but only 2.00 is left → refused on chain: ERC20InsufficientAllowance(…)", ko: "한 번 더 살 수 있는 횟수는 남았지만 예산이 모자랍니다. jUSD 토큰이 거절했습니다.", en: "The rule allows one more purchase, but the budget is too small. The jUSD token refused." },

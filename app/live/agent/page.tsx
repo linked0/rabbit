@@ -32,8 +32,8 @@ export default function AgentPage() {
       head: t("처음 한 번, 내가 하는 일", "Once, by you"),
       items: [
         { text: t("내 계정을 스마트 계정으로 바꿉니다. 주소와 키는 그대로입니다.", "Your account becomes a smart account. The address and the key stay the same."), std: "EIP-7702" },
-        { text: t("스토어가 내 jUSD를 얼마까지 가져가도 되는지 허용합니다. 이 금액이 곧 예산입니다. 트랜잭션 하나가 듭니다.", "You allow the Store to take up to a set amount of your jUSD. That amount is the budget. It takes one transaction."), std: "ERC-20 approve" },
-        { text: t("“이 에이전트는 이 시각까지 내 계정으로 이 스토어의 buy만 부를 수 있다”는 위임에 서명합니다. 서명이라 체인에는 아직 아무것도 남지 않습니다.", "You sign a delegation: “until this time, this agent may make my account call buy at this Store, and nothing else”. It is a signature, so nothing goes on the chain yet."), std: "EIP-712 · ERC-7710" },
+        { text: t("NFT 시장이 내 jUSD를 얼마까지 가져가도 되는지 허용합니다. 이 금액이 곧 예산입니다. 트랜잭션 하나가 듭니다.", "You allow the NFT Market to take up to a set amount of your jUSD. That amount is the budget. It takes one transaction."), std: "ERC-20 approve" },
+        { text: t("“이 에이전트는 이 시각까지 내 계정으로 이 NFT 시장의 buy만 부를 수 있다”는 위임에 서명합니다. 서명이라 체인에는 아직 아무것도 남지 않습니다.", "You sign a delegation: “until this time, this agent may make my account call buy at this NFT Market, and nothing else”. It is a signature, so nothing goes on the chain yet."), std: "EIP-712 · ERC-7710" },
       ],
     },
     {
@@ -41,7 +41,7 @@ export default function AgentPage() {
       items: [
         { text: t("서버의 타이머가 에이전트를 깨우면 가격과 남은 예산을 체인에서 읽습니다. 값이 한도보다 비싸면 이유를 적고 기다립니다.", "A timer on the server wakes the agent. It reads the price and the budget from the chain. If the price is over your limit, it writes down why and waits.") },
         { text: t("값이 맞으면 먼저 체인에 사도 되는지 물어보고, 된다고 하면 DelegationManager에 트랜잭션 하나를 보냅니다.", "If the price is right, it first asks the chain whether the purchase would go through. If so, it sends one transaction to the DelegationManager."), std: "ERC-7710" },
-        { text: t("DelegationManager가 위임의 조건을 확인하면 내 계정이 buy를 부릅니다. jUSD는 내 계정에서 스토어로 바로 가고, 황금 당근은 내 계정으로 들어옵니다.", "The DelegationManager checks the delegation's limits, and then your account calls buy. The jUSD goes straight from your account to the Store, and the Golden Carrot lands in your account."), std: "ERC-1155" },
+        { text: t("DelegationManager가 위임의 조건을 확인하면 내 계정이 buy를 부릅니다. jUSD는 내 계정에서 NFT 시장으로 바로 가고, 황금 당근은 내 계정으로 들어옵니다.", "The DelegationManager checks the delegation's limits, and then your account calls buy. The jUSD goes straight from your account to the NFT Market, and the Golden Carrot lands in your account."), std: "ERC-1155" },
       ],
     },
     {
@@ -54,10 +54,10 @@ export default function AgentPage() {
 
   // 거절하는 쪽과 그 말. 오른쪽 칸은 scripts/store-shop-e2e.mts 가 포크에서 실제로 받은 답이다.
   const guards: [string, ReactNode, string][] = [
-    [t("이 스토어에서 사는 일만", "Only buying, only at this Store"), t("위임 (AllowedTargets · AllowedMethods)", "The delegation (AllowedTargets, AllowedMethods)"), "AllowedTargetsEnforcer:target-address-not-allowed"],
+    [t("이 NFT 시장에서 사는 일만", "Only buying, only at this NFT Market"), t("위임 (AllowedTargets · AllowedMethods)", "The delegation (AllowedTargets, AllowedMethods)"), "AllowedTargetsEnforcer:target-address-not-allowed"],
     [t("정한 시각까지만", "Only until the time you set"), t("위임 (Timestamp)", "The delegation (Timestamp)"), "TimestampEnforcer:expired-delegation"],
     [t("정한 금액까지만", "Only up to the amount you set"), t("jUSD 토큰 (허용량)", "The jUSD token (the allowance)"), "ERC20InsufficientAllowance"],
-    [t("결정한 뒤 값이 오르면 사지 않기", "No purchase if the price rises after the decision"), t("스토어 (maxPrice)", "The Store (maxPrice)"), "price above maxPrice"],
+    [t("결정한 뒤 값이 오르면 사지 않기", "No purchase if the price rises after the decision"), t("NFT 시장 (maxPrice)", "The NFT Market (maxPrice)"), "price above maxPrice"],
     [t("끈 뒤에는 아무것도", "Nothing after you stop"), t("DelegationManager", "The DelegationManager"), "CannotUseADisabledDelegation()"],
   ];
 
@@ -68,7 +68,7 @@ export default function AgentPage() {
     ],
     [
       t("“에이전트가 사서 나에게 넘겨준다”", "“The agent buys it and hands it to me”"),
-      t("사는 쪽은 처음부터 내 계정입니다. 에이전트는 DelegationManager를 부를 뿐이고, 스토어가 보는 구매자는 내 주소입니다. 그래서 에이전트의 jUSD는 줄곧 0입니다.", "Your account is the buyer from the start. The agent only calls the DelegationManager, and the buyer the Store sees is your address. That is why the agent's jUSD stays at 0."),
+      t("사는 쪽은 처음부터 내 계정입니다. 에이전트는 DelegationManager를 부를 뿐이고, NFT 시장이 보는 구매자는 내 주소입니다. 그래서 에이전트의 jUSD는 줄곧 0입니다.", "Your account is the buyer from the start. The agent only calls the DelegationManager, and the buyer the NFT Market sees is your address. That is why the agent's jUSD stays at 0."),
     ],
     [
       t("“예산은 위임 안에 들어 있다”", "“The budget is inside the delegation”"),
@@ -105,8 +105,8 @@ export default function AgentPage() {
         <h1>{t("자율 쇼핑 에이전트", "Autonomous shopping agent")}</h1>
         <p className="sub">
           {t(
-            "스토어의 가격을 지켜보다가 내가 정한 값까지 내려오면 대신 사 줍니다. 그 스토어에서만, 정한 금액까지, 정한 시각까지만 살 수 있습니다.",
-            "It watches the price at the Jayverse Store and buys for you when it drops to your limit. It can buy only at that Store, only up to the amount you set, and only until the time you set.",
+            "NFT 시장의 가격을 지켜보다가 내가 정한 값까지 내려오면 대신 사 줍니다. 그 NFT 시장에서만, 정한 금액까지, 정한 시각까지만 살 수 있습니다.",
+            "It watches the price at the Jayverse NFT Market and buys for you when it drops to your limit. It can buy only there, only up to the amount you set, and only until the time you set.",
           )}
         </p>
 
@@ -123,8 +123,8 @@ export default function AgentPage() {
               {isCloud ? (
                 <p className="sub" style={{ margin: "8px 0 0", fontSize: 13.5 }}>
                   {t(
-                    "스토어와 에이전트는 jay의 컴퓨터에서 도는 로컬 체인에만 있습니다. 이 사이트에는 설명만 있습니다.",
-                    "The Store and the agent exist only on a local chain on jay's computer. This site has the explanation only.",
+                    "NFT 시장과 에이전트는 jay의 컴퓨터에서 도는 로컬 체인에만 있습니다. 이 사이트에는 설명만 있습니다.",
+                    "The NFT Market and the agent exist only on a local chain on jay's computer. This site has the explanation only.",
                   )}
                 </p>
               ) : (
@@ -134,7 +134,7 @@ export default function AgentPage() {
                     {t("조작판 열기 →", "Open the console →")}
                   </a>
                   <a href="/store" style={{ ...CTA, border: "1px solid var(--border)", color: "var(--text)" }}>
-                    {t("스토어 보기 →", "See the Store →")}
+                    {t("NFT 시장 보기 →", "See the NFT Market →")}
                   </a>
                 </div>
               )}
