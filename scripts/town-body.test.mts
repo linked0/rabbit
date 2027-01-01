@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FORK_GRIP, biteOf, enjoy, sipOf, wave, type Turn } from "../app/live/town/body";
 
@@ -52,3 +53,11 @@ test("a sip and a bite take turns, and each comes round", () => {
   assert.ok(sips > 10 && bites > 10, `${sips} ${bites}`);
 });
 test("with nothing to eat, her right hand stays where it was", () => { assert.ok(!tipAt(6, "").turned.has("rightHand") || off(tipAt(6, "").at, tipAt(20, "").at) < 1e-9); });
+
+// jay, 2027-01-01: "리프트 타면 가만히 좀 서 있도록 해줘. 계속 걷고 있는데"
+test("she walks only on her own feet: not on a chair, and not while the lift carries her, though her place changes", async () => {
+  const { afoot, pose } = await import("../app/live/town/walk.ts"), her = new THREE.Object3D(), was = { x: 0, z: 0 }, w = { x: 0, y: 0, z: 0, heading: 0, step: 0, path: [], keys: new Set() } as unknown as Parameters<typeof pose>[1];
+  const goes = () => { w.z -= 0.15; pose(her, w, false, false, 1 / 60); return afoot(her, was); };
+  assert.ok(goes(), "walking up to it"); w.ride = { up: true, stage: "on", t: 0 }; assert.ok(goes(), "and on to its floor"); w.ride.stage = "ride"; for (let i = 0; i < 30; i++) assert.ok(!goes(), "carried, she stands still"); assert.ok(Math.abs(her.position.z - w.z) < 1e-9, "but she goes along with it"); w.ride.stage = "off"; assert.ok(goes(), "and walks off"); w.ride = undefined; assert.ok(goes());
+  for (const f of ["alice.tsx", "vivi.tsx", "bag.tsx"]) { const s = readFileSync(new URL(`../app/live/town/${f}`, import.meta.url), "utf8"); assert.match(s, /= afoot\(/, `${f} asks the same question`); assert.doesNotMatch(s, /> 0\.004/, f); }
+});
