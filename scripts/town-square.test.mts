@@ -192,7 +192,7 @@ test("the Exchange is one building with a counter for coins and one for stocks, 
   const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); assert.match(read("app/Nav.tsx"), /site\("token", "코인 거래소", "Coin Exchange"/); assert.match(read("app/Nav.tsx"), /href: "\/jyse"/); assert.match(read("app/live/exchange/page.tsx"), /코인 거래소/);
   const { ROOMS } = await import("../app/live/town/rooms.tsx"), { size: [w, d], blocks, spots } = ROOMS.exchange; assert.deepEqual(spots.map((s) => s.href), ["/jyse", "/live/exchange"]); assert.ok(spots[0].at[0] < 0 && spots[1].at[0] > 0, "stocks on the left, coins on the right");
   for (const s of spots) assert.ok(Math.abs(s.at[0]) < w / 2 && Math.abs(s.at[1]) < d / 2 && !blocks.some(([x0, z0, x1, z1]) => s.at[0] > x0 - 0.5 && s.at[0] < x1 + 0.5 && s.at[1] > z0 - 0.5 && s.at[1] < z1 + 0.5), `${s.key}: she can stand there`);
-  const moved = /const MOVED[^=]*= \{([^}]*)\}/.exec(read("app/live/town/TownScene.tsx"))![1]; assert.match(moved, /jyse: "exchange"/, "an old link to the stock exchange still opens it"); assert.match(moved, /trader: "agent"/, "and one to the trading agent's own building opens the workshop");
+  const moved = /const MOVED[^=]*= \{([^}]*)\}/.exec(read("app/live/town/TownScene.tsx"))![1]; assert.match(moved, /jyse: "exchange"/, "an old link to the stock exchange still opens it"); assert.match(moved, /trader: "agent"/, "and one to the trading agent's own building opens the workshop"); for (const k of ["jlex", "universe", "street", "jkrw"]) { assert.match(moved, new RegExp(`${k}: "townhall"`), `and one to ${k} opens the Town Hall`); assert.ok(!PLACES.some((x) => (x.key as string) === k)); }
 });
 
 // jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?" · "합쳐줘"
