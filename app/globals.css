@@ -2113,8 +2113,8 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-agora nav button:disabled { opacity: .45; cursor: default; }
 .jt-agora[data-open] nav { gap: 6px; }
 .jt-agora[data-open] nav span { min-width: 44px; }
-.jt-agora[data-open] nav button { flex: 0 0 44px; padding: 4px 2px; }
-.jt-agora[data-open] nav button:is([data-key="list"], [data-key="again"]) { flex: 1 1 0; padding: 4px; font-size: 13.5px; white-space: nowrap; }
+.jt-agora nav button:is([data-key="prev"], [data-key="next"]) { flex: 0 0 44px; padding: 4px 2px; }
+.jt-agora nav button:is([data-key="list"], [data-key="again"], [data-key="add"]) { flex: 1 1 0; padding: 4px; font-size: 13.5px; white-space: nowrap; }
 /* 말풍선이 높이 자랄 수 있게, 아고라에서는 왼쪽 위의 단추들이 한 줄에 선다 */
 .jt-stage[data-agora] .jt-top { flex-direction: row; flex-wrap: wrap; align-items: center; }
 /* 아고라의 말풍선. 크기와 자리는 bubble.tsx 가 정한다 */

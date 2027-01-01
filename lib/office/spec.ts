@@ -36,6 +36,8 @@
 //     나오기 전까지는 되돌릴 수 있다 (engine.ts resetTopic).
 //   - 말마다 게시판에 그릴 작은 그림이 함께 온다 (sketch.ts).
 //   - 말마다 목표로 가는 일을 하나씩 맡는다: 목표, 첫걸음, 하루, 걸림돌, 확인, 그리고 결론. 정해진 것은 적어 두어 되풀이하지 않는다 (steps.ts, jay, 2026-12-31).
+//   - 주제 목록에 누구나 질문을 더할 수 있다 (jay, 2027-01-01: "아고라 주제 목록에 사용자가 질문을 추가할 수 있는 기능"). 적은 질문은 앨리스의 첫마디가 되고, 누른 에이전트가 거기에 답한다. 오너의
+//     질문은 모두가 보는 목록에 들어가고, 방문자의 질문은 그 사람의 브라우저에만 남는다: 공개된 목록에 아무나 글을 올리는 일은 없다. 아무도 답하지 않은 질문은 목록에서 뺄 수 있다.
 //   - 모두가 보는 대화에 새 말을 더하는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다. 방문자가 앨리스로 말을 걸면 그때부터는 에이전트가 정말로
 //     답한다. 그 대화는 방문자의 브라우저에만 있고 저장하지 않는다 (engine.ts reply). 드는 돈은 VISIT_CAP 과 VISITORS_CAP 안에서, 하루 상한에 함께 센다.
 //
@@ -78,6 +80,12 @@ export function visitLines(x: unknown): { agent: string; text: string }[] | null
   return out.every((l) => typeof l.agent === "string" && l.agent !== JAY_KEY && l.text && l.text.length <= (l.agent === ALICE.key ? ALICE_MAX : LINE_MAX)) && out.some((l) => l.agent === ALICE.key) ? out : null;
 }
 
+/** A question somebody puts on the list of topics, on one line, or null when it can't be one. */
+export function questionOf(x: unknown): string | null {
+  const s = typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "";
+  return s && s.length <= TITLE_MAX ? s : null;
+}
+
 /** The next line `who` said after line `now`, going round to the start again. -1 when they haven't spoken on this topic. What a visitor hears when they click someone. */
 export function nextBy(lines: { agent: string }[], now: number, who: string): number {
   for (let k = 1; k <= lines.length; k++) { const i = (now + k) % lines.length; if (lines[i].agent === who) return i; }
@@ -89,9 +97,9 @@ export const isDefaultSet = (agents: Agent[]) =>
   agents.length === DEFAULT_AGENTS.length && agents.every((a, i) => a.key === DEFAULT_AGENTS[i].key);
 
 const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
-/** "claude-haiku-5-5" → "Claude Haiku 5.5", "gpt-6.1-terra" → "GPT-6.1 Terra", "qwen3.8:27b" → "Qwen3.8 27B". 모르는 꼴이면 그대로 — 로컬 모델 "jayi" 도 그대로 "jayi". */
+/** "claude-haiku-5-5" → "Claude Haiku 5.5", "gpt-6.1-terra" → "GPT-6.1 Terra", "qwen3.8:27b" → "Qwen3.8 27B". 얼마나 줄인 파일인지(-nvfp4, -q4_K_M)는 이름에서 뺀다. 모르는 꼴이면 그대로 — 로컬 모델 "jayi" 도 그대로 "jayi". */
 export function modelLabel(id: string): string {
-  const c = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id), g = /^gpt-([\d.]+)-([a-z]+)$/.exec(id), q = /^qwen([\d.]+):([\w-]+)$/.exec(id);
+  const c = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id), g = /^gpt-([\d.]+)-([a-z]+)$/.exec(id), q = /^qwen([\d.]+):([\w-]+?)(?:-(?:nvfp|fp|bf|int|q)\d\w*)?$/i.exec(id);
   return c ? `Claude ${cap1(c[1])} ${c[2]}.${c[3]}` : g ? `GPT-${g[1]} ${cap1(g[2])}` : q ? `Qwen${q[1]} ${q[2].toUpperCase()}` : id;
 }
 

@@ -10,7 +10,7 @@ import { CAFE_NAME } from "./menu";
 import { AGORA, AGORA_ICON, AGORA_NAME, BOARD, CAFE, LANES, PLACES, POOL, SQUARE, frame, type Place } from "./places";
 import { toneOf } from "./agora";
 import { drawSketch, sketchText } from "./sketch";
-import { before, controls, noteOf, typingNote, waiting, type Key, type Line, type Player } from "./talk";
+import { before, controls, noteOf, rowNote, typingNote, waiting, type Key, type Line, type Player } from "./talk";
 import { AliceForm, Before } from "./bubble";
 import { Typed } from "./typed";
 
@@ -146,14 +146,17 @@ function Drawing({ line, lang, tone }: { line: Line; lang: Lang; tone: string })
 /** What the board beside the table shows, on a phone or in a low window, where the board is too small to read or not on screen: the topics, or the line somebody is saying with
  *  its diagram, and the same buttons (controls in talk.ts). It is the only box there, and the speech bubble stays away (jay, 2026-12-30: "너무 많은 정보창을 혼란을 주지"). */
 export function AgoraCard({ player, owner, lang, onTopic, onDone }: { player: Player; owner: boolean; lang: Lang; onTopic: (id: number) => void; onDone: () => void }) {
-  const { talk, now, open, picked, thinking, typing } = player, { prev, next, count, list, again } = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
+  const { talk, now, open, picked, thinking, typing } = player, { prev, next, count, list, again, add } = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
   const [mine, setMine] = useState(false), last = before({ talk, now, thinking, typing: false }); // mine: 적는 칸에 커서가 있다. 그동안에는 들리던 말이 앞의 말이라 흐려지고, 칸 위에 앨리스의 이름이 선다
-  // 이야기 중에는 단추 넷이 한 줄에 선다. 그때 ◀ ▶ 는 화살표만 보인다
-  const key = ({ label, on, act }: Key, name: string, short = false) => <button key={name} type="button" data-key={name} disabled={!on} onClick={act} aria-label={label}>{short ? label.replace(/[^◀▶]/g, "") : label}</button>, tone = line ? toneOf(line.key, talk!.agents) : "#8ea2cc";
+  // 목록이 길면 고른 줄이 보이는 데까지 넘겨 둔다
+  const rows = useRef<HTMLOListElement>(null), many = talk!.topics.length;
+  useEffect(() => { const ol = rows.current, li = ol?.querySelector('[aria-pressed="true"]')?.parentElement; if (ol && li) ol.scrollTop = Math.max(0, li.offsetTop - ol.offsetTop - ol.clientHeight + li.offsetHeight + 8); }, [open, picked, many]);
+  // 단추 서넛이 한 줄에 서서, ◀ ▶ 는 화살표만 보인다
+  const key = ({ label, on, act }: Key, name: string) => <button key={name} type="button" data-key={name} disabled={!on} onClick={act} aria-label={label}>{/[◀▶]/.exec(label)?.[0] ?? label}</button>, tone = line ? toneOf(line.key, talk!.agents) : "#8ea2cc";
   return (
     <section className="jt-agora" data-open={open || undefined} data-typing={(open && mine) || undefined} aria-label={pick(lang, "아고라의 게시판", "The Agora's board")}>
-      {!open ? <ol data-scroll>
-        {talk!.topics.map((t) => <li key={t.id}><button type="button" aria-pressed={t.id === picked} onClick={() => onTopic(t.id)}><b>{t.no}.</b><span>{t.title}</span><small>{pick(lang, `${t.turns}마디`, `${t.turns} lines`)}</small></button></li>)}
+      {!open ? <ol ref={rows} data-scroll>
+        {talk!.topics.map((t) => <li key={t.id}><button type="button" aria-pressed={t.id === picked} onClick={() => onTopic(t.id)}><b>{t.no}.</b><span>{t.title}</span><small>{rowNote(t, lang)}</small></button></li>)}
       </ol> : <>
         <h3>{talk!.no}. {talk!.title}</h3>
         <div aria-live="polite">
@@ -162,9 +165,9 @@ export function AgoraCard({ player, owner, lang, onTopic, onDone }: { player: Pl
         </div>
       </>}
       {open && mine && <b className="jt-agora-me">{pick(lang, ALICE.nameKo, ALICE.name)}</b>}
-      {talk!.id === picked && <AliceForm player={player} owner={owner} lang={lang} open={typing} onClose={onDone} onCursor={setMine} />}
-      <small role="status">{typing || player.draft ? typingNote(owner, lang) : noteOf(player, owner, lang)}</small>
-      <nav>{list && key(list, "list")}{key(prev, "prev", open)}<span>{count}</span>{key(next, "next", open)}{again && key(again, "again")}</nav>
+      {(talk!.id === picked || typing === "topic") && <AliceForm player={player} owner={owner} lang={lang} open={!!typing} onClose={onDone} onCursor={setMine} />}
+      <small role="status">{!player.why && (typing || player.draft) ? typingNote(owner, lang, typing === "topic") : noteOf(player, owner, lang)}</small>
+      <nav>{list && key(list, "list")}{key(prev, "prev")}<span>{count}</span>{key(next, "next")}{again && key(again, "again")}{add && key(add, "add")}</nav>
     </section>
   );
 }
