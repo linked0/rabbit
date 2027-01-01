@@ -5,11 +5,11 @@ import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
 import { ALICE, JAY_KEY, agentName, colorOf, type Agent } from "@/lib/office/spec";
-import { BOX, FONT, PLANE, Part, TUBE, canvasTexture, cut, fold, solid, type V3 } from "./art";
+import { FONT, PLANE, Part, canvasTexture, cut, fold, solid, type V3 } from "./art";
 import { Kit, Words } from "./kit";
 import { Seat } from "./chair";
 import type { Pioneer } from "./pioneers";
-import { AGORA, AGORA_NAME, JAY, chairsOf, onFloor, seatsOf } from "./places";
+import { AGORA, AGORA_ICON, AGORA_NAME, JAY, chairsOf, onFloor, seatsOf } from "./places";
 import { Sitter, figures } from "./sitters";
 import { drawQuote, drawSketch, words, type Box } from "./sketch";
 import { TOPICS_SHOWN, controls, noteOf, rowNote, topicPage, waiting, type Player } from "./talk";
@@ -23,15 +23,15 @@ import { TABLE } from "./walk";
 //     ("이야기가 시작되면 저 보드는 화자의 내용에 대한 다이어그램이 그려지면 좋을 듯"). 아래의 ◀ ▶ 는 목록에서는 주제를, 이야기에서는 말을 넘긴다. 폰에서는 화면 아래의 카드가 같은 일을 한다 (hud.tsx).
 //   - 앨리스가 이 바닥에 멈춰 서거나 무엇이든 누르면, 앨리스는 의자에 앉고 카메라가 앞에 서서 모두를 한 화면에 담는다(agoraEye).
 
-const STONE = "#f5ecdb", EDGE = "#dfcfb3", LINE = "#cdb798";
+const LINE = "#cdb798";
 const { plan: PLAN } = AGORA, [TX, TZ] = PLAN.table; // 여기의 그림은 모두 아고라의 자리표에 그리고, 맨 아래 Agora 가 통째로 옮기고 돌린다
 
-/** The camera in front of the table, as near as lets everybody at it and the board fit. On a tall phone the board is left out (the card at the bottom of the screen has all of it),
+/** The camera in front of the table, as near as lets everybody at it and the big board behind them fit. On a tall phone the board is left out (the card at the bottom of the screen has all of it),
  *  and the camera looks lower, so that they sit above the card. */
 export function agoraEye(aspect: number, fov: number) {
-  const t = Math.tan((fov * Math.PI) / 360), tall = aspect < 0.9, back = Math.max(8.6, (tall ? 6.6 : 12.4) / (2 * t * aspect)), up = (back - 8.6) * 0.12;
-  const [x, z] = onFloor(tall ? [TX, TZ - 0.1] : [0.9, -0.6]);
-  return tall ? { x, z, y: 5.2 + up, back, tilt: 40 } : { x, z, y: 5 + up, back, tilt: 18 };
+  const t = Math.tan((fov * Math.PI) / 360), tall = aspect < 0.9, back = tall ? Math.max(8.6, 6.6 / (2 * t * aspect)) : Math.max(11.6, 16.6 / (2 * t * aspect)), up = (back - 8.6) * 0.12;
+  const [x, z] = onFloor(tall ? [TX, TZ - 0.1] : [-0.6, TZ]);
+  return tall ? { x, z, y: 5.2 + up, back, tilt: 40 } : { x, z, y: 5.6 + (back - 11.6) * 0.1, back, tilt: 5 };
 }
 
 /** Over somebody's head, where the tail of the speech bubble points. The bubble measures itself again when this changes, so each spot stays the same object. */
@@ -44,8 +44,8 @@ export function headOf(key: string, agents: Agent[]): V3 {
   return spots.get(id)!;
 }
 export const toneOf = (key: string, agents: Agent[]) => (key === JAY_KEY ? "#c2410c" : colorOf(key === ALICE.key ? ALICE : agents.find((a) => a.key === key) ?? { key }, Math.max(0, agents.findIndex((a) => a.key === key))));
-/** The speech bubble stays between these when it can: the open side on the left, and the board's edge on the right. */
-export const BETWEEN = ([[-7, -2], [PLAN.board[0] - AGORA.board.w / 2 - 0.1, PLAN.board[1]]] as [number, number][]).map((p): V3 => { const [x, z] = onFloor(p); return [x, 4, z]; }) as [V3, V3];
+/** The speech bubble stays between these when it can: the open side on the left, and the middle of the board, where the picture of a talk starts, on the right. */
+export const BETWEEN = ([[-11, PLAN.board[1]], [-1.15, PLAN.board[1]]] as [number, number][]).map((p): V3 => { const [x, z] = onFloor(p); return [x, 4, z]; }) as [V3, V3];
 
 /* ── the table ── */
 
@@ -83,18 +83,21 @@ function Table({ player: { talk, now, thinking }, lang, close, still, onSpeak }:
 
 /* ── the board ── */
 
-const W = 760, H = Math.round((W * AGORA.board.h) / AGORA.board.w); // 게시판의 그림 (px)
-const PREV: Box = { x: 24, y: H - 98, w: 224, h: 76 }, NEXT: Box = { ...PREV, x: W - 248 }, LIST: Box = { x: 24, y: 22, w: 250, h: 60 }, AGAIN: Box = { ...LIST, x: W - 274 }, NOTE: Box = { x: 30, y: H - 172, w: W - 60, h: 62 };
-const ROWS = 92, STAGE: Box = { x: 26, y: 262, w: W - 52, h: NOTE.y - 262 - 14 };
+// 2026-12-26 부터 이 자리에 있던 안내판의 모양 그대로다 (jay, 2027-01-01: "저 안내판을 없애고 그 자리에 아고라 주제 목록을 보여줘", "질문 목록을 안내판 형태에 그대로 적용하면 좋을것 같아"): 높은 기둥 둘 위에 넓은 판이
+// 걸리고 기와지붕이 덮는다. 목록은 판 전체를 쓴다. 이야기가 시작되면 왼쪽에는 주제만 남고(그 앞에 말풍선이 뜬다), 오른쪽에 지금 하는 말의 그림이 그려진다.
+const W = 1240, H = Math.round((W * AGORA.board.h) / AGORA.board.w), SPLIT = 486; // 판의 그림 (px), SPLIT: 이야기할 때 오른쪽 칸이 시작하는 곳
+const PREV: Box = { x: 28, y: H - 96, w: 260, h: 72 }, NEXT: Box = { ...PREV, x: W - 288 }, AGAIN: Box = { x: W - 318, y: 24, w: 290, h: 64 }, NOTE: Box = { x: 310, y: H - 54, w: W - 620, h: 36 }, COUNT: Box = { x: 310, y: H - 100, w: W - 620, h: 46 };
+const TALK = { prev: { x: SPLIT + 14, y: H - 96, w: 216, h: 72 }, next: { x: W - 244, y: H - 96, w: 216, h: 72 }, list: { x: SPLIT + 14, y: 24, w: 250, h: 58 }, again: { x: W - 278, y: 24, w: 250, h: 58 }, count: { x: SPLIT + 238, y: H - 96, w: W - 244 - SPLIT - 246, h: 72 }, note: { x: SPLIT + 20, y: H - 158, w: W - SPLIT - 54, h: 54 } } satisfies Record<string, Box>;
+const ROWS = 112, STAGE: Box = { x: SPLIT + 18, y: 232, w: W - SPLIT - 50, h: TALK.note.y - 232 - 10 };
 const has = ({ x, y, w, h }: Box, px: number, py: number) => px >= x && px <= x + w && py >= y && py <= y + h;
 type Button = { b: Box; label: string; on: boolean; gold: boolean; act: () => void };
 type Row = { b: Box; id: number; no: number; title: string; note: string; on: boolean };
 
 function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner: boolean; lang: Lang; onUse: () => void; onTopic: (id: number) => void }) {
   const { w, h, low } = AGORA.board, [x, z] = PLAN.board, turn = AGORA.board.turn - AGORA.turn, { talk, now, open, picked, thinking } = player, topics = talk?.topics ?? [], c = controls(player, owner, lang), line = open && !thinking ? talk?.lines[now] : undefined;
-  const { page } = topicPage(topics, picked), step = Math.min(176, (NOTE.y - 8 - ROWS) / Math.max(3, Math.min(topics.length, TOPICS_SHOWN)));
-  const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 20, y: ROWS + i * step, w: W - 40, h: step - 14 }, id: t.id, no: t.no, title: t.title, note: rowNote(t, lang), on: t.id === picked }));
-  const buttons: Button[] = [{ b: PREV, ...c.prev, gold: true }, { b: NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: LIST, ...c.list, gold: false }] : []), ...(c.again ? [{ b: AGAIN, ...c.again, gold: false }] : []), ...(c.add ? [{ b: AGAIN, ...c.add, gold: false }] : [])];
+  const { page } = topicPage(topics, picked), step = Math.min(150, (COUNT.y - 10 - ROWS) / Math.max(3, Math.min(topics.length, TOPICS_SHOWN)));
+  const rows: Row[] = open ? [] : topics.slice(page * TOPICS_SHOWN, (page + 1) * TOPICS_SHOWN).map((t, i) => ({ b: { x: 28, y: ROWS + i * step, w: W - 56, h: step - 14 }, id: t.id, no: t.no, title: t.title, note: rowNote(t, lang), on: t.id === picked }));
+  const buttons: Button[] = [{ b: open ? TALK.prev : PREV, ...c.prev, gold: true }, { b: open ? TALK.next : NEXT, ...c.next, gold: true }, ...(c.list ? [{ b: TALK.list, ...c.list, gold: false }] : []), ...(c.again ? [{ b: TALK.again, ...c.again, gold: false }] : []), ...(c.add ? [{ b: AGAIN, ...c.add, gold: false }] : [])];
   const speaker = thinking ? { name: thinking === ALICE.key ? agentName(ALICE, lang) : talk?.agents.find((a) => a.key === thinking)?.shown ?? thinking, tone: toneOf(thinking, talk?.agents ?? []), aim: "" } : line && { name: line.who, tone: toneOf(line.key, talk!.agents), aim: line.aim };
   const key = JSON.stringify({ open, rows, buttons, count: c.count, note: noteOf(player, owner, lang), topic: talk ? `${talk.no}. ${talk.title}` : "", speaker, sketch: line?.sketch, text: line?.text, wait: waiting(player, lang) });
   const map = useMemo(() => canvasTexture(W, H, (g) => {
@@ -103,21 +106,24 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
     const cell = ({ x, y, w, h }: Box, fill: string, edge: string, line: number) => { g.beginPath(); g.roundRect(x, y, w, h, 16); g.fillStyle = fill; g.fill(); g.strokeStyle = edge; g.lineWidth = line; g.stroke(); };
     g.fillStyle = "#1d2436"; g.fillRect(0, 0, W, H);
     for (const { b, label, on, gold } of f.buttons) { cell(b, !on ? "#222b42" : gold ? "#ffd84d" : "#33456f", !on ? "#2c3753" : gold ? "#ffd84d" : "#5b6fa3", 2); words(g, label, { x: b.x + 8, y: b.y, w: b.w - 16, h: b.h }, gold ? 36 : 30, { color: !on ? "#5d6a88" : gold ? "#2b2430" : "#ffffff" }); }
-    words(g, f.count, { x: PREV.x + PREV.w + 8, y: PREV.y, w: NEXT.x - PREV.x - PREV.w - 16, h: PREV.h }, 36); words(g, f.note, NOTE, 26, { color: "#a9b8d6" });
+    words(g, f.count, f.open ? TALK.count : COUNT, 36); words(g, f.note, f.open ? TALK.note : NOTE, 26, { color: "#a9b8d6", least: 20 });
     if (!f.open) {
-      font(44); g.fillStyle = "#ffd84d"; g.fillText(pick(lang, "주제 목록", "Topics"), 30, 50);
+      font(44); g.fillStyle = "#ffd84d"; g.fillText(pick(lang, "🗣️ 아고라 주제 목록", "🗣️ The Agora's topics"), 32, 58);
       for (const { b, no, title, note, on } of f.rows) {
         cell(b, on ? "#33456f" : "#263150", on ? "#ffd84d" : "#3d4b70", on ? 5 : 2); font(28); const right = g.measureText(note).width; g.fillStyle = "#9fb0cf"; g.fillText(note, b.x + b.w - 24 - right, b.y + b.h / 2);
-        font(33); g.fillStyle = "#ffffff"; const text = fold(g, `${no}. ${title}`, b.w - 74 - right, 3); text.forEach((l, k) => g.fillText(l, b.x + 24, b.y + b.h / 2 + (k - (text.length - 1) / 2) * 40));
+        font(37); g.fillStyle = "#ffffff"; const text = fold(g, `${no}. ${title}`, b.w - 80 - right, 2); text.forEach((l, k) => g.fillText(l, b.x + 28, b.y + b.h / 2 + (k - (text.length - 1) / 2) * 44));
       }
       return;
     }
-    words(g, f.topic, { x: 30, y: 92, w: W - 60, h: 36 }, 28, { align: "left", color: "#a9b8d6", least: 20 });
-    if (f.speaker) { g.beginPath(); g.arc(44, 156, 13, 0, Math.PI * 2); g.fillStyle = f.speaker.tone; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.stroke(); font(28); const { aim } = f.speaker, tag = aim ? g.measureText(aim).width + 32 : 0; font(36); g.fillStyle = "#ffd84d"; const name = cut(g, f.speaker.name, W - 124 - tag); g.fillText(name, 70, 157);
-      if (aim) { const at = 70 + g.measureText(name).width + 18; g.beginPath(); g.roundRect(at, 135, tag, 44, 22); g.fillStyle = "#33456f"; g.fill(); font(28); g.fillStyle = "#cbd7f0"; g.fillText(aim, at + 16, 158); } }
-    if (f.sketch) { words(g, pick(lang, f.sketch.title.ko, f.sketch.title.en), { x: 30, y: 186, w: W - 60, h: 66 }, 42, { least: 28 }); drawSketch(g, STAGE, f.sketch, lang, f.speaker?.tone ?? "#8ea2cc"); }
-    else if (f.text) drawQuote(g, { ...STAGE, y: 190, h: STAGE.y + STAGE.h - 190 }, f.text, f.speaker?.tone ?? "#8ea2cc");
-    else words(g, f.wait, { x: 60, y: 190, w: W - 120, h: STAGE.y + STAGE.h - 190 }, 40, { color: "#cbd7f0" });
+    // 왼쪽: 지금 나누는 주제. 그 아래는 말풍선이 뜨는 자리라 비워 둔다
+    g.fillStyle = "#263150"; g.fillRect(0, 0, SPLIT, H); g.fillStyle = "#ffd84d"; g.fillRect(SPLIT - 4, 0, 4, H);
+    font(26); g.fillStyle = "#9fb0cf"; g.fillText(pick(lang, "지금 나누는 주제", "What we are talking about"), 32, 52); font(38); g.fillStyle = "#ffffff"; fold(g, f.topic, SPLIT - 70, 4).forEach((l, k) => g.fillText(l, 32, 104 + k * 50));
+    const X = SPLIT + 20, R = W - 28;
+    if (f.speaker) { g.beginPath(); g.arc(X + 14, 126, 13, 0, Math.PI * 2); g.fillStyle = f.speaker.tone; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.stroke(); font(28); const { aim } = f.speaker, tag = aim ? g.measureText(aim).width + 32 : 0; font(36); g.fillStyle = "#ffd84d"; const name = cut(g, f.speaker.name, R - X - 70 - tag); g.fillText(name, X + 40, 127);
+      if (aim) { const at = X + 40 + g.measureText(name).width + 18; g.beginPath(); g.roundRect(at, 105, tag, 44, 22); g.fillStyle = "#33456f"; g.fill(); font(28); g.fillStyle = "#cbd7f0"; g.fillText(aim, at + 16, 128); } }
+    if (f.sketch) { words(g, pick(lang, f.sketch.title.ko, f.sketch.title.en), { x: X, y: 158, w: R - X, h: 66 }, 42, { least: 28 }); drawSketch(g, STAGE, f.sketch, lang, f.speaker?.tone ?? "#8ea2cc"); }
+    else if (f.text) drawQuote(g, { ...STAGE, y: 166, h: STAGE.y + STAGE.h - 166 }, f.text, f.speaker?.tone ?? "#8ea2cc");
+    else words(g, f.wait, { x: X + 20, y: 166, w: R - X - 40, h: STAGE.y + STAGE.h - 166 }, 40, { color: "#cbd7f0" });
   }), [key, lang]);
   useEffect(() => () => map.dispose(), [map]);
   /** What a point on the board does, or nothing. */
@@ -128,14 +134,17 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
   const top = low + h;
   return (
     <group position={[x, 0, z]} rotation={[0, turn, 0]}>
-      {[-1, 1].map((k) => <Part key={k} c="#6b4a30" at={[k * (w / 2 - 0.1), (top + 0.25) / 2, -0.2]} s={[0.24, top + 0.25, 0.24]} />)}
-      <Part c="#8a5a36" at={[0, low + h / 2, -0.08]} s={[w + 0.34, h + 0.34, 0.16]} /><Part c="#c98d52" at={[0, low + h / 2, -0.03]} s={[w + 0.14, h + 0.14, 0.12]} />
+      {[-1, 1].map((k) => <Part key={k} c="#6b4a30" at={[k * (w / 2 - 0.5), (top + 0.4) / 2, -0.42]} s={[0.5, top + 0.4, 0.5]} />)}
+      <Part c="#6b4a30" at={[0, low - 0.2, -0.42]} s={[w - 0.6, 0.34, 0.34]} />
+      <Part c="#8a5a36" at={[0, low + h / 2, -0.14]} s={[w + 0.7, h + 0.7, 0.24]} /><Part c="#c98d52" at={[0, low + h / 2, -0.05]} s={[w + 0.32, h + 0.32, 0.14]} />
       <mesh geometry={PLANE} position={[0, low + h / 2, 0.04]} scale={[w, h, 1]}
         onClick={(e) => { if (e.delta > 8) return; e.stopPropagation(); under(e)?.(); }}
         onPointerMove={(e) => { e.stopPropagation(); document.body.style.cursor = under(e) ? "pointer" : ""; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
         <meshBasicMaterial map={map} toneMapped={false} />
       </mesh>
-      <Part c="#b5533a" at={[0, top + 0.36, -0.1]} s={[w + 0.8, 0.18, 0.7]} r={[0.14, 0, 0]} />
+      {/* 기와지붕과, 그 앞에 붙은 이름 */}
+      <Part c="#3f9d97" at={[0, top + 0.72, -0.2]} s={[w + 1.8, 0.36, 1.5]} r={[0.12, 0, 0]} /><Part c="#2f7f7a" at={[0, top + 0.98, -0.3]} s={[w + 1.4, 0.24, 0.6]} />
+      <Part c="#a8693c" at={[0, top + 0.98, 0.5]} s={[3.5, 1.02, 0.14]} /><Words text={`${AGORA_ICON} ${pick(lang, AGORA_NAME.ko, "AGORA")}`} at={[0, top + 0.98, 0.59]} w={3.24} h={0.8} bg="#fff6e2" fg="#3a2a1c" />
     </group>
   );
 }
@@ -144,25 +153,7 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
 
 const ring = (r0: number, r1: number) => new THREE.RingGeometry(r0, r1, 72).rotateX(-Math.PI / 2);
 const FLOOR = { disc: new THREE.CircleGeometry(AGORA.r, 72).rotateX(-Math.PI / 2), rim: ring(AGORA.r - 0.3, AGORA.r) };
-const GABLE = (() => { const s = new THREE.Shape(); s.moveTo(-1, 0); s.lineTo(1, 0); s.lineTo(0, 1); s.lineTo(-1, 0); return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5); })();
-const ROOF = 4.2; // 기둥 위 들보의 높이
 const ASIDE = { solid: true, front: true, w: AGORA.r * 2, d: AGORA.r * 2 };
-
-/** The four columns behind the table with the beams on them, and the name over the middle. */
-function Colonnade({ lang }: { lang: Lang }) {
-  const cs = PLAN.columns;
-  return (<>
-    {cs.map(([x, z]) => (
-      <group key={x} position={[x, 0, z]}>
-        <Part c={EDGE} at={[0, 0.13, 0]} s={[0.98, 0.26, 0.98]} /><Part g={TUBE} c={STONE} at={[0, ROOF / 2, 0]} s={[0.34, ROOF, 0.34]} />
-        <Part g={TUBE} c={EDGE} at={[0, 0.36, 0]} s={[0.42, 0.2, 0.42]} /><Part g={TUBE} c={EDGE} at={[0, ROOF - 0.32, 0]} s={[0.42, 0.14, 0.42]} /><Part c={EDGE} at={[0, ROOF - 0.12, 0]} s={[0.94, 0.24, 0.94]} />
-      </group>
-    ))}
-    {cs.slice(1).map(([x, z], i) => { const [a, b] = cs[i], dx = x - a, dz = z - b; return <Part key={x} g={BOX} c={STONE} at={[(x + a) / 2, ROOF + 0.26, (z + b) / 2]} s={[Math.hypot(dx, dz) + 0.62, 0.52, 0.72]} r={[0, -Math.atan2(dz, dx), 0]} />; })}
-    <Part g={GABLE} c="#c9694a" at={[(cs[1][0] + cs[2][0]) / 2, ROOF + 0.52, cs[1][1]]} s={[2.6, 1.05, 0.9]} />
-    <Words text={pick(lang, AGORA_NAME.ko, "AGORA")} at={[(cs[1][0] + cs[2][0]) / 2, ROOF + 0.26, cs[1][1] + 0.38]} w={2.5} h={0.5} bg="#3b3340" fg="#ffd84d" />
-  </>);
-}
 
 /** `close` is set while the camera stands in front of them. `onSpeak` is a click on an agent, `onTopic` one on a topic, and `onUse` comes before any other button of the board. */
 export function Agora({ player, owner, lang, close, still, onSpeak, onTopic, onUse }: {
@@ -174,7 +165,6 @@ export function Agora({ player, owner, lang, close, still, onSpeak, onTopic, onU
     </group>
     {/* 땅 위로 솟은 것은 이 둘레의 문을 마주 볼 때 비켜 준다 (TownScene 의 solids) */}
     <group position={[AGORA.at[0], 0, AGORA.at[1]]} userData={ASIDE}><group rotation={[0, AGORA.turn, 0]}>
-    <Colonnade lang={lang} />
     <Table player={player} lang={lang} close={close} still={still} onSpeak={onSpeak} />
     <Board player={player} owner={owner} lang={lang} onUse={onUse} onTopic={onTopic} />
     </group></group>

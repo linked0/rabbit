@@ -8,7 +8,7 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with
 const { NPCS, GUIDES, guideKey, npcOf } = await import("../app/live/town/npcs.ts");
 const { GUESTS, tableOf } = await import("../app/live/town/guests.ts");
 const { SHOWN, within } = await import("../app/live/town/nearby.ts");
-const { PLACES } = await import("../app/live/town/places.ts");
+const { PLACES, ZONES } = await import("../app/live/town/places.ts");
 const { DRINKS, CAKES, priced } = await import("../app/live/town/menu.ts");
 const { MOST, along, flight } = await import("../app/live/town/coins.tsx");
 const { boxRoom, fourOf, introOf, needed, nextOf, placesOf } = await import("../app/live/town/ask.tsx");
@@ -29,7 +29,7 @@ const all = Object.values(NPCS), LANGS = ["ko", "en"] as const;
 const prompt = (q: string, npc?: string) => buildChatSystemMessage(q, undefined, npc).content;
 
 test("everybody has four questions or more, each in Korean and in English, none twice", () => {
-  assert.equal(all.length, PLACES.length + 13, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and five robots
+  assert.equal(all.length, PLACES.length + 12, `${all.length} characters`); // the rabbit in every building, and out on the square Jay, the rabbit, the barista, the four at the café's tables, the payment agent and the four robots, one for each quarter
   for (const n of all) {
     assert.ok(n.asks.length >= 4, n.key);
     for (const l of LANGS) assert.equal(new Set(n.asks.map((q) => q[l])).size, n.asks.length, `${n.key} ${l}`);
@@ -320,7 +320,7 @@ test("a robot that walks through the near plane of a talk isn't drawn cut open",
 
 // jay, 2026-12-31: "에이전트와 마주치면 일단 에이전트가 자기 소개를 하고 앨리스가 물어보는 형식으로" · "로봇을 얘기하는거임"
 test("a robot says who it is before Alice asks, and doesn't say it again once it has answered her", () => {
-  const robots = Object.values(NPCS).filter((n) => /^bot-|^payer$/.test(n.key)); assert.equal(robots.length, 6);
+  const robots = Object.values(NPCS).filter((n) => /^bot-|^payer$/.test(n.key)); assert.equal(robots.length, 5);
   for (const n of robots) {
     assert.ok(n.hello, `${n.key} introduces itself`); assert.ok(n.hello.ko.includes(`저는 ${n.name.ko}`), n.hello.ko); assert.ok(n.hello.en.includes(`I'm ${n.name.en.replace(/^The /, "the ")}`), n.hello.en);
     assert.match(n.hello.ko, /요[!.?].*\?$/, "and ends by asking what she wants to know"); assert.match(n.hello.en, /\?$/); assert.ok(n.hello.ko.length <= 80 && n.hello.en.length <= 150, `${n.key} fits a phone's box`);
@@ -334,6 +334,16 @@ test("a robot says who it is before Alice asks, and doesn't say it again once it
   const board = readFileSync(new URL("../app/live/town/ask.tsx", import.meta.url), "utf8"); assert.match(board, /\[spoken, setSpoken\] = useState\(!intro\)/); assert.match(board, /!alone && \(spoken \|\| now\) && <div ref=\{asks\}/); assert.match(board, /alone && spoken && <>\{list\}/);
 });
 
+// jay, 2027-01-01: "그 카테고리에 대한 에이전트가 있었으면 좋겠는데"
+test("each quarter has one robot that looks after it: it names every shop there, and the model hears about each of them and about no other quarter as its own", () => {
+  assert.deepEqual(Object.keys(NPCS).filter((k) => k.startsWith("bot-")).sort(), ZONES.map((z) => z.bot).sort());
+  for (const z of ZONES) {
+    const n = NPCS[z.bot], mine = PLACES.filter((p) => p.zone === z.key); assert.equal(n.color, z.color, "in its quarter's colour"); assert.ok(n.asks.length >= 4);
+    for (const l of LANGS) { const s = sceneOf(z.bot, l)!.text, own = (n.facts ?? []).map((f) => (typeof f === "string" ? f : f[l])).join("\n"); for (const p of mine) { assert.ok(own.includes(p.name[l]) && own.includes(p.blurb[l]), `${z.bot} ${l}: ${p.key}`); assert.ok(s.includes(p.blurb[l]), p.key); } for (const p of PLACES) if (p.zone !== z.key) assert.ok(!own.includes(p.blurb[l]), `${z.bot} ${l} doesn't look after ${p.key}`); }
+  }
+  assert.ok(!NPCS[guideKey("trader")] && !("trader" in GUIDES), "the trading agent lives in the workshop now"); assert.match(GUIDES.agent.lines.map((l) => l.ko).join(" "), /트레이딩 에이전트/);
+});
+
 // jay, 2027-01-01: "위에서 보기 메뉴 옆에 기본모델 설정을 해줄래? … 아고라는 현재대로 유지하고, 나머지 에이전트나, 제이, 철학자들에 대한 기본 설정"
 test("the default model: the picked one answers for everybody but the Agora, and a pick that isn't offered changes nothing", () => {
   const two = chatModelChoices({ OPEN_MODEL_ENDPOINT: "http://127.0.0.1:4300/v1", OPEN_MODEL_NAME: "qwen4:35b-a3b-nvfp4" }), ids = (m: typeof two) => m.map((x) => x.id);
@@ -342,6 +352,6 @@ test("the default model: the picked one answers for everybody but the Agora, and
   assert.equal(shortOf(two[0]), "Qwen4"); assert.equal(shortOf({ id: "claude", label: "Claude Sonnet 5.5" }), "Sonnet 5.5");
   const src = (f: string) => readFileSync(new URL(`../app/live/town/${f}`, import.meta.url), "utf8"), scene = src("TownScene.tsx");
   assert.match(scene, /\[models, setModel\] = useModels\(offered\)/); for (const who of ["useAsk(asking, lang, models)", "<GeniePanel lang={lang} models={models}", "asker={asker} models={models}"]) assert.ok(scene.includes(who), who);
-  assert.ok(scene.includes("useTalk(lang, owner)"), "the Agora's agents keep their own models"); assert.match(scene, /data-kind="high"[^\n]*\n\s*\{!high && <ModelPick offered=\{offered\} now=\{models\[0\]\?\.id\}/);
+  assert.ok(scene.includes("useTalk(lang, owner)"), "the Agora's agents keep their own models"); assert.match(scene, /data-kind="help"[^\n]*\n\s*<ModelPick offered=\{offered\} now=\{models\[0\]\?\.id\}/);
   assert.match(src("ask.tsx"), /answered\(same\) && !aside && \(same\.using \?\? using\) === using/, "an answer heard from one model is asked again of the other");
 });

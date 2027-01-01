@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { TOWN_FONT, type V3 } from "./art";
+import { ROUND_GAP } from "./places";
 import { VILLAGE } from "./village";
 
 // 원더랜드를 짓는 부품 상자 (jay, 2026-12-21: "apply new asset from a free library to all the asset like stores and street and other landscape
@@ -23,11 +24,18 @@ export type Tint = Partial<Record<Slot, string>>;
 /** One piece, set down: `r` turns it about the vertical (or about all three axes), `s` scales it, `as` swaps one paint for another, `lift` makes it lighter, `over` paints the whole of it one colour. */
 export type Put = { p: string; at?: V3; r?: number | V3; s?: number | V3; tint?: Tint; as?: Partial<Record<Slot, Slot>>; lift?: number; over?: string };
 
-// 부품 상자에 없는 단순한 도형. 이름은 "@" 로 시작한다. 유리(@pane · @tube · @dome)는 pane 으로, 나머지는 flat 으로 칠한다. 다른 부품과 함께 합쳐지므로 아무리 많아도
+// 부품 상자에 없는 단순한 도형. 이름은 "@" 로 시작한다. 유리(@pane · @arc · @dome)는 pane 으로, 나머지는 flat 으로 칠한다. 다른 부품과 함께 합쳐지므로 아무리 많아도
 // 그리는 횟수는 물감 수만큼이다. 크기는 반지름이나 한 변이 1 이다.
+const prism = () => { // 밑면이 y = 0, 높이 1, z 로 누운 세모기둥
+  const g = new THREE.BufferGeometry(), A = [-0.5, 0], B = [0.5, 0], C = [0, 1], pos: number[] = [], quad = (p: number[], q: number[]) => pos.push(...p, 0.5, ...q, 0.5, ...q, -0.5, ...p, 0.5, ...q, -0.5, ...p, -0.5);
+  quad(B, C); quad(C, A); pos.push(...A, 0.5, ...B, 0.5, ...C, 0.5, ...B, -0.5, ...A, -0.5, ...C, -0.5);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(pos.slice(0, pos.length / 3).map((_, i) => i)); g.computeVertexNormals(); return g;
+};
 const UNITS: [name: string, slot: Slot, make: () => THREE.BufferGeometry][] = [
-  ["@pane", "pane", () => new THREE.PlaneGeometry(1, 1)], ["@tube", "pane", () => new THREE.CylinderGeometry(1, 1, 1, 40, 1, true)], ["@dome", "pane", () => new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)],
+  ["@pane", "pane", () => new THREE.PlaneGeometry(1, 1)], ["@dome", "pane", () => new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)],
+  ["@arc", "pane", () => new THREE.CylinderGeometry(1, 1, 1, 36, 1, true, ROUND_GAP, Math.PI * 2 - ROUND_GAP * 2)], ["@arcband", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 36, 1, true, ROUND_GAP, Math.PI * 2 - ROUND_GAP * 2)], // 앞이 트인 둥근 벽
   ["@box", "flat", () => new THREE.BoxGeometry(1, 1, 1)], ["@drum", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 32)], ["@hoop", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 40, 1, true)], ["@cone", "flat", () => new THREE.ConeGeometry(1, 1, 24)],
+  ["@prism", "flat", prism], ["@pyramid", "flat", () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4)], // 박공지붕과 네모난 뾰족지붕: 밑변의 한 변이 1
   ["@ball", "flat", () => new THREE.SphereGeometry(1, 24, 16)], ["@ring", "flat", () => new THREE.TorusGeometry(1, 0.16, 10, 30)], ["@arch", "flat", () => new THREE.TorusGeometry(1, 0.022, 6, 30, Math.PI)],
 ];
 const LEAFY = new Set<Slot>(["leaf", "needles", "blossom", "hedge", "grass", "jleaf"]); // 아래는 짙고 위는 밝게 물들인다

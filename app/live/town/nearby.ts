@@ -1,7 +1,8 @@
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { CAFE_NAME, CAKES, DRINKS, priced, mealOf, type OrderStage, type Treat } from "./menu";
 import { GUIDES, npcOf } from "./npcs";
-import { AGORA_ICON, AGORA_NAME, CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, doorOf, inAgora, inCafe, nearest, placeOf, type Place } from "./places";
+import { onTop, viewAt, type Outlook } from "./ground";
+import { AGORA_ICON, AGORA_NAME, CAFE, ORDER_NEAR, PLACES, SQUARE_NAME, beyond, doorOf, inAgora, inCafe, nearest, placeOf, type Place } from "./places";
 import { ASK_NEAR } from "./walk";
 
 // 어깨의 토끼를 누르면 뜨는 카드의 위쪽: 앨리스가 지금 있는 곳의 이야기와, 다음에 할 만한 일 (jay, 2026-12-27: "누르면 지갑정보등이 나타나고, 주변 상황에
@@ -10,17 +11,17 @@ import { ASK_NEAR } from "./walk";
 
 type Folk = Record<string, { x: number; z: number } | undefined>;
 type Order = { item: string; stage: OrderStage } | null;
-/** What a line of the to-do list does: go into a building, walk up to somebody and ask, order at the café, hear the agents at the Agora, or look at the square another way. */
-export type Todo = { id: string; icon: string; text: Bi; act: "enter" | "ask" | "cafe" | "agora" | "board" | "high"; key?: string };
+/** What a line of the to-do list does: go into a building, walk up to somebody and ask, order at the café, hear the agents at the Agora, or walk to a lookout (`key`). */
+export type Todo = { id: string; icon: string; text: Bi; act: "enter" | "ask" | "cafe" | "agora" | "view"; key?: string };
 export type Nearby = { key: string; icon: string; title: Bi; lines: Bi[]; todo: Todo[] };
 
 const both = (f: (l: "ko" | "en") => string): Bi => bi(f("en"), f("ko"));
 const range = (l: Treat[]) => { const p = l.map((x) => x.price); return `${Math.min(...p)}~${priced(Math.max(...p))}`; };
 
 /** The line of a building's own guide worth hearing at its door, where there is one that makes sense from outside. */
-const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1, trader: 1 };
+const TIP: Record<string, number> = { verex: 1, jlex: 1, store: 1, exchange: 1, jbroker: 1, jbacked: 2, agent: 1, chains: 1, defi: 1 };
 /** Where to go after a building: the one its story goes on in. */
-const THEN: Record<string, string> = { verex: "trader", trader: "verex", agent: "store", store: "agent", jlex: "jbacked", universe: "verex", street: "exchange", exchange: "jbroker", jkrw: "exchange", jbroker: "jcustody", jcustody: "jbacked", jbacked: "exchange", wallet: "chains", chains: "wallet", defi: "exchange" };
+const THEN: Record<string, string> = { verex: "agent", agent: "verex", store: "street", jlex: "jbacked", universe: "verex", street: "jkrw", exchange: "jbroker", jkrw: "store", jbroker: "jcustody", jcustody: "jbacked", jbacked: "exchange", wallet: "chains", chains: "wallet", defi: "exchange" };
 /** Worth doing on a first visit, in this order. */
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
   ["order", "☕", bi("Sit down with a philosopher at the café, and order", "카페에서 철학자와 마주 앉아 주문하기"), "cafe"],
@@ -28,9 +29,16 @@ const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string
   ["enter:verex", "🏛️", bi("See which markets are open in the Verex hall", "베렉스 홀에서 지금 열린 시장 보기"), "enter", "verex"],
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
   ["enter:exchange", "📊", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
-  ["board", "📋", bi("Read the big guide board", "큰 안내판 읽어 보기"), "board"],
-  ["high", "🦅", bi("Look at the square from above", "광장을 위에서 내려다보기"), "high"],
+  ["view:camino", "🛗", bi("Ride the lift up the cliff to the way to Santiago", "리프트 타고 절벽 위 산티아고 가는 길로 가 보기"), "view", "camino"],
+  ["view:sea", "🐬", bi("Climb the hill and see the dolphins", "언덕에 올라 돌고래가 뛰노는 바다 보기"), "view", "sea"],
+  ["view:town", "🔭", bi("Look down on all of Wonderland from the cliff", "절벽 끝에서 원더랜드를 한눈에 내려다보기"), "view", "town"],
 ];
+/** The three lookouts (ground.ts), as the screen names them, and what the rabbit says there. */
+export const OUTLOOKS: Record<Outlook["key"], { icon: string; name: Bi; lines: Bi[] }> = {
+  sea: { icon: "🐬", name: bi("The hill over the sea", "바다가 보이는 언덕"), lines: [bi("Dolphins play out there, and the cruise ship goes by every few minutes.", "저기서 돌고래들이 놀고, 몇 분마다 유람선이 지나가요."), bi("The sea goes all the way round Wonderland.", "원더랜드는 사방이 바다예요.")] },
+  camino: { icon: "🥾", name: bi("The way to Santiago", "산티아고 가는 길"), lines: [bi("Follow the stone posts with the yellow shell. The towers at the end are the cathedral's.", "노란 조가비가 새겨진 돌기둥을 따라가면 돼요. 길 끝의 두 탑이 대성당이에요."), bi("When you've had your walk, the lift takes you back down.", "다 걸었으면 리프트를 타고 다시 내려가면 돼요.")] },
+  town: { icon: "🔭", name: bi("The edge of the rabbit's cliff", "토끼 절벽 끝"), lines: [bi("That's all of Wonderland: the prediction market is nearest, and the sea is beyond the law office.", "원더랜드가 다 보여요. 가장 가까운 쪽이 예측 시장이고, 법률사무소 너머가 바다예요."), bi("You're standing right on top of my big stone face.", "지금 커다란 제 돌 얼굴 바로 위에 서 있어요.")] },
+};
 export const SHOWN = 3; // 한 번에 보이는 할 일
 
 const enter = (p: Place, here = false): Todo => ({ id: `enter:${p.key}`, icon: p.icon, act: "enter", key: p.key, text: here ? bi(`Go inside: ${p.name.en}`, `${p.name.ko} 안으로 들어가 보기`) : bi(`Next, visit: ${p.name.en}`, `다음으로 ${p.name.ko} 가 보기`) });
@@ -66,6 +74,9 @@ export function nearby(at: { x: number; z: number; seat?: unknown }, folk: Folk,
     const tip = GUIDES[door.key]?.lines[TIP[door.key] ?? -1], then = placeOf(THEN[door.key]);
     return { key: `door:${door.key}`, icon: door.icon, title: door.name, lines: tip ? [door.blurb, tip] : [door.blurb], todo: todos([{ ...enter(door, true), id: "now:enter" }, ...(then ? [enter(then)] : [])], done, `enter:${door.key}`) };
   }
+  const sight = viewAt(at.x, at.z);
+  if (sight) { const o = OUTLOOKS[sight.key]; return { key: `view:${sight.key}`, icon: o.icon, title: o.name, lines: o.lines, todo: todos([], done, `view:${sight.key}`) }; }
+  if (beyond(at.x, at.z) > 6) return { key: onTop(at.x, at.z) ? "top" : "grass", ...(onTop(at.x, at.z) ? { icon: "🌾", title: bi("The fields on the cliff", "절벽 위의 들"), lines: [bi("The path goes on to the town with the two towers.", "길은 두 탑이 선 마을까지 이어져요.")] } : { icon: "🌿", title: bi("The grass round Wonderland", "원더랜드의 풀밭"), lines: [bi("You can walk anywhere here, up the hills and down to the sea.", "여기서는 어디든 걸을 수 있어요. 언덕에도 오르고 바닷가에도 내려가 보세요.")] }), todo: todos([], done) };
   const [one, two] = PLACES.map((p) => ({ p, d: Math.hypot(doorOf(p)[0] - at.x, doorOf(p)[1] - at.z) })).sort((a, b) => a.d - b.d).map((o) => o.p);
   return { key: `square:${one.key}:${two.key}`, icon: "⛲", title: SQUARE_NAME, lines: [bi(`The nearest buildings are ${one.name.en} and ${two.name.en}.`, `가장 가까운 건물은 ${one.name.ko}, 그다음은 ${two.name.ko}예요.`)], todo: todos([], done) };
 }

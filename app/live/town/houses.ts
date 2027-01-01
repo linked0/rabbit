@@ -1,11 +1,11 @@
-import { frame, type Place } from "./places";
-import { VILLAGE, WALL as CREAM } from "./village";
+import { ROUND_GAP, eaves, frame, type Place } from "./places";
 import type { V3 } from "./art";
 import type { Put, Slot, Tint } from "./pieces";
 
 // 원더랜드의 집 짓기. 벽 한 칸, 창문, 덧문, 지붕을 부품 상자(pieces.ts)에서 꺼내 층층이 쌓는다. 모든 집은 문이 +z 를 보고, 가운데가 (0, 0) 이다.
 // 서비스가 있는 가게는 모두 속이 비치는 유리집이다 (jay, 2026-12-30: "I want all the store should be transparent like DeFi store"): 나무 기둥 사이의 맑은 유리,
 // 저마다 다른 색이 도는 유리 지붕, 그리고 안에는 무엇을 하는 가게인지 보여 주는 큼직한 물건(SHOW). 색은 places.ts 에 있다.
+// 2027-01-01 부터 앞은 벽도 문도 없이 트여 있고 (jay: "아예 스토어를 오픈 형태로 바꿔주고, 게이트 부분의 벽을 없애고"), 처마 밑에 줄무늬 천만 드리운다. 간판은 지붕 앞에 붙는다(Buildings.tsx).
 
 export type Look = { wall: string; roof: string; trim: string; accent?: string };
 type Cell = "door" | "wide" | "flat" | "thin" | "plain" | "left" | "right" | "grid";
@@ -89,62 +89,61 @@ const panel = (x: number, y: number, z: number, w: number, h: number, rows: [k: 
   return [...[-0.36, 0.36].map((k) => put(k * w, 0, -0.05, 0.16, y + 0.1, 0.16, TIMBER)), put(0, y, 0, w + 0.24, h + 0.24, 0.14, "#8a5a36"), put(0, y + 0.12, 0.05, w, h, 0.14, "#232a44"), ...rows.map(([k, c], i) => put(-w * 0.44 + (k * w * 0.88) / 2, y + h - 0.12 - (i + 0.72) * row, 0.12, k * w * 0.88, row * 0.46, 0.08, c))];
 };
 
-/** Four walls of clear glass between timber posts, on a low coloured sill. `door` leaves room for the round door in the middle of the front. */
-function glazed(o: Put[], { W, D, y, h, door }: { W: number; D: number; y: number; h: number; door?: boolean }, glass: string, sill: string) {
-  const low = door ? 0.42 : 0, wood: Tint = { flat: TIMBER };
-  for (const [width, r, cx, cz, gate] of [[W, 0, 0, D / 2, door], [W, Math.PI, 0, -D / 2, false], [D, Math.PI / 2, W / 2, 0, false], [D, -Math.PI / 2, -W / 2, 0, false]] as const) {
-    const at = (a: number, up: number): V3 => [cx + Math.cos(r) * a, up, cz - Math.sin(r) * a], parts: [from: number, to: number][] = gate ? [[-width / 2, -DOOR.cell / 2], [DOOR.cell / 2, width / 2]] : [[-width / 2, width / 2]];
-    if (gate) o.push({ p: "Wall_Plaster_Door_Round", at: at(0, y), r, s: [DOOR.cell / 2, h / 3, 1.15], as: { plaster: "pane" }, tint: { plaster: glass } });
-    for (const [a, b] of parts) {
-      const n = Math.max(1, Math.round((b - a) / 2.1)), w = (b - a) / n, mid = (a + b) / 2;
-      o.push({ p: "@pane", at: at(mid, y + low + (h - low) / 2), r, s: [b - a, h - low, 1], tint: { pane: glass } });
-      if (low) o.push({ p: "@box", at: at(mid, y + low / 2), r, s: [b - a, low, 0.3], tint: { flat: sill } });
-      for (let i = 0; i <= n; i++) if (Math.abs(Math.abs(a + i * w) - width / 2) > 0.1) o.push({ p: "@box", at: at(a + i * w, y + h / 2), r, s: [0.17, h, 0.2], tint: wood });
-      if (h > 3) o.push({ p: "@box", at: at(mid, y + h * 0.7), r, s: [b - a, 0.11, 0.14], tint: wood });
-    }
-    o.push({ p: "@box", at: at(0, y + h), r, s: [width + 0.3, 0.26, 0.34], tint: wood });
+/** Three walls of clear glass between timber posts, on a low coloured sill. The front is open: two posts and the beam over it. */
+function glazed(o: Put[], { W, D, h }: { W: number; D: number; h: number }, glass: string, sill: string) {
+  const low = 0.42, wood: Tint = { flat: TIMBER };
+  for (const [width, r, cx, cz] of [[W, 0, 0, D / 2], [W, Math.PI, 0, -D / 2], [D, Math.PI / 2, W / 2, 0], [D, -Math.PI / 2, -W / 2, 0]] as const) {
+    const at = (a: number, up: number): V3 => [cx + Math.cos(r) * a, up, cz - Math.sin(r) * a], n = Math.max(1, Math.round(width / 2.1)), w = width / n;
+    o.push({ p: "@box", at: at(0, h), r, s: [width + 0.3, 0.26, 0.34], tint: wood });
+    if (!r) continue;
+    o.push({ p: "@pane", at: at(0, low + (h - low) / 2), r, s: [width, h - low, 1], tint: { pane: glass } }, { p: "@box", at: at(0, low / 2), r, s: [width, low, 0.3], tint: { flat: sill } }, { p: "@box", at: at(0, h * 0.7), r, s: [width, 0.11, 0.14], tint: wood });
+    for (let i = 1; i < n; i++) o.push({ p: "@box", at: at(i * w - width / 2, h / 2), r, s: [0.17, h, 0.2], tint: wood });
   }
-  for (const kx of [-1, 1]) for (const kz of [-1, 1]) o.push(box((kx * W) / 2, y, (kz * D) / 2, 0.34, h, 0.34, TIMBER));
+  for (const kx of [-1, 1]) for (const kz of [-1, 1]) o.push(box((kx * W) / 2, 0, (kz * D) / 2, 0.34, h, 0.34, TIMBER));
 }
+/** The striped cloth under the eaves of an open front, `w` wide, its upper edge at `y`. */
+const valance = (w: number, y: number, z: number, c: string, long = 0.5): Put[] => { const n = Math.round(w / 0.62) | 1, s = w / n; return Array.from({ length: n }, (_, i) => box(-w / 2 + (i + 0.5) * s, y - long - (i % 2 ? 0 : 0.08), z, s, long + (i % 2 ? 0 : 0.08), 0.05, i % 2 ? "#fff6e2" : c)); };
 
 /** A round (or oval) hall of glass under a glass dome, `rx` by `rz`, with a telescope looking out of the top: the two observatories. */
 function rotunda(o: Put[], rx: number, rz: number, h: number, high: number, glass: string, sill: string) {
-  const wood: Tint = { flat: TIMBER }, f = rz;
-  o.push({ p: "@tube", at: [0, h / 2 + 0.2, 0], s: [rx, h - 0.4, rz], tint: { pane: glass } }, { p: "@hoop", at: [0, 0.22, 0], s: [rx + 0.06, 0.44, rz + 0.06], tint: { flat: sill } }, { p: "@hoop", at: [0, h, 0], s: [rx + 0.1, 0.3, rz + 0.1], tint: wood }, { p: "@dome", at: [0, h, 0], s: [rx, high, rz], tint: { pane: glass } });
-  for (let i = 0; i < 16; i++) { const a = ((i + 0.5) / 16) * Math.PI * 2, x = Math.sin(a) * rx, z = Math.cos(a) * rz; if (z < 0 || Math.abs(x) > 1.7) o.push(box(x, 0, z, 0.18, h, 0.18, TIMBER, a)); }
+  const wood: Tint = { flat: TIMBER }, edge = Math.sin(ROUND_GAP) * rx, front = Math.cos(ROUND_GAP) * rz;
+  o.push({ p: "@arc", at: [0, h / 2 + 0.2, 0], s: [rx, h - 0.4, rz], tint: { pane: glass } }, { p: "@arcband", at: [0, 0.22, 0], s: [rx + 0.06, 0.44, rz + 0.06], tint: { flat: sill } }, { p: "@hoop", at: [0, h, 0], s: [rx + 0.1, 0.3, rz + 0.1], tint: wood }, { p: "@dome", at: [0, h, 0], s: [rx, high, rz], tint: { pane: glass } });
+  for (let i = 0; i < 16; i++) { const a = ((i + 0.5) / 16) * Math.PI * 2, x = Math.sin(a) * rx, z = Math.cos(a) * rz; if (Math.min(a, Math.PI * 2 - a) > ROUND_GAP + 0.15) o.push(box(x, 0, z, 0.18, h, 0.18, TIMBER, a)); }
   for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4, r = 1 / Math.hypot(Math.cos(a) / rx, Math.sin(a) / rz); o.push({ p: "@arch", at: [0, h, 0], r: a, s: [r, high, (rx + rz) / 2], tint: wood }); }
-  // 문은 둥근 벽 앞으로 조금 나온 네모난 문간에 단다
-  o.push({ p: "Wall_Plaster_Door_Round", at: [0, 0, f], s: [DOOR.cell / 2, 1.24, 1.15], as: { plaster: "pane" }, tint: { plaster: glass } }, box(0, 3.72, f - 0.35, DOOR.cell + 0.3, 0.2, 1, TIMBER));
-  for (const k of [-1, 1]) o.push(box((k * DOOR.cell) / 2, 0, f, 0.24, 3.8, 0.24, TIMBER));
+  for (const k of [-1, 1]) o.push(box(k * edge, 0, front, 0.34, h, 0.34, TIMBER)); // 트인 앞의 두 기둥과 그 위의 들보
+  o.push(box(0, h - 0.13, front, edge * 2 + 0.34, 0.26, 0.34, TIMBER), ...valance(edge * 2 - 0.3, h - 0.13, front + 0.2, sill));
   const tilt: V3 = [0.6, 0, -0.62], tube = (m: number, r: number, long: number, c: string): Put => { const e = Math.sin(0.62), k = Math.cos(0.62); return { p: "@drum", at: [m * e, h + high * 0.62 + m * k * Math.cos(0.6), m * k * Math.sin(0.6)], r: tilt, s: [r, long, r], tint: { flat: c } }; };
   o.push(tube(0.6, 0.34, 3.4, "#ffe9b0"), tube(2.2, 0.46, 0.5, sill), tube(-1, 0.42, 0.4, "#7a5a3a"));
 }
 
 export function shopOf(p: Place): Put[] {
-  const { W, D } = frame(p), f = D / 2, F = DOOR.floor, o: Put[] = [], t = tintOf({ wall: p.color, roof: p.roof, trim: p.trim }), glass = mix(p.roof, "#ffffff", 0.5), clear = mix(p.roof, "#ffffff", 0.72), top: Tint = { ...t, tiles: glass, plaster: glass };
-  if (p.shape === "gate") { // 정산 문: 붉은 기둥의 큰 문, 문짝은 Buildings.tsx. 산 모델이 없으면 돌 아치
-    if (VILLAGE.on) return [{ p: "jp:torii2", s: [2.15, 2.1, 2.1], tint: { wall: CREAM } }];
-    for (const k of [-1, 1]) { const x = k * (W / 2 - 0.4); storey(o, { W: 2.8, D: 2.8, y: 0, h: 4, walls: "stones", front: ["plain"], side: ["plain"], x }, t); storey(o, { W: 2.8, D: 2.8, y: 4, h: 3.4, walls: "plaster", front: ["thin"], side: ["thin"], x, shutters: true }, t); o.push({ p: "Roof_Tower_RoundTiles", at: [x, 7.4, 0], s: 0.66, tint: t }); }
-    return [...o, { p: "arch", s: [1.72, 1.5, 1.6], tint: { flat: "#fff4e4" } }];
-  }
+  const { W, D } = frame(p), f = D / 2, h = eaves(p), o: Put[] = [], t = tintOf({ wall: p.color, roof: p.roof, trim: p.trim }), glass = mix(p.roof, "#ffffff", 0.5), clear = mix(p.roof, "#ffffff", 0.72), top: Tint = { ...t, tiles: glass, plaster: glass };
   if (p.shape === "dome") o.push({ p: "@drum", at: [0, 0.05, 0], s: [W / 2 - 0.05, 0.1, D / 2 - 0.05], tint: { flat: mix(p.color, "#ffffff", 0.3) } }); else o.push(box(0, 0, 0, W - 0.1, 0.1, D - 0.1, mix(p.color, "#ffffff", 0.3)));
   switch (p.shape) {
-    case "hall": { // 이층 유리집. 베렉스 홀은 길게 놓인 지붕 가운데로 박공 하나가 문 위에 솟는다
-      const wide = W > 12, up = wide ? 2.6 : 3.6;
-      glazed(o, { W, D, y: 0, h: F, door: true }, clear, p.trim); glazed(o, { W, D, y: F, h: up }, clear, p.trim);
-      if (wide) { roof(o, { W: W + 0.2, D: D + 0.2, y: F + up, rise: 4.6, ridge: "x", glass: true }, top); roof(o, { W: 6.6, D: D / 2 + 1.6, y: F + up, rise: 3.6, ridge: "z", z: f / 2 + 0.5, glass: true }, top); }
-      else roof(o, { W: W + 0.2, D: D + 0.2, y: F + up, rise: 3.6, ridge: "z", glass: true }, top);
+    case "hall": { // 천장이 높은 홀. 넓은 홀은 길게 놓인 지붕 가운데로 박공 하나가 앞으로 솟고, 간판은 거기에 붙는다
+      glazed(o, { W, D, h }, clear, p.trim);
+      if (W > 12) { const big = p.key === "verex"; roof(o, { W: W + 0.2, D: D + 0.2, y: h, rise: 4.6, ridge: "x", glass: true }, top); roof(o, { W: big ? 9.4 : 7.8, D: D / 2 + 1.6, y: h, rise: big ? 5 : 4, ridge: "z", z: f / 2 + 0.5, glass: true }, top); }
+      else roof(o, { W: W + 0.2, D: D + 0.2, y: h, rise: 4.4, ridge: "z", glass: true }, top);
       break;
     }
-    case "dome": rotunda(o, W / 2, D / 2, 4.3, W > 10 ? 4.4 : 4, clear, p.roof); break;
-    case "greenhouse": storey(o, { W, D, y: 0, h: F, walls: "plaster", front: ["grid", "grid", "door", "grid", "grid"], side: ["grid", "grid", "grid", "grid"] }, { ...t, plaster: "#ffffff" }); roof(o, { W: W + 0.2, D: D + 0.2, y: F, rise: 5.2, ridge: "z", glass: true }, top); break; // 온실: 나무 격자 벽과 유리 지붕
-    default: glazed(o, { W, D, y: 0, h: F, door: true }, clear, p.trim); roof(o, { W: W + 0.2, D: D + 0.2, y: F, rise: W > 9 ? 4.2 : 4, ridge: "z", glass: true }, top);
+    case "dome": rotunda(o, W / 2, D / 2, h, W > 10 ? 4.4 : 4, clear, p.roof); break;
+    case "greenhouse": storey(o, { W, D, y: 0, h, walls: "plaster", front: [], side: ["grid", "grid", "grid", "grid"], back: ["grid", "grid", "grid", "grid", "grid"] }, { ...t, plaster: "#ffffff" }); roof(o, { W: W + 0.2, D: D + 0.2, y: h, rise: 5.2, ridge: "z", glass: true }, top); o.push(box(0, h - 0.13, f, W + 0.3, 0.26, 0.34, TIMBER)); break; // 온실: 나무 격자 벽과 유리 지붕
+    default: glazed(o, { W, D, h }, clear, p.trim); roof(o, { W: W + 0.2, D: D + 0.2, y: h, rise: W > 9 ? 4.2 : 4, ridge: "z", glass: true }, top);
   }
-  o.push({ p: "DoorFrame_Round_Brick", at: [0, 0, f - 0.05], s: [1.5, 1.3, 1], tint: { rock: "#fff4e4" } });
-  for (const k of [-2, 2]) o.push({ p: "potted", at: [k, 0, f + 0.62], s: 4 }); // 문 앞에는 화분 둘뿐이다
+  if (p.shape !== "dome") o.push(...valance(W - 0.5, h - 0.13, f + 0.2, p.trim, p.key === "verex" ? 0.8 : 0.5));
+  for (const k of [-1, 1]) o.push({ p: "potted", at: [k * (p.shape === "dome" ? W * 0.42 : W / 2 - 0.3), 0, f + 0.75], s: 4 }); // 앞의 양쪽 끝에 화분 하나씩
+  if (p.key === "verex") o.push(...crown(W, h, f));
   o.push(...(SHOW[p.key]?.({ W, D, f }) ?? []));
   return o;
 }
+/** What only Verex has, the one in the middle of it all (jay, 2027-01-01: "예측시장은 내 중점 과제라서 좀 특별하게"): gilded pillars, a banner for each answer, a carpet towards the fountain, and a great coin on the ridge. */
+const crown = (W: number, h: number, f: number): Put[] => [
+  ...[-0.5, -0.27, 0.27, 0.5].flatMap((k): Put[] => { const x = k * W, z = f + 0.55; return [box(x, 0, z, 1.1, 0.34, 1.1, "#fff6e2"), { p: "@drum", at: [x, h / 2, z], s: [0.36, h - 0.5, 0.36], tint: { flat: "#f2c230" } }, ...[0.55, h - 0.55].map((y): Put => ({ p: "@ring", at: [x, y, z], r: [Math.PI / 2, 0, 0], s: 0.38, tint: { flat: "#fff0b8" } })), box(x, h - 0.3, z, 1, 0.34, 1, "#fff6e2")]; }),
+  box(0, h + 0.02, f + 0.55, W + 1.2, 0.3, 1.2, "#f2c230"),
+  ...([[-1, "#34b27b"], [1, "#e8506e"]] as const).flatMap(([k, c]): Put[] => [box(k * W * 0.385, 1.5, f + 0.62, 2, h - 2.3, 0.08, c), box(k * W * 0.385, h - 0.85, f + 0.62, 2.3, 0.14, 0.14, "#f2c230"), box(k * W * 0.385, 1.42, f + 0.62, 2, 0.16, 0.1, "#f2c230")]),
+  box(0, 0.012, f + 5.2, 5, 0.03, 9.2, "#7b61e0"), ...[-1, 1].map((k) => box(k * 2.32, 0.02, f + 5.2, 0.18, 0.035, 9.2, "#f2c230")), box(0, 0.02, f + 9.6, 4.8, 0.035, 0.18, "#f2c230"),
+  ...coin(0, h + 6.3, f + 0.6, 1.15), box(0, h + 4.7, f + 0.6, 0.3, 0.7, 0.3, "#f2c230"), ...[-1, 1].flatMap((k): Put[] => [box(k * W * 0.47, h + 0.3, f + 0.2, 0.12, 3.4, 0.12, "#8a5a36"), box(k * (W * 0.47 + 0.75), h + 2.5, f + 0.2, 1.4, 1, 0.06, "#7b61e0")]),
+];
 
 /** What stands inside each glass shop, big enough to tell from the square what it does. */
 const SHOW: Record<string, (a: At) => Put[]> = {
@@ -168,7 +167,7 @@ const SHOW: Record<string, (a: At) => Put[]> = {
   jcustody: () => [box(0, 0.1, -1.9, 4.8, 3.5, 0.5, "#8d9db8"), disc(0, 1.85, -1.5, 1.35, 0.4, "#5f6f8c"), ringAt([0, 1.85, -1.28], 1.12, "#c9d3e4"), ...[0, 1, 2].map((i): Put => ({ p: "@box", at: [0, 1.85, -1.18], r: [0, 0, (i * Math.PI) / 3], s: [1.5, 0.14, 0.14], tint: { flat: "#ffd84d" } })), disc(0, 1.85, -1.15, 0.26, 0.3, "#ffd84d"), { p: "chest", at: [-2.2, 0.1, 0.5], s: 1.05 }, { p: "chest", at: [2.2, 0.1, 0.5], s: 1.05 }],
   // 발행사: 주식 한 주마다 코인 하나
   jbacked: () => [-2, 0, 2].flatMap((x): Put[] => [box(x, 0.1, -1.1, 1.5, 0.9, 1.1, "#f07059"), ...[0, 1, 2].map((i) => box(x, 1 + i * 0.13, -1.1, 1.15, 0.1, 0.85, i % 2 ? "#ffe9b0" : "#ffffff")), ...coin(x, 2.15, -1.1, 0.62)]),
-  // 규제연구소: 저울과 법전
+  // 법률사무소: 저울과 법전
   jlex: () => [box(0, 0.1, -1.2, 1.6, 0.3, 1.2, "#7a5a3a"), box(0, 0.3, -1.2, 0.2, 2.9, 0.2, "#c9a24a"), box(0, 3, -1.2, 3.5, 0.16, 0.16, "#c9a24a"), ball(0, 3.3, -1.2, 0.2, "#c9a24a"), ...[-1.65, 1.65].flatMap((x): Put[] => [box(x, 1.75, -1.2, 0.05, 1.3, 0.05, "#c9a24a"), { p: "@drum", at: [x, 1.7, -1.2], s: [0.62, 0.12, 0.62], tint: { flat: "#e8c66a" } }]), ...[-3, 3].flatMap((x): Put[] => ["#5f8f6a", "#b5532f", "#5b7fd6", "#8d6aa6", "#d8a23f"].map((c, i) => box(x + (i - 2) * 0.3, 0.1, 0.4, 0.26, 1.35 + (i % 2) * 0.2, 0.9, c)))],
   // 스토어: 선반의 상자들과 당근
   store: () => [...[0.9, 2, 3.1].flatMap((y, j): Put[] => [box(0, y, -2, 5.6, 0.12, 0.9, "#a8693c"), ...[-2.2, -1.1, 0, 1.1, 2.2].filter((_, i) => (i + j) % 4 !== 3).map((x, i) => box(x, y + 0.12, -2, 0.72, 0.52 + ((i + j) % 3) * 0.12, 0.6, ["#5b9fe3", "#f2b632", "#e8506e", "#6fcb84", "#a99be3"][(i + j * 2) % 5]))]), ...[-2.8, 2.8].map((x) => box(x, 0.1, -2, 0.14, 3.7, 0.9, "#a8693c")), { p: "crate_carrots", at: [-2.2, 0.1, 1], s: 1 }, { p: "pumpkin_orange", at: [2.3, 0.1, 1.1], s: 1.2 }],
@@ -178,7 +177,15 @@ const SHOW: Record<string, (a: At) => Put[]> = {
   chains: () => ["#5b8fe8", "#f2b632", "#6fcb84"].flatMap((c, i): Put[] => { const x = (i - 1) * 3.3, y = 0.9 + (i % 2) * 0.35; return [box(x, y, -0.8, 1.7, 1.7, 1.7, c), box(x, y + 0.45, 0.07, 1.1, 0.8, 0.1, "#ffffff"), box(x, 0.1, -0.8, 0.5, y, 0.5, "#8a5a36"), ...(i < 2 ? [ringAt([x + 1.3, y + 0.95, -0.8], 0.42, "#7d8ba6"), ringAt([x + 2, y + 1.05, -0.8], 0.42, "#7d8ba6", [Math.PI / 2, 0, 0])] : [])]; }),
   // 디파이 온실: 자라는 나무와 꽃
   defi: () => [{ p: "tree3", at: [2.6, 0.1, -1.6], s: 0.86, tint: { leaf: "#7fd06a" } }, { p: "maple1", at: [-2.4, 0.1, -1.6], s: 0.36, tint: { blossom: "#f7a8c4" } }, { p: "bushflower", at: [-3.6, 0.1, 2.6], s: 1.2, tint: { leaf: "#6fcb84" } }, { p: "bushflower", at: [3.7, 0.1, 2.5], s: 1.2, tint: { leaf: "#8fdc6b" } }, { p: "flowers", at: [2, 0.1, 3.6] }, { p: "flower1", at: [-2, 0.1, 3.7] }],
-  // 트레이딩 에이전트와 공방: 로봇은 Buildings.tsx 가 세운다
-  trader: () => [...candles([[0.4, 1.4, false], [0.2, 1, true], [0.7, 1.9, true], [1.4, 2.1, false], [1.5, 3, true]], -2.5, 1.25, 0.5, -2), { p: "table_medium_long", at: [-1.7, 0.1, 0.9], s: [0.75, 1.05, 0.65] }, { p: "coin_stack_medium", at: [-1.9, 1.2, 0.9], s: 0.85 }],
-  agent: () => [{ p: "table_medium_long", at: [-1.6, 0.1, -1.4], s: [0.95, 1.1, 0.75] }, { p: "resource_lumber", at: [-2.3, 0.1, 1.6], s: 3 }, { p: "crates_stacked", at: [2.6, 0.1, -2.2], s: 0.85 }, ringAt([-2.1, 1.72, -1.4], 0.42, "#7d8ba6"), ringAt([-1.1, 1.62, -1.4], 0.32, "#f08a3a"), ...panel(0, 1.7, -2.9, 4.4, 1.5, [[0.7, "#8fd98a"], [0.45, "#f8d648"]])],
+  // 에이전트 공방: 왼쪽은 시세를 보며 베렉스에서 사는 매매 창구, 오른쪽은 스토어의 물건을 사 오는 쇼핑 창구. 로봇은 Buildings.tsx 가 세운다
+  agent: () => [
+    ...candles([[0.4, 1.4, false], [0.2, 1, true], [0.7, 1.9, true], [1.4, 2.1, false], [1.5, 3, true]], -4.5, 0.86, 0.5, -3.1), { p: "table_medium_long", at: [-2.75, 0.1, 0.6], s: [0.85, 1.05, 0.65] }, { p: "coin_stack_medium", at: [-3.5, 1.2, 0.6], s: 0.85 }, box(0, 0.1, -1.6, 0.18, 2.6, 4, "#fff6e2"),
+    ...panel(2.75, 1.5, -3.2, 3.8, 1.9, [[0.7, "#8fd98a"], [0.45, "#f8d648"], [0.85, "#8fc6f5"]]), { p: "table_medium_long", at: [2.75, 0.1, 0.6], s: [0.85, 1.05, 0.65] }, ...["#5b9fe3", "#f2b632", "#e8506e"].map((c, i) => box(3 + i * 0.5, 1.2, 0.6, 0.42, 0.36 + (i % 2) * 0.16, 0.42, c)), { p: "crates_stacked", at: [4.6, 0.1, -1.9], s: 0.7 }],
+  // 정산소: 카드로 낸 돈이 은행을 거쳐 가게로 간다
+  street: () => [
+    box(0, 0.1, -1.5, 7, 0.4, 1.7, "#d9774f"), box(-2.65, 0.9, -1.4, 1.7, 1.1, 0.12, "#5b7fd6", [0, 0.25, 0]), box(-2.62, 1.55, -1.32, 1.7, 0.22, 0.06, "#232a44", [0, 0.25, 0]), box(-3, 1.1, -1.24, 0.42, 0.28, 0.06, "#ffd84d", [0, 0.25, 0]), box(-2.65, 0.5, -1.45, 0.3, 0.5, 0.3, "#8a5a36"),
+    box(0, 0.5, -1.5, 1.7, 0.16, 1.2, "#ffffff"), ...[-0.6, 0, 0.6].map((x) => box(x, 0.66, -1.1, 0.2, 1, 0.2, "#ffffff")), box(0, 0.66, -1.75, 1.5, 1, 0.6, "#fff0b8"), box(0, 1.66, -1.5, 1.8, 0.16, 1.2, "#ffffff"), { p: "@cone", at: [0, 2.1, -1.5], r: Math.PI / 4, s: [1.2, 0.72, 0.9], tint: { flat: "#f2b632" } },
+    box(2.65, 0.5, -1.5, 1.6, 1.15, 1, "#fdf0da"), box(2.65, 0.5, -0.96, 0.5, 0.8, 0.06, "#8a5a36"), ...[0, 1, 2, 3, 4].map((i) => box(2.65 - 0.72 + i * 0.36, 1.6, -1.1, 0.36, 0.16, 1, i % 2 ? "#ffffff" : "#ee5a72")), box(2.65, 1.7, -1.6, 1.7, 0.16, 1, "#ee5a72"),
+    ...[-1.35, 1.35].flatMap((x): Put[] => [box(x - 0.14, 1.06, -1.3, 0.42, 0.2, 0.2, "#34b27b"), { p: "@cone", at: [x + 0.24, 1.16, -1.3], r: [0, 0, -Math.PI / 2], s: [0.28, 0.4, 0.28], tint: { flat: "#34b27b" } }]),
+    { p: "table_medium_long", at: [0, 0.1, 1.3], s: [1, 1.05, 0.65] }, { p: "coin_stack_medium", at: [-1.1, 1.2, 1.3], s: 0.8 }, box(0.5, 1.2, 1.3, 1, 0.06, 0.7, "#ffffff"), box(0.5, 1.27, 1.3, 0.7, 0.03, 0.12, "#d9774f")],
 };

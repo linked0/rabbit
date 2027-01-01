@@ -97,7 +97,7 @@ export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, on
     else want.set(m[0], 0, m[2]).normalize().multiplyScalar(where * ASIDE).setY(HIGH).add(side.set(m[8], 0, m[10]).normalize().multiplyScalar(FRONT));
     want.lerp(side.set(m[0], 0, m[2]).normalize().multiplyScalar(BESIDE).setY(UP), p);
     if (placed.current && !calm) spot.lerp(want, 1 - Math.exp(-dt * 9)); else { spot.copy(want); placed.current = true; }
-    here.set(her.x + spot.x, spot.y - low + bob, her.z + spot.z); puff.current.copy(here);
+    here.set(her.x + spot.x, w.y + spot.y - low + bob, her.z + spot.z); puff.current.copy(here);
     if (!g.current) return;
     const h = (SMALL + (BIG - SMALL) * p) * (1 + grow.current * 0.3);
     g.current.position.copy(here); g.current.scale.setScalar(h); g.current.rotation.y = h0;

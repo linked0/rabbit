@@ -2,7 +2,7 @@ import { pick, type Lang } from "./i18n";
 import { AS_OF, REGIONS } from "./jlex";
 import { CAFE_NAME, CAKES, DRINKS, PAIRS, priced, type Treat } from "@/app/live/town/menu";
 import { GUIDES, guideKey, npcOf, type Npc } from "@/app/live/town/npcs";
-import { PLACES, SIDES } from "@/app/live/town/places";
+import { PLACES, ZONES } from "@/app/live/town/places";
 import { BOXES, RULES } from "@/app/live/universe/universe";
 
 // 원더랜드의 누군가에게 말을 걸었을 때, 채팅의 시스템 메시지에 덧붙이는 장면 (jay, 2026-12-26: "각 캐릭터 npc로 만들기. 우리가 돌리는 모델과 연동").
@@ -22,9 +22,9 @@ function known(npc: Npc, lang: Lang): string[] {
   const t = (x: { ko: string; en: string }) => pick(lang, x.ko, x.en), out = (npc.facts ?? []).map((x) => (typeof x === "string" ? x : t(x))), named = (list: Treat[], key: string) => t(list.find((x) => x.key === key)!.name);
   const p = PLACES.find((x) => guideKey(x.key) === npc.key);
   if (p) out.unshift(`${t(p.name)}: ${t(p.blurb)} The page: ${p.href}${p.also ? ` and ${p.also.href}` : ""}`, ...GUIDES[p.key].lines.map(t));
-  if (p?.key === "jlex") out.push(`What the institute has on file, checked ${AS_OF}:`, ...REGIONS.map((r) => `${t(r.name)}: ${t(r.gist)} ${pick(lang, "토큰증권", "Token securities")}: ${t(r.glance.sto)} ${pick(lang, "스테이블코인", "Stablecoins")}: ${t(r.glance.stable)}`));
+  if (p?.key === "jlex") out.push(`What the office has on file, checked ${AS_OF}:`, ...REGIONS.map((r) => `${t(r.name)}: ${t(r.gist)} ${pick(lang, "토큰증권", "Token securities")}: ${t(r.glance.sto)} ${pick(lang, "스테이블코인", "Stablecoins")}: ${t(r.glance.stable)}`));
   if (p?.key === "universe") for (const r of RULES) if (r.when.box === "fed" && r.when.choice === "higher") out.push(`${pick(lang, "금리 인상", "A rate rise")} → ${t(BOXES.find((b) => b.id === r.to)!.title)} ${r.sign === "up" ? "↑" : r.sign === "down" ? "↓" : ""}: ${t(r.why)}`);
-  if (npc.key === "rabbit") out.push(...SIDES.map((s) => [s, PLACES.filter((x) => x.side === s.key)] as const).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));
+  if (npc.key === "rabbit") out.push(...ZONES.map((s) => [s, PLACES.filter((x) => x.zone === s.key)] as const).map(([s, here]) => `${t(s.name)}: ${here.map((x) => `${t(x.name)} (${t(x.blurb)})`).join(" ")}`));
   if (npc.key === "barista") out.push(`${t(CAFE_NAME)}. Drinks: ${DRINKS.map((x) => `${t(x.name)} (${priced(x.price)})`).join(", ")}. Cakes and bakes: ${CAKES.map((x) => `${t(x.name)} (${priced(x.price)})`).join(", ")}. There is nothing else on the menu. She always orders one drink and one cake or bake together, and pays the sum of the two prices.`,
     `When they ask what is good, pick one drink and one cake that go together and say in a few words how they taste. Good pairs: ${PAIRS.map(([a, b]) => `${named(DRINKS, a)} + ${named(CAKES, b)}`).join(", ")}.`);
   return out;
@@ -35,7 +35,7 @@ export function sceneOf(key: unknown, lang: Lang): Scene | null {
   const npc = npcOf(key);
   if (!npc) return null;
   const topic = npc.topic && pick(lang, npc.topic.ko, npc.topic.en), jay = npc.key === "jay", rides = PLACES.some((p) => guideKey(p.key) === npc.key);
-  const where = `this scene]\nThe visitor is in Wonderland, the little 3D game on this website, a square with a fountain and shops around it. They play Alice, and ${rides ? "inside this building they have turned to the small rabbit that rides on their shoulder," : "they have walked up to"}`;
+  const where = `this scene]\nThe visitor is in Wonderland, the little 3D game on this website, a square on an island, with a fountain and shops around it. They play Alice, and ${rides ? "inside this building they have turned to the small rabbit that rides on their shoulder," : "they have walked up to"}`;
   if (jay) return {
     jay, topic,
     text: `${where} Jay, who is 이현재 himself. In this scene you play him. Speak AS him, in the first person: "I" and "my" in English, "저는" and "제가" in Korean, in polite 해요체. ` +
