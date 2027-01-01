@@ -61,9 +61,9 @@ const counters = (n: number, long: number, h = 1.25): Put[] => Array.from({ leng
 
 /* ── every room ── */
 
-/** Where the six reading desks of JLex are. */
+/** Where the six reading desks of the law office are. */
 export const STAND_X = [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5];
-const STOPS_X = [-8, -4, 0, 4, 8]; // 정산실의 다섯 자리
+const STOPS_X = [-8, -4, 0, 4, 8]; // 정산소의 다섯 자리
 
 export const FURNITURE: Record<string, () => Put[]> = {
   verex: () => [
@@ -73,7 +73,7 @@ export const FURNITURE: Record<string, () => Put[]> = {
     ...[-3.6, 0.6].flatMap((z) => [banner("banner_patternA_blue", -14.4, z, 4.4, LEFT, 1.1), banner("banner_patternA_blue", 14.4, z, 4.4, RIGHT, 1.1)]),
     banner("banner_blue", -10.4, -6.9, 5.2, 0, 1.1), banner("banner_blue", 10.4, -6.9, 5.2, 0, 1.1), bush(-13.4, 5.2), bush(13.4, 5.2),
   ],
-  // 규제연구소: 나라마다 서류철을 하나씩 올린 낮은 탁자 여섯, 양옆 벽의 법전 책장, 뒷벽의 큰 화면(rooms.tsx) 아래 서랍장 둘
+  // 법률사무소: 나라마다 서류철을 하나씩 올린 낮은 탁자 여섯, 양옆 벽의 법전 책장, 뒷벽의 큰 화면(rooms.tsx) 아래 서랍장 둘
   jlex: () => [
     rug(0, 0.5, 15.4, 3.6, "#7fae86"),
     ...STAND_X.map((x) => put("table_small", x, -1.2, { s: [1.35, 1.2, 1] })), ...moved(bookcase(3.4, 4.5, 3), -8.95, -1.4, LEFT), ...moved(bookcase(3.4, 4.5, 5), 8.95, -1.4, RIGHT),
@@ -108,7 +108,7 @@ export const FURNITURE: Record<string, () => Put[]> = {
     put("coin_stack_large", 4.3, -4.4, { s: 1.05 }), put("coin_stack_medium", 5.3, -3.6, { s: 1 }), put("coin_stack_small", 3.5, -3.4, { s: 1 }), put("goldchest", 7.5, -2.4, { r: RIGHT + 0.3, s: 1.05 }),
     ...moved(counters(2, 4), -7.6, 0.2, LEFT), put("coin_stack_small", -7.6, -0.8, { y: 1.25, s: 0.75 }), put("lamp_table", -7.6, 1.6, { y: 1.25, s: 0.8 }), banner("banner_yellow", -8, -5.9, 3.2, 0, 1), bush(8, 1.6), bush(8.1, 4.6), bush(-8.1, 4.8), put("chest", -6.3, -4.9, { s: 1 }),
   ],
-  // 광장 남동쪽의 세 회사 (rooms.tsx 의 BrokerDesk · Vault · IssueDesk)
+  // 증권사, 수탁기관, 토큰 발행사 (rooms.tsx 의 BrokerDesk · Vault · IssueDesk)
   jbroker: () => [
     rug(0, -1.6, 12, 5, "#8fb3e8"), ...moved(counters(3, 7.2), 0, -1.6), put("coin_stack_small", -2.9, -1.6, { y: 1.25, s: 0.7 }), put("book_set", 2.9, -1.5, { y: 1.25, s: 0.9 }),
     put("cabinet_small_decorated", -7.6, -5.3, { s: 1.3 }), put("cabinet_small_decorated", 7.6, -5.3, { s: 1.3 }), put("bench", 8.2, 1.2, { r: RIGHT, s: 1.4 }), put("lamp_standing", -8.2, 1.4, { s: 1.3 }),
@@ -125,10 +125,15 @@ export const FURNITURE: Record<string, () => Put[]> = {
     put("bench", -8.2, 1, { r: LEFT, s: 1.4 }), put("lamp_standing", 8.2, 1.4, { s: 1.3 }), banner("banner_yellow", -8.2, -5.9, 3.4, 0, 1), banner("banner_yellow", 8.2, -5.9, 3.4, 0, 1), bush(8.1, 4.6), bush(-8.1, 4.8),
   ],
   agent: () => [
-    rug(1.2, -1.2, 9, 5, "#d99a4e"), ...[-0.35, 2.75].map((x) => put("table_long", x, -2, { r: LEFT, s: [0.92, 1.15, 0.77] })),
-    put("crate_long_A", 2.9, -2, { y: 1.15, r: 0.3, s: 2.6 }), put("bottle_A_labeled_green", -1.4, -2.3, { y: 1.15, s: 0.75 }), put("candle_triple", 3.9, -2.3, { y: 1.15, s: 0.8 }), put("book_single", 1.3, -1.7, { y: 1.33, r: [LEFT, 0, 0.4], s: 1.1 }),
-    put("resource_lumber", -8, -1.4, { r: LEFT, s: 3.4 }), put("crates_stacked", -7.4, -4.6, { s: 0.98 }), put("barrel_large", -5.3, -5, { s: 0.72 }), put("wheelbarrow", 7.8, 2.4, { r: -0.6, s: 5 }), put("Prop_Crate", 7.6, -4.9, { r: 0.2, s: 1.25 }), put("Prop_Crate", 7.7, -4.9, { y: 1.33, r: -0.2, s: 0.9 }), put("target", 5.6, -5.2, { s: 6 }),
-    put("keyring_hanging", -8.85, 1.8, { y: 4.4, r: LEFT, s: 1.3 }), put("shelf_B_large_decorated", 8.95, -1.4, { y: 3.8, r: RIGHT, s: 1.25 }), put("stool", 0.4, -3.5, { s: 1.4 }), bush(-8.1, 4.8),
+    // 왼쪽은 트레이딩 에이전트의 책상
+    rug(-6.8, -1.4, 9.6, 6, "#b98fce"), ...[-8.3, -5.3].map((x) => put("table_long", x, -1.6, { r: LEFT, s: [0.86, 1.15, 0.75] })), put("coin_stack_small", -4.3, -1.3, { y: 1.15, s: 0.65 }), put("book_single", -9.3, -1.3, { y: 1.33, r: [LEFT, 0, 0.3], s: 1.1 }),
+    put("goldchest", -12.3, -4.5, { r: 0.3, s: 1.05 }), put("coin_stack_medium", -10.7, -5, { s: 0.95 }), put("lamp_standing", -12.7, -2.4, { s: 1.35 }), put("couch_pillows", -12.5, 0.4, { r: LEFT, s: 1.2 }), put("cabinet_medium_decorated", -12.8, 3.6, { r: LEFT, s: 1.3 }), put("sword_shield_gold", -13.35, 0.4, { y: 4.4, r: LEFT, s: 1.2 }),
+    // 가운데
+    ...moved(bookcase(2.8, 3.8, 2), 0, -5.5), put("bench", 0, -2.6, { s: 1.3 }),
+    // 오른쪽은 쇼핑 에이전트를 만드는 작업대
+    rug(6.8, -1.2, 9, 5, "#d99a4e"), ...[5.25, 8.35].map((x) => put("table_long", x, -2, { r: LEFT, s: [0.92, 1.15, 0.77] })),
+    put("crate_long_A", 8.5, -2, { y: 1.15, r: 0.3, s: 2.6 }), put("bottle_A_labeled_green", 4.2, -2.3, { y: 1.15, s: 0.75 }), put("candle_triple", 9.5, -2.3, { y: 1.15, s: 0.8 }), put("book_single", 6.9, -1.7, { y: 1.33, r: [LEFT, 0, 0.4], s: 1.1 }), put("stool", 6, -3.5, { s: 1.4 }),
+    put("crates_stacked", 12.4, -4.8, { s: 0.98 }), put("barrel_large", 2.8, -5.1, { s: 0.72 }), put("resource_lumber", 12.6, -2.4, { r: LEFT, s: 3.4 }), put("wheelbarrow", 12, 3.6, { r: -0.6, s: 5 }), put("keyring_hanging", 13.35, 2.6, { y: 4.4, r: RIGHT, s: 1.3 }), put("shelf_B_large_decorated", 13.45, -1.4, { y: 3.8, r: RIGHT, s: 1.25 }),
   ],
   wallet: () => [
     rug(0.6, -0.2, 9.6, 5, "#e08a62"), ...moved(counters(3, 5), 0.8, -1.2), put("lamp_table", -1.1, -1.3, { y: 1.25, s: 0.75 }),
@@ -144,10 +149,6 @@ export const FURNITURE: Record<string, () => Put[]> = {
     ...[-6.7, 6.7].flatMap((x, k) => [-4.2, -2.75, -1.3, 0.15].flatMap((z, i) => [put("Prop_Crate", x, z, { r: (i % 2) * 0.06, s: [1.35, 1, 1.28] }), put(["flower1", "bushflower", "flowers", "flower2"][(i + k * 2) % 4], x, z, { y: 0.96, r: i, s: 0.78 })])),
     put("wheelbarrow", 7.4, 3.4, { r: -0.5, s: 4.6 }), put("fern", -8, 3, { s: 0.3 }), put("pumpkin_orange", 4.4, -4.9, { s: 1.3 }), put("pumpkin_yellow_small", 3.5, -5, { s: 1.3 }), put("sack", -4.2, -5, { s: 9 }), put("toadstool", -5, -4.6, { s: 1.3 }), bush(-8.1, 4.9), put("bushflower", 0, -5.1, { s: 0.8 }),
   ],
-  trader: () => [
-    rug(0.6, -1.4, 9.6, 6, "#b98fce"), ...[-0.9, 2.1].map((x) => put("table_long", x, -1.6, { r: LEFT, s: [0.86, 1.15, 0.75] })), put("coin_stack_small", 3.1, -1.3, { y: 1.15, s: 0.65 }), put("book_single", -1.9, -1.3, { y: 1.33, r: [LEFT, 0, 0.3], s: 1.1 }),
-    ...moved(bookcase(2.8, 3.8, 2), -7.4, -5.5), put("goldchest", 7.4, -4.6, { r: -0.3, s: 1.05 }), put("coin_stack_medium", 5.7, -5, { s: 0.95 }), put("couch_pillows", -8, 0.4, { r: LEFT, s: 1.2 }), put("lamp_standing", -8.2, -2.4, { s: 1.35 }), put("cabinet_medium_decorated", 8.3, -0.6, { r: RIGHT, s: 1.3 }), put("sword_shield_gold", 8.85, -0.6, { y: 4.4, r: RIGHT, s: 1.2 }), bush(8.1, 4.6), bush(-8.1, 4.8),
-  ],
 };
 
 /** Where that furniture stands on the floor, so nobody walks through it. The things in the middle of a room are in its own `blocks` (rooms.tsx). */
@@ -162,9 +163,8 @@ export const STANDS: Record<string, Rect[]> = {
   jbroker: [[-8.3, -5.9, -6.9, -4.7], [6.9, -5.9, 8.3, -4.7], [7.6, -0.1, 8.8, 2.5], [-8.6, 1, -7.8, 1.8], [7.7, 4, 8.5, 4.8], [-8.5, 4.4, -7.7, 5.2]],
   jcustody: [[-8, -5.4, -6.6, -4], [-6.5, -5.8, -5.1, -4.4], [7, -5.3, 8.4, -3.9], [7.2, -3.4, 8.4, -2], [-9, -0.6, -8.1, 2.2], [-8.6, 0.8, -7.8, 1.6], [7.8, 0.8, 8.6, 1.6], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2]],
   jbacked: [[-8.3, -5.1, -6.9, -3.7], [-6.8, -5.5, -5.8, -4.5], [6.8, -5.4, 8.4, -3.8], [7.3, -3.3, 8.3, -2.3], [-8.8, -0.3, -7.6, 2.3], [7.8, 1, 8.6, 1.8], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2]],
-  agent: [[-8.4, -2.5, -7.5, -0.3], [-8.4, -5.6, -6.5, -3.6], [-5.8, -5.5, -4.8, -4.5], [6.6, 1.3, 8.8, 3.8], [6.9, -5.6, 8.3, -4.2], [5, -5.7, 6.2, -5.1], [0, -3.9, 0.8, -3.1], [-8.5, 4.4, -7.7, 5.2]],
+  agent: [[-13.1, -5.3, -11.5, -3.7], [-11.1, -5.4, -10.3, -4.6], [-13.3, -3, -12.1, -1.8], [-13.3, -1.3, -11.6, 2.1], [-13.4, 2.4, -12.3, 4.8], [-1.4, -5.8, 1.4, -5.2], [-1.3, -3.1, 1.3, -2.1], [5.6, -3.9, 6.4, -3.1], [11.4, -5.8, 13.4, -3.8], [2.3, -5.6, 3.3, -4.6], [12.1, -3.5, 13, -1.3], [10.8, 2.5, 13, 5]],
   wallet: [[7.4, -1.7, 8.4, -0.7], [7.4, -0.1, 8.4, 0.9], [7.1, -5.3, 8.9, -3.4], [-8.7, -5.8, -6.1, -4.6], [-8.8, -1.1, -6.5, 1.5], [-8.7, -2.6, -7.5, -1.4], [-8.5, 4.4, -7.7, 5.2], [7.7, 4, 8.5, 4.8]],
   chains: [[-3.7, -3.1, -2.7, -0.1], [2.7, -3.1, 3.7, -0.1], [-3.5, -5.1, -2.9, -3.4], [2.9, -5.1, 3.5, -3.4], [-9.7, -1.1, -8.9, -0.1], [-9.7, 0.4, -8.9, 1.4], [8.2, -5.8, 10.2, -5], [8.4, -2.2, 10.1, -0.6], [-10.1, -5.5, -8.7, -4], [9.1, 4, 9.9, 4.8], [-9.9, 4.4, -9.1, 5.2]],
   defi: [[6.4, 2.4, 8.2, 4.7], [-9.2, 1.9, -6.7, 4.2], [3.9, -5.5, 5, -4.4], [3.2, -5.3, 3.8, -4.7], [-5.4, -5.7, -3.9, -4.3], [-8.5, 4.5, -7.7, 5.3], [-0.6, -5.8, 0.7, -4.4]],
-  trader: [[-6.1, -5.7, -6.1, -5.3], [-8.6, -5.7, -6.2, -5.3], [6.4, -5.7, 8.5, -3.8], [5.4, -5.4, 6.1, -4.6], [-8.8, -1.3, -7.1, 2.1], [-8.8, -3, -7.6, -1.8], [7.8, -1.8, 8.9, 0.7], [7.7, 4.2, 8.5, 5], [-8.5, 4.4, -7.7, 5.2]],
 };

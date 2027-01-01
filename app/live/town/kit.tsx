@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FONT, PLANE, Part, TUBE, canvasTexture, cut, glass, lit, type V3 } from "./art";
-import { build, paintOf, type Built, type Put } from "./pieces";
+import { build, paintOf, type Built, type Put, type Tint } from "./pieces";
 
 // 부품 상자(pieces.ts)로 지은 것을 화면에 놓는 Kit 과, 부품으로 없는 물건들: 벽 화면 · 모니터 · 유리통. 방마다 골라 놓는다(rooms.tsx).
 
@@ -15,9 +15,32 @@ type At = { at: V3; turn?: number };
 
 const made = new Map<string, Built>(); // 한 번 지은 것은 방에 들어갔다 나와도 다시 짓지 않는다
 const once = (key: string, puts: () => Put[]) => { let b = made.get(key); if (!b) made.set(key, (b = build(puts()))); return b; };
-/** Something built from the kit. `id` names it, so it is built only once. */
-export function Kit({ id, puts, cast = true }: { id: string; puts: () => Put[]; cast?: boolean }) {
-  return <>{once(id, puts).map(({ slot, geo }) => <mesh key={slot} geometry={geo} material={paintOf(slot)} castShadow={cast && slot !== "pane"} receiveShadow={slot !== "glow"} />)}</>;
+const far = new Map<string, THREE.Material>();
+/** The same paint with no fog on it. */
+const clearOf = (slot: Built[number]["slot"]) => { let m = far.get(slot); if (!m) { m = paintOf(slot).clone(); (m as THREE.MeshLambertMaterial).fog = false; far.set(slot, m); } return m; };
+/** Something built from the kit. `id` names it, so it is built only once. `clear` keeps it out of the fog, for what is meant to be seen from far away. */
+export function Kit({ id, puts, cast = true, clear }: { id: string; puts: () => Put[]; cast?: boolean; clear?: boolean }) {
+  return <>{once(id, puts).map(({ slot, geo }) => <mesh key={slot} geometry={geo} material={clear ? clearOf(slot) : paintOf(slot)} castShadow={cast && slot !== "pane"} receiveShadow={slot !== "glow"} />)}</>;
+}
+
+export type Spot = { at: V3; s?: number | V3; r?: number };
+const planted = new Map<string, Built>();
+/** Many copies of one piece in one draw per paint. */
+export function Many({ p, items, tint, as, lift, cast = true, vary = 0 }: { p: string; items: Spot[]; tint?: Tint; as?: Put["as"]; lift?: number; cast?: boolean; vary?: number }) {
+  const parts = useMemo(() => { const k = `${p} ${JSON.stringify(tint)}`; let b = planted.get(k); if (!b) planted.set(k, (b = build([{ p, tint, as, lift }]))); return b; }, [p, tint, as, lift]);
+  const g = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    for (const x of g.current!.children as THREE.InstancedMesh[]) {
+      items.forEach(({ at, s = 1, r = 0 }, i) => {
+        o.position.set(...at); o.rotation.set(0, r, 0); if (typeof s === "number") o.scale.setScalar(s); else o.scale.set(...s);
+        o.updateMatrix(); x.setMatrixAt(i, o.matrix);
+        if (vary) x.setColorAt(i, c.setScalar(1 - vary * ((i * 0.618) % 1))); // 나무마다 밝기가 조금씩 다르다
+      });
+      x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; x.computeBoundingSphere();
+    }
+  }, [items, vary, parts]);
+  return <group ref={g}>{parts.map(({ slot, geo }) => <instancedMesh key={slot} args={[geo, paintOf(slot), items.length]} castShadow={cast} receiveShadow />)}</group>;
 }
 
 /* ── screens ── */

@@ -55,7 +55,7 @@ function Verex({ lang, calm, play, trader, onThere, onNext, asking, alice, onPay
   </>);
 }
 
-/** The research desks of JLex, one per place; Hong Kong and Singapore share one. The words are in lib/jlex.ts, which /live/jlex reads too. */
+/** The desks of the law office, one per place; Hong Kong and Singapore share one. The words are in lib/jlex.ts, which /live/jlex reads too. */
 const DESKS: Region[][] = [["kr"], ["us"], ["eu"], ["jp"], ["hk", "sg"], ["uk"]].map((keys) => keys.map((k) => REGIONS.find((r) => r.key === k)!));
 const FOLDERS = ["#e8506e", "#5b9fe3", "#3f6fd8", "#ef5148", "#f08a3a", "#6a9b4e"];
 const deskName = (d: Region[]) => bi(d.map((r) => `${r.flag} ${r.name.en}`).join(" · "), d.map((r) => `${r.flag} ${r.name.ko}`).join(" · "));
@@ -158,19 +158,30 @@ function Bank({ lang }: Ctx) {
   </>);
 }
 
+/** The two counters of the Agent Workshop: the trading agent at its desk on the left, and on the right the bench where the shopping agent is built
+ *  (jay, 2027-01-01: "공방하고 트레이딩 에이전트하고 합칠수는 없나?", "합쳐줘"). */
+const TRADE_X = -6.8, BENCH_X = 6.8;
 function Workshop({ lang, calm }: Ctx) {
   const t = tx(lang);
   return (<>
-    <Screen at={[0, 4.6, -5.7]} w={11} h={3.7} title={t(bi("What the agent may do, and who holds it to that", "에이전트가 할 수 있는 일과, 그것을 지키는 쪽"))} off=""
+    <Screen at={[TRADE_X, 4.6, -5.7]} w={10} h={3.8} title={t(bi("💹 Trading agent · what its key can do", "💹 트레이딩 에이전트 · 키로 할 수 있는 일"))} off=""
+      rows={[
+        { a: t(bi("Buy on Verex from your account", "내 계정으로 베렉스에서 사기")), b: t(bi("Yes", "됨")) },
+        { a: t(bi("Go past the total or the deadline", "정한 총액이나 시각을 넘기기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
+        { a: t(bi("Sell", "팔기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
+        { a: t(bi("Send your money anywhere", "내 돈을 다른 곳으로 보내기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
+      ]} />
+    {[-2.2, -0.95, 0.95, 2.2].map((x, i) => <Monitor key={x} at={[TRADE_X + x, 1.15, -1.9 + Math.abs(x) * 0.14]} turn={-x * 0.2} c={["#4ade80", "#4da3ff", "#f8b62d", "#fb7185"][i]} />)}
+    <group position={[TRADE_X, 0, -3.2]}><Bot color="#a855f7" seated /></group>
+    <Screen at={[BENCH_X, 4.6, -5.7]} w={10} h={3.8} title={t(bi("🛒 Shopping agent · its limits, and who keeps them", "🛒 쇼핑 에이전트 · 한도와 그것을 지키는 쪽"))} off=""
       rows={[
         { a: t(bi("Buy, and only at this Store", "이 스토어에서 사는 일만")), b: t(bi("the delegation", "위임")) },
         { a: t(bi("Until the time you set", "정한 시각까지만")), b: t(bi("the delegation", "위임")) },
         { a: t(bi("Up to the amount you set", "정한 금액까지만")), b: t(bi("the jUSD token", "jUSD 토큰")), c: "#f8d648" },
         { a: t(bi("Not if the price has gone up", "결정한 뒤 값이 오르면 사지 않기")), b: t(bi("the Store", "스토어")), c: "#4da3ff" },
       ]} />
-    <group position={[0, 1.15, -1.9]} rotation={[0, 0.35, 0]} scale={0.62}><Bot color="#f8b62d" /></group>
-    <group position={[5.9, 0, -0.6]}><Turning still={calm} speed={0.5} bob={0.05}><Bot color="#4da3ff" /></Turning></group>
-    <Pill text={t(bi("Shopping Agent", "쇼핑 에이전트"))} at={[5.9, 3.2, -0.6]} h={0.6} bg="#d9ecff" />
+    <group position={[BENCH_X - 1.2, 1.15, -1.9]} rotation={[0, 0.35, 0]} scale={0.62}><Bot color="#f8b62d" /></group>
+    <group position={[11.4, 0, 0.6]}><Turning still={calm} speed={0.5} bob={0.05}><Bot color="#4da3ff" /></Turning></group>
   </>);
 }
 
@@ -234,21 +245,6 @@ function Greenhouse({ lang, calm }: Ctx) {
   </>);
 }
 
-function TraderDesk({ lang }: Ctx) {
-  const t = tx(lang);
-  return (<>
-    <Screen at={[0, 4.6, -5.7]} w={10.4} h={3.8} title={t(bi("What this agent's key can do", "이 에이전트의 키로 할 수 있는 일"))} off=""
-      rows={[
-        { a: t(bi("Buy on Verex from your account", "내 계정으로 베렉스에서 사기")), b: t(bi("Yes", "됨")) },
-        { a: t(bi("Go past the total or the deadline", "정한 총액이나 시각을 넘기기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
-        { a: t(bi("Sell", "팔기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
-        { a: t(bi("Send your money anywhere", "내 돈을 다른 곳으로 보내기")), b: t(bi("No", "안 됨")), c: "#fb7185" },
-      ]} />
-    {[-2.2, -0.95, 0.95, 2.2].map((x, i) => <Monitor key={x} at={[0.6 + x, 1.15, -1.9 + Math.abs(x) * 0.14]} turn={-x * 0.2} c={["#4ade80", "#4da3ff", "#f8b62d", "#fb7185"][i]} />)}
-    <group position={[0.6, 0, -3.2]}><Bot color="#a855f7" seated /></group>
-  </>);
-}
-
 const STOPS: { x: number; c: string; name: Bi }[] = [
   { x: -8, c: "#f07059", name: bi("🛒 Shop", "🛒 상점") }, { x: -4, c: "#f8b62d", name: bi("🏦 Banks", "🏦 은행들") }, { x: 0, c: "#3fae93", name: bi("👛 Wallet", "👛 지갑") },
   { x: 4, c: "#5b8fe8", name: bi("📜 Contract", "📜 컨트랙트") }, { x: 8, c: "#a99be3", name: bi("🔒 Final", "🔒 확정") },
@@ -293,7 +289,7 @@ function BrokerDesk({ lang }: Ctx) {
         { a: t(bi("JAYX, official price on JYSE", "JAYX, JYSE 공식 가격")), b: `$${officialAt(JAYX, now).price.toFixed(2)}` },
         { a: t(open ? bi("Orders are filled at that price", "주문은 이 가격에 체결됩니다") : bi("Orders wait until Monday", "주문은 월요일까지 기다립니다")), c: open ? "#4ade80" : "#f8d648" },
       ]} />
-    <Screen at={[4.3, 4.6, -5.7]} w={7.6} h={3.4} title={t(bi("Orders from JBacked", "JBacked의 주문"))} off={t(LOCAL)}
+    <Screen at={[4.3, 4.6, -5.7]} w={7.6} h={3.4} title={t(bi("Orders from the token issuer", "토큰 발행사의 주문"))} off={t(LOCAL)}
       rows={rowsOf(book, (b) => [
         { a: t(bi("Waiting", "기다리는 주문")), b: String(b.waiting) },
         ...(b.fills.length
@@ -311,7 +307,7 @@ function Vault({ lang }: Ctx) {
   const t = tx(lang), c = useCustody(), v = c !== null && c !== "off" ? c : null, differ = !!v && v.held !== null && v.held !== v.reported;
   return (<>
     <Screen at={[-4.3, 4.6, -5.7]} w={7.8} h={3.4} title={t(bi("The shares behind jJAYX", "jJAYX 뒤의 주식"))} off={t(LOCAL)} note={t(bi("Red: the chain was told a different number", "빨간색: 체인에 알린 수가 다릅니다"))}
-      rows={rowsOf(c, (x) => !x ? [{ a: t(bi("JBacked has no desk yet.", "JBacked에 아직 창구가 없습니다.")) }]
+      rows={rowsOf(c, (x) => !x ? [{ a: t(bi("The issuer has no desk yet.", "발행사에 아직 창구가 없습니다.")) }]
         : x.held === null ? [{ a: t(bi("Records lost in a restart", "재시작으로 장부를 잃었습니다")), c: RED }, { a: t(bi("Shares last reported", "마지막으로 알린 주식")), b: tok(x.reported) }]
         : [
           { a: t(bi("Shares held", "가진 주식")), b: tok(x.held), c: differ ? RED : undefined },
@@ -404,7 +400,7 @@ export const ROOMS: Record<string, Room> = {
   jbroker: {
     size: [18, 12, 7.2], floor: "tile", tint: "#cfdcf2", Stuff: BrokerDesk,
     blocks: [[-3.8, -2.1, 3.8, -1.1], [-0.6, -3.7, 0.6, -2.5], ...STANDS.jbroker],
-    spots: [{ key: "window", at: [0, 0.2], who: bi("💼 The order window", "💼 주문 창구"), text: bi("JBacked's orders come in here, and each one is filled at JYSE's official price.", "JBacked의 주문이 여기로 들어오고, 하나하나 JYSE의 공식 가격에 체결돼요.") }],
+    spots: [{ key: "window", at: [0, 0.2], who: bi("💼 The order window", "💼 주문 창구"), text: bi("The token issuer's orders come in here, and each one is filled at JYSE's official price.", "토큰 발행사의 주문이 여기로 들어오고, 하나하나 JYSE의 공식 가격에 체결돼요.") }],
   },
   jcustody: {
     size: [18, 12, 7.2], floor: "tile", tint: "#d9d2f0", Stuff: Vault,
@@ -417,9 +413,12 @@ export const ROOMS: Record<string, Room> = {
     spots: [{ key: "desk", at: [0, -0.4], who: bi("🪙 The issue desk", "🪙 발행 창구"), text: bi("On the chain this desk is a contract called IssueDesk. It takes jUSD and hands out jJAYX.", "체인 위에서 이 창구는 IssueDesk라는 컨트랙트예요. jUSD를 받고 jJAYX를 내줘요.") }],
   },
   agent: {
-    size: [18, 12, 7], floor: "wood", tint: "#e0b070", Stuff: Workshop,
-    blocks: [[-1.9, -3, 4.3, -1], [5.3, -1.2, 6.5, 0], [-7.9, -5.3, -5.2, -3.9], ...STANDS.agent],
-    spots: [{ key: "bench", at: [1.2, 0.2], who: bi("🔧 The workbench", "🔧 작업대"), text: bi("It checks the Store's price again and again, and buys once the price drops to your limit.", "스토어의 가격을 거듭 확인하다가, 내가 정한 값까지 내려오면 사요.") }],
+    size: [27, 12, 7.4], floor: "wood", tint: "#e0b070", Stuff: Workshop,
+    blocks: [[TRADE_X - 2.9, -3.9, TRADE_X + 2.9, -0.7], [BENCH_X - 3.1, -3, BENCH_X + 3.1, -1], [10.8, 0, 12, 1.2], ...STANDS.agent],
+    spots: [
+      { key: "trade", at: [TRADE_X, 0.6], r: 2.4, who: bi("💹 The trading agent", "💹 트레이딩 에이전트"), text: bi("I only sign orders. The tokens land in my owner's account, and the money never passes through me.", "저는 주문에 서명만 해요. 산 토큰은 주인의 계정으로 들어가고, 돈은 저를 거치지 않아요."), href: "/live/trader", go: bi("See the trading agent", "트레이딩 에이전트 보기") },
+      { key: "bench", at: [BENCH_X, 0.3], r: 2.4, who: bi("🛒 The shopping agent", "🛒 쇼핑 에이전트"), text: bi("It checks the Store's price again and again, and buys once the price drops to your limit.", "스토어의 가격을 거듭 확인하다가, 내가 정한 값까지 내려오면 사요."), href: "/live/agent", go: bi("See the shopping agent", "쇼핑 에이전트 보기") },
+    ],
   },
   wallet: {
     size: [18, 12, 7.2], floor: "wood", tint: "#f0c9a0", Stuff: WalletShop,
@@ -439,10 +438,5 @@ export const ROOMS: Record<string, Room> = {
     size: [18, 12, 7.4], floor: "wood", tint: "#c9e4a8", Stuff: Greenhouse,
     blocks: [[-1.7, -3.6, 1.7, -0.2], [-7.6, -4.6, -5.6, 1], [5.6, -4.6, 7.6, 1], ...STANDS.defi],
     spots: [{ key: "tree", at: [0, 1], who: bi("🌳 The staking tree", "🌳 스테이킹 나무"), text: bi("A reward makes each share worth more. A loss makes it worth less. A new deposit changes nothing for the others.", "보상이 오면 지분 하나의 값이 오르고, 손실이 나면 내려요. 새로 맡기는 사람이 있어도 다른 사람의 값은 그대로예요.") }],
-  },
-  trader: {
-    size: [18, 12, 7], floor: "wood", tint: "#d8b8dc", Stuff: TraderDesk,
-    blocks: [[-2.3, -3.9, 3.5, -0.7], ...STANDS.trader],
-    spots: [{ key: "desk", at: [0.6, 0.6], who: bi("💹 Trading Agent", "💹 트레이딩 에이전트"), text: bi("I only sign orders. The tokens land in my owner's account, and the money never passes through me.", "저는 주문에 서명만 해요. 산 토큰은 주인의 계정으로 들어가고, 돈은 저를 거치지 않아요.") }],
   },
 };

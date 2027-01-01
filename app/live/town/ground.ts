@@ -1,0 +1,292 @@
+import { AGORA, BEDS, BENCHES, CAFE, CAFE_BLOCKS, JAY, LANES, PLACES, POOL, SQUARE, START, beyond, edgeAt, halfEdge, inPlace, inRect, type Place, type XZ, type Zone } from "./places";
+import { ROOFS, type Model } from "./village";
+
+// 원더랜드의 땅 (jay, 2027-01-01: "앨리스가 저 랜드 가장자리로 가면 원드랜드를 둘러써 바다를 볼수 있으면 좋겠어. 저 산위에서 말야. 그러면 잔디도 들어갈수 있겠지?", "언덕을 올라가거나 하면서 말야 토끼 절벽도
+// 올라갈수 있도록"). 광장(places.ts)은 바다에 뜬 섬의 한가운데에 있다. 광장 둘레는 평평하고, 밖으로 갈수록 언덕이 솟았다가 모래밭을 지나 바다에 잠긴다. 북쪽에는 토끼를 새긴 절벽이 서고,
+// 그 위는 산티아고로 가는 들길이 난 너른 들이다. 땅의 높이가 여기 한 곳에 있어서, 그리는 것(land.tsx, cliff.tsx, heights.tsx)과 걷는 것이 어긋나지 않는다.
+// 그림 없이 셈만 하므로 검사할 수 있다 (scripts/town-ground.test.mts).
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/** 0 at `a`, 1 at `b`, and a soft curve between. */
+export const ease = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/* ── the cliff, and the heights behind it ── */
+
+const FOOT = -110;
+/** The foot of the cliff: z for each x. It bends south at both ends, and the sea is beyond them. */
+export const cliffZ = (x: number) => FOOT + Math.max(0, Math.abs(x) - 60) ** 2 / 110;
+/** How far the cliff's front reaches to the left and the right. There it turns the corner and runs back along the sea. */
+export const CLIFF_W = 124;
+/** The height of its edge. It is level behind the rabbit. */
+export const cliffH = (x: number) => { const calm = clamp((Math.abs(x) - 24) / 16); return 42 + calm * (4.4 * Math.sin(x * 0.045) + 2 * Math.sin(x * 0.1 + 1) - 2.4); };
+/** How far back the heights go, and how wide they are `d` metres behind the edge (half of it). */
+export const TOP_DEEP = 262, topHalf = (d: number) => CLIFF_W + 34 * ease(d, 20, 190);
+/** The heights: level at the edge, then a wide dip of fields, and a long rise to the town at the end of the path. */
+const topAt = (x: number, z: number) => {
+  const d = cliffZ(x) - z, far = ease(d, 6, 46);
+  return cliffH(x) + 0.5 - 7.5 * far * (1 - ease(d, 120, 215)) + 9 * ease(d, 150, 225) + far * (2.4 * Math.sin(x * 0.041 + 0.6) * Math.cos(z * 0.033) + 1.5 * Math.sin(z * 0.06 + x * 0.027)) * (1 - 0.8 * ease(d, 190, 225));
+};
+
+/* ── the island ── */
+
+const SHORE = { ax: 114, south: 122, north: 128, mid: -8 };
+/** How far inland a spot of the low land is (m, about). Past the shore it is negative. */
+export function inland(x: number, z: number) {
+  const dz = z - SHORE.mid, a = Math.atan2(x, dz), f = Math.cbrt(Math.abs(x / SHORE.ax) ** 3 + Math.abs(dz / (dz > 0 ? SHORE.south : SHORE.north)) ** 3);
+  return (1 + 0.032 * Math.sin(3 * a + 1) + 0.024 * Math.sin(5 * a + 2) - f) * 116;
+}
+/** How high the sea stands. The square is at 0. */
+export const SEA = -1.35;
+/** The hills: the middle, how high, and how wide (most of a hill is within twice that). The first is the one to see the sea from, behind the law office. */
+export const HILLS: [x: number, z: number, h: number, wide: number][] = [
+  [46, 74, 15, 17], [-84, 16, 12, 16], [-58, 72, 10, 15], [82, 8, 9, 15], [82, -52, 8.5, 16], [-80, -48, 10, 16], [4, 92, 5, 15],
+];
+const lowAt = (x: number, z: number) => {
+  const out = beyond(x, z); if (out < 13) return 0;
+  const c = inland(x, z), up = ease(out, 13, 30) * ease(c, 5, 26); let h = 0.55 * up * (1 + Math.sin(x * 0.07 + 1) * Math.cos(z * 0.06));
+  for (const [a, b, H, w] of HILLS) { const q = ((x - a) ** 2 + (z - b) ** 2) / (2 * w * w); if (q < 7) h += up * H * Math.exp(-q); }
+  return -4.2 + (h + 4.2) * ease(c, -11, 8);
+};
+/** On the heights, behind the cliff's edge. */
+export const onTop = (x: number, z: number) => z < cliffZ(x);
+/** How high the ground is (m). */
+export const heightAt = (x: number, z: number) => (onTop(x, z) ? topAt(x, z) : lowAt(x, z));
+/** The low land's own height, also where the cliff stands on it, and the heights' own, also past their edge. */
+export const lowland = lowAt, highland = topAt;
+
+/* ── the lift ── */
+
+// 절벽을 오르내리는 리프트 (jay, 2027-01-01: "토끼 절벽에서 절벽 위로 올라갈때, 리프트를 타고 올라갈 수 있도록 하고, 올라갈때는 원더랜드 전망이 보이도록 해줘"). 토끼 얼굴의 오른쪽에 서고, 광장의 북쪽 통로에서 길이 이어진다.
+/** The lift beside the rabbit: where its platform is, how wide it is, where you step on it from below (`low`) and above (`top`), and how high it goes. */
+export const LIFT = { at: [16, -102] as XZ, r: 2.3, low: [16, -98] as XZ, top: [16, -114.2] as XZ, up: 42.5 };
+export type Way = XZ[];
+/** The path from the passage to the lift, and the field path from the lift to where it ends before the town. */
+const curve = (pts: XZ[], n: number): XZ[] => pts.slice(0, -1).flatMap((b, i) => { const a = pts[Math.max(0, i - 1)], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; return Array.from({ length: n }, (_, k): XZ => { const t = k / n, f = (j: 0 | 1) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); return [f(0), f(1)]; }); }).concat([pts[pts.length - 1]]);
+export const TRAIL = curve([[0, -52], [1, -62], [8, -76], [15, -88], [16, -98]], 8);
+export const CAMINO = curve([[16, -113], [15, -122], [7, -140], [-5, -160], [-6, -182], [6, -202], [15, -222], [9, -244], [-7, -264], [-13, -286], [-10, -306], [-8, -322]], 9);
+/** The way to the hill from the square, past the law office, and its top. */
+export const HILLWAY = curve([[17, 40], [20, 49], [29, 58], [38, 65], [45, 73]], 7);
+/** The town at the end of the path: the spot between the two towers. */
+export const TOWN: XZ = [-8, -345];
+const by = (way: XZ[], x: number, z: number) => { let d = Infinity; for (let i = 1; i < way.length; i++) { const [a, b] = way[i - 1], [c, e] = way[i], l = (c - a) ** 2 + (e - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (e - b)) / l); d = Math.min(d, Math.hypot(x - a - (c - a) * t, z - b - (e - b) * t)); } return d; };
+/** How far a spot is from the nearest path (m). */
+export const offPath = (x: number, z: number) => (onTop(x, z) ? by(CAMINO, x, z) : Math.min(by(TRAIL, x, z), by(HILLWAY, x, z)));
+
+/** Spots with a view. When Alice stops in one, the camera turns to it. `yaw` is the side the camera stands on. */
+export type Outlook = { key: "sea" | "camino" | "town"; at: XZ; r: number; yaw: number; y: number; back: number; tilt: number };
+export const VIEWS: Outlook[] = [
+  { key: "sea", at: [46, 74], r: 8, yaw: Math.atan2(-0.42, -0.9), y: 6.6, back: 13, tilt: 7 },
+  { key: "camino", at: [14, -124], r: 7, yaw: 0, y: 6.4, back: 12, tilt: 9 },
+  { key: "town", at: [-2, -114.5], r: 6, yaw: Math.PI, y: 6.4, back: 9, tilt: 22 },
+];
+export const viewAt = (x: number, z: number) => VIEWS.find((v) => Math.hypot(x - v.at[0], z - v.at[1]) < v.r);
+
+/* ── what stands on the land ── */
+
+const rnd = (() => { let q = 9; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+const EDGE1 = 1; // 돌바닥은 가게의 앞까지, 가장자리보다 1m 넓게 깐다
+export const onLane = (x: number, z: number, m = 0) => LANES.some(([x0, z0, x1, z1]) => x > x0 - 1 - m && x < x1 + 1 + m && z > z0 - m && z < z1 + m);
+/** On the square or in its passage, or within `m` metres of them. */
+export const onStone = (x: number, z: number, m = 0) => beyond(x, z) < EDGE1 + m || onLane(x, z, m);
+/** Where a building stands, or the café's stall or the Agora's board, or within `m` metres of one. */
+export const taken = (x: number, z: number, m = 0) => PLACES.some((p) => inPlace(p, x, z, m)) || (Math.abs(x - CAFE.counter[0]) < 2.4 + m && Math.abs(z - CAFE.counter[1]) < 3.4 + m) || (Math.abs(x - AGORA.board.at[0] - 0.4) < 1.2 + m && Math.abs(z - AGORA.board.at[1]) < AGORA.board.w / 2 + 0.7 + m);
+/** Before a shop's open front, up to 6 m from it. A big shop stands turned to the fountain, so one end of its front is farther from the paving than the other. */
+const before = (x: number, z: number) => PLACES.some(({ at: [a, b], turn, size: [w, , d] }) => { const dx = x - a, dz = z - b, c = Math.cos(turn), k = Math.sin(turn), out = dx * k + dz * c - d / 2; return out > -0.1 && out < 6 && Math.abs(dx * c - dz * k) < w / 2; });
+/** The gaps between the shops round the square, as distances along its edge: the middle of each, and how wide it is. A wide one is a way out to the grass. */
+export const GAPS = (() => {
+  const out: { s: number; wide: number }[] = [], step = 0.1, end = halfEdge(); let from: number | null = null;
+  for (let s = -end; s <= end; s += step) {
+    const { x, z } = edgeAt(s, 2.2), free = !taken(x, z, 0.12) && !before(x, z) && !onLane(x, z, 0.3);
+    if (free && from === null) from = s;
+    if (!free && from !== null) { out.push({ s: (from + s) / 2, wide: s - from }); from = null; }
+  }
+  if (from !== null) out.push({ s: (from + end) / 2, wide: end - from });
+  return out.filter(({ wide }) => wide > 0.5);
+})();
+export const WAY_OUT = 3.6;
+/** The places of a row of things behind the shops: it follows the square, and leaves the south open, where the camera stands at the start. */
+const behind = (grow: number, every: number, s0: number): [number, number, number][] => {
+  const n = Math.floor((2 * halfEdge(grow)) / every);
+  return Array.from({ length: n }, (_, i): [number, number, number] => { const { x, z } = edgeAt(-halfEdge(grow) + (i + 0.5) * every + (rnd() - 0.5) * 3, grow + (rnd() - 0.5) * 3, SQUARE.round + grow); return [x, z, s0 + rnd() * 0.3]; }).filter(([x, z]) => !taken(x, z, 2.4) && !onLane(x, z, 3.5) && offPath(x, z) > 4.5 && !(Math.abs(x) < 13 && z > 34));
+};
+/** Every tree: x, z and size. The pines stand farther out, and a few of them on the hills' slopes. */
+export const TREES = behind(18, 10.5, 0.95);
+const slopes = HILLS.flatMap(([a, b, , w], i): [number, number, number][] => Array.from({ length: i ? 6 : 4 }, (_, k): [number, number, number] => { const t = i * 1.3 + (k / (i ? 6 : 4)) * Math.PI * 2, r = w * (0.9 + 0.5 * rnd()); return [a + Math.sin(t) * r, b + Math.cos(t) * r, 1.1 + rnd() * 0.4]; }));
+export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-8.4, -58, 1.1], [13.5, -60, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !onTop(x, z - 9) && !VIEWS.some((v) => v.key === "sea" && Math.hypot(x - v.at[0] - 7, z - v.at[1] - 16) < 16)) as [number, number, number][];
+/** The bushes that fill the narrow gaps between the shops. The wide ones stay open. */
+export const BUSHES = GAPS.filter(({ wide }) => wide < WAY_OUT).map(({ s, wide }) => { const { x, z } = edgeAt(s, 2.6); return { x, z, k: Math.min(1.15, 0.45 + wide * 0.32) }; });
+/** Lamps at the edge of the paving, one in each narrow gap and one on each side of a way out. They look at the square. */
+export const LAMPS: { x: number; z: number; r: number }[] = [
+  ...GAPS.flatMap(({ s, wide }) => (wide < WAY_OUT ? [s] : [s - wide / 2 + 0.5, s + wide / 2 - 0.5]).map((a) => { const { x, z, out } = edgeAt(a, 0.5); return { x, z, r: out + Math.PI }; })).filter(({ x, z }) => !(Math.abs(x) < 14 && z > 30) && !(Math.abs(z - AGORA.at[1]) < 8 && x > 30)),
+  ...[-1, 1].map((k) => ({ x: k * 5.1, z: -51, r: k < 0 ? Math.PI / 2 : -Math.PI / 2 })), { x: 12.4, z: -96.5, r: Math.PI / 2 }, { x: 19.6, z: -96.5, r: -Math.PI / 2 },
+];
+/** How much the ground rises or falls within `r` metres. */
+const spread = (x: number, z: number, r: number) => { const h = [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]].map(([a, b]) => lowAt(x + a, z + b)); return Math.max(...h) - Math.min(...h); };
+/** The houses with no service in them, in loose groups out on the grass: away from the hills, the paths and the shore. */
+export const HOUSES: { m: Model; at: XZ; r: number; roof: string; k: number }[] = (() => {
+  const out: { m: Model; at: XZ; r: number; roof: string; k: number }[] = [], kinds: Model[] = ["machiya", "shop", "kura", "teahouse", "minka", "servery"];
+  for (let x = -100; x <= 100; x += 13.5) for (let z = -92; z <= 78; z += 13) {
+    const px = x + (rnd() - 0.5) * 4, pz = z + (rnd() - 0.5) * 3, m = kinds[Math.floor(rnd() * 6)], roof = ROOFS[Math.floor(rnd() * ROOFS.length)], r = Math.floor(rnd() * 4) * (Math.PI / 2) + (rnd() - 0.5) * 0.3, k = 0.9 + rnd() * 0.25, some = rnd();
+    if (some < 0.25 || beyond(px, pz) < 33 || offPath(px, pz) < 11 || (Math.abs(px) < 24 && pz > 20) || onTop(px, pz - 14) || inland(px, pz) < 20 || lowAt(px, pz) > 3.2 || Math.hypot(px - 46, pz - 74) < 36 || spread(px, pz, 4.2) > 1.1) continue;
+    out.push({ m, at: [px, pz], r, roof, k });
+  }
+  return out;
+})();
+/** Poplars and a few oaks on the heights, along the field path. */
+export const TALL: [x: number, z: number, s: number, side: number][] = CAMINO.flatMap(([x, z], i): [number, number, number, number][] => {
+  if (i % 7 !== 3 || z >= -128 || z <= -312) return [];
+  const [vx, vz] = VIEWS[1].at, line = vx + ((TOWN[0] - vx) * (z - vz)) / (TOWN[1] - vz), a = i % 2 ? 1 : -1, side = (x + a * 8 - line) * a > 7 ? a : -a; // 전망 자리에서 대성당까지의 시선은 비워 둔다
+  return [[x + side * 9 + rnd() * 3 - 1.5, z + rnd() * 4, 1 + rnd() * 0.4, side]];
+});
+/** The woods on the heights, left and right of the fields: they stop where the path goes through. */
+export const WOODS: [x: number, z: number, s: number, kind: number][] = Array.from({ length: 300 }, (_, i): [number, number, number, number] => { const x = (rnd() * 2 - 1) * (CLIFF_W - 4), d = 5 + rnd() ** 1.6 * 70; return [x, cliffZ(x) - d, 1.5 + rnd() * 0.8, i % 3]; }).filter(([x, z]) => Math.abs(x - 6) > 27 + (cliffZ(x) - z) * 0.5);
+
+/* ── walking ── */
+
+const EDGE = 0.7, BODY = 0.5; // EDGE: 못의 테두리에서, BODY: 나머지에서 떨어져 서는 만큼 (m)
+// 밟지 않는 둥근 자리: 꽃밭, 벤치, 아고라의 탁자와 의자, 판의 기둥
+const ROUNDS: [x: number, z: number, r: number][] = [
+  ...BEDS, ...BENCHES.map(({ at: [x, z] }): [number, number, number] => [x, z, 0.8]), [...AGORA.table.at, AGORA.table.clear], ...[-1, 1].map((k): [number, number, number] => [AGORA.board.at[0] + 0.42, AGORA.board.at[1] + k * (AGORA.board.w / 2 - 0.5), 0.35]),
+];
+// 나무와 등, 덤불은 많아서 8 m 칸으로 나눠 둔다
+const CELL = 8, near = new Map<string, [number, number, number][]>();
+const keep = (x: number, z: number, r: number) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const k = `${Math.floor(x / CELL) + a} ${Math.floor(z / CELL) + b}`; near.set(k, [...(near.get(k) ?? []), [x, z, r]]); } };
+for (const [x, z, s] of [...TREES, ...PINES]) keep(x, z, 0.35 * s);
+for (const [x, z, s] of [...TALL, ...WOODS]) keep(x, z, 0.3 * s);
+for (const { x, z } of LAMPS) keep(x, z, 0.2);
+for (const { x, z, k } of BUSHES) keep(x, z, 0.95 * k);
+const blocked = (x: number, z: number) => !!near.get(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`)?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY);
+const inPool = (x: number, z: number, m: number) => (x / (POOL.a + m)) ** 2 + (z / (POOL.b + m)) ** 2 < 1;
+/** In the way of somebody walking: inside a shop but for a step in from its open front, where walking on takes you in (TownScene). */
+const inShop = (p: Place, x: number, z: number) => {
+  if (!inPlace(p, x, z, BODY)) return false;
+  const dx = x - p.at[0], dz = z - p.at[1], c = Math.cos(p.turn), k = Math.sin(p.turn), across = dx * c - dz * k, deep = p.size[2] / 2 - (dx * k + dz * c);
+  return !(Math.abs(across) < DOORWAY && deep < 1.6);
+};
+/** Half the width of the way in at a shop's front (m). */
+export const DOORWAY = 1.9;
+/** The shop whose open front she has just stepped through. */
+export const stepIn = (x: number, z: number) => PLACES.find((p) => inPlace(p, x, z, -0.7));
+export function walkable(x: number, z: number): boolean {
+  if (beyond(x, z) < 0) return !inPool(x, z, EDGE) && !CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) && !ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) && !blocked(x, z);
+  const d = cliffZ(x) - z;
+  if (d > 0) return d > 2.2 && Math.abs(x) < topHalf(d) - 6 && z > -316 && !blocked(x, z);
+  if (d > -3 || heightAt(x, z) < SEA + 0.45 || Math.hypot(x - LIFT.at[0], z - LIFT.at[1]) < LIFT.r + 0.3) return false;
+  if (CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) || ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) || blocked(x, z) || PLACES.some((p) => inShop(p, x, z))) return false;
+  return !inHouse(x, z, BODY);
+}
+
+/** What a house out on the grass covers, with `m` metres round it. */
+const inHouse = (x: number, z: number, m: number) => HOUSES.some(({ at: [a, b], r, k }) => { const dx = x - a, dz = z - b; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) return false; const c = Math.cos(r), s = Math.sin(r); return Math.abs(dx * c - dz * s) < 3.9 * k + m && Math.abs(dx * s + dz * c) < 3.1 * k + m; });
+// 나무 머리는 카메라가 그 속에 들어가지 않게 따로 나눠 둔다
+const crowns = new Map<string, [number, number, number][]>();
+for (const [x, z, s] of [...TREES, ...PINES, ...TALL]) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const k = `${Math.floor(x / CELL) + a} ${Math.floor(z / CELL) + b}`; crowns.set(k, [...(crowns.get(k) ?? []), [x, z, 2.1 * s]]); }
+/** Would a camera at this spot, `y` high, be in the ground, in the rock of the cliff, in a house or among a tree's leaves? `up` says on which level the one it looks at stands. */
+export function hidden(x: number, y: number, z: number, up: boolean) {
+  const d = cliffZ(x) - z;
+  if (!up && d > -1.2 && y < cliffH(x) + 1.5) return true;
+  const ground = d > 0 ? topAt(x, z) : lowAt(x, z);
+  return y < ground + 1.1 || (y < ground + 7.2 && !(d > 0) && inHouse(x, z, 0.9)) || (y < ground + 9 && !!crowns.get(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`)?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r));
+}
+
+/** Where each quarter's robot walks: a part of a circle round the fountain in front of its shops (the radius, and from where to where: 0 is south, π/2 east), and how fast. */
+export const PATROL: Record<Zone, { arc: [r: number, a0: number, a1: number]; pace: number }> = {
+  market: { arc: [25, -2.5, -3.8], pace: 2.6 }, assets: { arc: [24.5, 2.2, 0.9], pace: 2.9 }, money: { arc: [24, -2.2, -1.15], pace: 2.2 }, chain: { arc: [25, -1, -0.3], pace: 2.4 },
+};
+
+/** Step around Jay instead of through him. */
+export function around(x: number, z: number): XZ {
+  const [px, pz] = JAY, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
+  if (d >= 1.4) return [x, z];
+  return d > 0.01 ? [px + (dx / d) * 1.4, pz + (dz / d) * 1.4] : [px + 1.4, pz];
+}
+
+/** The nearest spot you can stand on. */
+export function toGround(x: number, z: number): XZ {
+  for (let r = 0; r < 240; r += r < 12 ? 0.25 : 1) for (let i = 0, n = r ? 24 : 1; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+    if (walkable(px, pz)) return [px, pz];
+  }
+  return START;
+}
+
+/* ── the way from one spot to another ── */
+
+const apart = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** Can you walk straight from one to the other? */
+const clear = (a: XZ, b: XZ) => { const n = Math.ceil(apart(a, b) / 0.25); for (let i = 1; i < n; i++) if (!walkable(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; };
+
+// 광장 안에서는 곧장 걷고, 분수와 꽃밭, 카페 탁자, 아고라만 돌아간다. 돌아갈 만한 자리(TURNS)를 미리 정해 두고, 서로 보이는 자리끼리 이어 가장 짧은 길을 고른다
+const ring = (cx: number, cz: number, a: number, b: number, n: number): XZ[] => Array.from({ length: n }, (_, i) => { const t = ((i + 0.5) / n) * Math.PI * 2, k = 1 / Math.cos(Math.PI / n); return [cx + Math.sin(t) * a * k, cz + Math.cos(t) * b * k]; });
+const TURNS: XZ[] = [
+  ...ring(0, 0, POOL.a + EDGE + 0.15, POOL.b + EDGE + 0.15, 14), ...ROUNDS.flatMap(([x, z, r]) => ring(x, z, r + 0.6, r + 0.6, 8)),
+  ...CAFE_BLOCKS.flatMap(([x0, z0, x1, z1]): XZ[] => [[x0 - 0.6, z0 - 0.6], [x1 + 0.6, z0 - 0.6], [x1 + 0.6, z1 + 0.6], [x0 - 0.6, z1 + 0.6]]),
+].filter(([x, z]) => beyond(x, z) < 0.5 && walkable(x, z)) as XZ[];
+const links: [to: number, m: number][][] = []; // 처음 지나갈 때 한 번만 센다
+const linksOf = (i: number) => (links[i] ??= TURNS.flatMap((b, j): [number, number][] => (j !== i && clear(TURNS[i], b) ? [[j, apart(TURNS[i], b)]] : [])));
+/** The way across the square, or nothing when it can't be found there. */
+function across(from: XZ, to: XZ): XZ[] | null {
+  const far = TURNS.map((t) => (clear(from, t) ? apart(from, t) : Infinity)), back = TURNS.map(() => -1), left = new Set(TURNS.keys()), home = TURNS.map((t) => (clear(t, to) ? apart(t, to) : Infinity));
+  let end = -1, best = Infinity;
+  while (left.size) {
+    let i = -1; for (const k of left) if (i < 0 || far[k] < far[i]) i = k;
+    if (far[i] >= best) break;
+    left.delete(i);
+    if (far[i] + home[i] < best) { best = far[i] + home[i]; end = i; }
+    for (const [j, m] of linksOf(i)) if (far[i] + m < far[j]) { far[j] = far[i] + m; back[j] = i; }
+  }
+  if (end < 0) return null;
+  const out: XZ[] = [to];
+  for (let i = end; i >= 0; i = back[i]) out.unshift(TURNS[i]);
+  return out;
+}
+
+// 풀밭과 들에는 나무와 집이 많아서, 땅을 칸으로 나눠 지나갈 수 있는 칸을 이어 간다(A*). 칸은 처음 쓸 때 한 번만 본다
+const STEP = 1.5, X0 = -165, Z0 = -320, COLS = 221, ROWS = 300, free = new Int8Array(COLS * ROWS);
+const spotAt = (i: number): XZ => [X0 + (i % COLS) * STEP, Z0 + Math.floor(i / COLS) * STEP];
+const open = (i: number) => (free[i] ||= walkable(...spotAt(i)) ? 1 : -1) > 0;
+/** Can you walk from one free cell to the one beside it? A lamp can stand just between the two. Each pair is looked at once. */
+const pairs = new Int8Array(COLS * ROWS * 9), joined = (i: number, j: number, a: number, b: number) => (pairs[i * 9 + (b + 1) * 3 + a + 1] ||= pairs[j * 9 + (1 - b) * 3 + 1 - a] || (clear(spotAt(i), spotAt(j)) ? 1 : -1)) > 0;
+const cellNear = ([x, z]: XZ): number => {
+  const c = Math.round((x - X0) / STEP), r = Math.round((z - Z0) / STEP); let best = -1, d = Infinity;
+  for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const i = (r + b) * COLS + c + a; if (c + a < 0 || c + a >= COLS || r + b < 0 || r + b >= ROWS || !open(i)) continue; const s = spotAt(i), m = apart(s, [x, z]); if (m < d && clear([x, z], s)) { d = m; best = i; } }
+  return best;
+};
+function overland(from: XZ, to: XZ): XZ[] | null {
+  const start = cellNear(from), end = cellNear(to); if (start < 0 || end < 0) return null;
+  const cost = new Float32Array(COLS * ROWS).fill(Infinity), back = new Int32Array(COLS * ROWS).fill(-1), goal = spotAt(end), heap: [f: number, i: number][] = [];
+  const push = (f: number, i: number) => { let k = heap.push([f, i]) - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; for (let k = 0; ;) { let m = k; for (const c of [2 * k + 1, 2 * k + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  cost[start] = 0; push(apart(spotAt(start), goal), start);
+  while (heap.length) {
+    const [f, i] = pop(); if (i === end) break;
+    if (f > cost[i] + apart(spotAt(i), goal) + 1e-3) continue;
+    const c = i % COLS, r = Math.floor(i / COLS);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      if ((!a && !b) || c + a < 0 || c + a >= COLS || r + b < 0 || r + b >= ROWS) continue;
+      const j = i + b * COLS + a; if (!open(j) || (a && b && (!open(i + a) || !open(i + b * COLS))) || !joined(i, j, a, b)) continue;
+      const g = cost[i] + STEP * Math.hypot(a, b); if (g < cost[j] - 1e-4) { cost[j] = g; back[j] = i; push(g + apart(spotAt(j), goal), j); }
+    }
+  }
+  if (back[end] < 0 && end !== start) return null;
+  const all: XZ[] = [to]; for (let i = end; i >= 0; i = back[i]) all.unshift(spotAt(i)); all.unshift(from);
+  // 곧장 갈 수 있는 데까지 줄을 팽팽하게 당긴다
+  const out: XZ[] = []; let at = 0;
+  while (at < all.length - 1) { let k = at + 1, hop = 1; while (at + hop < all.length && clear(all[at], all[at + hop])) { k = at + hop; hop = hop < 4 ? hop + 1 : Math.ceil(hop * 1.4); } for (let j = Math.min(all.length - 1, at + hop - 1); j > k; j--) if (clear(all[at], all[j])) { k = j; break; } out.push(all[k]); at = k; }
+  return out;
+}
+/** Where to turn on the way from one spot to another, ending there: the short way round whatever is between them. Nothing leads up the cliff but the lift, so the two have to be on the same level. */
+export function route(from: XZ, to: XZ): XZ[] {
+  if (clear(from, to)) return [to];
+  return (beyond(...from) < 1 && beyond(...to) < 1 && across(from, to)) || overland(from, to) || across(from, to) || [to];
+}
+
+/** The robot's way at the café from where it is to `to`, round the tables and the chairs. Its place at the counter is nearer to the stall than Alice can walk, so it steps out and in. */
+export function errand(from: XZ, to: XZ): XZ[] {
+  if (apart(from, to) < 0.1) return [];
+  const a = toGround(...from), b = toGround(...to);
+  return [...(apart(a, from) > 0.01 ? [a] : []), ...route(a, b), ...(apart(b, to) > 0.01 ? [to] : [])];
+}
+
+/** The shore as a line on the map, from the cliff's left end round the south to its right end. */
+export const SHORELINE: XZ[] = (() => { const out: XZ[] = []; for (let i = 0; i <= 96; i++) { const a = -2.62 + (i / 96) * 5.24; let lo = 20, hi = 170; for (let k = 0; k < 18; k++) { const r = (lo + hi) / 2; if (inland(Math.sin(a) * r, SHORE.mid + Math.cos(a) * r) > 0) lo = r; else hi = r; } out.push([Math.sin(a) * lo, SHORE.mid + Math.cos(a) * lo]); } return out; })();

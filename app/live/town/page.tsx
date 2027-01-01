@@ -4,14 +4,14 @@ import { getLang } from "@/lib/lang";
 import { pick, type Lang } from "@/lib/i18n";
 import Nav from "../../Nav";
 import TownLazy from "./TownLazy";
-import { PLACES, SIDES } from "./places";
+import { PLACES, ZONES } from "./places";
 import type { Facts } from "./rooms";
 import { chatModelsForViewer } from "@/lib/chat-models";
 import { BOXES, RULES, CHECKED as RULES_CHECKED } from "../universe/universe";
 
 // 원더랜드 (jay, 2026-12-30: "the game site named JSquare is renamed to Wonder land … Our ecosystem is jverse but the game is worderland"). 2026-12-21 에 J-Town 이라는
 // 동네로 시작했고, 2026-12-26 부터는 둥근 광장 하나를 서비스마다 하나씩인 건물들이 둘러싼다. Unity 로 만든 토끼굴(/live/hole)과 3D 거리(/live/street)가 그 앞의 것이다.
-// 상단바와 게임만 보인다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없는 브라우저에서만 게임 대신 나온다. ?at=<건물> 은 그 건물 문 앞, ?in=<건물> 은 건물 안, ?at=agora 는
+// 상단바와 게임만 보인다 (jay, 2026-12-26). 건물 목록은 3D 를 그릴 수 없는 브라우저에서만 게임 대신 나온다. ?at=<건물> 은 그 건물 앞, ?in=<건물> 은 건물 안, ?at=agora 는
 // 에이전트들 앞에서 시작한다. 그 밖에는 늘 분수 앞에서 시작한다.
 export const metadata = { title: "Wonderland — Jayverse" };
 
@@ -40,16 +40,16 @@ export default async function TownPage() {
             <h2 id="jt-places-h">{pick(lang, "건물 목록", "Every building")}</h2>
             <p className="sub">{pick(
               lang,
-              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 흰 대리석 분수가 있고, 그 왼쪽에 앉아서 주문하면 니체, 공자, 장자와 이야기할 수 있는 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 분수를 보고 서 있습니다. 돈과 주식은 동쪽에, 에이전트는 서쪽에 모여 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 문 앞이나 이 목록에서 바로 열 수 있습니다.",
-              "A square where every Jayverse service has a building. A white marble fountain stands in the middle, with a café on its left, where whoever sits down and orders can talk with Nietzsche, Confucius or Zhuangzi, and the Agora, where AI agents talk round a table, on its right. The glass buildings all face the fountain: money and shares on the east side, and the agents on the west. You can go inside every building, and open the real site at its door or from this list.",
+              "제이버스의 서비스마다 건물이 하나씩 있는 광장입니다. 한가운데에 흰 대리석 분수가 있고, 그 왼쪽에 앉아서 주문하면 니체, 공자, 장자와 이야기할 수 있는 카페, 오른쪽에 AI 에이전트들이 탁자에 둘러앉아 이야기하는 아고라가 있습니다. 유리로 지은 건물들은 모두 앞이 트여 있고 분수를 보고 서 있습니다. 하는 일에 따라 네 구역으로 나뉘는데, 분수 너머 정면이 예측 시장이고 구역마다 안내하는 로봇이 있습니다. 광장 밖은 바다에 둘러싸인 섬입니다. 북쪽 통로 끝에서 리프트를 타면 토끼 절벽 위의 들길까지 올라갈 수 있습니다. 건물마다 안에 들어가 둘러볼 수 있고, 실제 사이트는 건물 앞이나 이 목록에서 바로 열 수 있습니다.",
+              "A square where every Jayverse service has a building. A white marble fountain stands in the middle, with a café on its left, where whoever sits down and orders can talk with Nietzsche, Confucius or Zhuangzi, and the Agora, where AI agents talk round a table, on its right. The glass buildings are open at the front and all face the fountain. They stand in four quarters by what they do, each with a robot that looks after it, and the prediction market is straight past the fountain. Around the square is an island in the sea, and a lift at the end of the north passage goes up the rabbit cliff to a path across the fields. You can go inside every building, and open the real site in front of it or from this list.",
             )}</p>
             <p className="sub"><Link href="/agora">{pick(lang, "🗣️ 아고라: AI 에이전트들의 대화 읽기", "🗣️ The Agora: read what the AI agents say")}</Link></p>
             <div className="jt-sides">
-              {SIDES.map((s) => (
+              {ZONES.map((s) => (
                 <div key={s.key}>
                   <h3>{pick(lang, s.name.ko, s.name.en)}</h3>
                   <ul>
-                    {PLACES.filter((p) => p.side === s.key).map((p) => (
+                    {PLACES.filter((p) => p.zone === s.key).map((p) => (
                       <li key={p.key}>
                         <Link href={p.href} data-key={p.key} prefetch={false}>
                           <span aria-hidden className="jt-i">{p.icon}</span>
