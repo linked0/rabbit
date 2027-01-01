@@ -165,7 +165,7 @@ export function PlayBar({ play, set, lang }: { play: Play; set: Dispatch<SetStat
 const PEN = 600; // 카드의 그림을 그리는 너비 (px). 화면에서는 카드의 너비에 맞춰 준다
 /** The diagram of a line on the card. It is drawn low and wide, as the card is. */
 function Drawing({ line, lang, tone }: { line: Line; lang: Lang; tone: string }) {
-  const at = useRef<HTMLCanvasElement>(null), { sketch } = line, tall = sketch && (sketch.kind === "loop" || sketch.items.length > 3) ? 230 : 170;
+  const at = useRef<HTMLCanvasElement>(null), { sketch } = line, tall = sketch?.kind === "loop" ? 230 : 176; // 낮게: 그 위의 말이 더 많이 보인다. 이보다 낮으면 낱말이 두 줄로 들어가지 않아 잘린다
   useEffect(() => {
     const g = at.current?.getContext("2d"); if (!g || !sketch) return;
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, PEN, tall); drawSketch(g, { x: 3, y: 3, w: PEN - 6, h: tall - 6 }, sketch, lang, tone);

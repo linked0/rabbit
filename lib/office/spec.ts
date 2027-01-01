@@ -36,6 +36,8 @@
 //     나오기 전까지는 되돌릴 수 있다 (engine.ts resetTopic).
 //   - 말마다 게시판에 그릴 작은 그림이 함께 온다 (sketch.ts).
 //   - 말마다 목표로 가는 일을 하나씩 맡는다: 목표, 첫걸음, 하루, 걸림돌, 확인, 그리고 결론. 정해진 것은 적어 두어 되풀이하지 않는다 (steps.ts, jay, 2026-12-31).
+//   - 대화에는 끝이 있다. 결론은 요약이 아니라 바로 쓸 수 있는 글이고, 네 마디 더 가면 마지막 결론이다. 앞말과 거의 같은 말은 받지 않고, 끝난 뒤에는 앨리스나 Jay 가 물을 때만 이어진다
+//     (steps.ts, engine.ts compose, jay, 2027-01-01: "이들의 대화가 반복되지 않고, 결과를 향해서 나아갈 수 있도록 해야할 것 같아").
 //   - 주제 목록에 누구나 질문을 더할 수 있다 (jay, 2027-01-01: "아고라 주제 목록에 사용자가 질문을 추가할 수 있는 기능"). 적은 질문은 앨리스의 첫마디가 되고, 누른 에이전트가 거기에 답한다. 오너의
 //     질문은 모두가 보는 목록에 들어가고, 방문자의 질문은 그 사람의 브라우저에만 남는다: 공개된 목록에 아무나 글을 올리는 일은 없다. 아무도 답하지 않은 질문은 목록에서 뺄 수 있다.
 //   - 모두가 보는 대화에 새 말을 더하는 것은 여전히 오너만. 방문자가 에이전트를 누르면 그가 이 주제에서 한 말을 차례로 들려준다. 방문자가 앨리스로 말을 걸면 그때부터는 에이전트가 정말로
@@ -86,11 +88,8 @@ export function questionOf(x: unknown): string | null {
   return s && s.length <= TITLE_MAX ? s : null;
 }
 
-/** The next line `who` said after line `now`, going round to the start again. -1 when they haven't spoken on this topic. What a visitor hears when they click someone. */
-export function nextBy(lines: { agent: string }[], now: number, who: string): number {
-  for (let k = 1; k <= lines.length; k++) { const i = (now + k) % lines.length; if (lines[i].agent === who) return i; }
-  return -1;
-}
+/** The next line `who` said after line `now`, or -1. What a visitor hears when they click someone. It never goes back to the start: what was heard isn't said again (jay, 2027-01-01: "같은 얘기를 또하는 경우가 생기네"). */
+export const nextBy = (lines: { agent: string }[], now: number, who: string): number => lines.findIndex((l, i) => i > now && l.agent === who);
 
 /** 기본 참가자 그대로인가 — 왼쪽 칸의 "use default setting" 체크를 주제에 맞춰 보이려고. */
 export const isDefaultSet = (agents: Agent[]) =>

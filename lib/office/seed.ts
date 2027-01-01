@@ -1,7 +1,7 @@
 // 아고라의 처음 세 주제 (jay, 2026-12-30: "Our new first topic is how to make our team use agents more effeciently", "The second topic is how to spend all the claude
 // quota to the limit", "the last topic is how to manage the team with coding agent"). 표가 비어 있으면 엔진이 이 주제들을 그 대화와 함께 넣는다 (engine.ts ensureSchema).
 // 그래서 새로 배포한 곳도 빈 채로 열리지 않는다. 대화는 지어낸 예시가 아니라, 세 회사의 모델이 이 주제로 실제로 한 말이다: 줄마다 그 말을 쓴 모델과 시각이 적혀 있다.
-// 2026-12-31 에 같은 말을 되풀이하던 첫 대화들을 목표에서 결론까지 가는 대화로 바꿨다 (steps.ts). 이것도 모델들이 실제로 한 말이다.
+// 2027-01-01 에 다시 바꿨다 (jay: "같은 얘기를 또하는 경우가 생기네"): 결론이 앞말을 모아 되풀이하지 않고, 바로 쓸 수 있는 글이나 명령어 하나로 끝난다 (steps.ts). 이것도 모델들이 실제로 한 말이다.
 // 뜻은 그대로 두고 표현만 다듬은 데가 있다: Qwen 의 한국어, 그림에 적힌 낱말 몇 개, 화면에 나오지 않는 정리(settled) 두 개.
 // 앨리스의 말은 없다: 앨리스의 말은 앨리스를 움직이는 사람만 적는다 (jay, 2026-12-31).
 //

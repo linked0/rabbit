@@ -155,6 +155,8 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
       budget: resting, "over-cap": overCap,
       refused: t("이 모델이 답을 거절했습니다. 다른 사람을 누르거나 급을 바꿔 보세요.", "This model declined to answer. Click someone else, or pick another level."),
       away: t("이 서버에서는 그 에이전트의 모델에 닿을 수 없습니다.", "That agent's model can't be reached from this server."),
+      finished: t("여기까지 다 이야기했습니다. 앨리스나 Jay의 말을 보태면 이어지고, 리셋하면 새로 시작합니다.", "All of it has been said. Add a line as Alice or Jay to go on, or reset to start anew."),
+      same: t("새로 보탤 말이 없다고 합니다. 다른 사람을 눌러 보세요.", "They had nothing new to add. Click someone else."),
       busy: t("지금 다른 말을 만드는 중입니다. 잠시 뒤에 다시 눌러 주세요.", "Another line is being written right now. Try again in a moment."),
       error: `${t("말을 만들지 못했습니다", "Could not get a line")}: ${r.error ?? ""}`,
     };
@@ -185,7 +187,11 @@ export default function AgoraClient({ lang, isOwner }: { lang: Lang; isOwner: bo
     if (!topic || busy) return;
     if (who === ALICE.key && isOwner) { setSayAs("alice"); setNotice(null); sayBox.current?.focus(); return; }
     const listen = () => { const i = nextBy(turns, pos, who); if (i >= 0) setPos(i); return i >= 0; };
-    if (who === JAY_KEY || !isOwner) { if (!listen()) setNotice(t("이 주제에서는 아직 말하지 않았어요.", "They haven't spoken on this topic yet.")); else setNotice(null); return; }
+    if (who === JAY_KEY || !isOwner) {
+      setNotice(listen() ? null : !turns.some((x) => x.agent === who) ? t("이 주제에서는 아직 말하지 않았어요.", "They haven't spoken on this topic yet.")
+        : pos < turns.length - 1 ? t("이 에이전트의 말은 여기까지예요. ▶ 로 이어 들으세요.", "That was all from them. Go on with ▶.") : t("대화는 여기까지예요. ◀ 로 다시 볼 수 있어요.", "That was the whole talk. Step back with ◀ to read it again."));
+      return;
+    }
     if (away(who)) {
       const heard = listen();
       return setNotice(heard ? t("이 서버에서는 그 에이전트의 모델에 닿을 수 없어, 지난 말을 들려드려요.", "That agent's model can't be reached from this server, so this is something they said before.")

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bi, type Bi } from "@/lib/demo-scenarios";
 import { pick, type Lang } from "@/lib/i18n";
 import type { Sketch } from "@/lib/office/sketch";
-import { aimLabel, type Step } from "@/lib/office/steps";
+import { aimLabel, endOf, type Step } from "@/lib/office/steps";
 import { ALICE, DEFAULT_AGENTS, JAY, JAY_KEY, VISIT_LINES, agentName, modelNow, nextBy, officeModel, questionOf, said, shownName, type Agent } from "@/lib/office/spec";
 import { MINE_MAX, isMine, keepMine, keptMine, mineOf, type Mine } from "./mine";
 
@@ -14,7 +14,7 @@ import { MINE_MAX, isMine, keepMine, keptMine, mineOf, type Mine } from "./mine"
 // 게시판은 하나로 두 가지를 한다: 처음에는 주제 목록이고, 이야기가 시작되면(open) 지금 하는 말의 그림이다. ◀ ▶ 도 그에 따라 주제나 대화를 넘긴다 (controls, jay: "prev/next
 // button 이 상황에 따라서 토픽이나 대화턴 이동으로 사용될 수 있도록"). 광장의 게시판(agora.tsx)과 폰의 카드(hud.tsx)가 같은 단추를 쓴다.
 //   - 오너가 누르면 그 에이전트의 모델이 새 말을 하나 하고, 대화는 그 말로 간다. 막는 것은 API 다.
-//   - 방문자가 누르면, 그리고 이 서버에서 부를 수 없는 에이전트(away)를 누르면, 그가 이 주제에서 한 다음 말을 들려준다 (nextBy).
+//   - 방문자가 누르면, 그리고 이 서버에서 부를 수 없는 에이전트(away)를 누르면, 그가 이 주제에서 한 다음 말을 들려준다 (nextBy). 더 들려줄 말이 없으면 처음으로 돌아가지 않고 그렇다고 알린다: 같은 말을 두 번 듣지 않게 (jay, 2027-01-01).
 //   - 방문자가 앨리스로 한마디 하면, 듣던 말 다음부터는 그 방문자의 대화다(own). 거기서는 에이전트가 정말로 답한다. 이 화면에만 있고 저장하지 않으며, 다른 사람에게는 보이지 않는다.
 //   - 목록에 질문을 더할 수 있다(adding, ask). 그 질문이 앨리스의 첫마디가 되고, 누른 에이전트가 답한다. 오너의 질문은 모두의 목록에, 방문자의 질문은 그 브라우저에만 들어간다 (mine.ts). 아직 아무도
 //     답하지 않은 질문은 again 이 목록에서 뺀다(spare).
@@ -25,8 +25,8 @@ import { MINE_MAX, isMine, keepMine, keptMine, mineOf, type Mine } from "./mine"
 export type Topic = { id: number; no: number; title: string; titleKo?: string | null; titleEn?: string | null; turns: number; /** the visitor's own question, which only they see */ mine?: boolean };
 export type Turn = { seq: number; agent: string; text: string; ko: string | null; en?: string | null; model?: string | null; sketch?: Sketch | null; step?: Step | null };
 type Raw = { topics: Topic[]; topic: { id: number; no: number; title: string; agents: Agent[]; past?: boolean; model?: string } | null; turns: Turn[]; away?: string[]; result?: { reason: string } | null };
-/** What was said, without markdown but with its paragraphs. `other`: there is no version in the picked language, so this is the original. `aim`: the job this line had on the way to the goal, or nothing (steps.ts). */
-export type Line = { key: string; who: string; text: string; other: boolean; sketch: Sketch | null; aim: string };
+/** What was said, without markdown but with its paragraphs. `other`: there is no version in the picked language, so this is the original. `aim`: the job this line had on the way to the goal, or nothing (steps.ts). `end`: what it brought to its end. */
+export type Line = { key: string; who: string; text: string; other: boolean; sketch: Sketch | null; aim: string; end?: "result" | "talk" | null };
 /** `shown`: the name on their card, which is the model that speaks for them. */
 export type Seated = Agent & { shown: string };
 /** `past`: the talk before this one can be brought back. */
@@ -107,7 +107,7 @@ export function useTalk(lang: Lang, owner: boolean) {
     if (!raw?.topic) return null;
     const { topic } = raw, topics = list.map((t) => ({ ...t, title: plain(got[`${t.id} null ${lang}`] ?? titled(t, lang).text) }));
     const who = ({ agent: key, model }: Turn) => (key === JAY_KEY ? JAY.name : key === ALICE.key ? agentName(ALICE, lang) : ((a) => (a ? shownName(a, lang, model) : key))(topic.agents.find((a) => a.key === key)));
-    const lines = turns.map((t) => { const s = said(t, lang), g = s.missing ? got[`${topic.id} ${t.seq} ${lang}`] : undefined; return { key: t.agent, who: who(t), text: plain(g ?? s.text), other: s.missing && !g, sketch: t.sketch ?? null, aim: aimLabel(t.step, lang) }; });
+    const lines = turns.map((t) => { const s = said(t, lang), g = s.missing ? got[`${topic.id} ${t.seq} ${lang}`] : undefined; return { key: t.agent, who: who(t), text: plain(g ?? s.text), other: s.missing && !g, sketch: t.sketch ?? null, aim: aimLabel(t.step, lang), end: endOf(t.step) }; });
     const row = topics.find((t) => t.id === topic.id);
     return { id: topic.id, no: row?.no ?? topic.no, title: row?.title ?? plain(topic.title), topics, lines, agents: topic.agents.map((a) => ({ ...a, shown: shownName(a, lang, modelNow(a, topic.model ?? officeModel(), turns)) })), past: !!topic.past };
   }, [raw, list, turns, lang, got]);
@@ -131,7 +131,7 @@ export function useTalk(lang: Lang, owner: boolean) {
     if (!raw?.topic || thinking || picked !== raw.topic.id) return; // 방금 고른 주제를 불러오는 중이면, 앞 주제의 말을 하지 않는다
     if (who === ALICE.key) { setTyping(true); setWhy(""); return; }
     setOpen(true); setTyping(false);
-    const listen = () => { const i = nextBy(raw.turns, at, who); if (i >= 0) setNow(i); return i >= 0; }, off = !!raw.away?.includes(who);
+    const listen = () => { const i = nextBy(raw.turns, at, who); if (i >= 0) { setNow(i); return ""; } return !raw.turns.some((t) => t.agent === who) ? "silent" : at < last ? "rest" : "heard"; }, off = !!raw.away?.includes(who);
     if (off && turns.at(-1)?.agent === ALICE.key) { setWhy("gone"); return; } // 앨리스가 말을 걸었는데 전에 한 말로 답하지는 않는다
     if (own) {
       if (off || own.turns.length >= VISIT_LINES) { setWhy(off ? "gone" : "long"); return; }
@@ -144,7 +144,7 @@ export function useTalk(lang: Lang, owner: boolean) {
       } catch (e) { if (ours === asked.current) setWhy((e as Error).message === "429" ? "fast" : "error"); } finally { setThinking(null); }
       return;
     }
-    if (!owner || off || who === JAY_KEY) { const heard = listen(); setWhy(heard ? (owner && off ? "away" : "") : "silent"); return; }
+    if (!owner || off || who === JAY_KEY) { const none = listen(); setWhy(!owner || !off ? none : none ? "gone" : "away"); return; }
     const ours = asked.current, id = raw.topic.id, after = raw.turns.at(-1)?.seq ?? -1;
     setThinking({ id, who }); setWhy("");
     try {
@@ -154,7 +154,7 @@ export function useTalk(lang: Lang, owner: boolean) {
       setRaw((r) => (r ? { ...x, turns: [...r.turns, ...add] } : r));
       if (add.length) setNow(raw.turns.length); else setWhy(x.result?.reason ?? "error");
     } catch { if (ours === asked.current) setWhy("error"); } finally { setThinking(null); }
-  }, [owner, raw, own, turns, thinking, at, picked]);
+  }, [owner, raw, own, turns, thinking, at, last, picked]);
   /** What the visitor typed is what Alice says. The owner's goes into the talk that everybody reads, and anybody else's into their own. Says whether it went in. */
   const tell = useCallback(async (words: string): Promise<boolean> => {
     const text = words.trim(); if (!raw?.topic || !text || thinking || picked !== raw.topic.id) return false;
@@ -254,6 +254,10 @@ const WHY: Record<string, Bi> = {
   fast: bi("One at a time, please. Try again in a minute.", "조금 천천히 눌러 주세요. 1분쯤 뒤에 다시 답해요."),
   full: bi(`You can keep ${MINE_MAX} questions of your own. Take one off the list to add another.`, `내 질문은 ${MINE_MAX}개까지 담아 둘 수 있어요. 하나를 빼면 새로 넣을 수 있어요.`),
   silent: bi("They haven't spoken on this topic yet.", "이 주제에서는 아직 한 말이 없어요."),
+  rest: bi("That was all from them. Go on with Next ▶.", "이 에이전트의 말은 여기까지예요. 다음 ▶으로 이어 들으세요."),
+  heard: bi("That was the whole talk. Click Alice and ask, and they answer.", "대화는 여기까지예요. 앨리스를 누르고 물어보면 답해요."),
+  finished: bi("All of it has been said. Click Alice and ask something else.", "여기까지 다 이야기했어요. 더 궁금한 것은 앨리스로 물어보세요."),
+  same: bi("They had nothing new to add. Click somebody else.", "새로 보탤 말이 없대요. 다른 에이전트를 눌러 보세요."),
   error: bi("That didn't work. Try again in ten seconds or so.", "새 말을 만들지 못했어요. 10초쯤 뒤에 눌러 주세요."),
 };
 /** The one line under the board: what just went wrong, what to do at the end of a talk, or that all of it is written by AI. */
@@ -265,6 +269,8 @@ export function noteOf({ talk, now, open, failed, why, own, mine }: Player, owne
     : end && now >= 0 && talk.lines[now].key === ALICE.key && (own || owner) ? pick(lang, "에이전트를 누르면 앨리스에게 답해요.", "Click an agent, and they answer Alice.")
     : mine ? pick(lang, "이 질문과 대화는 이 브라우저에만 남아요.", "This question and its talk stay in this browser.")
     : own ? pick(lang, "이 대화는 저장되지 않고, 이 화면에만 있어요.", "This talk is only on your screen. It isn't saved.")
+    : end && now >= 0 && talk.lines[now].end && (!owner || talk.lines[now].end === "talk") ? pick(lang, "결론이 났어요. 더 궁금한 것은 앨리스를 누르고 물어보세요.", "They have a result. Click Alice to ask more.")
+    : end && now >= 0 && talk.lines[now].end ? pick(lang, "결론이 났어요. 에이전트를 누르면 네 마디 더 이어 가요.", "They have a result. Click an agent for four more lines.")
     : end && !owner ? pick(lang, "앨리스를 누르고 한마디 적으면, 에이전트가 답해요.", "Click Alice, type a line, and the agents answer you.")
     : owner && end ? pick(lang, "에이전트를 누르면 이어서 새로 말해요.", "Click an agent, and they go on from here.")
     : pick(lang, "AI가 만든 말이라 사실과 다를 수 있어요.", "AI-generated. It may be wrong.");
