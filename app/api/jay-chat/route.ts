@@ -11,7 +11,7 @@ import { ASK_MAX, BODY_MAX, tailOf } from "@/lib/chat-limits";
 import { auth } from "@/auth";
 import { npcOf } from "@/app/live/town/npcs";
 import { clientIp, foreignOrigin, ipPrefix } from "@/lib/client-ip";
-import { isOwn } from "@/lib/own-device";
+import { isOwn, ownDevice } from "@/lib/own-device";
 import { notifyChatStart, type ChatPlace } from "@/lib/visitor-notify";
 
 // Public, keyless chat endpoint — no login required (see middleware.ts PUBLIC_PATHS).
@@ -149,9 +149,11 @@ export async function POST(req: Request) {
     return tried?.ok ? new Response(tried.stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Answered-By": "jayi", "X-Claude-Fallback": "limit" } }) : null;
   };
 
-  const estInput = estimateInputTokens(outgoing);
+  // 한 사람의 하루 몫은 모르는 방문자의 것이다. 로그인하지 않았어도 jay 의 기기이거나 로컬 사이트이면 세지 않는다: 로컬에는 jay 밖에 오지 않는데, 2027-01-01 에 그 몫에 걸려 Qwen 이 대신 답했다.
+  // 주와 하루, 한 시간의 상한은 누구에게나 같다.
+  const his = owner || !process.env.K_SERVICE || ownDevice(req), estInput = estimateInputTokens(outgoing);
   const gate = await admit(
-    { ip, cookieId: ticket?.id ?? null, returning: Boolean(ticket?.returning), owner },
+    { ip, cookieId: ticket?.id ?? null, returning: Boolean(ticket?.returning), owner: his },
     estInput
   );
   if (!gate.ok) {
@@ -178,7 +180,7 @@ export async function POST(req: Request) {
   }
 
   // 한 번의 정산으로 네 층을 모두 닫는다.
-  const anonymous = !owner && !ticket?.returning;
+  const anonymous = !his && !ticket?.returning;
   const lease: Lease = {
     async settle(actualCost?: number) {
       const cost = actualCost && actualCost > 0 ? actualCost : estCost;
