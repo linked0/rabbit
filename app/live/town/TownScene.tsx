@@ -27,6 +27,7 @@ import { Visitor } from "./alice";
 import { GUIDES, guideKey, npcOf } from "./npcs";
 import { Jay, Stroller } from "./people";
 import { GeniePanel, GenieRabbit, GuideBubble, whyNot } from "./genie";
+import { ModelPick, useModels } from "./model";
 import { nearby, readDone, within, writeDone, type Nearby, type Todo } from "./nearby";
 import type { Play } from "./trade";
 import { RUN } from "./run";
@@ -329,7 +330,7 @@ export default function Town({ children, ...props }: Props & { children: ReactNo
   </>);
 }
 
-function TownScene({ lang, facts, owner, models }: Props) {
+function TownScene({ lang, facts, owner, models: offered }: Props) {
   const router = useRouter(), query = useSearchParams();
   const night = useNight(), kit = useKit();
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -368,7 +369,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
   useEffect(() => { const m = matchMedia(SMALL), on = () => setSmall(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   const [asking, setAsking] = useState(""); // 물음판이 떠 있는 이 (npcs.ts 의 key)
   const folk = useRef<Folk>({ jay: { x: JAY[0], z: JAY[1], h: 2.6, w: 0.35 } }), askFollow = useRef<AskFollow | null>(null);
-  const npc = npcOf(asking), asker = useAsk(asking, lang, models);
+  const [models, setModel] = useModels(offered), npc = npcOf(asking), asker = useAsk(asking, lang, models);
   const answering = !!asker.now || !!(npc && introOf(npc, asker.turns, lang)); // 상자가 상대 쪽에 있다: 답하는 동안과, 에이전트가 먼저 말하는 동안
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   useEffect(() => { const m = matchMedia(PHONE), on = () => setPhone(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
@@ -743,6 +744,7 @@ function TownScene({ lang, facts, owner, models }: Props) {
         {!inside && !board && !agora && <div className="jt-doors">
           {sitting >= 0 && !asking && !high && <button type="button" className="jt-go" data-kind="ask" onClick={() => onGuest(sitting)}>{order && order.stage !== "done" ? `💬 ${pick(lang, `${GUESTS[sitting].name.ko}에게 말 걸기`, `Talk with ${GUESTS[sitting].name.en.replace(/^The /, "the ")}`)}` : `☕ ${pick(lang, "주문하기", "Order")}`}</button>}
           <button type="button" className="jt-go" data-kind="high" aria-pressed={high} onClick={() => toHigh(!high)}>{high ? `🚶 ${pick(lang, "앨리스에게 돌아가기", "Back to Alice")}` : `🦅 ${pick(lang, "위에서 보기", "View from above")}`} <kbd>V</kbd></button>
+          {!high && <ModelPick offered={offered} now={models[0]?.id} onPick={setModel} lang={lang} />}
         </div>}
         {inside && <div className="jt-doors">
           <button type="button" className="jt-go" data-kind="leave" onClick={() => leave(inside)}>🚪 {pick(lang, "나가기", "Leave")} <kbd>Esc</kbd></button>

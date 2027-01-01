@@ -2038,6 +2038,13 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-go[data-kind="high"][aria-pressed="true"] { border-color: #0369a1; background: #0369a1; color: #fff; }
 .jt-go[data-kind="high"] kbd { background: rgb(12 74 110 / .12); }
 .jt-go[data-kind="high"][aria-pressed="true"] kbd { background: rgb(255 255 255 / .2); }
+/* 기본 모델 고르기 (model.tsx). 위에서 보기 단추와 같은 높이의 알약 하나에 두 모델이 나란히 들어간다 */
+.jt-model { display: inline-flex; align-items: center; gap: 3px; padding: 3px 3px 3px 12px; border: 1px solid #7dd3fc; border-radius: 999px; background: #e0f2fe; color: #0c4a6e; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.jt-model > span { margin-right: 5px; white-space: nowrap; }
+.jt-model i { font-style: normal; }
+.jt-model button { padding: 2px 10px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.jt-model button:hover { background: #bae6fd; }
+.jt-model button[aria-pressed="true"] { background: #0369a1; color: #fff; }
 .jt-go kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
 .jt-doors { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
 /* 문 앞에서: 이름과 설명은 문 위 지붕 아래, 두 단추는 문 양옆. 자리(--x …)와 글자 크기(--k)는 TownScene 이 건물 그림에 맞춰 적는다 */
@@ -2186,6 +2193,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-map:not([data-big]) :is(button, .jt-mark) > *, .jt-map:not([data-big]) b { display: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
   .jt-go[data-kind="text"] { display: inline-flex; }
+  .jt-model i { display: none; } /* 작은 지도 밑으로 들어가지 않게 */
+  .jt-model { padding-left: 9px; }
+  .jt-model > span { margin-right: 1px; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
   .jt-go kbd, .jt-tell kbd, .jt-guide kbd, .jt-hint, .jt-bar .jt-speed { display: none; }
