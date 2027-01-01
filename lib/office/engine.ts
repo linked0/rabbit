@@ -5,18 +5,19 @@
 // (답의 꼴은 JSON 스키마로) → 저장 → 실제 비용으로 정산 → 잠금 풀기. 잠금이 DB 에 있는 이유: Cloud Run 인스턴스가 여럿일 수 있고, 탭 두 개에서 같이 누를 수 있다.
 // 직접 적은 말(addLine)도 같은 잠금을 잠깐 잡는다 — seq 가 겹치지 않게. 방문자가 앨리스로 말을 걸면 reply() 가 답 하나를 만들어 돌려주기만 한다: 저장하지 않으니 잠금도 없다.
 //
-// 회사마다 부르는 길이 다르다 (ask): Claude 는 SDK, OpenAI 는 ./openai.ts, Qwen 은 이 Mac 의 jayi (./local-model.ts, 돈이 들지 않아 장부를 건너뛴다).
+// 회사마다 부르는 길이 다르다 (ask): Claude 는 SDK, OpenAI 는 ./openai.ts, Qwen 은 Jay 의 Mac 에 있는 jayi (./local-model.ts, 돈이 들지 않아 장부를 건너뛴다).
 // 부를 수 없는 에이전트의 말을 다른 회사의 모델로 대신 쓰지 않는다: 이름에 회사가 적혀 있어서, 그러면 거짓이 된다.
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db";
-import { costOf, localOpenModel, worstCaseCost, type Usage } from "../ai-provider";
+import { costOf, openModel, worstCaseCost, type Usage } from "../ai-provider";
+import { jayiHealthy, takeSeat } from "../jayi-auto";
 import { kstDay, reserve, settle, usedOf } from "../jay-chat-spend";
 import {
   ALICE, DEFAULT_AGENTS, EST_INPUT, HISTORY_TURNS, JAY_KEEP, JAY_KEY, JAY_PROMPT_MAX, JAY_STUB, LINE_MAX, LOCK_S, SAY_MAX, TITLE_MAX, TOKENS_PER_CHAR, TURNS_MAX, VISITORS_CAP, VISIT_CAP,
   API_TIMEOUT_MS, DEFAULT_EFFORT, EFFORT_OUT, isEffort, isOfficeModel, langOf, modelOf, noThinking, officeDayCap, officeModel, type Agent, type Effort,
 } from "./spec";
-import { askLocal, type Opinion } from "./local-model";
+import { JayiAway, JayiBusy, askLocal, type Opinion } from "./local-model";
 import { askOpenAi } from "./openai";
 import { SEEDS, type Note, type SeedLine } from "./seed";
 import { SKETCH_RULE, SKETCH_SCHEMA, sketchOf, type Sketch } from "./sketch";
@@ -64,8 +65,12 @@ let lastError: string | null = null; // 이 인스턴스에서 마지막으로 �
 const claudeKey = () => process.env.FAYE_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
 /** A name of its own: a shell that already exports OPENAI_API_KEY for something else would win over the settings file (it did, 2026-12-30). */
 const openAiKey = () => process.env.AGORA_OPENAI_API_KEY?.trim();
-/** Can this participant's company be asked from here at all? */
-const reachable = (a: Agent) => (a.by === "qwen" ? !!localOpenModel() : a.by === "openai" ? !!openAiKey() : !!claudeKey());
+/** Can this participant's company be asked from here? Qwen runs on Jay's own computer, which the public site reaches only while it is on, so there it is asked first. The answer may be `old` ms old. */
+export async function reachable(a: Agent, old = 5_000): Promise<boolean> {
+  if (a.by !== "qwen") return a.by === "openai" ? !!openAiKey() : !!claudeKey();
+  const open = openModel();
+  return !!open && (!process.env.K_SERVICE || jayiHealthy(open, old));
+}
 let client: Anthropic | null = null;
 function apiClient(): Anthropic | null {
   const key = claudeKey();
@@ -402,15 +407,17 @@ const firstOf = (text: string) => (/^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text)
 type Table = Pick<Claim, "title" | "note" | "agents" | "model" | "effort" | "count">;
 type Budget = { key: string; cap: number };
 /** One line from `speaker`, asked of their own company's model, or why there is none. A paid model's line has to fit into every one of `budgets`: its worst cost is set aside first,
- *  and what it really cost is booked after. */
-async function compose(c: Table, speaker: Agent, history: Turn[], jayEarlier: string[], place: Place, budgets: Budget[]): Promise<{ line: Omit<Turn, "seq" | "at"> } | { none: GenResult["reason"] }> {
+ *  and what it really cost is booked after. Qwen costs nothing, but on the public site it has a number of answers a day, for `who` and for everybody. */
+async function compose(c: Table, speaker: Agent, history: Turn[], jayEarlier: string[], place: Place, budgets: Budget[], who: string): Promise<{ line: Omit<Turn, "seq" | "at"> } | { none: GenResult["reason"] }> {
   const { effort } = c, paid = modelOf(speaker, c.model), system = systemPrompt(c.agents), { talk, ask: request } = userPrompt(c, speaker, history, jayEarlier, place), user = `${talk}\n\n${request}`;
   let op: Opinion, model: string;
   if (!paid) {
-    const open = localOpenModel()!;
+    const open = openModel()!, seat = process.env.K_SERVICE ? await takeSeat(open, `office:${who}`) : null;
+    if (seat && !seat.ok) return { none: seat.reason === "unhealthy" ? "away" : seat.reason === "busy" ? "busy" : "budget" };
     model = open.model;
-    // jayi 가 꺼져 있으면 fetch 가 TypeError 로 끝난다 — 고장이 아니라 자리를 비운 것이다.
-    try { op = await askLocal(open, `${system}\n\n${talk}`, request); } catch (e) { if (e instanceof TypeError) return { none: "away" }; throw e; }
+    let answered = false;
+    // jayi 에 닿지 않으면 고장이 아니라 자리를 비운 것이다.
+    try { op = await askLocal(open, `${system}\n\n${talk}`, request); answered = true; } catch (e) { if (e instanceof JayiAway) return { none: "away" }; if (e instanceof JayiBusy) return { none: "busy" }; throw e; } finally { await seat?.done(answered); }
   } else {
     model = paid;
     // 예약은 사람이 적은 글의 길이까지 쳐서 — Jay 가 2만 자를 붙이면 입력이 EST_INPUT 을 훌쩍 넘는다.
@@ -443,10 +450,10 @@ export async function generate(id: number, after: number | null, who: string): P
   if (after != null && got.last != null && got.last > after) return none("has-more");
   const speaker = got.agents.find((a) => a.key === who);
   if (!speaker) return none("no-topic");
-  if (!reachable(speaker)) return none("away");
+  if (!(await reachable(speaker))) return none("away");
 
   try {
-    const { history, jayEarlier, all } = await loadHistory(id, got.start), made = await compose(got, speaker, history, jayEarlier, placeOf(all), [{ key: ledgerKey(), cap: officeDayCap() }]);
+    const { history, jayEarlier, all } = await loadHistory(id, got.start), made = await compose(got, speaker, history, jayEarlier, placeOf(all), [{ key: ledgerKey(), cap: officeDayCap() }], "owner");
     if ("none" in made) return none(made.none);
     const { text, ko, model, effort, sketch, step } = made.line;
     await prisma.$executeRaw`
@@ -476,10 +483,10 @@ export async function reply(about: About, who: string, own: { agent: string; tex
     SELECT "title", "note", "agents", "startSeq", (SELECT COUNT(*)::int FROM "OfficeTurn" u WHERE u."topicId" = t."id" AND u."seq" >= t."startSeq" AND u."seq" <= ${upto}) AS "count" FROM "OfficeTopic" t WHERE "id" = ${id}`;
   const agents = (row?.agents ?? []) as Agent[], speaker = agents.find((a) => a.key === who);
   if (!row || !speaker || own.some((l) => l.agent !== ALICE.key && !agents.some((a) => a.key === l.agent))) return { line: null, reason: "no-topic" };
-  if (!reachable(speaker)) return { line: null, reason: "away" };
+  if (!(await reachable(speaker))) return { line: null, reason: "away" };
   try {
     const { history, jayEarlier, all } = mine ? { history: [], jayEarlier: [], all: stepsOf(own) } : await loadHistory(id, row.startSeq, upto), since = own.map((l, i) => ({ ...l, seq: i, ko: null, en: null, model: null, effort: null, at: "", sketch: null, step: null }));
-    const made = await compose({ title: row.title, note: row.note, agents, model: officeModel(), effort: DEFAULT_EFFORT, count: row.count + own.length }, speaker, [...history, ...since].slice(-HISTORY_TURNS), jayEarlier, mine ? placeOf(all) : placeOf(all, true), visitBudgets(from));
+    const made = await compose({ title: row.title, note: row.note, agents, model: officeModel(), effort: DEFAULT_EFFORT, count: row.count + own.length }, speaker, [...history, ...since].slice(-HISTORY_TURNS), jayEarlier, mine ? placeOf(all) : placeOf(all, true), visitBudgets(from), from);
     return "none" in made ? { line: null, reason: made.none } : { line: made.line, reason: "made" };
   } catch (e) {
     console.error("office: reply failed", e instanceof Error ? e.message.slice(0, 200) : e); // 방문자의 글이 오류에 섞여 로그에 남지 않게 메시지의 앞부분만
@@ -562,6 +569,7 @@ export async function translate(id: number, seq: number | null, to: "ko" | "en")
 /** topicId 가 없으면 마지막으로 누가 말한 주제, 아직 아무 일도 없었으면 첫 주제. after(seq) 가 있으면 그 뒤의 말만. 모델을 부르지 않는다. */
 export async function snapshot(topicId: number | null, after: number | null): Promise<Snapshot> {
   await ensureSchema();
+  const qwen = Promise.all(DEFAULT_AGENTS.filter((a) => a.by === "qwen").map((a) => reachable(a, 30_000))); // 공개 사이트에서는 Jay 의 Mac 까지 다녀온다. DB 를 읽는 동안 같이 묻는다
   const [topicRows, spend] = await Promise.all([
     prisma.$queryRaw<Array<{ id: number; no: number; title: string; titleKo: string | null; titleEn: string | null; turns: number; createdAt: Date; latest: boolean }>>`
       SELECT t."id", (ROW_NUMBER() OVER (ORDER BY t."id"))::int AS "no", t."title", t."titleKo", t."titleEn", t."updatedAt" = MAX(t."updatedAt") OVER () AS "latest",
@@ -599,6 +607,7 @@ export async function snapshot(topicId: number | null, after: number | null): Pr
   // Qwen 은 돈을 쓰지 않아 쉬는 날에도 말할 수 있다.
   const worst = worstCaseCost(topic?.model ?? officeModel(), EST_INPUT, EFFORT_OUT[topic?.effort ?? DEFAULT_EFFORT]);
   const status: Snapshot["status"] = worst > cap ? "over-cap" : used + worst > cap ? "resting" : lastError ? "error" : "ok";
-  const away = (topic?.agents ?? DEFAULT_AGENTS).filter((a) => !reachable(a)).map((a) => a.key);
+  await qwen;
+  const agents = topic?.agents ?? DEFAULT_AGENTS, here = await Promise.all(agents.map((a) => reachable(a, 30_000))), away = agents.filter((_, i) => !here[i]).map((a) => a.key);
   return { topics, topic, turns, model: officeModel(), budget: { used, cap }, away, status, ...(lastError ? { error: lastError } : {}) };
 }

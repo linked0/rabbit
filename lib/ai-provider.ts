@@ -274,13 +274,8 @@ export function openModel(env: Env = process.env): AiProvider | null {
   return { endpoint, model, key, host, ...(proxy ? { proxy } : {}) };
 }
 
-/// 아고라의 jayi(Qwen 에이전트)는 **로컬 서버에서만**이다 (구조화된 출력과 긴 대화라 클라우드 경로에 싣지 않는다).
-/// Jay Chat 이 클라우드에서 jayi 를 쓰게 되어도 아고라는 예전의 자물쇠를 그대로 둔다.
-export function localOpenModel(env: Env = process.env): AiProvider | null {
-  return env.K_SERVICE ? null : openModel(env);
-}
-
 /// D2 (jay, 2026-12-19): 클라우드에서 jayi 를 쓸 수 있는 사람. 기본은 로그인한 사람만, `JAYI_FOR=everyone` 이면 모두.
+/// 아고라의 Qwen 은 이것을 보지 않는다: 누구나 부르고, 하루 횟수로만 막는다 (lib/jayi-auto.ts 의 takeSeat).
 export function jayiAllowed(viewer: { signedIn: boolean }, env: Env = process.env): boolean {
   return env.JAYI_FOR === "everyone" || viewer.signedIn;
 }

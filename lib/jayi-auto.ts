@@ -183,6 +183,40 @@ export async function dailyCounts(day: string): Promise<{ day: string; jayi: num
   };
 }
 
+// ── 아고라의 한마디 ───────────────────────────────────────────────────────────────────
+export type Seat = { ok: true; done: (answered: boolean) => Promise<void> } | { ok: false; reason: "unhealthy" | "busy" | "daily-cap" | "site-cap" };
+
+/** 공개 사이트에서 아고라의 Qwen 이 jayi 에게 한마디를 청하기 전에 잡는 자리 (jay, 2027-01-01). 보는 것은 "자동"과 같다: 살아 있나, 이미 쓰는 중인가, 하루 몫이
+ *  남았나. 로그인(D2)은 보지 않는다: 아고라는 누구나 쓰는 자리이고, 못 쓸 때 대신 답할 모델도 없다. 답이 끝나면 꼭 done 을 부른다. 답이 없었으면 하루 몫을 돌려준다. */
+export async function takeSeat(provider: AiProvider, who: string, env: Env = process.env): Promise<Seat> {
+  const s = autoSettings(env);
+  if (!(await jayiHealthy(provider, s.healthTtlMs))) return { ok: false, reason: "unhealthy" };
+  if (inFlight >= s.queue) return { ok: false, reason: "busy" };
+  inFlight++;
+  let mine: Awaited<ReturnType<typeof takeTurn>> = null, site: Awaited<ReturnType<typeof takeTurn>> = null;
+  try {
+    mine = await takeTurn(who, s.perUserDay);
+    site = mine && (await takeTurn("site", s.siteDay));
+  } finally {
+    if (!site) inFlight--;
+  }
+  if (!site) {
+    await mine?.();
+    return { ok: false, reason: mine ? "site-cap" : "daily-cap" };
+  }
+  const back = [mine, site];
+  let over = false;
+  return {
+    ok: true,
+    async done(answered) {
+      if (over) return;
+      over = true;
+      inFlight--;
+      if (!answered) await Promise.all(back.map((give) => give?.()));
+    },
+  };
+}
+
 // ── 전체 ─────────────────────────────────────────────────────────────────────────────
 export type Viewer = { signedIn: boolean; email?: string | null; cookieId?: string | null; ip: string };
 
