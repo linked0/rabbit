@@ -22,6 +22,9 @@ function marked(req: Request, now: number): boolean {
   const want = mac(`cookie:${at}`); return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want));
 }
 
+/** Is this one of his devices, whoever shares its network? For his part of the day's money (app/api/jay-chat/route.ts): a house or an office may be let off an announcement, not a spending limit. */
+export const ownDevice = (req: Request, now = Date.now()): boolean => on() && marked(req, now);
+
 /** One home or office: a single IPv4 address, or an IPv6 /64. Only a hash of it leaves this function. */
 export function networkOf(ip: string): string | null {
   const v4 = ip.match(/(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];

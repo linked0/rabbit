@@ -1,8 +1,8 @@
 // Jay Chat 지출 장부 — 달러 상한 (T1 §1.10, jay 2026-10-30: "10 dollar in a week").
 //
 // 층이 넷이고, 안쪽이 놓친 것을 바깥이 받는다:
-//   시간 $0.50  인메모리 (lib/jay-chat.ts)      — 순간적인 몰림을 깎는다
-//   하루 $2.50  Postgres                        — 느리게 새는 것을 막는다
+//   시간 $1     인메모리 (lib/jay-chat.ts)      — 순간적인 몰림을 깎는다
+//   하루 $2     Postgres                        — 느리게 새는 것을 막는다
 //   주   $10    Postgres                        — jay 가 정한 숫자, 실제로 묶이는 상한
 //   월   $45    Anthropic Console (jay 수동)    — 앱에 버그가 있어도 버티는 마지막 선
 //
@@ -17,10 +17,10 @@ import { prisma } from "./db";
 // ── 상한값 (달러) ───────────────────────────────────────────────────────
 export const CAPS = {
   week: Number(process.env.JAY_CHAT_CAP_WEEK || 10),
-  day: Number(process.env.JAY_CHAT_CAP_DAY || 2.5),
-  hour: Number(process.env.JAY_CHAT_CAP_HOUR || 0.5),
-  /** IP 대역 하나, 쿠키 하나가 하루에 쓸 수 있는 몫 (§1.9 items 1·9). */
-  visitorDay: Number(process.env.JAY_CHAT_CAP_VISITOR_DAY || 0.2),
+  day: Number(process.env.JAY_CHAT_CAP_DAY || 2), // jay, 2027-01-01: "하루에 2달러. 일주일 10달러 그대로" (그 전에는 2.5)
+  hour: Number(process.env.JAY_CHAT_CAP_HOUR || 1), // 0.5 에서 올렸다 (jay, 2027-01-01: "적당히 늘려줘봐")
+  /** IP 대역 하나, 쿠키 하나가 하루에 쓸 수 있는 몫 (§1.9 items 1·9). 0.2 로는 스무 번 남짓 묻고 막혔다 (jay, 2027-01-01: "한사람 몫을 1달러로 해줘"). 주의 상한은 그대로라 총액은 늘지 않는다. */
+  visitorDay: Number(process.env.JAY_CHAT_CAP_VISITOR_DAY || 1),
   /** 돌아온 방문자와 jay 를 위해 떼어 두는 하루 몫. 익명 트래픽은 못 가져간다 (§1.9 item 4). */
   reservedDay: Number(process.env.JAY_CHAT_CAP_RESERVED_DAY || 0.5),
 };
