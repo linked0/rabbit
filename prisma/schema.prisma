@@ -292,6 +292,12 @@ model TownQuestion {
   @@index([npc, shownAt])
 }
 
+// jay 의 컴퓨터가 쓰는 네트워크의 해시. 여기서 온 방문은 알리지 않는다. 주소는 남기지 않고, 30일 동안 오지 않으면 지운다 (2027-01-01, lib/own-device.ts 가 스스로 만든다)
+model OwnNetwork {
+  net    String   @id
+  seenAt DateTime @default(now())
+}
+
 // 말 한 마디. seq 는 주제 안의 순번(0 부터). 정해진 차례는 없고, 누른 사람이 말한다.
 model OfficeTurn {
   id        Int      @id @default(autoincrement())
