@@ -31,10 +31,10 @@ export function useBeside(box: RefObject<HTMLDivElement>, follow: MutableRefObje
       const w = walker.current, her = w.seat ?? w; p.set(her.x, spot.y, her.z).project(camera); const ax = ((p.x + 1) / 2) * W;
       const o = all.getBoundingClientRect(), rects = (q: string) => [...all.querySelectorAll<HTMLElement>(q)].map((el) => { const r = el.getBoundingClientRect(); return { el, l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }; }).filter((r) => r.b > r.t);
 
-      // 어느 쪽에 둘까: 앨리스에게서 먼 쪽. 크게 펼친 지도는 덮지 않는다
+      // 어느 쪽에 둘까: 앨리스에게서 먼 쪽. 크게 펼친 지도와 거래 창구는 덮지 않는다
       const want = rx >= ax ? 1 : -1;
       if (!side || want === side) { side = want; since = 0; } else if (!since) since = t; else if (t - since > TURN) { side = want; since = 0; }
-      const gap = Math.max(24, 0.2 * px + 14), wall = W > PHONE ? Math.min(W, ...rects(".jt-map[data-big]").map((r) => r.l)) : W;
+      const gap = Math.max(24, 0.2 * px + 14), wall = W > PHONE ? Math.min(W, ...rects(".jt-map[data-big], .jt-desk").map((r) => r.l)) : W;
       const near = at.x + side * gap, over = ax - side * (0.45 * px + 14), room = (s: number, from: number) => (s > 0 ? wall - EDGE - from : from - EDGE);
       const how = W > PHONE && room(side, near) >= fit.slim ? "near" : W > PHONE && room(-side, over) >= fit.slim ? "over" : at.y - gap - EDGE >= fit.low ? "above" : "sheet";
       const dir = how === "over" ? -side : side, from = how === "over" ? over : near, beside = how === "near" || how === "over";

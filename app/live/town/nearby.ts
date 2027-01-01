@@ -27,7 +27,7 @@ const THEN: Record<string, string> = { verex: "agent", agent: "verex", defi: "wa
 const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string][] = [
   ["order", "☕", bi("Sit down with a philosopher at the café, and order", "카페에서 철학자와 마주 앉아 주문하기"), "cafe"],
   ["ask:jay", "🧑", bi("Ask Jay about his work", "Jay에게 어떤 일을 하는지 물어보기"), "ask", "jay"],
-  ["enter:verex", "🏛️", bi("See which markets are open in the hall with the Polymarket sign", "폴리마켓 간판이 걸린 곳에서 지금 열린 시장 보기"), "enter", "verex"],
+  ["enter:verex", "🏛️", bi("Buy Yes or No on a real market in the hall with the Polymarket sign", "폴리마켓 간판이 걸린 곳에서 진짜 시장의 ‘예’나 ‘아니요’ 사 보기"), "enter", "verex"],
   ["agora", AGORA_ICON, bi("Hear the AI agents at the Agora", "아고라에서 AI 에이전트들의 말 들어 보기"), "agora"],
   ["enter:exchange", "📊", bi("See what JYVE costs at the Exchange", "거래소에서 JYVE 값 알아보기"), "enter", "exchange"],
   ["view:camino", "🛗", bi("Ride the lift up Rabbit Hill to the way to Santiago", "리프트 타고 토끼 언덕 위 산티아고 가는 길로 가 보기"), "view", "camino"],

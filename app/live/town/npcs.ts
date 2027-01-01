@@ -37,6 +37,9 @@ export type Npc = {
 /** How a Verex market ends (content/verex-docs/oracle.ts and overview.ts). */
 const ENDS = bi("How a Verex market ends: who reports the result is chosen for each market when it is made. For most, the operator who runs Verex reports the winner after the event. For the others it is the UMA oracle: anyone can propose an answer with a deposit, and if somebody objects, UMA token holders vote. Then each winning token pays $1 and the losing ones pay nothing. It cannot be undone.",
   "베렉스 시장이 끝나는 법: 결과를 누가 알릴지는 시장마다, 시장을 만들 때 정해요. 대부분의 시장은 베렉스를 운영하는 쪽이 일이 끝난 뒤에 어느 쪽이 이겼는지 알려요. 나머지는 UMA 오라클이 맡아요. 누구나 보증금을 걸고 답을 낼 수 있고, 누가 이의를 내면 UMA 토큰을 가진 사람들이 투표로 정해요. 그다음 이긴 토큰은 하나에 1달러를 받고 진 토큰은 아무것도 못 받아요. 되돌릴 수는 없어요.");
+/** How trading at the desk in the hall works (desk.tsx, lib/town-verex.ts). */
+const HALL_FACT = bi("How to trade in this hall: the trading desk lists every market on Verex as text, and a press on one opens its question, both prices, and an amount. The button under it does everything in order: it gets JYVE from the rabbit if Alice is short, swaps her JYVE for jUSD in the exchange pool, deposits it with Verex (which means she allows Verex's contract to spend up to 1,000 jUSD; Verex never holds her money), signs the order, and waits until the chain has settled it. Anything that can't be bought at once is cancelled. What she bought is under “What I hold”, where she can sell it again, or collect $1 a share after her side has won. These are real trades on the Jayverse devnet, a test chain, so the tokens have no value, and nothing here is connected with polymarket.com. The made-up replay of an agent trading is behind the button at the bottom of the list.",
+  "이 홀에서 거래하는 법: 거래 창구에 베렉스의 모든 시장이 글로 나와요. 하나를 누르면 질문과 양쪽 값이 나오고, 금액을 정할 수 있어요. 그 아래 단추 하나가 차례대로 다 해요. 앨리스의 JYVE가 모자라면 토끼에게서 받고, 거래소 풀에서 JYVE를 jUSD로 바꾸고, 베렉스에 디파짓하고, 주문에 서명하고, 체인에서 정산될 때까지 기다려요. 디파짓은 베렉스의 컨트랙트가 1,000 jUSD까지 쓸 수 있게 허락하는 것이고, 베렉스가 돈을 맡아 두지는 않아요. 바로 살 수 없는 만큼은 취소돼요. 산 것은 ‘내가 산 것’에 있고, 거기서 다시 팔거나, 맞힌 뒤에 한 주에 1달러씩 받을 수 있어요. 시험용 체인인 제이버스 devnet에서 실제로 일어나는 거래라서 토큰에는 값이 없고, polymarket.com과는 관계가 없어요. 에이전트가 거래하는 모습을 지어낸 다시 보기는 목록 맨 아래 단추로 봐요.");
 /** What anybody here knows about the Agora (agora.tsx). */
 const AGORA_FACT = "The Agora is the open round floor east of the fountain. Three AI agents sit there round a table with Alice, and each speaks with a model of a different company: Claude (Anthropic), GPT (OpenAI), and Qwen, an open model by Alibaba that runs on Jay's own computer, so it says something new only while that computer is on. The cards in front of them show the names of the models. They have no set roles: they work toward one goal together, such as how a small team can use agents well. " +
   "They are drawn as three pioneers of computing, Ada Lovelace for Claude, Alan Turing for GPT and Charles Babbage for Qwen, but the words are the model's, not those people's. A click on an agent makes them say something. The visitor is Alice, and nobody speaks for her: a click on Alice opens a line where the visitor types what she says, and the agent clicked after that answers her. That talk stays on the visitor's own screen and isn't saved, and there is a daily limit. The button at the top right of the list of topics adds a question of the visitor's own: it becomes Alice's first words on a new topic, and the agents answer it. It stays in that visitor's browser, up to five of them, and nobody else sees it. Until the visitor types something, the agents repeat what they said on that topic before; only the site's owner can add to the talks that everybody hears. " +
@@ -52,17 +55,17 @@ export const GUIDES: Record<string, { lines: Bi[]; asks: Bi[]; topic?: Bi; facts
     lines: [
       bi("Our real name is Verex! The sign says Polymarket so that you can tell at once what this is, but we aren't connected with Polymarket. People here trade Yes and No on questions about the future.", "저희 진짜 이름은 Verex예요! 무엇을 하는 곳인지 바로 알아보시라고 간판만 폴리마켓이고, Polymarket과는 관계가 없어요. 앞으로 일어날 일을 두고 ‘예’와 ‘아니요’를 사고파는 곳이에요."),
       bi("The price is the market's guess. Yes at 60¢ means it thinks 60% is about right.", "가격이 곧 시장의 예상이에요. ‘예’가 60센트면 확률을 60%쯤으로 본다는 뜻이죠."),
-      bi("The big screen at the top shows markets that are open right now.", "맨 위 큰 화면에는 지금 열려 있는 시장이 나와요."),
-      bi("The six boards below it are a replay. The blue agent buys, or gets stopped, on a made-up sample.", "그 아래 가격판 여섯 개는 다시 보기예요. 파란 에이전트가 지어낸 예시 기록대로 사기도 하고 막히기도 해요."),
+      bi("You can really trade here! Pick a market from the list, or press one of the boards, and choose Yes or No.", "여기서는 진짜로 사고팔 수 있어요! 목록이나 가격판에서 시장을 고르고 ‘예’나 ‘아니요’를 정하면 돼요."),
+      bi("One button does the rest: it swaps your JYVE for jUSD, deposits it and places the order. It's all test tokens.", "나머지는 단추 하나가 다 해요. JYVE를 jUSD로 바꾸고, 디파짓하고, 주문까지요. 모두 시험용 토큰이에요."),
     ],
     asks: [
-      bi("What can I do on Verex?", "베렉스에서는 뭘 할 수 있어요?"),
+      bi("How do I buy Yes or No here?", "여기서 ‘예’나 ‘아니요’는 어떻게 사요?"),
       bi("What does a price of 60¢ mean on Verex?", "베렉스에서 가격이 60센트면 무슨 뜻이에요?"),
       bi("Who decides how a Verex market ends?", "베렉스 시장의 결과는 누가 정해요?"),
       bi("Is the money on Verex real?", "베렉스에서 쓰는 돈은 진짜예요?"),
     ],
     topic: bi("What is Verex?", "Verex가 뭐예요?"),
-    facts: [ENDS],
+    facts: [ENDS, HALL_FACT],
   },
   townhall: {
     lines: [
@@ -269,7 +272,7 @@ const OUTSIDE: Npc[] = [
       AGORA_FACT,
       "Walk with the arrow keys or WASD, or click the ground, a building or the mini map. Walk in through a shop's open front, or stop before it and press Enter; O opens the real page. Escape leaves a building. The mini map has three sheets: the square, the island, and the top of Rabbit Hill. The ❔ button shows the controls again.",
       "You can walk up to anyone here, Jay, a robot or a pilgrim, and ask them a question. In a building, open the rabbit's card to ask about that building.",
-      "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market, with the sign Polymarket), and the open-air School of Life Café west of the fountain, where a robot serves a drink and a cake together for JYVE, and whoever has ordered can sit down and talk with one of four people: Nietzsche, Confucius, Zhuangzi or the café's host. It is the one place on the square where Alice pays with the JYVE in her wallet. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
+      "Good first stops: the Agora east of the fountain (AI agents who talk a topic through at a round table), the Verex hall (the prediction market, with the sign Polymarket), and the open-air School of Life Café west of the fountain, where a robot serves a drink and a cake together for JYVE, and whoever has ordered can sit down and talk with one of four people: Nietzsche, Confucius, Zhuangzi or the café's host. Alice pays there with the JYVE in her wallet, and in the Verex hall the same JYVE buys Yes or No on a real market. The map of all of Jayverse is the page /live/stack?s=jayverse, and the docs are under /live/docs.",
       "This place started as one 3D street (/live/street), which was also rebuilt in Unity as Rabbit Hole (/live/hole). In December 2026 it grew into a small town of five streets, then into one round square with a fountain, and at the end of that month it got the name Wonderland.",
       "The trees, lanterns and some of the furniture here are 3D models by Midnight Misfit Studio, and the robots are KIP-07 by Formonaut Studio. The other models are free (CC0) models by Quaternius, Kay Lousberg, VRoid and MakeHuman. Jay put the square together.",
     ] },
@@ -344,9 +347,9 @@ const PAYER: Npc = {
   hello: bi("Hello! I'm the payment agent. I read the six price boards in this hall, and I buy only when there is fresh evidence. What would you like to ask me?", "안녕하세요! 저는 결제 에이전트예요. 이 홀의 시세판 여섯 개를 읽고, 새 근거가 있을 때만 사요. 저한테 뭘 물어볼래요?"),
   asks: [bi("What are you doing in this hall?", "이 홀에서 뭘 하고 있어요?"), bi("When do you decide to buy?", "언제 사기로 정해요?"), bi("What can stop you from buying?", "어떨 때 못 사요?"), bi("Are these trades real?", "이 거래들은 진짜예요?")],
   facts: [
-    "You are the blue agent in the Verex hall. You walk along six price boards, read each one, and buy only when there is fresh evidence, such as news. Most of the time you look and walk on.",
+    "You are the blue agent in the Verex hall, in the replay that visitors open from the trading desk. You walk along six price boards, read each one, and buy only when there is fresh evidence, such as news. Most of the time you look and walk on.",
     "What stops you: no fresh evidence, the limit for one market, a spent budget, a closed market, or a mandate that has run out. The owner sets those limits, and you can't change them.",
-    "What visitors watch is a replay of a made-up sample of 22 steps. The markets, headlines and prices are invented, and no money moves.",
+    "What visitors watch is a replay of a made-up sample of 22 steps. The markets, headlines and prices are invented, and no money moves. The trading desk in the same hall is different: there Alice buys and sells on real Verex markets with test tokens.",
   ],
 };
 

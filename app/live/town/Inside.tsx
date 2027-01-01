@@ -93,7 +93,7 @@ export default function Inside({ place, room, ctx, walker, view, stage, near, an
         </mesh>
       ))}
       <Stuff {...ctx} />
-      <Walk room={room} trader={place.key === "verex" ? ctx.trader : null} calm={ctx.calm} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
+      <Walk room={room} trader={place.key === "verex" && ctx.replay ? ctx.trader : null} calm={ctx.calm} asking={ctx.asking} answering={answering} {...{ walker, view, stage, follow, cardAt, onAsk, onSpot, onLeave, onReady, onMove }} key={place.key} />
     </group>
   );
 }

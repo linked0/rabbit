@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { deskMarkets } from "@/lib/town-desk";
 
 // 건물 안의 화면이 보여 주는 진짜 값. 모두 그 서비스의 화면이 쓰는 것과 같은 공개된 읽기다. 읽지 못하면 "off" 이고,
 // 그때 화면은 지어낸 값 대신 "지금은 답이 없다"고 적는다. 체인을 읽는 코드(viem)는 그 방에 들어갈 때만 내려받는다.
@@ -27,13 +28,11 @@ const json = async <T,>(url: string): Promise<T> => {
   return r.json() as Promise<T>;
 };
 
-/* Verex: 지금 열려 있는 시장. 거래량은 만든 숫자라 보여 주지 않고, 받은 순서만 따른다. */
-type Market = { title: string; status: string; closesAt: string; outcomes: { label: string; price: string }[] };
+/* Verex: 모든 시장. 열린 것이 먼저, 그 가운데서는 먼저 마감되는 것이 위다. 거래량은 만든 숫자라 보여 주지 않는다. 창구(desk.tsx)와 홀의 가격판이 같이 읽는다. */
 const readMarkets = async () => {
-  const { markets } = await json<{ markets: Market[] }>("/api/verex/markets");
-  const open = markets.filter((m) => m.status === "OPEN" && Date.parse(m.closesAt) > Date.now());
-  if (!open.length) throw new Error("no open market");
-  return open.map((m) => ({ title: m.title, yes: Number(m.outcomes.find((o) => o.label.toLowerCase() === "yes")?.price ?? m.outcomes[0]?.price) }));
+  const list = deskMarkets((await json<{ markets: Parameters<typeof deskMarkets>[0] }>("/api/verex/markets")).markets);
+  if (!list.length) throw new Error("no market");
+  return list;
 };
 export const useMarkets = () => useLive(readMarkets, 30_000);
 

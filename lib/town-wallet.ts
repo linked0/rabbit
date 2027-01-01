@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { encodeFunctionData, erc20Abi, getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
+import { createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, getAddress, http, isAddress, parseEther, type Address, type Hex, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { DEVNET_ID } from "./devnet-public";
+import { DEVNET_FOR_WALLET, DEVNET_ID } from "./devnet-public";
 
 // 원더랜드의 지갑 (jay, 2026-12-26: "사용자가 새로 왔을 때 그 사용자가 새로운 월릿을 만들 수 있게 … 나는 원래 유저 1의 월릿을 사용하고").
 //
@@ -13,6 +13,7 @@ import { DEVNET_ID } from "./devnet-public";
 // 어느 쪽이든 쓰는 곳은 Jayverse devnet(313370)이고, 거기 토큰은 값이 없다.
 // 토끼에게서 JYVE 를 받고(fund), 카페에서 JYVE 로 값을 낸다(pay, 2026-12-27). 값은 따로 묻지 않고 바로 나간다: jay 가 "메뉴를 선택하는 순간 돈이 자동적으로"
 // 라고 했다. 이 브라우저의 지갑은 여기서 서명하고, Jayverse Wallet 은 확장이 보낸다.
+// Verex 홀의 창구는 환전 · 승인 · 주문 서명을 이어서 하므로 지갑을 통째로 빌려 쓴다(lend, 2027-01-01). 빌리는 동안에도 키는 여기나 확장 안에만 있다.
 
 const KEY = "jtown.wallet.v1";
 const JAYVERSE_RDNS = "xyz.jaylabs.jayverse.testwallet";
@@ -57,16 +58,18 @@ async function findWallet(): Promise<Found> {
 }
 
 const DEVNET_HEX = `0x${DEVNET_ID.toString(16)}`;
-/** Sends through the extension, on the devnet and nowhere else, then puts the extension back on the network it was on. */
-async function sendWith(ext: Provider, from: Address, to: Address, data: Hex): Promise<Hex> {
+export const townDevnet = defineChain({ id: DEVNET_ID, name: DEVNET_FOR_WALLET.chainName, nativeCurrency: DEVNET_FOR_WALLET.nativeCurrency, rpcUrls: { default: { http: DEVNET_FOR_WALLET.rpcUrls } } });
+/** Does `run` with the extension on the devnet and nowhere else, then puts the extension back on the network it was on. */
+async function onDevnet<T>(ext: Provider, run: () => Promise<T>): Promise<T> {
   const chain = async () => Number(await ext.request({ method: "eth_chainId" }));
   const was = await chain(), turn = (id: string) => ext.request({ method: "wallet_switchEthereumChain", params: [{ chainId: id }] });
   if (was !== DEVNET_ID) await turn(DEVNET_HEX);
   try {
     if ((await chain()) !== DEVNET_ID) throw new Error("the wallet is on another network");
-    return (await ext.request({ method: "eth_sendTransaction", params: [{ from, to, data }] })) as Hex;
+    return await run();
   } finally { if (was !== DEVNET_ID) await turn(`0x${was.toString(16)}`).catch(() => {}); }
 }
+const sendWith = (ext: Provider, from: Address, to: Address, data: Hex) => onDevnet(ext, async () => (await ext.request({ method: "eth_sendTransaction", params: [{ from, to, data }] })) as Hex);
 
 type Bill = { token: Address; till: Address; price: number; enough: boolean; nonce: number; gas: string; maxFeePerGas: string; maxPriorityFeePerGas: string } & Balances;
 const post = (url: string, body: object) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -122,6 +125,15 @@ export function useTownWallet(on: boolean) {
     return { ok: true, hash: j.hash };
   }, [find]);
 
-  return { wallet, money, off, fund, pay };
+  /** Lends her wallet to `run` as a viem client on the devnet, for a job of several steps. Her balances are read again afterwards. */
+  const lend = useCallback(async <T,>(run: (client: WalletClient, me: Address) => Promise<T>): Promise<T> => {
+    const { wallet: w, signer } = await find();
+    try {
+      if (!("request" in signer)) return await run(createWalletClient({ account: signer, chain: townDevnet, transport: http() }), w.address);
+      return await onDevnet(signer, () => run(createWalletClient({ account: w.address, chain: townDevnet, transport: custom(signer) }), w.address));
+    } finally { void refresh(); }
+  }, [find, refresh]);
+
+  return { wallet, money, off, fund, pay, lend };
 }
 export type Purse = ReturnType<typeof useTownWallet>;

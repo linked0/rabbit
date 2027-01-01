@@ -3,14 +3,14 @@ import { createWalletClient, erc20Abi, formatEther, getAddress, http, isAddress,
 import { privateKeyToAccount } from "viem/accounts";
 import { clientIp, ipPrefix } from "@/lib/client-ip";
 import { DEVNET_CHAIN_ID, DEVNET_RPC, devnetRead } from "@/lib/devnet";
-import { balances, funderKey, jyveAddress, shown, townChain } from "@/lib/town-money";
+import { balances, funderKey, jyveAddress, shown, townChain, townContracts } from "@/lib/town-money";
 
 export const dynamic = "force-dynamic";
 
 // 원더랜드의 토끼가 주는 JYVE (jay, 2026-12-26: "새로운 사용자가 오면 새로운 월릿을 사용해서 레빗을 통해서 펀딩을 받을 수 있도록",
 // "레빗 앞으로 갔을 때 … 새로운 자이브 토큰 펀딩 해줘"). Jayverse devnet(313370) 에서만 준다. 거기 토큰은 시험용이라 값이 없다.
 //
-//   GET  ?address=0x…  → 그 주소의 devnet ETH 와 JYVE.
+//   GET  ?address=0x…  → 그 주소의 devnet ETH 와 JYVE, 그리고 JYVE 를 jUSD 로 바꿔 주는 풀의 주소(Verex 홀의 창구가 쓴다).
 //   POST { address }   → JYVE 1,000 을 보낸다. 가스로 쓸 ETH 가 모자라면 0.05 ETH 도 같이 보낸다.
 //
 // 주는 쪽은 devnet 에서 JYVE 를 배포한 계정이다(Anvil #0, 키가 공개된 시험용 계정). 키는 TOWN_FUNDER_KEY, 없으면
@@ -28,9 +28,9 @@ export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get("address") ?? "";
   if (!isAddress(address)) return NextResponse.json({ error: "address must be an address" }, { status: 400 });
   try {
-    const jyve = await jyveAddress();
+    const { jyve, pool } = await townContracts();
     if (!jyve) return NextResponse.json({ error: "devnet_off" }, { status: 503 });
-    return NextResponse.json({ chainId: DEVNET_CHAIN_ID, token: jyve, ...shown(await balances(getAddress(address), jyve)) });
+    return NextResponse.json({ chainId: DEVNET_CHAIN_ID, token: jyve, pool, ...shown(await balances(getAddress(address), jyve)) });
   } catch {
     return NextResponse.json({ error: "devnet_off" }, { status: 503 });
   }
