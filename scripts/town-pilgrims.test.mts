@@ -10,7 +10,7 @@ if (!(globalThis as { __noEnv?: boolean }).__noEnv) throw new Error("run it with
 
 const { PILGRIMS } = await import("../app/live/town/pilgrims.ts");
 const { NPCS, npcOf } = await import("../app/live/town/npcs.ts");
-const { fourOf, introOf, boxRoom } = await import("../app/live/town/ask.tsx");
+const { introOf, boxRoom, needed, placesOf } = await import("../app/live/town/ask.tsx");
 const { nearby } = await import("../app/live/town/nearby.ts");
 const { aside } = await import("../app/live/town/walkers.tsx");
 const { march, strideOf } = await import("../app/live/town/body.ts");
@@ -24,11 +24,12 @@ test("there are five of them, each from somewhere else, with a story of their ow
   assert.equal(PILGRIMS.length, 5); for (const k of ["key", "color"] as const) assert.equal(new Set(PILGRIMS.map((p) => p[k])).size, 5, k); assert.equal(new Set(PILGRIMS.map((p) => p.name.en.split(" from ")[1])).size, 5, "five places");
   const shared = PILGRIMS[0].facts!.filter((f) => PILGRIMS.every((p) => p.facts!.includes(f))); assert.equal(shared.length, 8);
   for (const p of PILGRIMS) {
-    assert.equal(npcOf(p.key), p); assert.equal(NPCS[p.key], p); assert.ok(p.pilgrim && p.free && !p.guest && !p.topic && !p.ready, p.key); assert.ok(p.facts!.length - shared.length >= 4, `${p.key} has a story`); assert.ok(p.asks.length >= 6, "two more questions than fit, so there is something new after an answer");
+    assert.equal(npcOf(p.key), p); assert.equal(NPCS[p.key], p); assert.ok(p.pilgrim && p.free && !p.guest && !p.topic && !p.ready, p.key); assert.ok(p.facts!.length - shared.length >= 4, `${p.key} has a story`); assert.equal(p.asks.length, 20, "as many as the café's four have");
     for (const l of LANGS) assert.ok(p.hello![l].length > 20 && p.hello![l].length < 160, `${p.key} ${l}: a greeting of three lines at most (${p.hello![l].length})`);
     assert.match(p.note!.ko, /지어낸 순례자.*AI가 답해요.*틀릴 수/); assert.match(p.note!.en, /made up.*AI answers.*can be wrong/);
     for (const x of [p.name, p.about!, p.hello!, p.note!, ...p.asks, ...(p.facts as { ko: string; en: string }[])]) { assert.match(x.ko, /[가-힣]/); assert.doesNotMatch(x.ko, /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u, x.ko); assert.doesNotMatch(x.en, /[가-힣]/, x.en); }
-    for (const l of LANGS) { assert.equal(introOf(p, [], l), p.hello![l], "they greet her first"); const four = fourOf(p, [], l); assert.equal(four.length, 4); const next = fourOf(p, [{ q: four[0], a: "…", state: "done" }], l); assert.ok(next.length === 4 && !next.includes(four[0]), "and an answered question makes room for the next"); }
+    for (const l of LANGS) { assert.equal(introOf(p, [], l), p.hello![l], "they greet her first"); const news = [{ ko: "비가 오면 어떻게 걸어요?", en: "How do you walk in the rain?" }, { ko: "길을 잃은 적 있어요?", en: "Have you ever got lost?" }], four = placesOf(p.asks, news, true, [], l);
+      assert.deepEqual(four.map((x) => !!x.made), [false, false, true, true], "two written questions, and two that were made for this visit"); assert.equal(needed([], []), 2); const next = placesOf(p.asks, news, true, [{ q: four[0].q, a: "…", state: "done" }], l); assert.ok(next.length === 4 && !next.some((x) => x.q === four[0].q), "and an answered question makes room for the next"); }
   }
   // the numbers of the way are the same in both languages
   for (const f of shared as { ko: string; en: string }[]) { const n = (s: string) => (s.match(/\d[\d,]*/g) ?? []).map((v) => v.replace(",", "")).filter((v) => +v > 99 && !/531000|^53$/.test(v)).sort().join(); assert.equal(n(f.ko), n(f.en), f.en); }
