@@ -5,15 +5,15 @@ export const SPECIES = ["oak", "linden", "maple", "cherry", "spruce", "fir", "po
 export type Species = typeof SPECIES[number];
 
 // Shade in the forks, local colour, sunlit tips. Different silhouettes help
-// distinguish the woods on the lift ride even after the colours fade at dusk.
+// distinguish the woods on the lift ride, even at a distance.
 const PALETTE: Record<Species, string[]> = {
-  oak: ["#164e4a", "#3d9e5a", "#bbed63"],
-  linden: ["#366445", "#8ace54", "#f4fb85"],
-  maple: ["#125858", "#34ac75", "#a3eb98"],
+  oak: ["#44805a", "#78c76c", "#cef48a"],
+  linden: ["#5c8851", "#a4d96a", "#f4fb85"],
+  maple: ["#398561", "#68ca86", "#b4efa0"],
   cherry: ["#9f305a", "#ff82ac", "#fff3eb"],
-  poplar: ["#285343", "#70b548", "#e8f77e"],
-  spruce: ["#134352", "#217664", "#81d997"],
-  fir: ["#174749", "#42944f", "#c9f278"],
+  poplar: ["#518351", "#8dcb5f", "#e8f77e"],
+  spruce: ["#337b62", "#55ac77", "#a3e99a"],
+  fir: ["#437b51", "#72bc62", "#cdf387"],
 };
 
 // One atlas and one material for the entire forest, including bark and
@@ -40,7 +40,7 @@ export function treeGeometry(species: Species, distant = false) {
   const pos: number[] = [], col: number[] = [], uv: number[] = [], normal: number[] = [], index: number[] = [];
   const blossom = species === "cherry", conifer = species === "spruce" || species === "fir";
   const [shade, mid, light] = PALETTE[species].map(c => new THREE.Color(c));
-  const bark = new THREE.Color(blossom ? "#602f47" : "#5b3432"), grain = new THREE.Color("#d7945c");
+  const bark = new THREE.Color(blossom ? "#965b54" : "#89573f"), grain = new THREE.Color("#dda772");
   const tone = (t: number) => t < 0.5 ? shade.clone().lerp(mid, Math.max(0, 2 * t)) : mid.clone().lerp(light, Math.min(1, 2 * t - 1));
 
   function vertex(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, tile: number, u: number, v: number) {

@@ -31,7 +31,7 @@ export const mottled = () => {
     for (let i = 0; i < 2400; i++) {
       const x = rnd() * S, y = rnd() * S, size = 1.4 + rnd() * 4.2;
       const lean = Math.sin(x * 0.07 + y * 0.02) * 0.56;
-      g.fillStyle = i % 3 ? "rgba(72,115,102,.24)" : "rgba(255,255,224,.79)";
+      g.fillStyle = i % 3 ? "rgba(84,130,82,.22)" : "rgba(255,255,224,.79)";
       g.beginPath();
       for (let j = -1; j <= 1; j++) {
         const dx = (lean + j * 0.72) * size, dy = (rnd() * 0.78 + 0.32) * size;
@@ -45,8 +45,8 @@ export const mottled = () => {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 };
-const c = (s: string) => new THREE.Color(s), GRASS = c("#9bd56e"), DEEP = c("#55ae7a"), SAND = c("#ffe4b3"), WET = c("#d2b887");
-const FIELDS = ["#f2cb6e", "#c7db75", "#99ce6d", "#e5b353", "#b2cf66", "#f1dd91", "#74b96d"].map(c);
+const c = (s: string) => new THREE.Color(s), GRASS = c("#a6df78"), DEEP = c("#79c879"), SAND = c("#ffe4b3"), WET = c("#d2b887");
+const FIELDS = ["#f2cb6e", "#c7db75", "#a3d878", "#e5b353", "#b2cf66", "#f1dd91", "#87c96e"].map(c);
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const k01 = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
@@ -60,7 +60,7 @@ function net(cols: number, rows: number, at: (i: number, j: number) => [number, 
   softenPaint(g.attributes.color);
   return g;
 }
-const SHADE = c("#347b68"), SUN = c("#cbdf70");
+const SHADE = c("#5a9f66"), SUN = c("#cbdf70");
 /** Sand where the ground comes down to the sea, wet at the water's edge. */
 const beach = (out: THREE.Color, h: number, shore: number) => out.lerp(SAND, 1 - k01(Math.min(shore, h * 3 + shore * 0.4), 5, 10)).lerp(WET, 1 - k01(h, SEA - 0.1, SEA + 0.9));
 /** The low land: flat round the square, sand where it goes under the sea, and the high hill behind the square, grass all the way up. */

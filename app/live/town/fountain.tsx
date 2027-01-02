@@ -32,7 +32,7 @@ function ripples() {
     const u = 2 * PI * (i % s) / s, v = 2 * PI * Math.floor(i / s) / s;
     const x = u + 0.13 * sin(3 * v + cos(u)), y = v + 0.14 * cos(3 * u + sin(v));
     const wave = sin(5 * x + 2 * y) + cos(4 * y - 2 * x) + 0.6 * sin(5 * y + 4 * x);
-    const pool = 193 + wave * 23, glint = 255 / (1 + wave * wave * 38);
+    const pool = 223 + wave * 10, glint = 255 / (1 + wave * wave * 38);
     floor.set([pool, pool, pool, 255], i * 4);
     light.set([glint, glint, glint, 255], i * 4);
   }
@@ -54,14 +54,14 @@ function water() {
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i), r = Math.hypot(x, y);
       uv.setXY(i, x * a, y * b);
-      color.set("#087fa5").lerp(SHALLOW, Math.sin(r * Math.PI * 0.9) ** 2);
+      color.set("#62bfe6").lerp(SHALLOW, Math.sin(r * Math.PI * 0.9) ** 2);
       rgb.push(color.r, color.g, color.b);
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
     return lying(g.scale(a, b, 1)).translate(0, h, 0);
   }));
 }
-const SHALLOW = new THREE.Color("#4ee2d9");
+const SHALLOW = new THREE.Color("#73cef3");
 
 /* ── the marble ── */
 
@@ -128,10 +128,10 @@ function face(inset: number, height: number, arc = Math.PI) {
 }
 const frieze = () => {
   const map = canvasTexture(256, 48, (g) => {
-    g.fillStyle = "#277e85"; g.fillRect(0, 0, 256, 48);
-    g.fillStyle = "#ebbd68"; g.fillRect(0, 0, 256, 6); g.fillRect(0, 42, 256, 6);
+    g.fillStyle = "#f3d088"; g.fillRect(0, 0, 256, 48);
+    g.fillStyle = "#e5ae47"; g.fillRect(0, 0, 256, 6); g.fillRect(0, 42, 256, 6);
     for (let x = 16; x < 256; x += 32) {
-      g.fillStyle = x === 112 ? "#fff0af" : "#70b8af";
+      g.fillStyle = x === 112 ? "#fff0af" : "#fff6db";
       g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 13, 24); g.lineTo(x, 36); g.lineTo(x - 13, 24); g.fill();
     }
   });
@@ -141,7 +141,7 @@ const frieze = () => {
 /** The name on the front of the pool's rim. */
 const nameplate = () => canvasTexture(560, 96, (g) => {
   g.fillStyle = "#f3c678"; g.beginPath(); g.roundRect(0, 0, 560, 96, 20); g.fill();
-  g.fillStyle = "#134754"; g.beginPath(); g.roundRect(6, 6, 548, 84, 16); g.fill();
+  g.fillStyle = "#b68133"; g.beginPath(); g.roundRect(6, 6, 548, 84, 16); g.fill();
   g.fillStyle = "#fff5da"; g.font = `800 64px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Wonderland", 280, 51);
   for (const x of [42, 518]) { g.beginPath(); g.arc(x, 48, 6, 0, Math.PI * 2); g.fill(); }
 });
@@ -149,7 +149,7 @@ const nameplate = () => canvasTexture(560, 96, (g) => {
 /** A single casting of the guide, facing the square's arrival point. The raised paw clears
  * the cheek, and the ears splay differently so they stay distinct from the side as well. */
 function statue() {
-  const gold = 0xffb53b, pale = 0xffe9ac, rose = 0xd36b43, ink = 0x322334, teal = 0x097778;
+  const gold = 0xffb53b, pale = 0xffe9ac, rose = 0xd36b43, ink = 0x322334, azure = 0x389dda;
   const pieces: THREE.BufferGeometry[] = [];
   function finish(g: THREE.BufferGeometry, tint: number) {
     const n = g.attributes.normal, rgb = new Float32Array(n.count * 3);
@@ -199,7 +199,7 @@ function statue() {
   form([0.34, 0.405, 0.21], [0.142, 0.233, 0.145], gold, 0.46);
   for (const k of [-1, 1]) {
     form([k * 0.173, 0.084, 0.056], [0.146, 0.095, 0.201], gold, 0, k * 0.22);
-    form([k * 0.113, 0.528, 0.322], [0.123, 0.083, 0.061], teal, k * 0.32);
+    form([k * 0.113, 0.528, 0.322], [0.123, 0.083, 0.061], azure, k * 0.32);
   }
   form([0, 0.526, 0.35], [0.078, 0.077, 0.064], gold);
   return mergeGeometries(pieces);
@@ -238,7 +238,7 @@ function jet(j: Jet) {
 const streaks = () => {
   let q = 5; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, map = canvasTexture(64, 256, (g) => {
     const fill = g.createLinearGradient(0, 0, 64, 0);
-    fill.addColorStop(0, "rgba(85,215,232,.65)"); fill.addColorStop(0.25, "#edffff"); fill.addColorStop(0.5, "rgba(122,228,249,.55)"); fill.addColorStop(0.75, "#ffffff"); fill.addColorStop(1, "rgba(85,215,232,.65)");
+    fill.addColorStop(0, "rgba(150,214,242,.6)"); fill.addColorStop(0.25, "#edffff"); fill.addColorStop(0.5, "rgba(196,236,252,.6)"); fill.addColorStop(0.75, "#ffffff"); fill.addColorStop(1, "rgba(150,214,242,.6)");
     g.fillStyle = fill; g.fillRect(0, 0, 64, 256);
     for (let i = 0; i < 26; i++) { const x = rnd() * 64, y = rnd() * 256, h = 30 + rnd() * 90, w = 3 + rnd() * 6; g.fillStyle = i % 3 ? "rgba(255,255,255,.75)" : "rgba(120,200,236,.5)"; for (const dy of [-256, 0, 256]) { g.beginPath(); g.ellipse(x, y + dy, w / 2, h / 2, 0, 0, 7); g.fill(); } }
   });
@@ -250,7 +250,7 @@ const threads = () => {
   let q = 11; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, map = canvasTexture(128, 256, (g) => {
     for (let i = 0; i < 38; i++) {
       const x = (i % 2) * 64 + (rnd() - 0.5) * 38, y = rnd() * 256, h = 70 + rnd() * 150, w = 2 + rnd() * 7;
-      g.fillStyle = i % 3 ? `rgba(242,255,255,${0.35 + rnd() * 0.4})` : "rgba(88,207,233,.6)";
+      g.fillStyle = i % 3 ? `rgba(255,255,255,${0.35 + rnd() * 0.4})` : "rgba(150,214,242,.6)";
       for (const dx of [0, 128]) for (const dy of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + dx, y + dy, w / 2, h / 2, 0, 0, 7); g.fill(); }
     }
   });
@@ -286,7 +286,7 @@ export function Fountain({ still }: { still: boolean }) {
       turned([[out * 1.09, down + 0.05], [out * 0.91, down + 0.05]], 72, lobes, (r) => r))),
   }), []);
   const mats = useMemo(() => ({
-    water: new THREE.MeshPhongMaterial({ ...ripples(), emissive: "#89e3eb", vertexColors: true, specular: "#c1fdff", shininess: 60 }),
+    water: new THREE.MeshPhongMaterial({ ...ripples(), emissive: "#addfff", vertexColors: true, specular: "#dcf4ff", shininess: 60 }),
     stream: new THREE.MeshBasicMaterial({ map: streaks(), transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide }),
     fall: new THREE.MeshBasicMaterial({ map: threads(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     drop: new THREE.MeshBasicMaterial({ color: "#eefaff", transparent: true, opacity: 0.9 }),
@@ -295,7 +295,7 @@ export function Fountain({ still }: { still: boolean }) {
     marble: new THREE.MeshPhongMaterial({ color: "#fff7e6", specular: "#ecdabd", shininess: 42 }),
     gold: new THREE.MeshStandardMaterial({ color: "#edb649", roughness: 0.3, metalness: 0.28, emissive: "#d58318", emissiveIntensity: 0.11 }),
     rabbit: new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#ffdd99", shininess: 42 }),
-    waves: new THREE.MeshBasicMaterial({ color: "#ceffff", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
+    waves: new THREE.MeshBasicMaterial({ color: "#f7fdff", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
     foam: new THREE.MeshBasicMaterial({ map: froth(), transparent: true, opacity: 0.6, depthWrite: false }),
   }), []);
   useEffect(() => () => {
@@ -331,7 +331,7 @@ export function Fountain({ still }: { still: boolean }) {
   });
   return (
     <group>
-      <mesh geometry={made.step} material={solid("#d0bda4")} receiveShadow />
+      <mesh geometry={made.step} material={solid("#ddd1bc")} receiveShadow />
       <mesh geometry={made.curb} material={mats.marble} castShadow receiveShadow />
       <mesh geometry={made.frieze} material={mats.frieze} receiveShadow />
       <mesh geometry={made.plaque} material={mats.name} />

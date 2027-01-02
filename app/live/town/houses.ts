@@ -74,7 +74,7 @@ export const cottage = (look: Look, i: number): Put[] => [...house(7.4, 6, look,
 
 /* ── the shops ── */
 
-const TIMBER = "#9a6238";
+const TIMBER = "#d5a16f";
 type At = { W: number; D: number; f: number };
 const box = (x: number, y: number, z: number, w: number, h: number, d: number, c: string, r?: number | V3): Put => ({ p: "@box", at: [x, y + h / 2, z], s: [w, h, d], r, tint: { flat: c } });
 /** A flat round thing that faces the door: a coin, a lens, a vault's door. */
@@ -117,7 +117,7 @@ const panel = (x: number, y: number, z: number, w: number, h: number, rows: [k: 
   return board;
 };
 
-const IVORY = "#fff0ce", BRASS = "#e6ae57", INK = "#224e59";
+const IVORY = "#fff0ce", BRASS = "#f1c27c", INK = "#6683a3";
 const SIDES = [-1, 1];
 
 /** A greenhouse roof. A single sheet per slope leaves the glass clear, even looking through several shops.
@@ -126,7 +126,7 @@ function canopy(o: Put[], p: Place) {
   const { W, D } = frame(p), { h, out } = frontOf(p);
   const market = p.key === "verex", centre = W > 12 ? (market ? 9.2 : 7.6) : W;
   const rise = market ? 5 : p.shape === "hall" ? 4.4 : 4;
-  const glass = mix(p.roof, "#c4ffff", 0.28), edge = mix(p.roof, INK, 0.62);
+  const glass = mix(p.roof, "#d3f2ff", 0.28), edge = mix(p.roof, INK, 0.4);
   const bay = (x: number, w: number, high: number, front: number) => {
     const back = -D / 2 - 0.35, long = front - back, mid = (front + back) / 2;
     const slope = Math.atan2(high, w / 2), span = Math.hypot(high, w / 2);
@@ -195,7 +195,7 @@ function porch(o: Put[], p: Place) {
   if (market) return; // The market has its own portico.
   for (const k of SIDES) {
     const x = k * (w / 2 + (p.shape === "dome" ? 0 : 0.23));
-    const lacquer = mix(p.trim, "#252638", 0.49);
+    const lacquer = mix(p.trim, "#fbefd9", 0.36);
     // Stepped plinths, turned brass collars and a carved knee supporting the awning.
     o.push(box(x, 0, z, 0.84, 0.22, 0.84, lacquer), box(x, 0.22, z, 0.69, 0.59, 0.65, IVORY),
       box(x, 0.81, z, 0.77, 0.16, 0.77, BRASS), box(x, 0.97, z, 0.61, h - 1.78, 0.59, lacquer),
@@ -228,7 +228,7 @@ function rotunda(o: Put[], rx: number, rz: number, h: number, high: number, glas
 
 export function shopOf(p: Place): Put[] {
   const { W, D } = frame(p), f = D / 2, h = eaves(p), o: Put[] = [];
-  const floor = mix(p.color, IVORY, 0.42), clear = mix(p.roof, "#bdfffc", 0.65);
+  const floor = mix(p.color, IVORY, 0.42), clear = mix(p.roof, "#c9efff", 0.65);
   if (p.shape === "dome") {
     o.push({ p: "@drum", at: [0, 0.05, 0], s: [W / 2 - 0.05, 0.1, f - 0.05], tint: { flat: floor } });
     rotunda(o, W / 2, f, h, W > 10 ? 4.4 : 4, clear, p.roof);
@@ -261,7 +261,7 @@ export const ANSWERS = [
 
 /** Verex: gilded columns, two pennants and a velvet runner. */
 function crown(W: number, h: number, f: number): Put[] {
-  const o: Put[] = [], z = f + 0.55, enamel = "#52409c", gold = "#ffcc64";
+  const o: Put[] = [], z = f + 0.55, enamel = "#9981ce", gold = "#ffcc64";
   for (const k of [-0.5, -0.27, 0.27, 0.5]) {
     const x = k * W;
     o.push(box(x, 0, z, 1.12, 0.32, 1.12, IVORY),
@@ -286,11 +286,11 @@ function crown(W: number, h: number, f: number): Put[] {
     for (const k of SIDES) o.push(box(x + k * 0.96, 1.8, z + 0.12, 0.07, h - 2.73, 0.04, gold));
     const pole = side * W * 0.47;
     o.push(box(pole, h + 0.3, f + 0.2, 0.12, 3.4, 0.12, INK), ball(pole, h + 3.75, f + 0.2, 0.18, gold),
-      { p: "@prism", at: [pole, h + 2.89, f + 0.2], r: [0, 0, -side * Math.PI / 2], s: [1.36, 1.89, 0.08], tint: { flat: "#7b61e0" } },
+      { p: "@prism", at: [pole, h + 2.89, f + 0.2], r: [0, 0, -side * Math.PI / 2], s: [1.36, 1.89, 0.08], tint: { flat: "#a78adf" } },
       box(pole + side * 0.54, h + 2.7, f + 0.2, 0.38, 0.38, 0.12, gold, [0, 0, Math.PI / 4]));
   }
   // Keep the rug above the inlaid district stripe at the threshold.
-  o.push(box(0, 0.049, f + 5.2, 5, 0.03, 9.2, enamel), box(0, 0.079, f + 5.2, 4.2, 0.012, 9.2, "#8065d7"),
+  o.push(box(0, 0.049, f + 5.2, 5, 0.03, 9.2, enamel), box(0, 0.079, f + 5.2, 4.2, 0.012, 9.2, "#b6a1eb"),
     box(0, 0.092, f + 9.57, 4.8, 0.014, 0.14, gold));
   for (const k of SIDES) {
     o.push(box(k * 2.32, 0.079, f + 5.2, 0.14, 0.02, 9.2, gold));
@@ -306,8 +306,8 @@ export const archOf = (x0: number, x1: number, y: number, high: number, z: numbe
 /** The Town Hall's little bell tower, astride the ridge of its roof at `y`. */
 const belfry = (y: number): Put[] => [
   box(0, y - 1.1, 0, 1.9, 1.3, 1.9, "#fff6e2"), box(0, y + 0.16, 0, 2.2, 0.16, 2.2, TIMBER), ...[-0.75, 0.75].flatMap((x) => [-0.75, 0.75].map((z) => box(x, y + 0.3, z, 0.2, 1.7, 0.2, TIMBER))), box(0, y + 1.95, 0, 2.2, 0.16, 2.2, TIMBER),
-  { p: "@cone", at: [0, y + 2.8, 0], r: Math.PI / 4, s: [1.75, 1.45, 1.75], tint: { flat: "#5f8f6a" } }, box(0, y + 1.6, 0, 0.1, 0.4, 0.1, "#8a5a36"), { p: "@cone", at: [0, y + 1.15, 0], s: [0.52, 0.85, 0.52], tint: { flat: "#f2c230" } }, ball(0, y + 0.72, 0, 0.16, "#c9a24a"),
-  box(0, y + 3.4, 0, 0.09, 1.5, 0.09, "#8a5a36"), box(0.55, y + 4.2, 0, 1, 0.62, 0.05, "#e0604a"),
+  { p: "@cone", at: [0, y + 2.8, 0], r: Math.PI / 4, s: [1.75, 1.45, 1.75], tint: { flat: "#87b963" } }, box(0, y + 1.6, 0, 0.1, 0.4, 0.1, "#bd8b66"), { p: "@cone", at: [0, y + 1.15, 0], s: [0.52, 0.85, 0.52], tint: { flat: "#f2c230" } }, ball(0, y + 0.72, 0, 0.16, "#c9a24a"),
+  box(0, y + 3.4, 0, 0.09, 1.5, 0.09, "#bd8b66"), box(0.55, y + 4.2, 0, 1, 0.62, 0.05, "#e0604a"),
 ];
 
 /** Shop displays share the sign's gilt border and the diamond in the rose window. */
@@ -351,7 +351,7 @@ const SHOW: Record<string, (a: At) => Put[]> = {
     ...candles([[0, 1.2, true], [0.7, 2.1, true], [1.2, 1.9, false], [1.4, 3.2, true], [2.4, 4.3, true], [3.2, 5, true]], -5.5, 0.86, 0.42, -1.4),
     ...plinth(-3.35, -1.4, 5.4, 0.32, 1.2, "#5b9fe3"), box(0, 0.1, -1.4, 0.18, 3.4, 2.2, "#fff6e2"),
     ...token(1.75, 1.7, -1.3, 1.1, "#d9467a", "#ffc0d6"), ...token(5.35, 1.7, -1.3, 1.1, "#317bd1", "#bfe0ff"),
-    ...[1.75, 5.35].flatMap((x) => plinth(x, -1.3, 1.6, 0.5, 1.1, "#2fa58a")),
+    ...[1.75, 5.35].flatMap((x) => plinth(x, -1.3, 1.6, 0.5, 1.1, "#4598d2")),
     ...([[1, 2.2, "#e06a92"], [-1, 1.25, "#4da3ff"]] as const).flatMap(([k, y, c]): Put[] => [box(3.55 - k * 0.17, y - 0.12, -1.3, 0.95, 0.24, 0.24, c), { p: "@cone", at: [3.55 + k * 0.52, y, -1.3], r: [0, 0, (-k * Math.PI) / 2], s: [0.34, 0.46, 0.34], tint: { flat: c } }])],
   // 증권사: 주문을 받는 책상과 서류 가방
   jbroker: () => [...panel(0, 1.5, -2, 4.6, 2, [[0.8, "#8fc6f5"], [0.5, "#34b27b"], [0.66, "#e8506e"]]),
@@ -373,10 +373,10 @@ const SHOW: Record<string, (a: At) => Put[]> = {
   // 타운 홀: 왼쪽부터 법전과 저울(법률), 커다란 카드(정산), 금화(은행), 지구본과 시세(시장 지도)
   townhall: () => [
     box(-5.6, 0.1, -1.2, 1.3, 0.3, 1.1, "#7a5a3a"), box(-5.6, 0.3, -1.2, 0.18, 2.5, 0.18, "#c9a24a"), box(-5.6, 2.6, -1.2, 2.3, 0.14, 0.14, "#c9a24a"), ball(-5.6, 2.9, -1.2, 0.18, "#c9a24a"),
-    ...[-1.05, 1.05].flatMap((x): Put[] => [box(x - 5.6, 1.5, -1.2, 0.05, 1.1, 0.05, "#c9a24a"), { p: "@drum", at: [x - 5.6, 1.45, -1.2], s: [0.46, 0.12, 0.46], tint: { flat: "#e8c66a" } }]), ...["#5f8f6a", "#b5532f", "#5b7fd6", "#8d6aa6", "#d8a23f"].map((c, i) => box(-6.2 + i * 0.3, 0.1, 0.7, 0.26, 1.2 + (i % 2) * 0.2, 0.9, c)),
-    ...plinth(-1.85, -1.4, 2.4, 0.4, 1.3, "#d9774f"), box(-1.85, 0.5, -1.35, 0.3, 0.5, 0.3, "#8a5a36"), curved(-1.85, 0.95, -1.3, 2.3, 1.45, 0.12, "#5b7fd6"), box(-1.85, 1.85, -1.22, 2.3, 0.28, 0.06, "#232a44"), box(-2.4, 1.2, -1.22, 0.5, 0.34, 0.06, "#ffd84d"),
+    ...[-1.05, 1.05].flatMap((x): Put[] => [box(x - 5.6, 1.5, -1.2, 0.05, 1.1, 0.05, "#c9a24a"), { p: "@drum", at: [x - 5.6, 1.45, -1.2], s: [0.46, 0.12, 0.46], tint: { flat: "#e8c66a" } }]), ...["#87b963", "#b5532f", "#5b7fd6", "#8d6aa6", "#d8a23f"].map((c, i) => box(-6.2 + i * 0.3, 0.1, 0.7, 0.26, 1.2 + (i % 2) * 0.2, 0.9, c)),
+    ...plinth(-1.85, -1.4, 2.4, 0.4, 1.3, "#d9774f"), box(-1.85, 0.5, -1.35, 0.3, 0.5, 0.3, "#bd8b66"), curved(-1.85, 0.95, -1.3, 2.3, 1.45, 0.12, "#5b7fd6"), box(-1.85, 1.85, -1.22, 2.3, 0.28, 0.06, "#232a44"), box(-2.4, 1.2, -1.22, 0.5, 0.34, 0.06, "#ffd84d"),
     ...token(1.85, 1.75, -1.4, 1.15), ...plinth(1.85, -1.4, 1.9, 0.5, 1.1, "#d9774f"), { p: "coin_stack_medium", at: [2.9, 0.1, 0.2], s: 0.85 },
-    ball(5.3, 1.9, -1.3, 0.85, "#5b9fe3"), ringAt([5.3, 1.9, -1.3], 1.1, "#f2c230", [0.4, 0.5, 0]), { p: "@cone", at: [5.3, 0.55, -1.3], s: [0.75, 1, 0.75], tint: { flat: "#8a5a36" } }, ...candles([[0, 0.7, true], [0.4, 1.2, true], [0.7, 1, false], [0.9, 1.8, true]], 5, 0.42, 0.5, 0.5, 0.24),
+    ball(5.3, 1.9, -1.3, 0.85, "#5b9fe3"), ringAt([5.3, 1.9, -1.3], 1.1, "#f2c230", [0.4, 0.5, 0]), { p: "@cone", at: [5.3, 0.55, -1.3], s: [0.75, 1, 0.75], tint: { flat: "#bd8b66" } }, ...candles([[0, 0.7, true], [0.4, 1.2, true], [0.7, 1, false], [0.9, 1.8, true]], 5, 0.42, 0.5, 0.5, 0.24),
     ...[-3.7, 0, 3.7].map((x) => box(x, 0.1, -1.6, 0.16, 2.6, 2, "#fff6e2"))],
   // 스토어: 선반의 상자들과 당근
   store: () => [
@@ -397,7 +397,7 @@ const SHOW: Record<string, (a: At) => Put[]> = {
       ...plinth(x, -1.2, 1.23, 1.24, 1.6, c), diamond(x, 0.7, -0.45, 0.43, IVORY), diamond(x, 0.7, -0.41, 0.21, c),
     ]),
     ...archOf(-4.25, -1.45, 1.2, 0.9, -1.2, 1), ...token(-2.85, 2.85, -1.2, 0.52), box(0.3, 0.1, -1.4, 0.18, 3, 2.4, IVORY),
-    ...plinth(3, -1.1, 3.4, 0.5, 1.7, "#3fae93"),
+    ...plinth(3, -1.1, 3.4, 0.5, 1.7, "#69b6dc"),
     ...["#309fe0", "#ffbd44", "#f75976"].map((c, i) => curved(2.65 + i * 0.32, 1.82 + i * 0.08, -1.39 + i * 0.14, 1.95, 1.13, 0.09, c, [0, 0, (1 - i) * 0.25])),
     // Leather fold, contrast piping, saddle stitches and a two-part brass snap.
     curved(3, 0.6, -1.15, 3, 1.8, 0.83, "#6b332a"), curved(3, 0.64, -0.82, 2.96, 1.7, 0.32, "#dc8551"),

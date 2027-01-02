@@ -4,8 +4,8 @@ import { frame, frontOf, type Place } from "./places";
 
 // The roofs of the glass shops. Everything here shares the same two batches
 // (paint and glass) as the walls, including all the brasswork and clock hands.
-const CREAM = "#fff1ce", HONEY = "#f9c25d", BRONZE = "#ae6635", INK = "#222443";
-const JADE = "#137673", MINT = "#56c3a4", NAVY = "#344479", PLUM = "#563990";
+const CREAM = "#fff1ce", HONEY = "#ffd58c", BRONZE = "#d79963", INK = "#526489";
+const AZURE = "#74bfe4", MINT = "#9ddf87", PERIWINKLE = "#829fd8", LILAC = "#a38adc";
 const SIDES = [-1, 1];
 const part = (p: string, at: V3, s: V3, flat: string, r?: number | V3): Put => ({ p, at, s, tint: { flat }, r });
 const block = (x: number, y: number, z: number, w: number, h: number, d: number, c: string, r?: number | V3) =>
@@ -55,22 +55,22 @@ function windows(o: Put[], x: number, y: number, z: number, r: number, h: number
 /** The market clock is set into a square tower rising behind the glass pediment. */
 function market(o: Put[], p: Place, glass: string) {
   const { W, D } = frame(p), { h, out } = frontOf(p);
-  for (const k of SIDES) vault(o, p, k * (W + 9.2) / 4, (W - 9.2) / 2, 2.45, PLUM, glass);
+  for (const k of SIDES) vault(o, p, k * (W + 9.2) / 4, (W - 9.2) / 2, 2.45, LILAC, glass);
   const z = D / 2 - 2.68, cy = h + 6.93;
   o.push(block(0, h + 4.9, z, 5.28, 8.68, 5.2, CREAM));
   for (const k of SIDES) for (const side of SIDES) {
     const x = k * 2.52, corner = z + side * 2.46;
-    o.push(block(x, h + 5.15, corner, 0.49, 8.48, 0.56, PLUM),
+    o.push(block(x, h + 5.15, corner, 0.49, 8.48, 0.56, LILAC),
       block(x, h + 5.2, corner + side * 0.31, 0.13, 8.54, 0.09, HONEY));
   }
   for (const [dy, width, thickness, color] of [
-    [4.32, 5.8, 0.4, PLUM], [4.52, 5.96, 0.16, HONEY], [9.27, 5.65, 0.28, BRONZE],
+    [4.32, 5.8, 0.4, LILAC], [4.52, 5.96, 0.16, HONEY], [9.27, 5.65, 0.28, BRONZE],
     [9.55, 6.05, 0.34, CREAM], [9.82, 6.32, 0.23, HONEY], [10.02, 6.5, 0.18, INK],
   ] as const) o.push(block(0, h + dy, z, width, thickness, width, color));
   // Four enamel faces, including the one looking back up the hill at the lift.
   for (let j = 0; j < 4; j++) {
     const angle = j * Math.PI / 2, sin = Math.sin(angle), cos = Math.cos(angle);
-    const dial: Put[] = [block(0, cy, 0, 4.62, 4.75, 0.18, PLUM),
+    const dial: Put[] = [block(0, cy, 0, 4.62, 4.75, 0.18, LILAC),
       disc(0, cy, 0.15, 2.29, 0.25, BRONZE), disc(0, cy, 0.32, 2.21, 0.13, HONEY),
       disc(0, cy, 0.41, 2.02, 0.09, INK), disc(0, cy, 0.48, 1.54, 0.06, HONEY), disc(0, cy, 0.53, 1.41, 0.05, CREAM)];
     for (let hour = 0; hour < 12; hour++) {
@@ -88,16 +88,16 @@ function market(o: Put[], p: Place, glass: string) {
       o.push(piece);
     }
   }
-  o.push(part("@steeple", [0, h + 10.1, z], [3.22, 3.88, 3.22], NAVY),
+  o.push(part("@steeple", [0, h + 10.1, z], [3.22, 3.88, 3.22], PERIWINKLE),
     band(0, h + 13.36, z, 0.93, 0.26, HONEY));
   windows(o, 0, h + 13.46, z, 0.71, 1.25, CREAM);
-  o.push(band(0, h + 14.78, z, 0.98, 0.21, HONEY), part("@copper", [0, h + 14.86, z], [0.96, 0.83, 0.96], PLUM),
+  o.push(band(0, h + 14.78, z, 0.98, 0.21, HONEY), part("@copper", [0, h + 14.86, z], [0.96, 0.83, 0.96], LILAC),
     band(0, h + 16.06, z, 0.072, 1.3, HONEY), bead(0, h + 15.74, z, 0.23),
-    part("@prism", [0, h + 16.38, z], [1.18, 2.15, 0.09], "#c84267", [0, 0, -Math.PI / 2]));
+    part("@prism", [0, h + 16.38, z], [1.18, 2.15, 0.09], "#ec86a0", [0, 0, -Math.PI / 2]));
   // Cast stone cornice above the market awning.
   for (const k of SIDES) {
     const x = 4.6 * k;
-    o.push(brace(x, h, 0, h + 5, out - 0.16, 0.46, PLUM),
+    o.push(brace(x, h, 0, h + 5, out - 0.16, 0.46, LILAC),
       brace(x, h + 0.19, 0, h + 5.19, out - 0.072, 0.16, HONEY));
   }
 }
@@ -105,17 +105,17 @@ function market(o: Put[], p: Place, glass: string) {
 /** The bridge shop wears a pair of tiled turrets linked by a hanging brass span. */
 function bridge(o: Put[], p: Place, glass: string) {
   const { W, D } = frame(p), { h } = frontOf(p);
-  const dx = W / 2 - 1.09, z = D / 2 - 0.5, rose = "#c73758", wine = "#752842";
-  vault(o, p, 0, W, 3.65, wine, glass);
+  const dx = W / 2 - 1.09, z = D / 2 - 0.5, rose = "#ff9293", blush = "#cd7881";
+  vault(o, p, 0, W, 3.65, blush, glass);
   for (const k of SIDES) {
     const x = dx * k;
     o.push(band(x, h + 1.36, z, 1.17, 2.76, CREAM),
-      band(x, h + 0.28, z, 1.35, 0.35, wine), band(x, h + 0.55, z, 1.31, 0.18, HONEY),
-      band(x, h + 2.46, z, 1.35, 0.3, JADE), band(x, h + 2.68, z, 1.44, 0.21, HONEY));
+      band(x, h + 0.28, z, 1.35, 0.35, blush), band(x, h + 0.55, z, 1.31, 0.18, HONEY),
+      band(x, h + 2.46, z, 1.35, 0.3, AZURE), band(x, h + 2.68, z, 1.44, 0.21, HONEY));
     windows(o, x, h + 2.75, z, 1.1, 1.83, CREAM);
-    o.push(band(x, h + 4.64, z, 1.34, 0.28, wine), band(x, h + 4.87, z, 1.56, 0.21, HONEY),
+    o.push(band(x, h + 4.64, z, 1.34, 0.28, blush), band(x, h + 4.87, z, 1.56, 0.21, HONEY),
       part("@spire", [x, h + 4.95, z], [1.56, 3.24, 1.56], rose), bead(x, h + 8.24, z, 0.25),
-      disc(x, h + 1.51, z + 1.18, 0.62, 0.16, HONEY), disc(x, h + 1.51, z + 1.28, 0.48, 0.09, JADE),
+      disc(x, h + 1.51, z + 1.18, 0.62, 0.16, HONEY), disc(x, h + 1.51, z + 1.28, 0.48, 0.09, AZURE),
       block(x, h + 1.51, z + 1.35, 0.36, 0.36, 0.1, HONEY, [0, 0, Math.PI / 4]));
   }
   const point = (i: number) => 2.23 + 1.93 * (i / 7) ** 2;
@@ -125,18 +125,18 @@ function bridge(o: Put[], p: Place, glass: string) {
     o.push(brace(x, h + y, x + step, h + point(i + 1), z + 1.24, 0.16, HONEY),
       block(x, h + (y + 1.65) / 2, z + 1.24, 0.08, y - 1.65, 0.09, HONEY));
   }
-  o.push(block(0, h + 1.68, z + 1.22, dx * 2, 0.16, 0.18, wine),
+  o.push(block(0, h + 1.68, z + 1.22, dx * 2, 0.16, 0.18, blush),
     block(dx, h + 2.91, z + 1.24, 0.08, 2.51, 0.09, HONEY));
 }
 
 /** The glasshouse lantern is crowned with a pair of leaves and a golden bud. */
 function conservatory(o: Put[], p: Place, glass: string) {
   const { W } = frame(p), { h, out } = frontOf(p);
-  const y = h + 5.38, leaf = "#56b34e", stem = "#1a7755";
+  const y = h + 5.38, leaf = "#8cce58", stem = "#5aa053";
   vault(o, p, 0, W, 5.5, stem, glass);
   o.push(band(0, y, 0, 2, 0.26, HONEY));
   windows(o, 0, y, 0, 1.65, 1.5, MINT, 12);
-  o.push(band(0, y + 1.58, 0, 2.09, 0.24, HONEY), part("@copper", [0, y + 1.68, 0], [2, 1.5, 2], JADE),
+  o.push(band(0, y + 1.58, 0, 2.09, 0.24, HONEY), part("@copper", [0, y + 1.68, 0], [2, 1.5, 2], AZURE),
     band(0, y + 3.6, 0, 0.16, 1.56, stem), bead(0, y + 3.14, 0, 0.41), bead(0, y + 4.73, 0, 0.47));
   for (const k of SIDES) {
     const roll = -k * 0.91;
@@ -150,25 +150,25 @@ function conservatory(o: Put[], p: Place, glass: string) {
   }
 }
 
-/** A ribbed verdigris dome with a colonnaded drum above the two trading counters. */
+/** A ribbed sky-blue dome with a colonnaded drum above the two trading counters. */
 function exchange(o: Put[], p: Place, glass: string) {
   const { W } = frame(p), { h } = frontOf(p);
-  const y = h + 3.41, teal = "#135669";
-  vault(o, p, 0, W, 3.5, teal, glass);
+  const y = h + 3.41, blue = "#639cc4";
+  vault(o, p, 0, W, 3.5, blue, glass);
   o.push(band(0, y - 0.37, 0, 4.22, 1, CREAM), band(0, y, 0, 4.49, 0.25, HONEY));
   windows(o, 0, y + 0.06, 0, 3.98, 2.29, CREAM, 20);
-  o.push(band(0, y + 2.39, 0, 4.47, 0.33, teal), band(0, y + 2.67, 0, 4.62, 0.24, HONEY),
-    part("@copper", [0, y + 2.76, 0], [4.42, 4.58, 4.42], "#26a18e"));
-  for (let j = 0; j < 8; j++) o.push(part("@arch", [0, y + 2.76, 0], [4.46, 4.58, 3.1], j % 2 ? teal : HONEY, Math.PI * j / 8));
+  o.push(band(0, y + 2.39, 0, 4.47, 0.33, blue), band(0, y + 2.67, 0, 4.62, 0.24, HONEY),
+    part("@copper", [0, y + 2.76, 0], [4.42, 4.58, 4.42], p.roof));
+  for (let j = 0; j < 8; j++) o.push(part("@arch", [0, y + 2.76, 0], [4.46, 4.58, 3.1], j % 2 ? blue : HONEY, Math.PI * j / 8));
   o.push(band(0, y + 7.29, 0, 1.05, 0.28, HONEY), band(0, y + 7.89, 0, 0.68, 0.95, CREAM),
-    part("@copper", [0, y + 8.36, 0], [0.93, 0.88, 0.93], teal), bead(0, y + 9.42, 0, 0.39));
+    part("@copper", [0, y + 8.36, 0], [0.93, 0.88, 0.93], blue), bead(0, y + 9.42, 0, 0.39));
 }
 
 /** The small merchants on the east side have stepped canal-house gables.
  * Keep the centre open, with stair-shaped verges in front of the glazing. */
 function steps(o: Put[], p: Place) {
   const { W } = frame(p), { h, out } = frontOf(p), z = out - 0.19;
-  const stone = p.key === "jbroker" ? NAVY : "#be5334";
+  const stone = p.key === "jbroker" ? PERIWINKLE : "#df9373";
   for (const k of SIDES) {
     for (let j = 0; j < 5; j++) {
       const w = W / 10, x = k * (W / 2 - (j + 0.5) * w), y = h + j * 0.8;
@@ -188,7 +188,7 @@ function workshop(o: Put[], p: Place, glass: string) {
   for (const k of SIDES) {
     vault(o, p, k * W / 4, W / 2, 3.34, BRONZE, glass);
     const x = k * 1.35, y = h + 5.42 + 0.78 * k;
-    o.push(band(x, (y + h) / 2, 0, 0.81, y - h, NAVY),
+    o.push(band(x, (y + h) / 2, 0, 0.81, y - h, PERIWINKLE),
       band(x, y - 1.21, 0, 0.83, 0.62, CREAM), band(x, y - 0.56, 0, 0.92, 0.29, HONEY),
       band(x, y - 0.13, 0, 1.02, 0.53, p.trim), band(x, y + 0.14, 0, 0.88, 0.06, INK));
   }
@@ -197,7 +197,7 @@ function workshop(o: Put[], p: Place, glass: string) {
     const a = j * Math.PI / 5;
     o.push(block(1.12 * Math.sin(a), cy + 1.12 * Math.cos(a), z, 0.48, 0.66, 0.32, HONEY, [0, 0, -a]));
   }
-  o.push(disc(0, cy, z, 1.16, 0.43, HONEY), disc(0, cy, z + 0.24, 0.78, 0.11, NAVY),
+  o.push(disc(0, cy, z, 1.16, 0.43, HONEY), disc(0, cy, z + 0.24, 0.78, 0.11, PERIWINKLE),
     disc(0, cy, z + 0.34, 0.49, 0.13, p.trim));
 }
 
@@ -208,20 +208,20 @@ function treasury(o: Put[], p: Place, glass: string) {
   for (const k of SIDES) {
     const x = k * (W / 2 - 0.73), z = D / 2 - 0.63;
     windows(o, x, h, z, 0.95, 3, CREAM);
-    o.push(band(x, h + 3, z, 1.21, 0.32, NAVY), band(x, h + 3.22, z, 1.29, 0.18, HONEY),
-      part("@spire", [x, h + 3.27, z], [1.31, 2.38, 1.31], NAVY), bead(x, h + 5.69, z, 0.25));
+    o.push(band(x, h + 3, z, 1.21, 0.32, PERIWINKLE), band(x, h + 3.22, z, 1.29, 0.18, HONEY),
+      part("@spire", [x, h + 3.27, z], [1.31, 2.38, 1.31], PERIWINKLE), bead(x, h + 5.69, z, 0.25));
   }
 }
 
 /** Pink glass arcade, with a gilded carrot above the stall that sells it. */
 function arcade(o: Put[], p: Place, glass: string) {
   const { W } = frame(p), { h } = frontOf(p);
-  vault(o, p, 0, W, 3.6, "#ad4465", glass);
+  vault(o, p, 0, W, 3.6, "#db81a0", glass);
   const y = h + 3.56;
-  o.push(band(0, y, 0, 1.48, 0.35, NAVY), band(0, y + 0.22, 0, 1.34, 0.18, HONEY),
-    part("@cone", [0, y + 1.67, 0], [1.09, 2.85, 1.09], "#f79828", [0, 0, Math.PI]),
+  o.push(band(0, y, 0, 1.48, 0.35, PERIWINKLE), band(0, y + 0.22, 0, 1.34, 0.18, HONEY),
+    part("@cone", [0, y + 1.67, 0], [1.09, 2.85, 1.09], "#ffb460", [0, 0, Math.PI]),
     part("@copper", [0, y + 3.08, 0], [1.09, 0.43, 1.09], HONEY));
-  for (const k of [-1, 0, 1]) o.push(part("@finial", [k * 0.54, y + 4.01, 0], [0.32, 0.97, 0.32], JADE, [0, 0, -k * 0.56]));
+  for (const k of [-1, 0, 1]) o.push(part("@finial", [k * 0.54, y + 4.01, 0], [0.32, 0.97, 0.32], "#71b95b", [0, 0, -k * 0.56]));
 }
 
 /** Returns true if the roof is fully vaulted. The clock hall still needs

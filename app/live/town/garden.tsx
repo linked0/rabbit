@@ -18,8 +18,8 @@ function behind({ at: [x, z], turn }: Bench, along: number, y: number): V3 {
 export function benchBox(bench: Bench): Put[] {
   const board = (y: number, s: V3, flat: string): Put => ({ p: "@box", at: behind(bench, 0, y), r: bench.turn, s, tint: { flat } });
   return [
-    board(0.12, [1.38, 0.18, 0.35], "#244447"),
-    board(0.39, [1.46, 0.45, 0.4], "#326562"),
+    board(0.12, [1.38, 0.18, 0.35], "#356d9c"),
+    board(0.39, [1.46, 0.45, 0.4], "#5cadd7"),
     board(0.56, [1.5, 0.04, 0.43], "#e6af5d"),
     board(0.65, [1.54, 0.1, 0.46], "#f1deba"),
     board(0.7, [1.41, 0.02, 0.34], "#594337"),
@@ -35,7 +35,7 @@ function plantings() {
     color.set(tint).multiplyScalar(light).toArray(col, col.length);
     return pos.length / 3 - 1;
   };
-  const greens = ["#398964", "#69b85a", "#77bc73", "#2c806d"], petals = ["#ff6556", "#ffb92b", "#fff3cc", "#ff8293"];
+  const greens = ["#60ac63", "#80c667", "#8ccf73", "#529c60"], petals = ["#ff6556", "#ffb92b", "#fff3cc", "#ff8293"];
   function plant([x, y, z]: V3, size: number, seed: number, flower?: string) {
     const angle = seed * 2.4;
     // Fold each blade along its midrib. The inner leaves grow upright, the outer ones droop.

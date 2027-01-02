@@ -78,8 +78,8 @@ function slate(sides: number, courses: number) {
     for (let i = 0; i < sides; i++) {
       const a = section(i, y, 0.045), b = section(i + 1, y, 0.045);
       const shine = 1 + 0.14 * Math.sin(12.87 * i + 2.4 * j);
-      face(a, b, section(i + 1, h, 0), section(i, h, 0), shine, shine * 0.64);
-      face(section(i, y, 0), section(i + 1, y, 0), b, a, 0.38, 0.64);
+      face(a, b, section(i + 1, h, 0), section(i, h, 0), shine, shine * 0.78);
+      face(section(i, y, 0), section(i + 1, y, 0), b, a, 0.56, 0.78);
     }
   }
   const g = new THREE.BufferGeometry();

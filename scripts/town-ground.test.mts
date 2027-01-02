@@ -66,6 +66,16 @@ test("Rabbit Hill stands behind the square where the cliff was: high, all along,
   for (const [x, z, h] of HILLS) { const top = toGround(x, z); assert.ok(near(top, [x, z]) < 3, `${x}, ${z}`); assert.ok(heightAt(...top) > h * 0.75, `${x}, ${z} is ${heightAt(...top).toFixed(1)} m high`); assert.ok(gets(`the hill at ${x}, ${z}`, START, top) < near(START, top) * 1.7 + 10); }
 });
 
+test("Rabbit Hill keeps twenty trees on the crest and an open slope below", () => {
+  const hill = [...PINES, ...TREES].filter(([x, z]) => hillAt(x, z) >= 0.15);
+  assert.equal(hill.length, 20);
+  for (const [x, z, size] of hill) {
+    assert.ok(z >= browZ(x) && z <= browZ(x) + 4);
+    assert.ok(offEdge(x, z) > 2.6 * size, "branches clear the walking paths");
+    assert.ok(!walkable(x, z), "the trunk blocks walking at its new position");
+  }
+});
+
 // jay, 2027-01-01 with a picture of the cliff's end floating over the grass: "이 단차 공간을 잘 이어줘"
 test("no gap and no step where the slope meets the heights, and the heights run down into the sea at both sides", () => {
   const low = lowNet(), high = highNet(), on = drawn(low), over = drawn(high); for (const g of [low, high]) g.computeBoundingBox();

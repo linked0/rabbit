@@ -170,16 +170,14 @@ const slopes = HILLS.flatMap(([a, b, , w], i): [number, number, number][] => Arr
 // Keep the whole ride clear of branches, including the bend in the tree line just above the bottom station.
 const byLift = (x: number, z: number) => Math.hypot(x - LIFT.at[0], z - Math.max(LIFT.end[1], Math.min(LIFT.at[1], z))) <= 6;
 export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-11, -58, 1.1], [24.5, -58, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !seaward(x, z) && hillAt(x, z) < 0.3 && !byLift(x, z)) as [number, number, number][];
-// Small stands above the glass roofs. Keep the trails, lift and lookout clear.
-// Adding them to PINES also gives the camera and the walker the same trunk positions.
-for (const [cx, cz] of [[-73, -64], [-59, -87], [-44, -64], [-30, -98], [-12, -79], [6, -90], [34, -94], [41, -65], [59, -78], [74, -63]]) {
-  for (let i = 0; i < 6; i++) {
-    const angle = cx + i * 2.4, r = Math.sqrt(i) * 4.6;
-    const x = cx + Math.cos(angle) * r, z = cz + Math.sin(angle) * r;
-    if (offEdge(x, z) < 3 || byLift(x, z) || hillAt(x, z) < 0.15 || z < browZ(x) + 6) continue;
-    if (PINES.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
-    PINES.push([x, z, 1.14 + 0.45 * Math.cos(angle) ** 2]);
-  }
+// Stagger the trees along the crest, leaving the grass below and the view from the lift open.
+for (const [x, inset, size] of [
+  [-76, 2, 1.32], [-46, 4, 1.18], [-15, 2, 1.4], [32, 3, 1.26], [69, 2, 1.35],
+  [-64, 1, 1.16], [-23, 4, 1.08], [5.6, 1.5, 1.22], [49, 3.5, 1.36],
+  [-111, 2, 1.36], [-86, 4, 1.14], [-55, 3, 1.44], [-38, 1.5, 1.09], [-9.7, 1, 1.06],
+  [25, 1, 1.12], [39, 1.5, 1.47], [58, 3.8, 1.14], [77, 4, 1.22], [93, 1, 1.4], [106, 3, 1.17],
+]) {
+  PINES.push([x, browZ(x) + inset, size]);
 }
 /** The bushes that fill the narrow gaps between the shops. The wide ones stay open. */
 export const BUSHES = GAPS.filter(({ wide }) => wide < WAY_OUT).map(({ s, wide }) => { const { x, z } = edgeAt(s, 2.6); return { x, z, k: Math.min(1.15, 0.45 + wide * 0.32) }; });
@@ -207,8 +205,8 @@ export const TALL: [x: number, z: number, s: number, side: number][] = CAMINO.fl
   let px = x + side * 9 + rnd() * 3 - 1.5; const pz = z + rnd() * 4; while (offEdge(px, pz) < 3) px += side * 0.5; // 굽이에서는 넓은 길이 나무 쪽으로 들어온다
   return [[px, pz, 1 + rnd() * 0.4, side]];
 });
-/** The woods on the heights, left and right of the fields: they stop where the path goes through. */
-export const WOODS: [x: number, z: number, s: number, kind: number][] = Array.from({ length: 300 }, (_, i): [number, number, number, number] => { const x = (rnd() * 2 - 1) * 120, d = 5 + rnd() ** 1.6 * 70; return [x, browZ(x) - d, 1.5 + rnd() * 0.8, i % 3]; }).filter(([x, z]) => Math.abs(x - 6) > 27 + (browZ(x) - z) * 0.5 && offEdge(x, z) > 2 && by(CLIMB, x, z) > 9 && Math.hypot(x - VIEWS[3].at[0] + 5, z - VIEWS[3].at[1] + 5) > 11);
+/** The woods on the heights, left and right of the fields: set back in the dip so the crest stays open from the plaza. */
+export const WOODS: [x: number, z: number, s: number, kind: number][] = Array.from({ length: 300 }, (_, i): [number, number, number, number] => { const x = (rnd() * 2 - 1) * 120, d = 34 + rnd() ** 1.3 * 62; return [x, browZ(x) - d, 1.5 + rnd() * 0.8, i % 3]; }).filter(([x, z]) => Math.abs(x - 6) > 27 + (browZ(x) - z) * 0.5 && offEdge(x, z) > 2 && by(CLIMB, x, z) > 9 && Math.hypot(x - VIEWS[3].at[0] + 5, z - VIEWS[3].at[1] + 5) > 11);
 
 /* ── walking ── */
 
