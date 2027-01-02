@@ -40,3 +40,18 @@ DerivedData/
 /public/live/town/jp.bin
 # 원더랜드의 로봇 (scripts/town-kip.mjs). 라이선스가 적혀 있지 않은 모델이라 같은 방식으로 다룬다
 /public/live/town/kip.bin
+
+# Wonderland+ builds its scene and default Editor settings from source.
+/unity/WonderlandPlus/Library/
+/unity/WonderlandPlus/Temp/
+/unity/WonderlandPlus/Logs/
+/unity/WonderlandPlus/UserSettings/
+/unity/WonderlandPlus/obj/
+/unity/WonderlandPlus/*.csproj
+/unity/WonderlandPlus/*.sln*
+/unity/WonderlandPlus/.webgl.*/
+/unity/WonderlandPlus/Assets/**/*.meta
+/unity/WonderlandPlus/Assets/Wonderland.generated.unity
+/unity/WonderlandPlus/Packages/packages-lock.json
+/unity/WonderlandPlus/ProjectSettings/*
+!/unity/WonderlandPlus/ProjectSettings/ProjectVersion.txt

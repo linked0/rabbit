@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps,
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { pick, type Lang } from "@/lib/i18n";
-import { LANDING, pageAt } from "@/lib/landing";
+import { isTown, LANDING, pageAt, WONDERLAND_PLUS } from "@/lib/landing";
+import { UnityView, type PlayerStatus } from "../town-plus/UnityView";
 import { useTownWallet } from "@/lib/town-wallet";
 import { TradingDesk } from "./desk";
 import { useMarkets } from "./live";
@@ -364,7 +365,7 @@ let opened = false; // 이 문서에서 광장을 한 번이라도 열었는지
  *  starts at the front of the square (jay, 2026-12-21: "Alice's starting point is the Gate not Workshop"). */
 function asked(query: { get(k: string): string | null }): [key: string | null, into: boolean] {
   const doc = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-  if (!opened && doc?.type === "reload" && pageAt(new URL(doc.name).pathname) === LANDING) return [null, false];
+  if (!opened && doc?.type === "reload" && isTown(pageAt(new URL(doc.name).pathname))) return [null, false];
   return [query.get("in") ?? query.get("at"), !!query.get("in")];
 }
 
@@ -379,7 +380,7 @@ function canDraw() {
   return !!gl;
 }
 
-export type Props = { lang: Lang; facts: Facts; owner: boolean; models: ChatModelChoice[] };
+export type Props = { lang: Lang; facts: Facts; owner: boolean; models: ChatModelChoice[]; engine?: PlayerStatus; onPlayer?: (state: PlayerStatus) => void };
 /** The town, or the list of its buildings (`children`) in a browser that can't draw it or never got its models. Anywhere else the list isn't shown
  *  (jay, 2026-12-26: "탑메뉴, 게임화면 보이고, 그 밑의 하단 부분은 보일 필요없음"). */
 export default function Town({ children, ...props }: Props & { children: ReactNode }) {
@@ -392,7 +393,7 @@ export default function Town({ children, ...props }: Props & { children: ReactNo
   </>);
 }
 
-function TownScene({ lang, facts, owner, models: offered }: Props) {
+function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Props) {
   const router = useRouter(), query = useSearchParams();
   const night = useNight(), kit = useKit();
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -408,7 +409,8 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   const signs = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null); // 가게 앞 위와 양옆의 글, 지도 위의 나
   const [near, setNear] = useState("");
   const [faced, setFaced] = useState(false); // 카메라가 그 문을 마주 보고 있는지
-  const [ready, setReady] = useState(false);
+  const [sceneReady, setReady] = useState(false);
+  const ready = sceneReady && engine !== "loading";
   const [moved, setMoved] = useState(false), [help, setHelp] = useState(false);
   const [trace, setTrace] = useState(-1);
   const [sheet, setSheet] = useState<Sheet>("square"), [out, setOut] = useState<Outlook["key"] | "">(""); // 작은 지도의 어느 장인지와, 지금 서 있는 전망 자리
@@ -479,8 +481,8 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   /** Open a real page. The address remembers this spot first, so Back returns to it. */
   const remember = useCallback((p: { key: string }, into: boolean) => {
     calls(); pass.current = false; walker.current.busy = false; setFade(false);
-    window.history.replaceState(null, "", `/live/town?${into ? "in" : "at"}=${p.key}`);
-  }, [calls]);
+    window.history.replaceState(null, "", `${engine ? WONDERLAND_PLUS : LANDING}?${into ? "in" : "at"}=${p.key}`);
+  }, [calls, engine]);
 
   useEffect(() => { if (ready) void came(lang); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps -- 들어온 것은 한 번만 알린다
 
@@ -734,10 +736,11 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
   </>;
 
   return (
-    <div ref={stage} className="jt-stage" data-table={sitting >= 0 ? GUESTS[sitting].key : undefined} tabIndex={0} role="application" data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-out={out || undefined} data-asking={asking || undefined} data-order={order?.stage}
+    <div ref={stage} className="jt-stage" data-engine={engine ?? "three"} data-table={sitting >= 0 ? GUESTS[sitting].key : undefined} tabIndex={0} role="application" data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-out={out || undefined} data-asking={asking || undefined} data-order={order?.stage}
       aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. 광장 북쪽의 통로로 나가면 토끼 언덕을 오르는 리프트가 있고, 그 앞에 서면 탑니다. 같은 통로 끝에서 시작하는 비탈길로 걸어서 오를 수도 있습니다. 언덕 위에서는 순례자들에게 말을 걸 수 있습니다. 남쪽으로 가면 바닷가입니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 Enter로 고른 주제를 시작하거나 목록으로 돌아가고, 스페이스로 다음 말이나 주제를, Shift와 스페이스로 앞의 것을 봅니다. 숫자 1은 앨리스의 말을 적는 칸을 열고, 2부터는 말할 에이전트를 고릅니다. N은 주제 목록에 더할 질문을 적는 칸을 열고, R로 대화를 다시 시작합니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. The passage at the north of the square leads to a lift up Rabbit Hill: step up to it to ride. You can also walk up, on the winding path that starts at the end of the same passage. Pilgrims walk on top, and you can talk to them. South of the square is the beach. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora, Enter starts the chosen topic or goes back to the list, Space moves to the next line or topic and Shift with Space to the one before, 1 opens the line where you type what Alice says, the numbers from 2 choose an agent to speak, N opens the line for a question of your own to add to the topics, and R starts the talk again.")}
       onKeyDown={down} onKeyUp={up} onPointerDown={look} onClick={backToGame} onWheel={() => setMoved(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) walker.current.keys.clear(); }}>
       <Canvas shadows="percentage" flat dpr={[1, small ? 1.5 : 2]} camera={{ fov: 52, near: 0.5, far: 900, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}>
+        {engine && onPlayer && <UnityView sceneReady={sceneReady} onPlayer={onPlayer} />}
         <color attach="background" args={[sky]} />
         <fog attach="fog" args={[sky, inside ? 150 : 46, inside ? 520 : 420]} />
         {/* 밤이라도 방 안에는 등불이 켜져 있다 */}
@@ -766,7 +769,9 @@ function TownScene({ lang, facts, owner, models: offered }: Props) {
         {kit === "here" && <><GenieRabbit walker={walker} out={popped && hello} talking={!!asking} calm={calm} spot={fairy} onOver={onFairy} onPick={onGenie} /><Coins run={gift} calm={calm} onDone={() => setGift(null)} /></>}
       </Canvas>
 
-      {kit !== "here" && <p className="jt-wait" role="status">{pick(lang, "광장을 짓고 있어요…", "Building the square…")}</p>}
+      {engine === "loading" ? <div className="jt-wait jt-unity-wait" role="status">
+        <span>{pick(lang, "원더랜드+를 열고 있어요…", "Opening Wonderland+…")}</span>
+      </div> : kit !== "here" && <p className="jt-wait" role="status">{pick(lang, "광장을 짓고 있어요…", "Building the square…")}</p>}
       <div className="jt-fade" data-on={fade || undefined} aria-hidden />
       {popped && here && <GeniePanel lang={lang} models={models} hello={hello} room={inside ? guideKey(inside.key) : undefined} here={here} purse={purse} spot={fairy} walker={walker} calm={calm} follow={cardAt} onTodo={onTodo} onGift={onGift} onClose={closeGenie} />}
 

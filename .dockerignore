@@ -10,3 +10,5 @@ scripts/deploy.env
 plan
 *.log
 .DS_Store
+# Only the generated WebGL files under public/ are needed in the site image.
+unity/WonderlandPlus

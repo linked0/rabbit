@@ -79,6 +79,7 @@ const MENU: NavItem[] = [
   // 3D 거리(/live/street)는 그 안의 건물이다. 두 화면은 왼쪽 패널에도 그대로 있다.
   // 사이트의 첫 화면이라서 맨 앞에 둔다 (jay, 2027-01-01: "원더랜드 탭을 제이버스 앞으로").
   { href: "/live/town", ko: "원더랜드", en: "Wonderland", role: bi("3D square of the services", "서비스를 모은 3D 광장"), code: "LIVE", pub: true },
+  { href: "/live/town-plus", ko: "원더랜드+", en: "Wonderland+", role: bi("Wonderland in Unity", "Unity로 만나는 원더랜드"), code: "LIVE", pub: true },
   // 라이브 — 실제로 돌아가는 카드만. 이제 카드로 들어가는 **유일한** 메뉴다.
   // ⚠️ 새 메뉴는 `ALLOW_LIVE=true` 가 있어야 뜬다 — .env 에 넣었고, deploy.sh 가
   // ALLOW_* 를 전부 Cloud Run env 로 전달하므로 배포 시 자동으로 따라간다.

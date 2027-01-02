@@ -87,6 +87,7 @@ export function inlay() {
     for (const [x, z, r] of BEDS) shade(x, z, r + 1, r + 1, 0);
     for (const { at: [x, z], turn } of BENCHES) shade(x, z, 2, 1, turn);
   });
+  map.name = "Plaza inlay";
   map.repeat.setScalar(1 / span); map.offset.setScalar(0.5);
   return new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
