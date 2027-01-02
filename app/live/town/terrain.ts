@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { canvasTexture } from "./art";
+import { canvasTexture, softenPaint } from "./art";
 import { PINES, SEA, TALL, TOP_DEEP, TREES, WOODS, browZ, heightAt, hillAt, inland, lowland, offEdge, slopeAt, topHalf, type Way } from "./ground";
 
 // 땅의 그물 (ground.ts 의 높이를 그대로 따른다). 낮은 땅의 그물은 언덕의 등마루를 조금 지나 위의 들 밑으로 들어가며 끝나고, 들의 그물은 등마루에서 시작한다. 그래서 어느 쪽에서 보아도 사이가 벌어지지 않는다
@@ -57,6 +57,7 @@ function net(cols: number, rows: number, at: (i: number, j: number) => [number, 
   for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) if (keep(i, j)) { const a = j * cols + i, b = a + cols; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  softenPaint(g.attributes.color);
   return g;
 }
 const SHADE = c("#347b68"), SUN = c("#cbdf70");

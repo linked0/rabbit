@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { BOX, UNSEEN } from "./art";
+import { BOX, UNSEEN, softenPaint } from "./art";
 import { FRAMES, LIFT, heightAt, liftAt } from "./ground";
 import { Kit } from "./kit";
 import type { Put } from "./pieces";
@@ -41,6 +41,7 @@ async function loadRailway(): Promise<Assembly> {
   const part = (name: keyof Assembly) => {
     const mesh = scene.getObjectByName(name);
     if (!(mesh instanceof THREE.Mesh) || !mesh.geometry.attributes.color) throw new Error(`Missing painted lift part: ${name}`);
+    softenPaint(mesh.geometry.attributes.color);
     return mesh.geometry;
   };
   return { Car: part("Car"), Station: part("Station"), Yoke: part("Yoke"), Roller: part("Roller") };

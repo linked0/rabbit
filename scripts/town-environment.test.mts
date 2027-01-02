@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "three";
+import { softenPaint } from "../app/live/town/art.tsx";
 import { DOORWAY, LIFT, VIEWS, hidden, liftAt, offEdge, toSantiago, viewAt, walkable } from "../app/live/town/ground.ts";
 import { shopOf } from "../app/live/town/houses.ts";
 import { PLACES, doorOf, eaves, frame, sill, type XZ } from "../app/live/town/places.ts";
@@ -103,6 +104,16 @@ test("the Santiago marker follows the painted trail from the lift to the cathedr
     [x, z] = [a, b];
   }
   assert.equal(viewAt(x, z)?.key, "santiago");
+});
+
+test("scenery paint gets lighter and less saturated while white and lift opacity stay intact", () => {
+  const colors = new THREE.Uint16BufferAttribute([4000, 18000, 9000, 32768, 65535, 65535, 65535, 65535], 4, true);
+  const before = new THREE.Color().fromBufferAttribute(colors, 0);
+  softenPaint(colors);
+  const after = new THREE.Color().fromBufferAttribute(colors, 0);
+  assert.ok(after.r > before.r && after.g > before.g && after.b > before.b);
+  assert.ok(after.g - after.r < before.g - before.r);
+  assert.deepEqual([...colors.array.slice(3)], [32768, 65535, 65535, 65535, 65535]);
 });
 
 test("the exported Rabbit Hill car and station have painted surfaces and a clear boarding lane", async () => {

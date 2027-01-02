@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { V3 } from "./art";
+import { softenPaint, type V3 } from "./art";
 
 export const SPECIES = ["oak", "linden", "maple", "cherry", "spruce", "fir", "poplar"] as const;
 export type Species = typeof SPECIES[number];
@@ -202,6 +202,7 @@ export function treeGeometry(species: Species, distant = false) {
   for (const [name, values, size] of [["position", pos, 3], ["normal", normal, 3], ["color", col, 3], ["uv", uv, 2]] as const) {
     g.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
   }
+  softenPaint(g.attributes.color);
   g.setIndex(index);
   return g;
 }
