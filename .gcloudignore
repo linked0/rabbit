@@ -7,7 +7,8 @@
 # git 에는 없지만 배포에는 올리는 파일: 원더랜드의 산 모델과 로봇
 !public/live/town/jp.bin
 !public/live/town/kip.bin
-# Include the WebGL player when built locally, never the Editor project.
+# Wonderland+ is only on the local server: neither the Editor project nor the built player is uploaded.
 unity/WonderlandPlus/
+public/wonderland-plus/
 .env
 .env.*

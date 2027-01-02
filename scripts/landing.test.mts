@@ -29,3 +29,16 @@ test("Wonderland and Wonderland+ have separate tabs together before Jayverse", (
   for (const p of [HOME, "/live", "/live/town-extra"]) assert.ok(!isTown(pageAt(p)));
   assert.ok(tabs.includes("NFT 시장") && !tabs.includes("스토어"), "the shop is called what it sells");
 });
+
+// jay, 2027-01-02: "add Wonderland+ using Unity as a game engine, which is only shown on the local server"
+test("Wonderland+ is only on the local server: no tab, no page and no Unity files in the cloud", async () => {
+  const line = src("app/Nav.tsx").split("\n").find((l) => l.includes(`href: "${WONDERLAND_PLUS}"`))!; assert.match(line, /localOnly: true/);
+  assert.match(src("app/Nav.tsx"), /if \(item\.localOnly && !isLocal\(\)\) return false;/, "the menu asks where it runs, for the owner too");
+  const page = src(`app${WONDERLAND_PLUS}/page.tsx`); assert.match(page, /if \(!isLocal\(\)\) notFound\(\);/); assert.match(page, /dynamic = "force-dynamic"/, "asked at each request, not once during the build");
+  for (const f of [".gcloudignore", ".dockerignore"]) assert.ok(src(f).split("\n").some((l) => /^public\/wonderland-plus\/?$/.test(l)), f);
+  const { isLocal } = await import("../lib/mode.ts"), was = { ...process.env };
+  try {
+    delete process.env.K_SERVICE; delete process.env.APP_MODE; assert.ok(isLocal(), "jay's Mac");
+    process.env.APP_MODE = "cloud"; assert.ok(!isLocal()); process.env.APP_MODE = "local"; process.env.K_SERVICE = "rabbit"; assert.ok(!isLocal(), "Cloud Run, whatever the setting says");
+  } finally { for (const k of ["K_SERVICE", "APP_MODE"]) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
+});

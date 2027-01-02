@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { BaseError, ContractFunctionRevertedError, createPublicClient, createWalletClient, type Abi, type Address, type Hex, type TransactionReceipt } from "viem";
-import { appMode } from "./mode";
+import { isLocal } from "./mode";
 import { freshHttp } from "./store-rpc";
 
 /// 화면에 그대로 보여도 되는 실패. code 로 화면이 할 말을 고른다.
@@ -14,7 +14,7 @@ export class DemoError extends Error {
   constructor(readonly code: string, message: string, readonly status = 400) { super(message); }
 }
 
-export const isLocal = () => !process.env.K_SERVICE && appMode() === "local";
+export { isLocal };
 
 /// 데모 라우트의 공통 틀. 쓰기는 JSON 만 받는다: 다른 사이트의 폼이 이 컴퓨터의 데모를 누르지 못한다.
 export async function demoRoute(req: Request, work: () => Promise<unknown>): Promise<NextResponse> {
