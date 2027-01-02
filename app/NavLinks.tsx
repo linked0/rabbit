@@ -18,6 +18,7 @@ export type NavItem = {
   role: Bi; // 무엇인지 말해 주는 보통 이름 (Verex → 예측 시장). 탭에 마우스를 올리거나 키보드로 오면 아래에 뜬다 (globals.css)
   pub?: boolean; // 비로그인 방문자에게도 노출. 없으면 오너 로그인 시에만 보인다.
   code?: string; // 클라우드 표시 제어 키 → env ALLOW_<code>
+  localOnly?: boolean; // 로컬 서버에서만 보인다. 배포된 사이트에서는 오너에게도 없다 (원더랜드+, 2027-01-02)
 };
 
 // 켜지는 탭은 하나, 경로와 가장 길게 맞는 탭이다: /live/chains 에서는 Jayverse(/live)가 아니라 체인이 켜진다.

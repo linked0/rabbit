@@ -7,3 +7,6 @@ export function appMode(): AppMode {
   if (mode === "local" || mode === "cloud") return mode;
   return process.env.K_SERVICE ? "cloud" : "local";
 }
+
+/** True only on a computer of jay's own: not set to cloud, and not on Cloud Run whatever the setting says. */
+export const isLocal = () => !process.env.K_SERVICE && appMode() === "local";
