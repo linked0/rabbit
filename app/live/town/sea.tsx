@@ -3,106 +3,178 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { canvasTexture } from "./art";
-import { SEA, SHORELINE, VIEWS } from "./ground";
+import type { V3 } from "./art";
+import { SEA, VIEWS } from "./ground";
 import { Kit } from "./kit";
+import { ocean } from "./ocean";
 import type { Put } from "./pieces";
 
 // 원더랜드를 둘러싼 바다 (jay, 2027-01-01: "원드랜드를 둘러써 바다를 볼수 있으면 좋겠어", "제이렉스 뒤쪽의 잔디 언덕에 올라가면 돌고래와 유람선이 지니가는 멋진 바다로 만들어줘").
 // 그 언덕은 없어지고 (jay, 같은 날: "여기 언덕을 없애고 바로 바다가 보이도록 해주고") 이제는 광장에서도 바다가 바로 보인다. 남쪽 바닷가 앞에서 돌고래 떼가 뛰고, 그 너머로 유람선이 지나간다. 모두 여기서 지은 모양이다.
 
 const BEACH = VIEWS.find((v) => v.key === "sea")!, LOOK = [-Math.sin(BEACH.yaw), -Math.cos(BEACH.yaw)], SIDE = [LOOK[1], -LOOK[0]];
-/** A spot `m` metres out from the lookout on the beach along the way it looks, and `k` metres to the side. */
+/** A spot m metres out from the lookout on the beach along the way it looks, and k metres to the side. */
 const off = (m: number, k: number): [number, number] => [BEACH.at[0] + LOOK[0] * m + SIDE[0] * k, BEACH.at[1] + LOOK[1] * m + SIDE[1] * k];
-
-/** Waves from above: two blues with thin bright crests. The picture joins up with itself on every side. */
-const waves = (strong: boolean) => {
-  let q = strong ? 31 : 12; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, S = 512, map = canvasTexture(S, S, (g) => {
-    if (!strong) { g.fillStyle = "#49aede"; g.fillRect(0, 0, S, S); }
-    const all = (draw: (x: number, y: number) => void) => { const x = rnd() * S, y = rnd() * S; for (const a of [-S, 0, S]) for (const b of [-S, 0, S]) draw(x + a, y + b); };
-    if (!strong) for (let i = 0; i < 90; i++) { const r = 20 + rnd() * 54; g.fillStyle = i % 2 ? "rgba(36,138,196,.2)" : "rgba(126,212,240,.2)"; all((x, y) => { g.beginPath(); g.ellipse(x, y, r * 1.7, r * 0.7, 0, 0, 7); g.fill(); }); }
-    g.lineCap = "round";
-    for (let i = 0; i < (strong ? 60 : 46); i++) { const w = 7 + rnd() * 20; g.strokeStyle = `rgba(255,255,255,${strong ? 0.6 : 0.34})`; g.lineWidth = strong ? 1.5 : 2.4; all((x, y) => { g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y - 6, x + w, y); g.stroke(); }); }
-  });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  return map;
-};
-/** The foam where the water meets the sand: a band along the shore that fades on its seaward side. */
-function foam(out: number, w: number) {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = []; let m = 0;
-  SHORELINE.forEach(([x, z], i) => {
-    const [ax, az] = SHORELINE[Math.max(0, i - 1)], [bx, bz] = SHORELINE[Math.min(SHORELINE.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az), cx = x, cz = z + 8, r = Math.hypot(cx, cz);
-    if (i) m += Math.hypot(x - SHORELINE[i - 1][0], z - SHORELINE[i - 1][1]);
-    let nx = -(bz - az) / l, nz = (bx - ax) / l; if (nx * cx + nz * cz < 0) { nx = -nx; nz = -nz; }
-    void r; for (const k of [0, 1]) { pos.push(x + nx * (out + k * w), 0, z + nz * (out + k * w)); uv.push(m / 14, k); }
-    if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  return g;
-}
-const lace = () => {
-  let q = 77; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, map = canvasTexture(256, 64, (g) => {
-    const e = g.createLinearGradient(0, 64, 0, 0); e.addColorStop(0, "rgba(255,255,255,.95)"); e.addColorStop(0.45, "rgba(255,255,255,.5)"); e.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = e; g.fillRect(0, 0, 256, 64);
-    g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 60; i++) { const x = rnd() * 256, y = rnd() * 54, r = 2 + rnd() * 6; for (const d of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + d, y, r * 1.6, r, 0, 0, 7); g.fill(); } }
-  });
-  map.wrapS = THREE.RepeatWrapping;
-  return map;
-};
 
 /* ── the dolphins ── */
 
-const flat = (c: string) => ({ flat: c }), BACK = "#5f7f9c", BELLY = "#e6eef3";
-/** One dolphin, nose towards +z, about 4 m long. */
-const dolphin = (): Put[] => [
-  { p: "@ball", at: [0, 0, 0], s: [0.52, 0.56, 1.75], tint: flat(BACK) }, { p: "@ball", at: [0, -0.14, 0.12], s: [0.46, 0.46, 1.5], tint: flat(BELLY) }, { p: "@ball", at: [0, 0.02, 1.2], s: [0.4, 0.42, 0.62], tint: flat(BACK) },
-  { p: "@ball", at: [0, -0.1, 1.86], s: [0.15, 0.13, 0.46], tint: flat(BACK) }, { p: "@ball", at: [0, -0.18, 1.82], s: [0.13, 0.09, 0.42], tint: flat(BELLY) }, ...[-1, 1].map((k): Put => ({ p: "@ball", at: [k * 0.35, 0.02, 1.42], s: 0.065, tint: flat("#1d2436") })),
-  { p: "@ball", at: [0, 0.02, -1.75], r: [0.12, 0, 0], s: [0.2, 0.24, 0.8], tint: flat(BACK) }, { p: "@pyramid", at: [0, 0.74, -0.2], r: [-0.55, 0, 0], s: [0.1, 0.8, 0.62], tint: flat(BACK) },
-  ...[-1, 1].flatMap((k): Put[] => [{ p: "@ball", at: [k * 0.44, 0.08, -2.5], r: [0, k * 0.55, 0], s: [0.5, 0.06, 0.24], tint: flat(BACK) }, { p: "@ball", at: [k * 0.62, -0.28, 0.62], r: [0, k * 0.6, k * 0.5], s: [0.5, 0.06, 0.2], tint: flat(BACK) }]),
-];
-// 저마다 다른 때에, 오른쪽으로 헤엄쳐 가며 뛴다
-const POD = [[38, -20, 0, 1], [42, -12, 0.9, 1.1], [35, -4, 1.7, 0.95], [46, 4, 2.5, 1.15], [39, 13, 3.3, 1]] as const, LEAP = 5.2, RUN = 30;
+// Sweep the body from the narrow tail stock to the beak. The flank fades to
+// a pale belly. Each fin tapers to a swept tip and folds along its spine.
+function dolphin() {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], color = new THREE.Color();
+  const point = ([x, y, z]: V3, tint: string) => {
+    pos.push(x, y, z);
+    color.set(tint).toArray(col, col.length);
+    return pos.length / 3 - 1;
+  };
+  const rings = [
+    // z, centre height, half width, half height
+    [-2.38, .13, .05, .04], [-2.06, .13, .13, .14], [-1.52, .07, .15, .22], [-.9, 0, .32, .4],
+    [-.22, 0, .48, .54], [.54, .01, .49, .57], [1.08, .02, .41, .47], [1.42, .04, .32, .36],
+    [1.64, -.01, .24, .22], [1.71, -.09, .18, .14], [2.09, -.08, .125, .092], [2.2, -.07, .04, .047], [2.23, -.07, 0, 0],
+  ];
+  const n = 16;
+  rings.forEach(([z, y, w, h], row) => {
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n, v = Math.cos(a);
+      const j = point([w * Math.sin(a), y + h * v, z], v > .3 ? "#346286" : v > -.06 ? "#679db2" : v > -.45 ? "#9ad0da" : "#f6fbef");
+      const next = row * n + (i + 1) % n;
+      if (row) idx.push(j - n, j, next - n, next - n, j, next);
+    }
+  });
+  const fin = (fold: V3, outline: V3[]) => {
+    const c = point(fold, "#467694");
+    outline.forEach((p, i) => {
+      point(p, "#26486d");
+      idx.push(c, c + 1 + i, c + 1 + (i + 1) % outline.length);
+    });
+  };
+  fin([.085, .7, -.3], [[0, .42, .19], [0, .85, -.18], [0, 1.04, -.68], [0, .72, -.54], [0, .32, -.7]]);
+  for (const s of [-1, 1]) {
+    fin([s * .65, -.33, .3], [[s * .26, -.1, .86], [s * .76, -.36, .52], [s * 1.12, -.54, -.28], [s * .68, -.49, .02], [s * .24, -.27, .09]]);
+    fin([s * .38, .19, -2.18], [[0, .09, -1.82], [s * .52, .11, -2.05], [s * .89, .06, -2.61], [s * .36, .09, -2.39], [0, .11, -2.42]]);
+    const eye = point([s * .415, .042, 1.18], "#14243c");
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      point([s * (.395 - .021 * Math.cos(a)), .045 + .065 * Math.sin(a), 1.18 + .08 * Math.cos(a)], "#14243c");
+      idx.push(eye, eye + i + 1, eye + (i + 1) % 8 + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Broken rings and a crown of spray. Expand horizontally while the spray falls back. */
+function splash() {
+  const pos: number[] = [];
+  const polar = (a: number, r: number, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
+  for (let i = 0; i < 33; i++) {
+    const a = i * Math.PI * 2 / 33, r = .82 + .13 * Math.cos(i * 2.8);
+    pos.push(...polar(a, r), ...polar(a + .19, r + .06), ...polar(a + .18, r - .07));
+    const h = .45 + .4 * Math.sin(i * 1.7);
+    pos.push(...polar(a, r * .68, h), ...polar(a + .09, r * .68, h), ...polar(a + .04, r * .75, h + .16));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+const POD = [[38, -20, 0, 1], [42, -12, .9, 1.1], [35, -4, 1.7, .95], [46, 4, 2.5, 1.15], [39, 13, 3.3, 1]] as const;
+const LEAP = 5.2, STRIDE = 24, FLIGHT = .6, HEADING = Math.atan2(SIDE[0], SIDE[1]);
+const DIVE = 2.65, ARC = 28;
+const BREACH = FLIGHT * (1 - Math.sqrt(1 - 4 * DIVE / ARC)) / 2;
 
 /* ── the cruise ship ── */
 
+const flat = (c: string) => ({ flat: c });
 const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: string): Put => ({ p: "@box", at: [x, y + h / 2, z], s: [w, h, d], tint: flat(c) });
-/** A white ship with four decks of windows and two red funnels, 74 m long, its bow towards +x. */
-const ship = (): Put[] => [
-  b(-2, -2, 0, 62, 7, 11, "#fbfbf8"), { p: "@prism", at: [29, 1.5, 0], r: [0, Math.PI / 2, -Math.PI / 2], s: [11, 11, 7], tint: flat("#fbfbf8") }, b(-2, -2.2, 0, 62.3, 1.6, 11.3, "#2f6fb0"), b(-3, 4.2, 0, 60, 0.35, 11.4, "#e0a63c"),
-  ...[0, 1, 2, 3].flatMap((i): Put[] => { const w = 50 - i * 6, x = -6 + i * 0.6, y = 5 + i * 2.9; return [b(x, y, 0, w, 2.7, 9.6 - i * 0.5, "#ffffff"), b(x, y + 1, 0, w - 1.4, 1, 9.75 - i * 0.5, "#4d86b5"), b(x, y + 2.7, 0, w + 1.2, 0.2, 10.3 - i * 0.5, "#e9eef2"), ...Array.from({ length: Math.floor(w / 3) }, (_, k) => b(x - w / 2 + 2 + k * 3, y + 0.9, 0, 0.35, 1.2, 9.85 - i * 0.5, "#ffffff"))]; }),
-  b(16, 16.6, 0, 7, 2.4, 9, "#ffffff"), b(17.6, 17.3, 0, 4.2, 1, 9.2, "#23405c"), ...[-12, -2].flatMap((x): Put[] => [{ p: "@drum", at: [x, 19, 0], s: [1.9, 5.4, 1.5], tint: flat("#e0503f") }, { p: "@drum", at: [x, 21.3, 0], s: [1.96, 1, 1.56], tint: flat("#23314a") }]),
-  b(8, 18.6, 0, 0.3, 6, 0.3, "#c9d3e4"), ...[-20, -10, 0, 10].flatMap((x) => [-1, 1].map((k) => b(x, 5.6, k * 5.3, 4.4, 1.3, 1, "#f2a23c"))),
-];
+/** Flared bow, navy waterline, four promenade decks and two red funnels. */
+function ship(night: boolean): Put[] {
+  const bow = (y: number, h: number, w: number, tint: string): Put => ({
+    p: "@prism", at: [29, y + h / 2, 0], r: [Math.PI / 2, 0, -Math.PI / 2], s: [w, 10, h], tint: flat(tint),
+  });
+  const windowBand = (x: number, y: number, w: number, d: number): Put => ({
+    ...b(x, y, 0, w, 1.12, d, night ? "#ffcf78" : "#276882"), as: night ? { flat: "glow" } : undefined,
+  });
+  const parts = [
+    b(-2, -2, 0, 62, 7, 11, "#fbfbf8"), bow(-2, 7, 11, "#fbfbf8"),
+    b(-2, -2.2, 0, 62.3, 3.4, 11.3, "#164571"), bow(-2.2, 3.4, 11.3, "#164571"),
+    b(-2, 4.2, 0, 62, .35, 11.4, "#e0a63c"), bow(4.2, .35, 11.4, "#e0a63c"),
+    b(10, 16.6, 0, 7, 2.4, 9, "#ffffff"), windowBand(11.1, 17.3, 4.2, 9.2),
+    b(8, 16.6, 0, .34, 8, .34, "#244662"), b(8, 22, 0, 4.2, .24, .26, "#244662"), b(6.35, 23, 0, 3.3, 1.5, .14, "#db5149"),
+  ];
+  for (let x = -29; x < 28; x += 3) {
+    parts.push({ p: "@drum", at: [x, 2.9, 0], r: [Math.PI / 2, 0, 0], s: [.42, 11.16, .42], tint: flat("#254969") });
+  }
+  for (let i = 0; i < 4; i++) {
+    const w = 50 - i * 6, x = -6 + i * .6, y = 5 + i * 2.9, d = 9.6 - i * .5;
+    parts.push(b(x, y, 0, w, 2.7, d, "#fffbee"), windowBand(x, y + 1, w - 1.4, d + .14), b(x, y + 2.7, 0, w + 1.2, .2, d + .7, "#dae7ed"));
+    for (let k = 2; k < w - 1; k += 3) parts.push(b(x - w / 2 + k, y + .9, 0, .35, 1.3, d + .26, "#fffbee"));
+  }
+  for (const x of [-12, -2]) {
+    parts.push({ p: "@drum", at: [x, 19, 0], s: [1.9, 5.4, 1.5], tint: flat("#e0503f") }, { p: "@drum", at: [x, 21.3, 0], s: [1.96, 1, 1.56], tint: flat("#23314a") });
+  }
+  for (const x of [-20, -10, 0, 10]) for (const k of [-1, 1]) parts.push(b(x, 5.6, k * 5.3, 4.4, 1.3, 1, "#f2a23c"));
+  return parts;
+}
 
-const SHEET = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SPLASH = new THREE.RingGeometry(0.55, 1, 22).rotateX(-Math.PI / 2);
 export function Sea({ night, still }: { night: boolean; still: boolean }) {
-  const made = useMemo(() => {
-    const low = waves(false), high = waves(true); low.repeat.set(56, 56); high.repeat.set(83, 83);
-    return { low: new THREE.MeshLambertMaterial({ map: low }), high: new THREE.MeshBasicMaterial({ map: high, transparent: true, opacity: 0.5, depthWrite: false }), foam: new THREE.MeshBasicMaterial({ map: lace(), transparent: true, depthWrite: false, side: THREE.DoubleSide }), wash: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7, depthWrite: false }), near: foam(-2.6, 5), far: foam(1, 4) };
-  }, []);
-  useEffect(() => () => { for (const m of [made.low, made.high, made.foam]) { m.map?.dispose(); m.dispose(); } made.wash.dispose(); made.near.dispose(); made.far.dispose(); }, [made]);
-  useEffect(() => { made.low.emissive.set(night ? "#123a5e" : "#0d3f5c"); made.low.emissiveIntensity = night ? 0.6 : 0.5; made.high.opacity = night ? 0.22 : 0.5; made.foam.color.set(night ? "#9fbfe0" : "#ffffff"); }, [made, night]);
-  const edge = useRef<THREE.Group>(null), pod = useRef<THREE.Group>(null), splash = useRef<THREE.Group>(null), liner = useRef<THREE.Group>(null), done = useRef(false);
+  const water = useMemo(() => ocean(SIDE), []);
+  const body = useMemo(dolphin, []), spray = useMemo(splash, []);
+  useEffect(() => () => { water.dispose(); body.dispose(); spray.dispose(); }, [water, body, spray]);
+  useEffect(() => { water.uniforms.night.value = Number(night); }, [water, night]);
+
+  const pod = useRef<THREE.Group>(null), rings = useRef<THREE.Group>(null), liner = useRef<THREE.Group>(null);
+  const frozen = useRef(false);
   useFrame(({ clock }) => {
-    if (still && done.current) return; done.current = true;
-    const t = still ? 46 : clock.elapsedTime + 40;
-    made.low.map!.offset.set(t * 0.006, t * 0.004); made.high.map!.offset.set(-t * 0.009, t * 0.007);
-    edge.current!.children.forEach((m, i) => { const k = Math.sin(t * 0.7 + i * 2.4); m.scale.setScalar(1 + k * 0.006); (m as THREE.Mesh).position.y = SEA + 0.05 + i * 0.01; });
+    if (still && frozen.current) return;
+    frozen.current = still;
+    const t = still ? .64 : clock.elapsedTime;
+    water.uniforms.time.value = t;
     POD.forEach(([m, side, at, size], i) => {
-      const k = ((t + at * 1.3) % LEAP) / LEAP, up = Math.min(1, k / 0.5), g = pod.current!.children[i], way = (((t * 3.2 + side + 40) % (RUN * 2.6)) - RUN * 1.3), [x, z] = off(m, way);
-      // 앞의 절반은 물 위로 뛰고, 나머지 절반은 물속을 간다
-      const y = k < 0.5 ? Math.sin(up * Math.PI) * 4.6 * size - 0.5 : -2.4; g.position.set(x, SEA + y, z); g.visible = k < 0.53; g.rotation.set(0, Math.atan2(SIDE[0], SIDE[1]), 0); g.children[0].rotation.x = k < 0.5 ? -Math.cos(up * Math.PI) * 0.95 : 0.9; g.scale.setScalar(size);
-      const w = splash.current!.children[i], s = ((k - 0.47 + 1) % 1) / 0.3; w.visible = s < 1; w.position.set(x, SEA + 0.1, z); w.scale.setScalar(0.6 + s * 2.6);
+      // Wrap only underwater. Pitch follows the tangent to the leap, and
+      // both rings stay at the point of contact as the dolphin swims on.
+      const cycle = (t + at) / LEAP, phase = cycle % 1, jump = phase / FLIGHT;
+      const start = (side + 48 + STRIDE * Math.floor(cycle)) % 96 - 48;
+      const g = pod.current!.children[i];
+      g.visible = jump < 1;
+      if (g.visible) {
+        const [x, z] = off(m, start + STRIDE * phase);
+        g.position.set(x, SEA + size * (ARC * jump * (1 - jump) - DIVE), z);
+        g.rotation.set(-Math.atan(ARC * (1 - 2 * jump) * size / (STRIDE * FLIGHT)), HEADING, 0, "YXZ");
+        g.scale.setScalar(size);
+      }
+      const contact = phase < FLIGHT - BREACH ? BREACH : FLIGHT - BREACH, age = (phase - contact) / .28;
+      const ring = rings.current!.children[i] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      ring.visible = age >= 0 && age < 1;
+      if (ring.visible) {
+        const [x, z] = off(m, start + STRIDE * contact), r = size * (.43 + 1.9 * age);
+        ring.position.set(x, SEA + .055, z);
+        ring.scale.set(r, Math.max(.01, 1.35 * Math.sin(Math.PI * Math.sqrt(age))), r);
+        ring.material.opacity = Math.min(1, 3 * (1 - age));
+      }
     });
-    const go = ((t * 5.2) % 820) - 380, [x, z] = off(118, go); liner.current!.position.set(x, SEA + Math.sin(t * 0.5) * 0.25, z); liner.current!.rotation.set(Math.sin(t * 0.4) * 0.008, Math.atan2(-SIDE[1], SIDE[0]), 0);
+    const [x, z] = off(118, ((t * 3.1 + 346) % 780) - 390);
+    liner.current!.position.set(x, SEA + Math.sin(t * .5) * .25, z);
+    liner.current!.rotation.set(Math.sin(t * .4) * .008, Math.atan2(-SIDE[1], SIDE[0]), 0);
+    water.uniforms.ship.value.set(x, z);
   });
   return (
     <group>
-      <mesh geometry={SHEET} material={made.low} position={[0, SEA, -40]} scale={[2000, 1, 2000]} />
-      <mesh geometry={SHEET} material={made.high} position={[0, SEA + 0.03, -40]} scale={[2000, 1, 2000]} />
-      <group ref={edge}><mesh geometry={made.near} material={made.foam} /><mesh geometry={made.far} material={made.foam} /></group>
-      <group ref={pod}>{POD.map((_, i) => <group key={i}><group><Kit id="dolphin" puts={dolphin} cast={false} /></group></group>)}</group>
-      <group ref={splash}>{POD.map((_, i) => <mesh key={i} geometry={SPLASH} material={made.wash} />)}</group>
-      <group ref={liner}><Kit id="liner" puts={ship} cast={false} clear /><mesh geometry={SHEET} material={made.wash} position={[-46, 0.12, 0]} scale={[30, 1, 5]} /></group>
+      <mesh material={water.material} position={[0, SEA, -40]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <planeGeometry args={[2000, 2000]} />
+      </mesh>
+      <group ref={pod}>{POD.map((_, i) => (
+        <mesh key={i} geometry={body}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
+      ))}</group>
+      <group ref={rings}>{POD.map((_, i) => (
+        <mesh key={i} geometry={spray}><meshBasicMaterial color={night ? "#89b7df" : "#fffef5"} transparent depthWrite={false} side={THREE.DoubleSide} forceSinglePass /></mesh>
+      ))}</group>
+      <group ref={liner}><Kit id={night ? "liner-night" : "liner"} puts={() => ship(night)} cast={false} /></group>
     </group>
   );
 }

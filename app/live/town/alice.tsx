@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
+import { PLANE, STEPS, UNSEEN, canvasTexture, m, type V3 } from "./art";
 import { CrossBag, OUT, STRAP, strap } from "./bag";
 import { sipOf } from "./body";
+import { heightAt } from "./ground";
 import { Vivi } from "./vivi";
 import { SEAT, afoot, bag, held } from "./walk";
 
@@ -164,6 +165,40 @@ const OUTLINE = {
   model: outline([[0, 0], [0.17, 0], [0.19, 0.95], [0.5, 0.98], [0.46, 1.2], [0.36, 1.7], [0.3, 2], [0.32, 2.2], [0.3, 2.55], [0, 2.64]]),
   coded: outline([[0, 0], [0.21, 0], [0.21, 0.73], [0.65, 0.73], [0.52, 0.99], [0.21, 1.31], [0.31, 1.56], [0.42, 1.79], [0.44, 2.39], [0.29, 2.83], [0, 2.83]]),
 };
+
+/** Soft contact under her shoes. The slope is in world space, while the plane turns with Alice. */
+function FootShade() {
+  const ref = useRef<THREE.Mesh>(null);
+  const normal = useMemo(() => new THREE.Vector3(), []);
+  const shade = useMemo(() => canvasTexture(64, 64, (g) => {
+    const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, "rgba(31,27,60,.44)");
+    fade.addColorStop(0.45, "rgba(31,27,60,.17)");
+    fade.addColorStop(1, "rgba(31,27,60,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 64);
+  }), []);
+  useEffect(() => () => shade.dispose(), [shade]);
+  useFrame(() => {
+    const foot = ref.current, her = foot?.parent;
+    if (!foot || !her) return;
+    const { x, y, z } = her.position, rise = y - heightAt(x, z);
+    // Don't project the shade through a chair or down from the lift.
+    foot.visible = !her.userData.seated && !her.userData.carried && rise < 0.15;
+    if (!foot.visible) return;
+    foot.position.y = 0.085 - rise; // just above the paving, independent of her stride
+    normal.set(heightAt(x - 0.5, z) - heightAt(x + 0.5, z), 1, heightAt(x, z - 0.5) - heightAt(x, z + 0.5));
+    normal.normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, -her.rotation.y);
+    foot.quaternion.setFromUnitVectors(Z_AXIS, normal);
+  });
+  return (
+    <mesh ref={ref} geometry={PLANE} scale={[1.45, 1.12, 1]} raycast={() => null} renderOrder={2}>
+      <meshBasicMaterial map={shade} transparent depthWrite={false} />
+    </mesh>
+  );
+}
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
 /** Alice as the visitor. A click on her turns her round to show her face, and another turns her back (jay, 2026-12-21: "When click the
  *  charactor, make it turn around 180 degree which make me see the face"). */
 export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; calm: boolean; onTurn: () => void }) {
@@ -171,6 +206,7 @@ export function Visitor({ body, calm, onTurn }: { body: RefObject<THREE.Group>; 
   const point = (on: boolean) => { document.body.style.cursor = on ? "pointer" : ""; };
   return (
     <group ref={body}>
+      <FootShade />
       {failed ? <Alice calm={calm} /> : <Vivi calm={calm} onFail={onFail} />}
       <CrossBag calm={calm} />
       <mesh geometry={failed ? OUTLINE.coded : OUTLINE.model} material={UNSEEN}
@@ -186,10 +222,10 @@ function Alice({ calm }: { calm: boolean }) {
   const grip = useRef<THREE.Group>(null), hang = useRef<THREE.Group>(null); // 카페에서 왼손에 든 것이 놓이는 자리, 크로스백이 끈에 매달리는 자리
   useEffect(() => { const o = grip.current, b = hang.current; held.grip = o; bag.hang = b; return () => { if (held.grip === o) held.grip = null; if (bag.hang === b) bag.hang = null; }; }, []);
   useFrame(({ clock }, raw) => {
-    const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = clock.elapsedTime, j = joints.current;
+    const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.1), now = calm ? 0 : clock.elapsedTime, j = joints.current;
     if (!p || (calm && !p.userData.seated && !g.current!.position.y)) return; // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
     const seated = !!p.userData.seated, walking = afoot(p, l);
-    l.go += ((walking ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
+    l.go = calm ? 0 : THREE.MathUtils.damp(l.go, walking ? 1 : 0, 11, dt); l.t += dt * 11;
     const go = l.go, s = Math.sin(l.t), c = Math.cos(l.t), rest = Math.sin(now * 1.7);
     [1, -1].forEach((k) => {
       j[`hip${k}`]!.rotation.x = -k * s * 0.72 * go; j[`knee${k}`]!.rotation.x = Math.max(0, k * c) * 1.05 * go + 0.04; // 앞으로 나올 때 무릎이 굽는다
@@ -205,7 +241,7 @@ function Alice({ calm }: { calm: boolean }) {
     g.current!.rotation.set(0.09 * go, 0, s * 0.025 * go);
     hair.current!.rotation.set(-0.2 * go + Math.abs(c) * 0.07 * go + rest * 0.015, 0, -s * 0.06 * go + Math.sin(now * 1.1) * 0.012);
     skirt.current!.rotation.set(-0.05 * go, 0, -s * 0.05 * go);
-    face.current!.material = a.face[now % 4.3 < 0.13 ? 1 : 0];
+    face.current!.material = a.face[!calm && now % 4.3 < 0.13 ? 1 : 0];
   });
   const joint = (k: string) => (el: THREE.Group | null) => { joints.current[k] = el; };
   return (

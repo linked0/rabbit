@@ -123,12 +123,14 @@ export const offEdge = (x: number, z: number) => Math.min(past(CLIMB, WIDE.climb
 export const offPath = (x: number, z: number) => Math.min(by(CLIMB, x, z), by(HILLWAY, x, z), onTop(x, z) ? by(CAMINO, x, z) : Math.min(by(TRAIL, x, z), by(SHOREWAY, x, z)));
 
 /** Spots with a view. When Alice stops in one, the camera turns to it. `yaw` is the side the camera stands on. */
-export type Outlook = { key: "sea" | "camino" | "town" | "ridge"; at: XZ; r: number; yaw: number; y: number; back: number; tilt: number };
+export type Outlook = { key: "sea" | "camino" | "town" | "ridge" | "santiago"; at: XZ; r: number; yaw: number; y: number; back: number; tilt: number };
+const ARRIVAL: XZ = [TOWN[0], -316];
 export const VIEWS: Outlook[] = [
   { key: "sea", at: [33, 71], r: 7, yaw: Math.atan2(-0.24, -0.97), y: 5.6, back: 12, tilt: 5 },
   { key: "camino", at: [14, -124], r: 7, yaw: 0, y: 6, back: 9, tilt: 9 },
   { key: "town", at: [-2, -114.5], r: 6, yaw: Math.PI, y: 6.4, back: 9, tilt: 22 },
   { key: "ridge", at: [-98.5, -101], r: 5, yaw: -2.4, y: 6.6, back: 10, tilt: 19 },
+  { key: "santiago", at: ARRIVAL, r: 6, yaw: 0, y: 11.5, back: 27, tilt: -3.5 },
 ];
 export const viewAt = (x: number, z: number) => VIEWS.find((v) => Math.hypot(x - v.at[0], z - v.at[1]) < v.r);
 
@@ -165,7 +167,20 @@ const behind = (grow: number, every: number, s0: number): [number, number, numbe
 /** Every tree: x, z and size. The pines stand farther out, and a few of them on the hills' slopes. */
 export const TREES = behind(18, 10.5, 0.95);
 const slopes = HILLS.flatMap(([a, b, , w], i): [number, number, number][] => Array.from({ length: i ? 6 : 4 }, (_, k): [number, number, number] => { const t = i * 1.3 + (k / (i ? 6 : 4)) * Math.PI * 2, r = w * (0.9 + 0.5 * rnd()); return [a + Math.sin(t) * r, b + Math.cos(t) * r, 1.1 + rnd() * 0.4]; }));
-export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-11, -58, 1.1], [24.5, -58, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !seaward(x, z) && hillAt(x, z) < 0.3 && Math.hypot(x - LIFT.at[0], z - LIFT.at[1]) > 6) as [number, number, number][];
+// Keep the whole ride clear of branches, including the bend in the tree line just above the bottom station.
+const byLift = (x: number, z: number) => Math.hypot(x - LIFT.at[0], z - Math.max(LIFT.end[1], Math.min(LIFT.at[1], z))) <= 6;
+export const PINES: [number, number, number][] = [...behind(28, 12, 1.1), ...slopes, [-11, -58, 1.1], [24.5, -58, 1.1]].filter(([x, z]) => beyond(x, z) > 14 && inland(x, z) > 12 && offPath(x, z) > 4 && !seaward(x, z) && hillAt(x, z) < 0.3 && !byLift(x, z)) as [number, number, number][];
+// Small stands above the glass roofs. Keep the trails, lift and lookout clear.
+// Adding them to PINES also gives the camera and the walker the same trunk positions.
+for (const [cx, cz] of [[-73, -64], [-59, -87], [-44, -64], [-30, -98], [-12, -79], [6, -90], [34, -94], [41, -65], [59, -78], [74, -63]]) {
+  for (let i = 0; i < 6; i++) {
+    const angle = cx + i * 2.4, r = Math.sqrt(i) * 4.6;
+    const x = cx + Math.cos(angle) * r, z = cz + Math.sin(angle) * r;
+    if (offEdge(x, z) < 3 || byLift(x, z) || hillAt(x, z) < 0.15 || z < browZ(x) + 6) continue;
+    if (PINES.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
+    PINES.push([x, z, 1.14 + 0.45 * Math.cos(angle) ** 2]);
+  }
+}
 /** The bushes that fill the narrow gaps between the shops. The wide ones stay open. */
 export const BUSHES = GAPS.filter(({ wide }) => wide < WAY_OUT).map(({ s, wide }) => { const { x, z } = edgeAt(s, 2.6); return { x, z, k: Math.min(1.15, 0.45 + wide * 0.32) }; });
 /** Lamps at the edge of the paving, one in each narrow gap and one on each side of a way out. They look at the square. */
@@ -223,7 +238,7 @@ export const DOORWAY = 1.9;
 export const stepIn = (x: number, z: number) => PLACES.find((p) => inPlace(p, x, z, -0.7));
 export function walkable(x: number, z: number): boolean {
   if (beyond(x, z) < 0) return !inPool(x, z, EDGE) && !CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) && !ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) && !blocked(x, z);
-  if (z < -316 || steep(x, z) || heightAt(x, z) < SEA + 0.45 || blocked(x, z)) return false;
+  if (z < ARRIVAL[1] || steep(x, z) || heightAt(x, z) < SEA + 0.45 || blocked(x, z)) return false;
   if ([LIFT.at, LIFT.end].some(([a, b]) => Math.hypot(x - a, z - b) < LIFT.r + 0.3)) return false;
   if (onTop(x, z)) return true;
   if (CAFE_BLOCKS.some((b) => inRect(b, x, z, -BODY)) || ROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY) || PLACES.some((p) => inShop(p, x, z))) return false;
@@ -240,8 +255,9 @@ const inHouse = (x: number, z: number, m: number) => HOUSES.some(({ at: [a, b], 
 // 나무 머리는 카메라가 그 속에 들어가지 않게 따로 나눠 둔다
 /** The tall woods on the heights, as circles on the ground (an oak is wider than a pine). */
 export const WOOD_CROWNS = WOODS.map(([x, z, s, kind]): [x: number, z: number, r: number] => [x, z, (kind === 2 ? 2.9 : 2.3) * s]);
+export const PINE_CROWNS = PINES.map(([x, z, s]): [number, number, number, number] => [x, z, 2.6 * s, Math.max(9, 7.6 * s)]);
 const crowns = new Map<string, [x: number, z: number, r: number, high: number][]>();
-for (const [x, z, r, high] of [...[...TREES, ...PINES, ...TALL].map(([x, z, s]) => [x, z, 2.1 * s, 9]), ...WOOD_CROWNS.map(([x, z, r], i) => [x, z, r, 9 * WOODS[i][2]])])
+for (const [x, z, r, high] of [...PINE_CROWNS, ...[...TREES, ...TALL].map(([x, z, s]) => [x, z, 2.1 * s, 9]), ...WOOD_CROWNS.map(([x, z, r], i) => [x, z, r, 9 * WOODS[i][2]])])
   for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) crowns.set(`${a} ${b}`, [...(crowns.get(`${a} ${b}`) ?? []), [x, z, r, high]]);
 /** The two red frames at the ends of the lift, where the beam over the way on and off is: the camera doesn't go into it (lift.tsx draws it). */
 export const FRAMES = [LIFT.at[1] + LIFT.r + 0.7, LIFT.end[1] - LIFT.r - 0.7];
@@ -342,6 +358,14 @@ function overland(from: XZ, to: XZ): XZ[] | null {
 export function route(from: XZ, to: XZ): XZ[] {
   if (clear(from, to)) return [to];
   return (beyond(...from) < 1 && beyond(...to) < 1 && across(from, to)) || overland(from, to) || across(from, to) || [to];
+}
+
+/** The church marker joins the nearest bend, then follows the same path as the pilgrims.
+ * The last few metres of the painted road are scenery beyond the field boundary. */
+const trail = [...CAMINO.filter(([, z]) => z <= -120 && z > ARRIVAL[1]), ARRIVAL];
+export function toSantiago(from: XZ): XZ[] {
+  const i = trail.reduce((best, p, j) => apart(p, from) < apart(trail[best], from) ? j : best, 0);
+  return [...route(from, trail[i]), ...trail.slice(i + 1)];
 }
 
 /** How long a way is (m). */

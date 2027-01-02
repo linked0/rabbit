@@ -37,6 +37,7 @@ const FIRST: [id: string, icon: string, text: Bi, act: Todo["act"], key?: string
 ];
 /** The lookouts (ground.ts), as the screen names them, and what the rabbit says there. */
 export const OUTLOOKS: Record<Outlook["key"], { icon: string; name: Bi; lines: Bi[] }> = {
+  santiago: { icon: "⛪", name: bi("Santiago", "산티아고"), lines: [bi("You made it! Look for the rose window between the bell towers.", "도착했어요! 두 종탑 사이의 장미창을 찾아보세요."), bi("The lift on the map takes you back to the square.", "지도에서 리프트를 누르면 광장으로 돌아가요.")] },
   sea: { icon: "🐬", name: bi("The beach", "바닷가"), lines: [bi("Dolphins play out there, and the cruise ship goes by every few minutes.", "저기서 돌고래들이 놀고, 몇 분마다 유람선이 지나가요."), bi("The sea goes all the way round Wonderland.", "원더랜드는 사방이 바다예요.")] },
   camino: { icon: "🥾", name: bi("The way to Santiago", "산티아고 가는 길"), lines: [bi("Follow the stone posts with the yellow shell. The towers at the end are the cathedral's.", "노란 조가비가 새겨진 돌기둥을 따라가면 돼요. 길 끝의 두 탑이 대성당이에요."), bi("When you've had your walk, take the lift back down, or one of the two paths down Rabbit Hill.", "다 걸었으면 리프트를 타거나, 토끼 언덕의 비탈길로 걸어 내려가면 돼요.")] },
   town: { icon: "🔭", name: bi("The brow of Rabbit Hill", "토끼 언덕 전망 자리"), lines: [bi("That's all of Wonderland: the prediction market is nearest, and past the square is the open sea.", "원더랜드가 다 보여요. 가장 가까운 쪽이 예측 시장이고, 광장 너머로 탁 트인 바다가 보여요."), bi("I like to nap up here. The grass is soft, and nobody is ever late for anything.", "저는 여기서 낮잠 자는 걸 좋아해요. 풀이 푹신하고, 늦을 일도 없거든요.")] },

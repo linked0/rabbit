@@ -27,24 +27,113 @@ const LINE = Array.from({ length: 33 }, (_, i) => { const { y, z } = liftAt(i / 
 const PIECES = LINE.slice(1).map(([y, z], i) => { const [y0, z0] = LINE[i]; return { y: (y + y0) / 2, z: (z + z0) / 2, long: Math.hypot(y - y0, z - z0), lean: Math.atan2(y - y0, z0 - z) }; });
 /** The posts stand a little outside the lines. At both ends a beam joins them over the way on and off, and a wheel turns there. */
 const posts = POSTS.map((k) => { const { y, z } = liftAt(k), at = k === 0 ? FRAMES[0] : k === 1 ? FRAMES[1] : z; return { k, z: at, top: y + HANG + 0.35, foot: Math.min(heightAt(X - SIDE - 0.4, at), heightAt(X + SIDE + 0.4, at)) - 0.5 }; });
+const STEEL = "#21405a", TEAL = "#127176", WINE = "#90223a", BRASS = "#cc8535", SIDES = [-1, 1];
+const knob = (x: number, y: number, z: number, r: number): Put => ({ p: "@ball", at: [x, y, z], s: r, tint: { flat: GOLD } });
+const rounded = (...args: Parameters<typeof b>): Put => ({ ...b(...args), p: "@roundBox" });
+
+/** Station roofs stand over the gate only. The two faces carry the golden scallop of the trail. */
+function gate(o: Put[], z: number, top: number) {
+  const y = top + 1.34, axle: Put["r"] = [Math.PI / 2, 0, 0];
+  o.push(b(0, y, z, 7.4, 0.54, 0.59, WINE), b(0, y + 0.1, z, 7.8, 0.22, 0.66, RAIL),
+    b(0, y - 0.21, z, 7.6, 0.1, 0.68, GOLD), b(0, y + 0.33, z, 7.94, 0.18, 1.43, STEEL));
+  for (const k of SIDES) {
+    const x = k * (SIDE + 0.42);
+    o.push(b(x, top + 0.52, z, 0.4, 1.5, 0.4, FRAME),
+      b(x - k * 0.49, y - 0.77, z, 0.24, 1.65, 0.3, WINE, [0, 0, k * 0.78]),
+      b(x, y - 0.35, z, 0.63, 0.24, 0.6, CREAM),
+      b(x, y - 0.53, z, 0.6, 0.13, 0.68, BRASS),
+      { p: "lantern_hanging", at: [k * 3.7, y - 0.18, z], s: 1.4 });
+    // A hip roof with a flared lip, standing seams and a ridge cap.
+    for (let i = 0; i < 2; i++) {
+      const cx = k * (i ? 3.09 : 1.05), cy = y + (i ? 0.51 : 0.76), rot: Put["r"] = [0, 0, k * (i ? 0.07 : -0.32)];
+      o.push(b(cx, cy, z, 2.21, 0.21, 1.64, TEAL, rot), b(cx, cy - 0.13, z, 2.22, 0.07, 1.7, GOLD, rot));
+      for (let j = -2; j <= 2; j++) o.push(b(cx, cy + 0.11, z + j * 0.38, 2.21, 0.07, 0.07, "#55ac97", rot));
+    }
+    const front = z + k * 0.88;
+    o.push(drum(0, y + 0.23, front, 0.8, 0.16, BRASS, axle),
+      drum(0, y + 0.23, front + k * 0.09, 0.74, 0.09, GOLD, axle),
+      drum(0, y + 0.23, front + k * 0.15, 0.64, 0.06, STEEL, axle));
+    for (let j = -4; j <= 4; j++) {
+      const a = j * 0.25;
+      o.push(b(0.37 * Math.sin(a), y - 0.09 + 0.37 * Math.cos(a), front + k * 0.2, 0.067, 0.74, 0.045, GOLD, [0, 0, -a]));
+    }
+    o.push(knob(0, y - 0.09, front + k * 0.22, 0.12));
+  }
+  o.push(drum(0, y + 1.13, z, 0.13, 2, STEEL, axle), knob(0, y + 1.32, z, 0.22));
+}
+
 const frame = (): Put[] => {
   const o: Put[] = [];
-  for (const side of [-1, 1]) {
-    for (const { z, top, foot } of posts) { const x = side * (SIDE + 0.42), tall = top - foot; o.push(b(x, foot + tall / 2, z, 0.4, tall, 0.4, FRAME), b(x, top - 1.5, z, 0.46, 0.5, 0.46, CREAM), b(x, top + 0.1, z, 0.56, 0.2, 0.56, GOLD), b(side * (SIDE + 0.12), top - 0.3, z, 0.5, 0.16, 0.2, GOLD), drum(side * SIDE, top - 0.5, z, 0.26, 0.14, GOLD, [0, 0, Math.PI / 2])); }
-    for (const { y, z, long, lean } of PIECES) o.push(b(side * SIDE, y, z, 0.09, 0.09, long + 0.05, "#4b4458", [lean, 0, 0]));
+  for (const side of SIDES) {
+    const x = side * (SIDE + 0.42);
+    for (const { z, top, foot } of posts) {
+      const base = heightAt(X + x, z);
+      o.push(b(x, (foot + top) / 2, z, 0.42, top - foot, 0.42, FRAME),
+        b(x, base, z, 0.87, 1.24, 0.89, STONE), rounded(x, base + 0.65, z, 0.94, 0.2, 0.94, CREAM),
+        b(x, base + 0.91, z, 0.62, 0.4, 0.62, STEEL), b(x, base + 1.14, z, 0.66, 0.09, 0.66, BRASS),
+        b(x, top - 1.5, z, 0.46, 0.44, 0.46, CREAM), b(x, top, z, 0.62, 0.22, 0.62, STEEL),
+        b(x, top + 0.15, z, 0.54, 0.09, 0.54, GOLD),
+        b(side * (SIDE + 0.18), top - 0.62, z, 0.75, 0.19, 0.34, WINE),
+        drum(side * SIDE, top - 0.64, z, 0.31, 0.21, STEEL, [0, 0, Math.PI / 2]),
+        drum(side * SIDE, top - 0.64, z, 0.23, 0.27, GOLD, [0, 0, Math.PI / 2]));
+    }
+    for (const { y, z, long, lean } of PIECES) o.push(b(side * SIDE, y, z, 0.1, 0.1, long + 0.05, STEEL, [lean, 0, 0]));
+    // Continue the cable from the platform's resting point all the way to the end pulleys.
+    for (const { k, z, top } of posts) if (k === 0 || k === 1) {
+      const end = liftAt(k).z;
+      o.push(b(side * SIDE, top - 0.35, (z + end) / 2, 0.1, 0.1, Math.abs(z - end), STEEL));
+    }
   }
-  for (const { k, z, top } of posts) if (k === 0 || k === 1) { const up = 1.5; o.push(...[-1, 1].map((side) => b(side * (SIDE + 0.42), top + up / 2, z, 0.34, up, 0.34, FRAME)), b(0, top + up, z, SIDE * 2 + 1.5, 0.46, 0.5, FRAME), drum(0, top + up, z, 0.78, 0.6, GOLD, [Math.PI / 2, 0, 0]), drum(0, top + up, z, 0.52, 0.68, CREAM, [Math.PI / 2, 0, 0])); }
-  for (const [[, z], [, step]] of [[LIFT.at, LIFT.low], [LIFT.end, LIFT.top]] as const) { const y = heightAt(X, z), to = Math.sign(step - z); o.push(drum(0, y - 0.06, z, R + 0.5, 0.24, STONE), b(0, heightAt(X, step) - 0.06, z + to * (R + 1.1), 3, 0.24, 2.2, STONE)); }
+  for (const { k, z, top } of posts) if (k === 0 || k === 1) gate(o, z, top);
+  for (const [[, z], [, step]] of [[LIFT.at, LIFT.low], [LIFT.end, LIFT.top]] as const) {
+    const y = heightAt(X, z), to = Math.sign(step - z), landing = z + to * (R + 1.1);
+    o.push(drum(0, y - 0.06, z, R + 0.5, 0.24, STONE), drum(0, y + 0.06, z, R + 0.4, 0.045, CREAM),
+      b(0, heightAt(X, step) - 0.06, landing, 3.1, 0.24, 2.2, STONE));
+    for (let i = -3; i <= 3; i++) o.push(b(0, heightAt(X, step) + 0.07, landing + i * 0.31, 3, 0.06, 0.295, i % 2 ? "#c47a41" : "#dfa460"));
+  }
   return o;
 };
-/** The platform: a round floor with a high guard on both sides, open to the front and the back, and the two arms it hangs by. */
-const deck = (): Put[] => [
-  drum(0, -0.02, 0, R, 0.18, FRAME), drum(0, 0.075, 0, R * 0.72, 0.03, GOLD), drum(0, 0.085, 0, R * 0.6, 0.03, CREAM), { p: "@hoop", at: [0, -0.02, 0], s: [R + 0.04, 0.26, R + 0.04], tint: { flat: RAIL } }, { p: "@cone", at: [0, -0.5, 0], r: [Math.PI, 0, 0], s: [1.3, 0.8, 1.3], tint: { flat: FRAME } },
-  ...[-1, 1].flatMap((k): Put[] => [
-    ...Array.from({ length: 9 }, (_, i): Put[] => { const at = (j: number) => { const a = k * (0.62 + (j / 8) * 1.9); return [Math.sin(a) * (R - 0.1), Math.cos(a) * (R - 0.1)] as const; }, [x, z] = at(i), [x2, z2] = at(i + 1); return [b(x, GUARD / 2 + 0.05, z, 0.1, GUARD, 0.1, RAIL), ...(i < 8 ? [1, 0.66, 0.34].map((m) => b((x + x2) / 2, GUARD * m + 0.05, (z + z2) / 2, m === 1 ? 0.15 : 0.08, m === 1 ? 0.15 : 0.08, Math.hypot(x2 - x, z2 - z) + 0.06, m === 1 ? GOLD : RAIL, Math.atan2(x2 - x, z2 - z))) : [])]; }).flat(),
-    b(k * (R + 0.02), HANG / 2, 0, 0.16, HANG, 0.3, FRAME), b(k * SIDE, HANG, 0, 0.5, 0.22, 1.1, GOLD), ...[-1, 1].map((e) => b(k * (R + 0.02), 0.75, e * 0.42, 0.1, 1.7, 0.1, FRAME, [e * -0.5, 0, 0])),
-  ]),
-];
+
+/** Open fore and aft, with lacquered railings, cable bogies and an inset compass floor. */
+const deck = (): Put[] => {
+  const o: Put[] = [
+    drum(0, -0.16, 0, R - 0.06, 0.26, WINE), drum(0, -0.13, 0, R + 0.04, 0.1, GOLD),
+    drum(0, -0.02, 0, R, 0.18, RAIL), drum(0, 0.072, 0, R * 0.88, 0.012, GOLD),
+    drum(0, 0.078, 0, R * 0.83, 0.012, STEEL), drum(0, 0.084, 0, R * 0.74, 0.012, CREAM),
+    drum(0, 0.096, 0, 0.45, 0.012, BRASS), drum(0, 0.102, 0, 0.36, 0.012, TEAL),
+    { p: "@cone", at: [0, -0.5, 0], r: [Math.PI, 0, 0], s: [1.3, 0.8, 1.3], tint: { flat: FRAME } },
+  ];
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    o.push({ p: "@prism", at: [0.28 * Math.sin(a), 0.094, 0.28 * Math.cos(a)], s: [0.44, i % 2 ? 0.67 : 1.16, 0.007],
+      r: [Math.PI / 2, 0, -a], tint: { flat: i % 2 ? BRASS : TEAL } });
+  }
+  for (const k of SIDES) {
+    const x = k * (R + 0.02);
+    o.push(rounded(x, HANG / 2, 0, 0.21, HANG, 0.35, FRAME), b(x, HANG - 0.31, 0, 0.24, 0.16, 0.38, GOLD),
+      rounded(k * SIDE, HANG, 0, 0.54, 0.24, 1.16, STEEL));
+    for (const e of SIDES) {
+      o.push(b(x, 0.89, e * 0.48, 0.12, 1.96, 0.12, WINE, [-e * 0.54, 0, 0]),
+        drum(k * SIDE, HANG + 0.24, e * 0.32, 0.22, 0.19, STEEL, [0, 0, Math.PI / 2]),
+        drum(k * SIDE, HANG + 0.24, e * 0.32, 0.14, 0.24, GOLD, [0, 0, Math.PI / 2]));
+    }
+    const at = (j: number) => {
+      const a = k * (0.62 + j / 10 * (Math.PI - 1.24));
+      return [Math.sin(a) * (R - 0.1), Math.cos(a) * (R - 0.1)];
+    };
+    for (let i = 0; i <= 10; i++) {
+      const [a, z] = at(i), end = i === 0 || i === 10;
+      o.push(b(a, GUARD / 2 + 0.05, z, end ? 0.16 : 0.08, GUARD, end ? 0.16 : 0.08, FRAME));
+      if (end) o.push(knob(a, GUARD + 0.17, z, 0.15), drum(a, 0.28, z, 0.17, 0.4, GOLD));
+      if (i === 10) break;
+      const [a2, z2] = at(i + 1), yaw = Math.atan2(a2 - a, z2 - z);
+      for (const [y, w, h, c] of [[GUARD + 0.05, 0.16, 0.14, GOLD], [GUARD - 0.11, 0.1, 0.16, RAIL], [0.86, 0.065, 0.08, BRASS], [0.36, 0.12, 0.52, FRAME], [0.62, 0.14, 0.05, GOLD]] as const) {
+        o.push(b((a + a2) / 2, y, (z + z2) / 2, w, h, Math.hypot(a2 - a, z2 - z) + 0.023, c, yaw));
+      }
+    }
+  }
+  return o;
+};
 
 /** `onPick`: some part of the lift was clicked. */
 export function Lift({ onPick }: { onPick: () => void }) {
