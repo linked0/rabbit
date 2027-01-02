@@ -19,7 +19,7 @@ import { Building } from "./Buildings";
 import { Fountain } from "./fountain";
 import { TradeArc, TradeStory } from "./journey";
 import { CROWNS, Land } from "./land";
-import { setNightGlass, useKit } from "./pieces";
+import { useKit } from "./pieces";
 import { Sky, horizon } from "./sky";
 import { AGORA, CAFE, JAY, PLACES, START, ZONES, beyond, doorOf, frontOf, frame, inAgora, nearest, placeOf, seatAt, seatsOf, sill, type Place, type Zone } from "./places";
 import { LIFT, PATROL, VIEWS, around, boards, ease, heightAt, hidden, hike, liftAt, metres, onTop, route, stepIn, toGround, toSantiago, viewAt, walkable, type Outlook } from "./ground";
@@ -77,7 +77,7 @@ type View = { yaw: number; to: number; lift: number; front: boolean; zoom: numbe
 /* ── the frame loop: walking, the camera, what's nearby ───────────────────── */
 
 // 높이 · 거리 · 내려다보는 각도(도). 걸을 때는 눈높이보다 조금 위에서 앞을 보고, 건물 앞에서는 조금 물러나 건물을 본다. 리프트에서는 비탈과 앨리스 사이에서 어깨 너머로 원더랜드를 내려다본다
-const EYE = { walk: { y: 5.6, back: 12.5, tilt: 7.5 }, front: { y: 8, back: 16.5, tilt: 14 }, talk: { y: 3.4, back: 8.5, tilt: 9 }, seat: { y: 4.4, back: 7.2, tilt: 15 }, ride: { y: 4.1, back: 5.7, tilt: 15 } };
+const EYE = { walk: { y: 4.85, back: 9.8, tilt: 8 }, front: { y: 8, back: 16.5, tilt: 14 }, talk: { y: 3.4, back: 8.5, tilt: 9 }, seat: { y: 4.4, back: 7.2, tilt: 15 }, ride: { y: 4.1, back: 5.7, tilt: 15 } };
 /** How far round from Alice's back the camera stands when she meets somebody: nearly side-on, so both faces show. Always the same way round, so she is
  *  on the left with her questions beside her, and they are on the right with their answer (jay, 2026-12-27). */
 const SIDE = 1.4;
@@ -86,7 +86,7 @@ const NEAR = new WeakMap<THREE.Fog, number>(); // 안개가 처음 시작하던 
 // 처음 보는 광장 (jay, 2026-12-23: "At the start, pull the camera farther back so that Alice gets a wider view and can see the front, the left, and the right
 // all at once"): 높이 물러나 렌즈도 넓혀, 앞의 분수와 가게들, 왼쪽 카페, 오른쪽 아고라가 한 화면에 든다. 앨리스가 걷기 시작하면 보통 눈높이로 돌아온다.
 // 세로로 긴 폰 화면은 옆이 좁아서 더 높이 올라가 내려다본다
-const WIDE = { y: 12.6, back: 18.8, tilt: 14.5 }, WIDE_TALL = { y: 18, back: 23, tilt: 21 };
+const WIDE = { y: 6.8, back: 9.7, tilt: 9 }, WIDE_TALL = { y: 8.8, back: 11.6, tilt: 14 };
 /** The camera beside two people talking. On a tall phone their questions lie across the top, so it looks down less and they stand lower on the screen. */
 function talkEye(x: number, z: number, yaw: number, low: number | false) {
   const back = clearBack(x, z, yaw), { y, tilt } = EYE.talk;
@@ -149,7 +149,7 @@ function ride(w: Walker, v: View, calm: boolean, dt: number) {
 }
 
 /** The sun and its shadows go along with Alice out on the grass. On the square, on the lift and where she looks down on the square, they stay over it. */
-function Sun({ walker, view, night, inside }: { walker: MutableRefObject<Walker>; view: MutableRefObject<View>; night: boolean; inside: boolean }) {
+function Sun({ walker, view, inside }: { walker: MutableRefObject<Walker>; view: MutableRefObject<View>; inside: boolean }) {
   const light = useRef<THREE.DirectionalLight>(null), at = useRef([0, 0, 0]);
   useFrame(() => {
     const l = light.current, w = walker.current, c = at.current; if (!l) return;
@@ -159,7 +159,7 @@ function Sun({ walker, view, night, inside }: { walker: MutableRefObject<Walker>
     if (inside) l.position.set(-38, 62, 34); else l.position.set(x - 45, y + 54, z + 26);
     l.target.position.set(x, y, z); l.target.updateMatrixWorld();
   });
-  return <directionalLight ref={light} position={inside ? [-38, 62, 34] : [-45, 54, 26]} intensity={inside ? (night ? 0.9 : 1.6) : night ? 0.87 : 2.17} color={!night ? "#fff1d5" : inside ? "#ffd59a" : "#c7d9ff"} castShadow
+  return <directionalLight ref={light} position={inside ? [-38, 62, 34] : [-45, 54, 26]} intensity={inside ? 1.6 : 2.56} color="#fff1d5" castShadow
     shadow-mapSize={[2048, 2048]} shadow-bias={-0.00032} shadow-normalBias={0.036} shadow-radius={1.65} shadow-camera-left={-62} shadow-camera-right={62} shadow-camera-top={62} shadow-camera-bottom={-62} shadow-camera-near={5} shadow-camera-far={190} />;
 }
 
@@ -243,7 +243,7 @@ function World({ walker, view, stage, signs, me, calm, folk, asking, answering, 
     if (body.current) pose(body.current, w, moved, calm, dt);
 
     const first = seen.current.frames === 0, snap = calm || first, tall = size.width / size.height < 0.9;
-    const lensTo = (tall ? 64 : 52) + (agora ? 0 : w.ride ? (tall ? 8 : 16) : v.out ? (tall ? 8 : 12) : v.wide ? (tall ? 6 : 18) : 0);
+    const lensTo = (tall ? 64 : 52) + (agora ? 0 : w.ride ? (tall ? 8 : 16) : v.out ? (tall ? 8 : 12) : v.wide ? (tall ? 6 : 22) : 0);
     const other = asking && !agora ? folk.current[asking] : undefined, talk = c.pair && !agora && !v.wide ? c.pair : undefined;
     // 두 상자가 들어갈 자리가 모자라면 카메라가 옆으로 비켜 선다. 카메라가 다 온 자리에서 한 번만 재서, 움직이는 동안 상자가 흔들리지 않는다
     const her: Her = w.seat ? { x: w.seat.x, z: w.seat.z, h: SAT } : w; // 앉아 있으면 의자에서 말한다
@@ -338,17 +338,6 @@ function crosses(ax: number, az: number, bx: number, bz: number, x: number, z: n
 
 /* ── the page's window onto the square ──────────────────────────────────────── */
 
-function useNight() {
-  const [night, set] = useState(() => document.documentElement.dataset.theme === "dark");
-  useEffect(() => {
-    const see = () => set(document.documentElement.dataset.theme === "dark");
-    const o = new MutationObserver(see);
-    o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => o.disconnect();
-  }, []);
-  return night;
-}
-
 // 지금은 다른 건물의 한 부분이 된 곳으로 가던 링크: 따로 서 있던 트레이딩 에이전트와 증권거래소, 타운 홀로 들어간 법률 사무소 · 시장 전망대 · 정산소 · 은행
 const MOVED: Record<string, string> = { trader: "agent", jyse: "exchange", jlex: "townhall", universe: "townhall", street: "townhall", jkrw: "townhall" };
 /** Where a visit starts: the square, a building's front (`into` false) or just inside it. Every one of them has a room. */
@@ -395,7 +384,7 @@ export default function Town({ children, ...props }: Props & { children: ReactNo
 
 function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Props) {
   const router = useRouter(), query = useSearchParams();
-  const night = useNight(), kit = useKit();
+  const kit = useKit();
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
   const [begin] = useState(() => spotOf(...asked(query)));
@@ -658,7 +647,6 @@ function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Pr
   useEffect(() => { stage.current?.focus({ preventScroll: true }); return () => { document.body.style.cursor = ""; }; }, []);
   // 누른 단추가 화면에서 사라지면(작은 지도, 물음 단추) 글쇠가 갈 곳을 잃는다. 그때는 게임이 받는다
   useEffect(() => { if (document.activeElement === document.body) stage.current?.focus({ preventScroll: true }); }, [asking, asker.now?.q, asker.now?.state]);
-  useEffect(() => { if (kit === "here") setNightGlass(night); }, [night, kit]);
   useEffect(() => onWheel(stage.current!, view, () => (indoors.current ? FAR : FAR_OUT)), []);
 
   // 방에 들어서면 어깨의 토끼가 그곳 이야기를 한 마디씩 하고, 다 하면 상자를 거둔다. 직접 넘기면 거기서부터 다시 센다. 다른 것 곁에 서 있는 동안에는 기다렸다가 이어서 말한다
@@ -722,7 +710,7 @@ function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Pr
     (line ?? stage.current)?.focus({ preventScroll: true });
   };
 
-  const sky = inside ? (night ? "#171a2e" : "#efe6da") : horizon(night);
+  const sky = inside ? "#efe6da" : horizon;
   const hall = inside?.key === "verex", trading = hall && replay; // 홀에서는 진짜 시장을 사고판다. 거래 기록과 재생 막대는 지어낸 다시 보기를 눌렀을 때만
   const tx = (b: Bi) => pick(lang, b.ko, b.en), zones = useMemo(() => Object.fromEntries(ZONES.map((q) => [q.key, pick(lang, q.name.ko, q.name.en)])) as Record<Zone, string>, [lang]);
   const hint = !inside && !agora && help;
@@ -736,24 +724,23 @@ function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Pr
   </>;
 
   return (
-    <div ref={stage} className="jt-stage" data-engine={engine ?? "three"} data-table={sitting >= 0 ? GUESTS[sitting].key : undefined} tabIndex={0} role="application" data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-ready={ready ? "1" : undefined} data-time={night ? "night" : "day"} data-out={out || undefined} data-asking={asking || undefined} data-order={order?.stage}
+    <div ref={stage} className="jt-stage" data-engine={engine ?? "three"} data-table={sitting >= 0 ? GUESTS[sitting].key : undefined} tabIndex={0} role="application" data-agora={agora || undefined} data-voice={(agora && voice) || undefined} data-near={near} data-in={inside?.key ?? ""} data-spot={spot} data-ready={ready ? "1" : undefined} data-time="day" data-out={out || undefined} data-asking={asking || undefined} data-order={order?.stage}
       aria-label={pick(lang, "원더랜드. 방향키로 걷습니다. 건물 앞에서 Enter 를 누르면 안으로 들어가고, O 를 누르면 실제 사이트가 열립니다. 안에서는 Esc 로 나옵니다. 광장 북쪽의 통로로 나가면 토끼 언덕을 오르는 리프트가 있고, 그 앞에 서면 탑니다. 같은 통로 끝에서 시작하는 비탈길로 걸어서 오를 수도 있습니다. 언덕 위에서는 순례자들에게 말을 걸 수 있습니다. 남쪽으로 가면 바닷가입니다. 누군가의 곁에 멈추면 네 가지 질문이 뜨고, 1에서 4까지의 숫자로 고릅니다. 아고라에서는 Enter로 고른 주제를 시작하거나 목록으로 돌아가고, 스페이스로 다음 말이나 주제를, Shift와 스페이스로 앞의 것을 봅니다. 숫자 1은 앨리스의 말을 적는 칸을 열고, 2부터는 말할 에이전트를 고릅니다. N은 주제 목록에 더할 질문을 적는 칸을 열고, R로 대화를 다시 시작합니다.", "Wonderland. Walk with the arrow keys. At a building, press Enter to go inside or O to open the real site. Inside, Escape takes you back out. The passage at the north of the square leads to a lift up Rabbit Hill: step up to it to ride. You can also walk up, on the winding path that starts at the end of the same passage. Pilgrims walk on top, and you can talk to them. South of the square is the beach. Stop beside somebody and four questions appear: choose one with the keys 1 to 4. At the Agora, Enter starts the chosen topic or goes back to the list, Space moves to the next line or topic and Shift with Space to the one before, 1 opens the line where you type what Alice says, the numbers from 2 choose an agent to speak, N opens the line for a question of your own to add to the topics, and R starts the talk again.")}
       onKeyDown={down} onKeyUp={up} onPointerDown={look} onClick={backToGame} onWheel={() => setMoved(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) walker.current.keys.clear(); }}>
       <Canvas shadows="percentage" flat dpr={[1, small ? 1.5 : 2]} camera={{ fov: 52, near: 0.5, far: 900, position: [begin.walker.x, 4.7, begin.walker.z + 11.5] }}>
         {engine && onPlayer && <UnityView sceneReady={sceneReady} onPlayer={onPlayer} />}
         <color attach="background" args={[sky]} />
-        <fog attach="fog" args={[sky, inside ? 150 : 46, inside ? 520 : 420]} />
-        {/* 밤이라도 방 안에는 등불이 켜져 있다 */}
-        <ambientLight color={inside ? (night ? "#ffdcae" : "#ffffff") : night ? "#adc2ff" : "#f7f6ff"} intensity={inside ? (night ? 1.25 : 1.7) : night ? 0.69 : 0.92} />
-        <hemisphereLight args={inside ? (night ? ["#7f90e6", "#3a3f66", 0.3] : ["#dff1ff", "#cdbb95", 0.9]) : night ? ["#92aeff", "#955883", 0.72] : ["#ceeaff", "#ffdbab", 1.24]} />
-        <Sun walker={walker} view={view} night={night} inside={!!inside} />
+        <fog attach="fog" args={[sky, inside ? 150 : 39, inside ? 520 : 390]} />
+        <ambientLight color={inside ? "#ffffff" : "#f7f6ff"} intensity={inside ? 1.7 : 0.57} />
+        <hemisphereLight args={inside ? ["#dff1ff", "#cdbb95", 0.9] : ["#c7e4ff", "#f5c399", 1.28]} />
+        <Sun walker={walker} view={view} inside={!!inside} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}
             follow={askFollow} answering={answering} cardAt={cardAt} onAsk={onAsk}
-            ctx={{ lang, night, calm, facts, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer, replay, picked: market, onMarket }} />
+            ctx={{ lang, calm, facts, play, trader, onThere, onNext, asking, alice: walker, onPayer: meetPayer, replay, picked: market, onMarket }} />
         ) : (<>
-          <Land night={night} still={calm} names={zones} onPick={onGround} onLift={board} />
-          <Fountain night={night} still={calm} />
+          <Land still={calm} names={zones} onPick={onGround} onLift={board} />
+          <Fountain still={calm} />
           {story >= 0 && <TradeArc key={story} step={story} still={calm} />}
           {PLACES.map((p) => <Building key={p.key} p={p} lang={lang} near={p.key === near} read={faced && p.key === near} onPick={onBuilding} onGate={enter} onOver={onOver} />)}
           <Jay at={[JAY[0], 0, JAY[1]]} turn={JAY_TURN} still={calm} chatter={asking ? undefined : `👋 ${pick(lang, "안녕하세요, 저는 제이예요.", "Hello, I'm Jay.")}`} asked={asking === "jay"} saying={asking === "jay" && asker.now?.state === "say"} alice={walker} onPick={meetJay} />
@@ -763,7 +750,7 @@ function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Pr
           <Pilgrims still={calm} asking={asking} saying={asker.now?.state === "say"} alice={walker} folk={folk} onPick={meet} />
           <World walker={walker} view={view} stage={stage} signs={signs} me={me} calm={calm} onFaced={setFaced} onNear={setNear} onReady={onReady} onMove={onMove} onDoor={onDoor} onHer={onHer} onSheet={setSheet} onView={onView} folk={folk} asking={asking} answering={answering} follow={askFollow} robotSays={robotSays} cardAt={cardAt} onAsk={onAsk}
             bubble={bubble} onAgora={toAgora} />
-          <Sky night={night} still={calm} />
+          <Sky still={calm} />
         </>)}
         {/* 토끼는 광장에서도 건물 안에서도 어깨에 타고 있다 */}
         {kit === "here" && <><GenieRabbit walker={walker} out={popped && hello} talking={!!asking} calm={calm} spot={fairy} onOver={onFairy} onPick={onGenie} /><Coins run={gift} calm={calm} onDone={() => setGift(null)} /></>}

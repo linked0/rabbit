@@ -261,7 +261,7 @@ for (const [x, z, r, high] of [...PINE_CROWNS, ...[...TREES, ...TALL].map(([x, z
   for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) crowns.set(`${a} ${b}`, [...(crowns.get(`${a} ${b}`) ?? []), [x, z, r, high]]);
 /** The two red frames at the ends of the lift, where the beam over the way on and off is: the camera doesn't go into it (lift.tsx draws it). */
 export const FRAMES = [LIFT.at[1] + LIFT.r + 0.7, LIFT.end[1] - LIFT.r - 0.7];
-const inFrame = (x: number, y: number, z: number) => Math.abs(x - LIFT.at[0]) < LIFT.r + 1.6 && FRAMES.some((at) => Math.abs(z - at) < 0.9 && y > heightAt(x, at) + 2.6 && y < heightAt(x, at) + 7);
+const inFrame = (x: number, y: number, z: number) => Math.abs(x - LIFT.at[0]) < LIFT.r + 2.1 && FRAMES.some((at) => Math.abs(z - at) < 1.38 && y > heightAt(x, at) + 2.6 && y < heightAt(x, at) + 7.8);
 /** Would a camera at this spot, `y` high, be in the ground, in a house, in the lift's frame or among a tree's leaves? */
 export function hidden(x: number, y: number, z: number) {
   const ground = heightAt(x, z);

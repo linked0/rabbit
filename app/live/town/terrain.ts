@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { canvasTexture } from "./art";
-import { PINES, SEA, TOP_DEEP, TREES, browZ, heightAt, hillAt, inland, lowland, offEdge, slopeAt, topHalf, type Way } from "./ground";
+import { PINES, SEA, TALL, TOP_DEEP, TREES, WOODS, browZ, heightAt, hillAt, inland, lowland, offEdge, slopeAt, topHalf, type Way } from "./ground";
 
 // 땅의 그물 (ground.ts 의 높이를 그대로 따른다). 낮은 땅의 그물은 언덕의 등마루를 조금 지나 위의 들 밑으로 들어가며 끝나고, 들의 그물은 등마루에서 시작한다. 그래서 어느 쪽에서 보아도 사이가 벌어지지 않는다
 // (jay, 2027-01-01: "이 단차 공간을 잘 이어줘").
@@ -11,7 +11,7 @@ export const mottled = () => {
     g.fillStyle = "#eff4ec"; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 520; i++) {
       const x = rnd() * S, y = rnd() * S, angle = Math.sin(x * 0.036 + y * 0.012) * 0.6;
-      const r = i < 120 ? 20 + rnd() * 26 : 1 + rnd() * 4;
+      const r = i < 120 ? 12 + rnd() * 19 : 1 + rnd() * 4;
       g.fillStyle = i % 2 ? "rgba(145,188,157,.15)" : "rgba(255,254,221,.36)";
       g.beginPath();
       for (let j = 0; j < 4; j++) {
@@ -23,6 +23,21 @@ export const mottled = () => {
           g.moveTo(u + w * Math.cos(a), v + w * Math.sin(a));
           g.ellipse(u, v, w, h, a, 0, Math.PI * 2);
         }
+      }
+      g.fill();
+    }
+    // Fine scumbled highlights and little fans of grass over the broad
+    // strokes. Keeping them on the tile avoids thousands of tiny meshes.
+    for (let i = 0; i < 2400; i++) {
+      const x = rnd() * S, y = rnd() * S, size = 1.4 + rnd() * 4.2;
+      const lean = Math.sin(x * 0.07 + y * 0.02) * 0.56;
+      g.fillStyle = i % 3 ? "rgba(72,115,102,.24)" : "rgba(255,255,224,.79)";
+      g.beginPath();
+      for (let j = -1; j <= 1; j++) {
+        const dx = (lean + j * 0.72) * size, dy = (rnd() * 0.78 + 0.32) * size;
+        g.moveTo(x - 0.9, y);
+        g.quadraticCurveTo(x + dx * 0.13, y - dy * 0.63, x + dx, y - dy);
+        g.lineTo(x + 0.9, y);
       }
       g.fill();
     }
@@ -57,7 +72,7 @@ export function lowNet() {
     for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
       if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
       const d2 = ((X(i) - a) ** 2 + (Z(j) - b) ** 2) / (size * size);
-      shade[j * cols + i] = Math.max(shade[j * cols + i], 0.64 * (1 - k01(d2, 0, 9)));
+      shade[j * cols + i] = Math.max(shade[j * cols + i], 0.89 * (1 - k01(d2, 0, 9)));
     }
   }
   return net(cols, rows, (i, j) => [X(i), y(i, j), Z(j)], (x, h, z, out) => {
@@ -74,10 +89,24 @@ export function lowNet() {
 /** The heights behind the hill's brow: grass by the brow, then fields of wheat and meadow on both sides of the path, and grass down to the sea at the sides. */
 export function highNet() {
   const ds = [0, 3, 6, 9, 13, 17, 22]; while (ds[ds.length - 1] < TOP_DEEP) ds.push(ds[ds.length - 1] + 5);
+  const roots = [
+    ...WOODS.map(([x, z, s]) => ({ x, z, radius: s * 3.9 })),
+    ...TALL.map(([x, z, s, side]) => ({ x: x + side * 1.5, z, radius: s * 3.4 })),
+  ];
   const cols = 201; // 이보다 성기면 등마루를 따라 난 길의 오목한 데를 풀이 덮는다
   return net(cols, ds.length, (i, j) => { const d = ds[ds.length - 1 - j], x = (i / (cols - 1) * 2 - 1) * topHalf(d), z = browZ(x) - d; return [x, heightAt(x, z - 1e-4), z]; }, (x, h, z, out) => {
     const d = browZ(x) - z, u = x * 0.94 + z * 0.34, v = z * 0.94 - x * 0.34, side = topHalf(d) - Math.abs(x); out.copy(GRASS).lerp(DEEP, 0.25);
-    out.lerp(FIELDS[Math.floor(hash(Math.floor(u / 27), Math.floor(v / 21)) * FIELDS.length)], k01(d, 20, 34) * (1 - k01(d, 205, 220)) * k01(side, 58, 74) * k01(offEdge(x, z), 1.5, 5)); beach(out, h, h * 3);
+    out.lerp(FIELDS[Math.floor(hash(Math.floor(u / 27), Math.floor(v / 21)) * FIELDS.length)], k01(d, 20, 34) * (1 - k01(d, 205, 220)) * k01(side, 58, 74) * k01(offEdge(x, z), 1.5, 5));
+    // The near shadow map follows Alice. Keep tree roots anchored from
+    // the lookout as well, especially on distant sunlit fields.
+    let cover = 0;
+    if (d < 85 || Math.abs(x) < 40) for (const root of roots) {
+      if (Math.abs(x - root.x) > root.radius || Math.abs(z - root.z) > root.radius) continue;
+      const d2 = (x - root.x) ** 2 + (z - root.z) ** 2;
+      cover = Math.max(cover, 1 - d2 / root.radius ** 2);
+    }
+    out.lerp(SHADE, cover * 0.78);
+    beach(out, h, h * 3);
   }, () => true);
 }
 

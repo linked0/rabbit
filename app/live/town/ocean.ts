@@ -46,7 +46,7 @@ export function ocean(along: number[]) {
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     coast: { value: shore }, waves: { value: noise },
-    time: { value: 0 }, night: { value: 0 },
+    time: { value: 0 },
     course: { value: new THREE.Vector2(...along) }, ship: { value: new THREE.Vector2() },
   };
   const material = new THREE.ShaderMaterial({
@@ -65,7 +65,7 @@ export function ocean(along: number[]) {
       varying vec3 seaPoint;
       uniform sampler2D coast, waves;
       uniform vec2 course, ship;
-      uniform float time, night;
+      uniform float time;
       void main() {
         vec2 p = seaPoint.xz;
         vec3 view = normalize(cameraPosition - seaPoint);
@@ -80,13 +80,12 @@ export function ocean(along: number[]) {
         vec3 shoal = mix(vec3(.21, .87, .68), vec3(.023, .56, .58), smoothstep(0., 14., bed));
         vec3 water = mix(shoal, vec3(.018, .21, .47), smoothstep(7., 46., bed));
         water *= 1. + .22 * swell.y + .24 * ridge;
-        water *= mix(vec3(1.), vec3(.21, .2, .36), night);
 
         // Horizontal flashes of light get brighter towards the sun or moon.
-        vec2 lightDir = mix(normalize(vec2(-45., 26.)), normalize(vec2(.12, -1.)), night);
+        vec2 lightDir = normalize(vec2(-45., 26.));
         float glare = smoothstep(.36, 1., dot(-view.xz, lightDir));
         float sparkle = smoothstep(.35 - glare * .12, .43 - glare * .09, ridge);
-        vec3 sky = mix(vec3(.55, .84, .97), vec3(.065, .11, .25), night);
+        vec3 sky = vec3(.55, .84, .97);
         water = mix(water, sky, .42 * (1. - smoothstep(.01, .18, view.y)) + .12 * smoothstep(.1, .3, ridge));
 
         // Breakers roll towards the dry sand and dissolve into lace.
@@ -106,9 +105,8 @@ export function ocean(along: number[]) {
         float wash = smoothstep(68., 78., aft) * (1. - smoothstep(0., 12., side));
         float hull = smoothstep(0., 10., aft) * (1. - smoothstep(71., 76., aft));
         water *= 1. - .39 * (1. - smoothstep(5., 9., side)) * hull;
-        water += night * hull * (1. - smoothstep(5., 16., side)) * smoothstep(.07, .34, ridge) * vec3(.34, .15, .03);
         foam += trail * (bow + wash) * (.64 + wave.y + wind.y);
-        vec3 light = mix(vec3(1., .99, .89), vec3(.36, .58, .86), night);
+        vec3 light = vec3(1., .99, .89);
         water = mix(water, light, clamp(foam + sparkle * (.57 + .35 * glare), 0., .96));
         gl_FragColor = vec4(water, 1.);
         #include <colorspace_fragment>

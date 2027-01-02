@@ -1,4 +1,5 @@
 import { ROUND_GAP, eaves, frame, frontOf, type Place } from "./places";
+import { pavilion } from "./pavilions";
 import type { V3 } from "./art";
 import type { Put, Tint } from "./pieces";
 
@@ -124,7 +125,7 @@ const SIDES = [-1, 1];
 function canopy(o: Put[], p: Place) {
   const { W, D } = frame(p), { h, out } = frontOf(p);
   const market = p.key === "verex", centre = W > 12 ? (market ? 9.2 : 7.6) : W;
-  const rise = market ? 5 : p.shape === "greenhouse" ? 5.2 : p.shape === "hall" ? 4.4 : 4;
+  const rise = market ? 5 : p.shape === "hall" ? 4.4 : 4;
   const glass = mix(p.roof, "#c4ffff", 0.28), edge = mix(p.roof, INK, 0.62);
   const bay = (x: number, w: number, high: number, front: number) => {
     const back = -D / 2 - 0.35, long = front - back, mid = (front + back) / 2;
@@ -159,9 +160,10 @@ function canopy(o: Put[], p: Place) {
       }
     }
   };
+  if (pavilion(o, p, glass)) return;
   const wing = (W - centre) / 2;
   bay(0, centre, rise, out - 0.4);
-  if (wing) for (const k of SIDES) bay(k * (centre + wing) / 2, wing, wing * 0.56, D / 2 + 0.45);
+  if (!market && wing) for (const k of SIDES) bay(k * (centre + wing) / 2, wing, wing * 0.56, D / 2 + 0.45);
 }
 
 /** Three glazed walls with a coloured plinth and a rail under the transom. */
@@ -193,10 +195,22 @@ function porch(o: Put[], p: Place) {
   if (market) return; // The market has its own portico.
   for (const k of SIDES) {
     const x = k * (w / 2 + (p.shape === "dome" ? 0 : 0.23));
-    o.push(box(x, 0, z, 0.54, 0.68, 0.52, IVORY), box(x, 0.68, z, 0.6, 0.14, 0.59, BRASS),
-      box(x, h - 0.54, z, 0.54, 0.34, 0.59, IVORY), box(x, h - 0.65, z, 0.48, 0.11, 0.53, BRASS),
+    const lacquer = mix(p.trim, "#252638", 0.49);
+    // Stepped plinths, turned brass collars and a carved knee supporting the awning.
+    o.push(box(x, 0, z, 0.84, 0.22, 0.84, lacquer), box(x, 0.22, z, 0.69, 0.59, 0.65, IVORY),
+      box(x, 0.81, z, 0.77, 0.16, 0.77, BRASS), box(x, 0.97, z, 0.61, h - 1.78, 0.59, lacquer),
+      box(x, 1.05, z + 0.3, 0.32, h - 1.98, 0.08, p.trim),
+      box(x, h - 0.61, z, 0.78, 0.46, 0.78, IVORY), box(x, h - 0.81, z, 0.72, 0.2, 0.72, BRASS),
+      box(x, h - 1.19, z + 0.47, 0.18, 1.05, 0.17, lacquer, [0.71, 0, 0]),
+      diamond(x, h - 1.33, z + 0.36, 0.29, BRASS),
       box(x, h - 0.39, z + 0.52, 0.17, 0.15, 1.33, INK, pitch),
-      { p: "lantern_hanging", at: [x, h - 0.51, z + 0.98], s: 0.87 });
+      { p: "lantern_hanging", at: [x, h - 0.51, z + 1.08], s: 1.12 });
+    if (p.shape !== "dome") {
+      const depth = p.size[2], back = z - depth;
+      o.push(box(x, h - 0.09, 0, 0.57, 0.32, depth + 0.76, lacquer),
+        box(x, h + 0.18, 0, 0.68, 0.13, depth + 0.8, BRASS),
+        box(x, 0, back, 0.52, h, 0.56, lacquer), box(x, h - 0.5, back, 0.68, 0.38, 0.68, IVORY));
+    }
   }
 }
 
@@ -219,7 +233,7 @@ export function shopOf(p: Place): Put[] {
     o.push({ p: "@drum", at: [0, 0.05, 0], s: [W / 2 - 0.05, 0.1, f - 0.05], tint: { flat: floor } });
     rotunda(o, W / 2, f, h, W > 10 ? 4.4 : 4, clear, p.roof);
   } else {
-    o.push(box(0, 0, 0, W - 0.1, 0.1, D - 0.1, floor),
+    o.push({ ...box(0, 0, 0, W - 0.1, 0.1, D - 0.1, floor), as: { flat: "terrazzo" } },
       box(0, 0.018, f, W, 0.1, 0.44, IVORY), box(0, 0.11, f + 0.07, W - 0.6, 0.03, 0.1, BRASS));
     glazed(o, { W, D, h }, clear, p.trim);
     canopy(o, p);
@@ -245,7 +259,7 @@ export const ANSWERS = [
   { side: 1, text: "NO", color: "#c03559" },
 ];
 
-/** Verex: gilded columns, two pennants, a velvet runner and the coin on the ridge. */
+/** Verex: gilded columns, two pennants and a velvet runner. */
 function crown(W: number, h: number, f: number): Put[] {
   const o: Put[] = [], z = f + 0.55, enamel = "#52409c", gold = "#ffcc64";
   for (const k of [-0.5, -0.27, 0.27, 0.5]) {
@@ -284,10 +298,6 @@ function crown(W: number, h: number, f: number): Put[] {
       o.push(box(k * 1.88, 0.092, f + 1.14 + i * 1.12, 0.24, 0.012, 0.24, gold, Math.PI / 4));
     }
   }
-  const y = h + 6.42, front = f + 1.31;
-  o.push(box(0, h + 4.7, front, 0.35, 0.7, 0.35, BRASS), ...coin(0, y, front, 1.27, BRASS, gold),
-    ringAt([0, y, front + 0.1], 1.1, gold), box(0, y - 0.5, front + 0.22, 1, 1, 0.1, enamel, [0, 0, Math.PI / 4]),
-    box(0, y - 0.27, front + 0.29, 0.54, 0.54, 0.08, IVORY, [0, 0, Math.PI / 4]));
   return o;
 }
 
