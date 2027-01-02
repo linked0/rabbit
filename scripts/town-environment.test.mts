@@ -136,6 +136,21 @@ test("the exported Rabbit Hill car and station have painted surfaces and a clear
   }
 });
 
+test("the painted liner is one mesh with its bow and stern aligned to the wake", async () => {
+  const bytes = readFileSync(new URL("../public/live/town/wonderland-liner.glb", import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+  assert.equal(scene.children.length, 1);
+  const liner = scene.getObjectByName("Liner") as THREE.Mesh<THREE.BufferGeometry>;
+  assert.ok(liner?.isMesh);
+  const { position, normal, color } = liner.geometry.attributes;
+  assert.equal(position.count, normal.count);
+  assert.equal(position.count, color.count);
+  const { min, max } = new THREE.Box3().setFromObject(liner);
+  assert.ok(Math.abs(max.x - 39) < 0.2 && Math.abs(min.x + 33) < 0.2);
+  assert.ok(min.y < -0.25 && max.y > 20, "keel stays submerged through the full swell");
+  assert.ok(Math.abs(max.z + min.z) < 0.1, "centered on the ship track");
+});
+
 test("each tree has valid atlas coordinates, normals and a lighter mesh for distant woods", () => {
   for (const species of SPECIES) {
     const tree = treeGeometry(species);

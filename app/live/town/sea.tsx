@@ -7,6 +7,7 @@ import type { V3 } from "./art";
 import { SEA, VIEWS } from "./ground";
 import { Kit } from "./kit";
 import { ocean } from "./ocean";
+import { paintedModel, usePaintedModel } from "./painted";
 import type { Put } from "./pieces";
 
 // 원더랜드를 둘러싼 바다 (jay, 2027-01-01: "원드랜드를 둘러써 바다를 볼수 있으면 좋겠어", "제이렉스 뒤쪽의 잔디 언덕에 올라가면 돌고래와 유람선이 지니가는 멋진 바다로 만들어줘").
@@ -90,10 +91,13 @@ const BREACH = FLIGHT * (1 - Math.sqrt(1 - 4 * DIVE / ARC)) / 2;
 
 /* ── the cruise ship ── */
 
+const linerModel = paintedModel("wonderland-liner", "Liner");
+const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#4c607b", shininess: 28 });
+
+// Keep the lightweight kit version as a fallback if the model cannot load.
 const flat = (c: string) => ({ flat: c });
 const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: string): Put => ({ p: "@box", at: [x, y + h / 2, z], s: [w, h, d], tint: flat(c) });
-/** Flared bow, navy waterline, four promenade decks and two red funnels. */
-function ship(): Put[] {
+function spareLiner(): Put[] {
   const bow = (y: number, h: number, w: number, tint: string): Put => ({
     p: "@prism", at: [29, y + h / 2, 0], r: [Math.PI / 2, 0, -Math.PI / 2], s: [w, 10, h], tint: flat(tint),
   });
@@ -121,6 +125,7 @@ function ship(): Put[] {
 }
 
 export function Sea({ still }: { still: boolean }) {
+  const parts = usePaintedModel(linerModel);
   const water = useMemo(() => ocean(SIDE), []);
   const body = useMemo(dolphin, []), spray = useMemo(splash, []);
   useEffect(() => () => { water.dispose(); body.dispose(); spray.dispose(); }, [water, body, spray]);
@@ -155,7 +160,7 @@ export function Sea({ still }: { still: boolean }) {
         ring.material.opacity = Math.min(1, 3 * (1 - age));
       }
     });
-    const [x, z] = off(118, ((t * 3.1 + 346) % 780) - 390);
+    const [x, z] = off(118, still ? 0 : ((t * 3.1 + 346) % 780) - 390);
     liner.current!.position.set(x, SEA + Math.sin(t * .5) * .25, z);
     liner.current!.rotation.set(Math.sin(t * .4) * .008, Math.atan2(-SIDE[1], SIDE[0]), 0);
     water.uniforms.ship.value.set(x, z);
@@ -171,7 +176,10 @@ export function Sea({ still }: { still: boolean }) {
       <group ref={rings}>{POD.map((_, i) => (
         <mesh key={i} geometry={spray}><meshBasicMaterial color="#fffef5" transparent depthWrite={false} side={THREE.DoubleSide} forceSinglePass /></mesh>
       ))}</group>
-      <group ref={liner}><Kit id="liner" puts={ship} cast={false} /></group>
+      <group ref={liner}>
+        {parts ? <mesh geometry={parts.Liner} material={paint} dispose={null} />
+          : parts === null && <Kit id="liner" puts={spareLiner} cast={false} />}
+      </group>
     </group>
   );
 }

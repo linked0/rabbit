@@ -159,7 +159,7 @@ function Sun({ walker, view, inside }: { walker: MutableRefObject<Walker>; view:
     if (inside) l.position.set(-38, 62, 34); else l.position.set(x - 45, y + 54, z + 26);
     l.target.position.set(x, y, z); l.target.updateMatrixWorld();
   });
-  return <directionalLight ref={light} position={inside ? [-38, 62, 34] : [-45, 54, 26]} intensity={inside ? 1.6 : 2.56} color="#fff1d5" castShadow
+  return <directionalLight ref={light} position={inside ? [-38, 62, 34] : [-45, 54, 26]} intensity={inside ? 1.6 : 2.12} color="#fff1d5" castShadow
     shadow-mapSize={[2048, 2048]} shadow-bias={-0.00032} shadow-normalBias={0.036} shadow-radius={1.65} shadow-camera-left={-62} shadow-camera-right={62} shadow-camera-top={62} shadow-camera-bottom={-62} shadow-camera-near={5} shadow-camera-far={190} />;
 }
 
@@ -731,8 +731,8 @@ function TownScene({ lang, facts, owner, models: offered, engine, onPlayer }: Pr
         {engine && onPlayer && <UnityView sceneReady={sceneReady} onPlayer={onPlayer} />}
         <color attach="background" args={[sky]} />
         <fog attach="fog" args={[sky, inside ? 150 : 39, inside ? 520 : 390]} />
-        <ambientLight color={inside ? "#ffffff" : "#f7f6ff"} intensity={inside ? 1.7 : 0.57} />
-        <hemisphereLight args={inside ? ["#dff1ff", "#cdbb95", 0.9] : ["#c7e4ff", "#f5c399", 1.28]} />
+        <ambientLight color={inside ? "#ffffff" : "#f7f6ff"} intensity={inside ? 1.7 : 0.86} />
+        <hemisphereLight args={inside ? ["#dff1ff", "#cdbb95", 0.9] : ["#d7ebff", "#ffe1bc", 1.35]} />
         <Sun walker={walker} view={view} inside={!!inside} />
         {kit !== "here" ? null : inside && room ? (
           <Inside place={inside} room={room} walker={walker} view={view} stage={stage} near={spot} onSpot={onSpot} onLeave={() => leave(inside)} onReady={onReady} onMove={onMove}

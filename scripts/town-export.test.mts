@@ -44,6 +44,18 @@ test("Unity receives one shared mesh, exact camera matrices, lights and transfor
   assert.equal(floats(next[0])[77], 4);
 });
 
+test("Unity fades the fountain ripples to transparent without turning them black", () => {
+  const { scene, frame } = town();
+  const waves = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ring = new THREE.InstancedMesh(new THREE.RingGeometry(0.84, 1), waves, 1);
+  scene.add(ring);
+  for (const value of [0.5, 0.25, 0]) {
+    ring.setColorAt(0, new THREE.Color().setScalar(value));
+    const draw = floats(frame(1 - value).at(-1)!);
+    assert.deepEqual([...draw.slice(52, 56)], [1, 1, 1, value]);
+  }
+});
+
 test("texture origin, UV transform, bitmap reuse, eviction and regeneration on returning to town", () => {
   const { scene, frame } = town();
   const map = new THREE.DataTexture(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]), 1, 2);

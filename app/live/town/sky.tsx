@@ -89,8 +89,8 @@ export function Sky({ still }: { still: boolean }) {
   useFrame(({ camera }) => { sky.current?.position.copy(camera.position); });
   const uniforms = useMemo(() => ({
     low: { value: new THREE.Color(horizon) },
-    middle: { value: new THREE.Color("#64b7eb") },
-    high: { value: new THREE.Color("#266cc5") },
+    middle: { value: new THREE.Color("#85caf2") },
+    high: { value: new THREE.Color("#5495de") },
     lightDir: { value: new THREE.Vector3(-45, 54, 26).normalize() },
     halo: { value: new THREE.Color("#fff2c4") },
   }), []);

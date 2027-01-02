@@ -115,9 +115,9 @@ export function MiniMap({ tradeStep, me, sheet, near, lang, onPick, onCafe, onAg
         <i data-key="square" style={{ ...on(0, 0, SQUARE.half * 2 + 2, SQUARE.half * 2 + 2), borderRadius: `${((SQUARE.round + 1) / (SQUARE.half * 2 + 2)) * 100}%` }} onClick={walk} />
         <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden>
           <path d="M-4 -34v68m8-68v68M-34 -3h68M-34 3h68" fill="none" stroke="#cfa16b" strokeWidth=".6" opacity=".44" />
-          <ellipse rx={POOL.a + 4} ry={POOL.b + 4} fill="var(--paving)" stroke="#78bdb2" strokeWidth=".85" />
+          <ellipse rx={POOL.a + 4} ry={POOL.b + 4} fill="var(--paving)" stroke="#76bcee" strokeWidth=".85" />
           {BEDS.map(([bx, bz, r]) => <g key={bx + "," + bz} transform={`translate(${bx} ${bz})`}>
-            <circle r={r + 0.6} fill="#72b08c" /><circle cy={-0.6} r={r} fill="#ff9eaa" /><circle cx={-0.55} cy={-1.4} r={1.4} fill="#ffd0cd" />
+            <circle r={r + 0.6} fill="#8bc775" /><circle cy={-0.6} r={r} fill="#ff9eaa" /><circle cx={-0.55} cy={-1.4} r={1.4} fill="#ffd0cd" />
           </g>)}
           {BANDS.map(({ key, color, line }) => <polyline key={key} points={line} stroke={color} strokeWidth={1.5} />)}
           {tradeStep >= 0 && <TradeLine step={tradeStep} />}
