@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { TOWN_FONT, type V3 } from "./art";
 import { ROUND_GAP } from "./places";
 import { VILLAGE } from "./village";
@@ -31,7 +32,21 @@ const prism = () => { // 밑면이 y = 0, 높이 1, z 로 누운 세모기둥
   quad(B, C); quad(C, A); pos.push(...A, 0.5, ...B, 0.5, ...C, 0.5, ...B, -0.5, ...A, -0.5, ...C, -0.5);
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(pos.slice(0, pos.length / 3).map((_, i) => i)); g.computeVertexNormals(); return g;
 };
+/** A single fabric panel with a rounded leading edge and a scalloped valance.
+ * The panels meet along both sides, so a whole awning uses one opaque batch. */
+function canvasPanel() {
+  const g = new THREE.PlaneGeometry(1, 1, 8, 6), pos = g.attributes.position;
+  const rows = [[0, 0], [0.36, -0.04], [0.7, -0.16], [0.91, -0.32], [1, -0.51], [1.01, -0.72], [1.03, -1]];
+  for (let i = 0; i < pos.count; i++) {
+    const row = Math.floor(i / 9), [z, y] = rows[row], x = pos.getX(i), fold = Math.cos(Math.PI * x);
+    pos.setXYZ(i, x, y + (row === 6 ? 0.26 * (1 - fold) : 0.03 * fold), z + 0.018 * fold * z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 const UNITS: [name: string, slot: Slot, make: () => THREE.BufferGeometry][] = [
+  ["@roundBox", "flat", () => new RoundedBoxGeometry(1, 1, 1, 1, 0.075)],
+  ["@canvas", "flat", canvasPanel],
   ["@pane", "pane", () => new THREE.PlaneGeometry(1, 1)], ["@dome", "pane", () => new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)],
   ["@arc", "pane", () => new THREE.CylinderGeometry(1, 1, 1, 36, 1, true, ROUND_GAP, Math.PI * 2 - ROUND_GAP * 2)], ["@arcband", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 36, 1, true, ROUND_GAP, Math.PI * 2 - ROUND_GAP * 2)], // 앞이 트인 둥근 벽
   ["@box", "flat", () => new THREE.BoxGeometry(1, 1, 1)], ["@drum", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 32)], ["@hoop", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 40, 1, true)], ["@cone", "flat", () => new THREE.ConeGeometry(1, 1, 24)],
@@ -89,7 +104,7 @@ const load = () => (loading ??= (async () => {
         : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THIN.has(slot) || slot === "flat" ? THREE.DoubleSide : THREE.FrontSide, alphaTest: THIN.has(slot) && map ? 0.45 : 0 }));
     }
   });
-  paints.set("pane", new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })); // 가게의 유리. 색은 가게마다 다르다
+  paints.set("pane", new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#d5f5ff", shininess: 40, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
   paints.set("cloud", new THREE.MeshLambertMaterial({ color: "#ffffff" }));
   const flatPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   for (const s of ["roof", "wall", "thatch", "jleaf", "jp"] as Slot[]) paints.set(s, flatPaint);
@@ -97,6 +112,7 @@ const load = () => (loading ??= (async () => {
   if (await bought) { for (const [k, v] of jp) found.set(k, v); VILLAGE.on = true; }
   for (const [name, slot, make] of UNITS) {
     const g = make(), pos = g.attributes.position.array as Float32Array;
+    if (!g.index) g.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i));
     g.computeBoundingBox(); found.set(name, [{ slot, pos, nor: g.attributes.normal.array as Float32Array, uv: g.attributes.uv.array as Float32Array, col: null, idx: g.index!.array, low: g.boundingBox!.min.y, high: g.boundingBox!.max.y }]);
   }
   await font;
@@ -113,7 +129,7 @@ export function useKit(): "wait" | "here" | "lost" {
 /** Windows and the glass shops shine at night, and clouds are white by day. */
 export const setNightGlass = (night: boolean) => {
   (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
-  (paints.get("pane") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#6a4a1c" : "#000000"); // 밤에는 가게마다 안에 불이 켜진 것처럼 보인다
+  (paints.get("pane") as THREE.MeshPhongMaterial | undefined)?.emissive.set(night ? "#6a4a1c" : "#000000"); // 밤에는 가게마다 안에 불이 켜진 것처럼 보인다
   (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
 };
 /** True when the bought models came (jp.bin), so the town can be built with them. */

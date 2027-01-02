@@ -1883,16 +1883,32 @@ main.stack-main { max-width: none; }
 body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅이 페이지 끝에 두는 빈 자리 (JayiFloat.tsx) */
 .jt-main { box-sizing: border-box; width: 100%; min-height: 0; max-width: none; padding: 0; position: relative; overflow: auto; }
 .jt-name, .jt-stage { font-family: "JTown", system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-.jt-name { position: absolute; top: 14px; left: 18px; z-index: 2; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: #fff; pointer-events: none; text-shadow: 0 0 2px #2b2430, 0 2px 0 #2b2430, 0 0 10px rgb(43 36 48 / .5); }
+.jt-name { position: absolute; top: 14px; left: 18px; z-index: 2; display: flex; align-items: center; gap: 9px; margin: 0; font-size: 29px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: #fffdf1; pointer-events: none; -webkit-text-stroke: 3px #204555; paint-order: stroke fill; text-shadow: 0 3px 0 #204555, 0 4px 10px #152e4744; }
+.jt-name::before { content: ""; width: 34px; height: 39px; background: url("/live/town/rabbit-guide.webp") center / contain no-repeat; filter: drop-shadow(0 2px 1px #25475650); }
 .jt-stage { position: relative; height: 100%; overflow: hidden; background: #d3edfc; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 :root[data-theme="dark"] .jt-stage { background: #141b3c; }
 .jt-stage:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, #db2777 45%, transparent); }
 .jt-lost { max-width: 1180px; margin: 0 auto; padding: 64px 20px 0; font-weight: 700; }
-.jt-top { position: absolute; top: 52px; left: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
-.jt-where, .jt-hint { padding: 6px 11px; border-radius: 999px; font-size: 13px; line-height: 1.35; background: rgb(18 24 38 / .86); color: #f1f5f9; }
+.jt-top { position: absolute; top: 65px; left: 18px; right: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.jt-where { padding: 6px 11px; border-radius: 999px; font-size: 13px; line-height: 1.35; background: rgb(18 24 38 / .86); color: #f1f5f9; }
 .jt-where { font-weight: 700; }
-.jt-hint { background: rgb(255 255 255 / .92); color: #1e293b; }
-.jt-hint[data-asked] { max-width: 440px; border-radius: 14px; padding: 9px 13px; font-size: 14px; line-height: 1.5; word-break: keep-all; } /* 단추로 편 조작법은 글이 길어 모서리를 덜 둥글린다 */
+.jt-hint, .jt-story { box-sizing: border-box; max-width: min(352px, 100%); padding: 13px 16px; border: 1px solid #fff; border-radius: 16px; font-size: 14px; font-weight: 500; line-height: 1.45; color: #214456; background: #fffdf5f5; box-shadow: 0 4px 16px #193d562b; word-break: keep-all; }
+.jt-shortcuts { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 10px 17px; border-radius: 16px; border: 1px solid #ffffff6b; color: #fffef6; background: #123846e8; box-shadow: 0 4px 12px #18344526; font-size: 13px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+.jt-shortcuts span { display: inline-flex; align-items: center; gap: 6px; }
+.jt-shortcuts span + span { padding-left: 16px; border-left: 1px solid #ffffff42; }
+.jt-shortcuts kbd { padding: 3px 5px; border-radius: 5px; background: #fff6da; color: #203b48; font: 800 11px/1 "JTown", sans-serif; letter-spacing: .075em; }
+.jt-shortcuts svg { width: 17px; height: 17px; stroke: #ffd485; stroke-width: 1.8; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.jt-story { position: relative; width: 320px; pointer-events: auto; max-height: 40dvh; overflow-y: auto; touch-action: pan-y; }
+.jt-story small { font-size: 12px; color: #216b6d; font-weight: 700; }
+.jt-story strong { display: block; font-size: 17px; font-weight: 800; }
+.jt-story p { margin: 4px 0 12px; }
+.jt-story button { background: transparent; border: none; font: inherit; color: #285168; cursor: pointer; }
+.jt-story > button { position: absolute; right: 8px; top: 5px; width: 35px; height: 35px; font-size: 22px; }
+.jt-story footer { display: flex; justify-content: space-between; }
+.jt-story footer button { padding: 7px 14px; font-size: 13px; font-weight: 700; border-radius: 22px; }
+.jt-story footer button:disabled { visibility: hidden; }
+.jt-story footer button:last-child { background: #166568; color: #fff; }
+.jt-story button:hover { text-decoration: underline; }
 /* 거래 기록 (예전 토끼굴의 오른쪽 판) */
 .jt-side { position: absolute; top: 14px; right: 16px; display: grid; justify-items: end; gap: 8px; }
 .jt-tick-btn { padding: 7px 12px; border: 1px solid #334155; border-radius: 8px; font-size: 13px; font-weight: 700; background: rgb(18 24 38 / .92); color: #e7ecf5; cursor: pointer; }
@@ -2015,16 +2031,18 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-go[data-kind="site"], .jt-go[data-kind="leave"] { border-color: #64748b; background: #1e293b; color: #f1f5f9; }
 .jt-go[data-kind="site"]:hover, .jt-go[data-kind="leave"]:hover { background: #334155; }
 /* 조작법 다시 보기 (jay, 2027-01-01: "요 기본 설명은 보여줄수 있도록 해줘"): 하늘색 단추. 펴 놓은 동안은 진한 색 (TownScene) */
-.jt-go[data-kind="help"] { border-color: #7dd3fc; background: #e0f2fe; color: #0c4a6e; padding: 5px 12px; font-size: 13px; }
-.jt-go[data-kind="help"]:hover { background: #bae6fd; }
-.jt-go[data-kind="help"] b { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #0369a1; color: #fff; font-size: 12px; line-height: 1; }
-.jt-go[data-kind="help"][aria-expanded="true"] b { background: #fff; color: #0369a1; }
-.jt-go[data-kind="help"][aria-expanded="true"] { border-color: #0369a1; background: #0369a1; color: #fff; }
-/* 기본 모델 고르기 (model.tsx). 조작법 단추와 같은 높이의 알약 하나에 두 모델이 나란히 들어간다 */
-.jt-model { display: inline-flex; align-items: center; gap: 3px; padding: 3px 3px 3px 12px; border: 1px solid #7dd3fc; border-radius: 999px; background: #e0f2fe; color: #0c4a6e; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.jt-go:is([data-kind="help"], [data-kind="trace"]) { border: 1px solid #fff9; box-shadow: 0 2px 0 #23485a59, 0 3px 8px #1b33351f; height: 34px; padding: 5px 13px; font-size: 13px; background: #fffdf2; color: #1b4654; gap: 6px; }
+.jt-go[data-kind="help"] b { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #246273; color: #fff; font-size: 12px; line-height: 1; }
+.jt-go[data-kind="trace"] { background: #194857; color: #fffdf4; }
+.jt-go[data-kind="trace"] svg { color: #ffd475; }
+.jt-go:is([data-kind="help"], [data-kind="trace"]):is(:hover, [aria-expanded="true"]) { background: #ffda84; color: #193744; }
+.jt-go[data-kind="trace"]:is(:hover, [aria-expanded="true"]) svg { color: inherit; }
+.jt-model { display: inline-flex; align-items: center; gap: 3px; padding: 3px 3px 3px 12px; border: 1px solid #fff; border-radius: 999px; background: #fffdf5; color: #12475a; font-size: 13px; font-weight: 700; line-height: 1.4; box-shadow: 0 2px 6px #193d5630; }
 .jt-model > span { margin-right: 5px; white-space: nowrap; }
 .jt-model i { font-style: normal; }
-.jt-model button { padding: 2px 10px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.jt-model :is(button, strong) { padding: 3px 10px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; white-space: nowrap; }
+.jt-model strong { color: #0c5271; background: #dff4fb; }
+.jt-model button { cursor: pointer; }
 .jt-model button:hover { background: #bae6fd; }
 .jt-model button[aria-pressed="true"] { background: #0369a1; color: #fff; }
 .jt-go kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; background: rgb(255 255 255 / .18); }
@@ -2043,14 +2061,14 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-door .jt-sites .jt-go:hover { background: #ffd84d; }
 .jt-door .jt-sites .jt-go kbd { background: rgb(43 36 48 / .12); } .jt-door .jt-sites .jt-go:not(:only-child) { padding-block: .36em .42em; } .jt-door .jt-sites .jt-go:not(:only-child) kbd { display: none; }
 /* 작은 지도: 광장, 건물, 나. 북쪽이 위 (jay, 2026-12-23: "make the map more clean and neat"). 옅은 풀빛 바탕에 크림색 광장, 건물은 제가 선 방향대로 돌린 흰 테두리의 칸이고 이름은 광장 쪽에 쓴다 (hud.tsx) */
-.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 1; container-type: inline-size; overflow: hidden; border: 2px solid #3b3340; border-radius: 16px; background: #cfe7b6; box-shadow: 0 6px 18px rgb(43 36 48 / .22), inset 0 0 0 3px rgb(255 255 255 / .55); cursor: zoom-in; transition: width .22s ease; }
+.jt-map { position: absolute; top: 14px; right: 16px; width: clamp(260px, 21vw, 300px); aspect-ratio: 1; container-type: inline-size; overflow: hidden; border: 3px solid #fff8df; border-radius: 22px; background: #b6dcae; box-shadow: 0 0 0 1.5px #2e5962, 0 5px 16px #193e5438, inset 0 0 0 2px #6e9c7a6b; cursor: zoom-in; transition: width .22s ease; }
 /* 지도를 누르면 두 배로, 다시 누르면 처음 크기로. 화면을 넘지 않게 너비와 높이로 한 번 더 줄인다 */
 .jt-map[data-big] { z-index: 3; width: min(2 * clamp(260px, 21vw, 300px), 100% - 32px, 100dvh - var(--nav-h) - 28px); cursor: zoom-out; }
 @media (prefers-reduced-motion: reduce) { .jt-map { transition: none; } }
 .jt-map i { position: absolute; border-radius: 1.2cqw; background: #fbf3e3; cursor: pointer; } /* 광장을 누르면 그 자리로 걸어간다 (hud.tsx) */
 .jt-map button, .jt-map .jt-mark { position: absolute; display: grid; place-items: center; align-content: center; padding: 0; border: 1.5px solid #fff; border-radius: 1.4cqw; color: #2b2430; font-size: 4.2cqw; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgb(43 36 48 / .35); }
 .jt-map b, .jt-map em { font-size: 3cqw; font-style: normal; font-weight: 400; line-height: 1.05; white-space: nowrap; }
-.jt-map b { position: absolute; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; pointer-events: none; }
+.jt-map b { position: absolute; font-weight: 700; color: #263e49; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; pointer-events: none; }
 /* 분수 */
 .jt-map .jt-mark[data-key="fountain"] { border-color: #e6dac6; border-radius: 50%; background: #8fd3ef; font-size: 6cqw; }
 /* 노천카페: 광장 위의 풀빛 자리에 찻잔 하나 */
@@ -2065,6 +2083,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-map .jt-way[data-way="n"] { top: 1.1cqw; color: #c8342f; } .jt-map .jt-way[data-way="s"] { bottom: 1.1cqw; } .jt-map .jt-way[data-way="e"] { right: 1.4cqw; } .jt-map .jt-way[data-way="w"] { left: 1.4cqw; }
 .jt-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .jt-map polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.jt-map[data-sheet="square"] { background-image: radial-gradient(ellipse at 80% 13%, #ffffff59, transparent 56%), linear-gradient(115deg,#91cfaa, #d6e7a4); }
+.jt-map[data-sheet="square"] i { background: var(--paving); box-shadow: 0 0 0 1px #fff7df; }
+.jt-map button:not([data-mark]) { box-shadow: 0 1.5px 0 #25465378, inset 0 2px 0 #ffffff45; }
 .jt-map { --sand: #f0deb0; --grass: #cfe7b6; --hill: #a5ce82; --path: #e9cf9c; --paving: #fbf3e3; }
 .jt-map [data-part="sand"] { fill: var(--sand); stroke: var(--sand); stroke-width: 9; stroke-linejoin: round; }
 .jt-map [data-part="grass"] { fill: var(--grass); } .jt-map [data-part="hill"] { fill: var(--hill); } .jt-map [data-part="hill"][data-high] { fill-opacity: .62; }
@@ -2152,7 +2173,7 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-bubble svg { position: absolute; left: -3px; top: -3px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .jt-bubble path { fill: #fff; stroke: #3b3340; stroke-width: 3; stroke-linejoin: round; }
 .jt-pad { position: absolute; left: 14px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
-.jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(18 24 38 / .62); color: #fff; font-size: 17px; touch-action: none; }
+.jt-pad button { width: 52px; height: 52px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: #153c4cc7; color: #fffdf4; box-shadow: 0 3px 0 #132b4099, inset 0 1px 0 #fff5; font-size: 17px; touch-action: none; }
 .jt-pad button:first-child { grid-column: 2; }
 .jt-pad button:nth-child(2) { grid-column: 1; }
 .jt-places { max-width: 1180px; margin: 0 auto; padding: 26px 20px 120px; }
@@ -2188,6 +2209,13 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-ask:has(.jt-menu) .jt-ask-four { flex: none; min-height: 0; }
   .jt-ask-o { flex: 0 2 auto; min-height: 44px; overflow-y: auto; font-size: 16px; }
   .jt-ask-n { flex: none; }
+  .jt-name { top: 11px; left: 12px; gap: 6px; font-size: 22px; }
+  .jt-name::before { width: 24px; height: 29px; }
+  .jt-top { top: 50px; left: 10px; }
+  .jt-go:is([data-kind="help"], [data-kind="trace"]) { font-size: 12px; padding-inline: 9px; gap: 4px; }
+  .jt-story, .jt-hint { padding: 10px 12px; font-size: 13px; word-break: normal; }
+  .jt-story strong { font-size: 15px; }
+  .jt-story > button { top: 0; right: 1px; }
   .jt-map { top: 10px; right: 10px; width: 108px; border-width: 2px; border-radius: 10px; }
   /* 작을 때는 모양만. 누르면 커지고, 이름이 보이고, 건물을 고를 수 있다 */
   .jt-map:not([data-big]) :is(button, .jt-mark) { border-width: 1px; border-radius: 2px; pointer-events: none; }
@@ -2196,11 +2224,12 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-map:not([data-big]) :is(button, .jt-mark) > *, .jt-map:not([data-big]) b { display: none; }
   .jt-map[data-big] { z-index: 3; width: min(360px, 100% - 20px); }
   .jt-model i { display: none; } /* 작은 지도 밑으로 들어가지 않게 */
-  .jt-model { padding-left: 9px; }
+  .jt-model { padding-left: 8px; font-size: 12px; order: -1; }
+  .jt-model :is(button, strong) { padding-inline: 7px; }
   .jt-model > span { margin-right: 1px; }
   .jt-me { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 1.5px; }
   .jt-stage[data-in=""] .jt-top { right: 128px; }
-  .jt-go kbd, .jt-tell kbd, .jt-hint:not([data-asked]), .jt-bar .jt-speed { display: none; }
+  .jt-go kbd, .jt-tell kbd, .jt-bar .jt-speed { display: none; }
   .jt-bar { position: absolute; left: 10px; right: 84px; bottom: 10px; }
   .jt-side { z-index: 1; }
   .jt-main:has(.jt-stage[data-agora]) .jt-name { opacity: 0; } /* 폰의 아고라에서는 게임 이름 자리에 단추가 선다 */

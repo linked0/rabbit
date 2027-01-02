@@ -1,21 +1,37 @@
 import * as THREE from "three";
 import { canvasTexture } from "./art";
-import { SEA, TOP_DEEP, browZ, heightAt, hillAt, inland, lowland, offEdge, slopeAt, topHalf, type Way } from "./ground";
+import { PINES, SEA, TOP_DEEP, TREES, browZ, heightAt, hillAt, inland, lowland, offEdge, slopeAt, topHalf, type Way } from "./ground";
 
 // 땅의 그물 (ground.ts 의 높이를 그대로 따른다). 낮은 땅의 그물은 언덕의 등마루를 조금 지나 위의 들 밑으로 들어가며 끝나고, 들의 그물은 등마루에서 시작한다. 그래서 어느 쪽에서 보아도 사이가 벌어지지 않는다
 // (jay, 2027-01-01: "이 단차 공간을 잘 이어줘").
 
-/** Soft light and dark patches, nearly white: the ground's own colour comes from its corners. */
+/** Clusters of brush marks at two scales. Wrap the strokes, including the ones crossing a corner of the tile. */
 export const mottled = () => {
   let q = 5; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, S = 512, map = canvasTexture(S, S, (g) => {
-    g.fillStyle = "#f4f6ee"; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 260; i++) { const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 46; g.fillStyle = i % 2 ? "rgba(178,206,160,.22)" : "rgba(255,255,236,.3)"; for (const a of [-S, 0, S]) for (const b of [-S, 0, S]) { g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fill(); } }
+    g.fillStyle = "#eff4ec"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 520; i++) {
+      const x = rnd() * S, y = rnd() * S, angle = Math.sin(x * 0.036 + y * 0.012) * 0.6;
+      const r = i < 120 ? 20 + rnd() * 26 : 1 + rnd() * 4;
+      g.fillStyle = i % 2 ? "rgba(145,188,157,.15)" : "rgba(255,254,221,.36)";
+      g.beginPath();
+      for (let j = 0; j < 4; j++) {
+        const w = r * (0.45 + rnd() * 0.55), h = w * (r > 5 ? 0.46 : 0.25);
+        const px = (x + (rnd() - 0.5) * r * 2 + S) % S, py = (y + (rnd() - 0.5) * r * 2 + S) % S;
+        const a = angle + 0.4 * rnd();
+        for (let u = px - S; u < S + w; u += S) for (let v = py - S; v < S + w; v += S) {
+          if (u < -w || v < -w) continue;
+          g.moveTo(u + w * Math.cos(a), v + w * Math.sin(a));
+          g.ellipse(u, v, w, h, a, 0, Math.PI * 2);
+        }
+      }
+      g.fill();
+    }
   });
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 };
-const c = (s: string) => new THREE.Color(s), GRASS = c("#9fce78"), DEEP = c("#86bb66"), SAND = c("#f4e2b4"), WET = c("#d9c08c");
-const FIELDS = ["#e8cd78", "#b9d676", "#9fce78", "#dfc06a", "#a9c96a", "#efdc94", "#8fbf66"].map(c);
+const c = (s: string) => new THREE.Color(s), GRASS = c("#9bd56e"), DEEP = c("#55ae7a"), SAND = c("#ffe4b3"), WET = c("#d2b887");
+const FIELDS = ["#f2cb6e", "#c7db75", "#99ce6d", "#e5b353", "#b2cf66", "#f1dd91", "#74b96d"].map(c);
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const k01 = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
@@ -28,15 +44,30 @@ function net(cols: number, rows: number, at: (i: number, j: number) => [number, 
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-const SHADE = c("#76ab5c");
+const SHADE = c("#347b68"), SUN = c("#cbdf70");
 /** Sand where the ground comes down to the sea, wet at the water's edge. */
 const beach = (out: THREE.Color, h: number, shore: number) => out.lerp(SAND, 1 - k01(Math.min(shore, h * 3 + shore * 0.4), 5, 10)).lerp(WET, 1 - k01(h, SEA - 0.1, SEA + 0.9));
 /** The low land: flat round the square, sand where it goes under the sea, and the high hill behind the square, grass all the way up. */
 export function lowNet() {
   const step = 2.5, x0 = -190, z0 = -140, cols = 153, rows = 101, X = (i: number) => x0 + i * step, Z = (j: number) => z0 + j * step, y = (i: number, j: number) => lowland(X(i), Z(j));
+  // Only shade the few vertices within each crown, even beyond the moving shadow map.
+  const shade = new Float32Array(cols * rows);
+  for (const [a, b, size] of [...TREES, ...PINES]) {
+    const i0 = Math.round((a - x0) / step), j0 = Math.round((b - z0) / step);
+    for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
+      if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
+      const d2 = ((X(i) - a) ** 2 + (Z(j) - b) ** 2) / (size * size);
+      shade[j * cols + i] = Math.max(shade[j * cols + i], 0.64 * (1 - k01(d2, 0, 9)));
+    }
+  }
   return net(cols, rows, (i, j) => [X(i), y(i, j), Z(j)], (x, h, z, out) => {
     const k = hillAt(x, z), top = k01(k, 0.6, 1); // 등마루에 가까울수록 위의 들과 같은 빛이 된다
-    out.copy(GRASS).lerp(DEEP, k01(h, 1, 12) * (0.8 - 0.55 * top) + hash(Math.round(x / 9), Math.round(z / 9)) * 0.14 * (1 - top)).lerp(SHADE, 0.6 * k01(slopeAt(x, z), 0.8, 1.3));
+    // Streaks of warm grass follow the hillside and fade into the meadow at its brow.
+    const patch = Math.sin(x * 0.12 + z * 0.09) * Math.cos(z * 0.21 + 1.2 * Math.sin(x * 0.15));
+    out.copy(GRASS).lerp(DEEP, 0.25 + (1 - top) * (k01(h, 1, 12) * 0.32 - patch * 0.24))
+      .lerp(SUN, Math.max(0, patch) * (1 - top) * 0.45)
+      .lerp(SHADE, 0.6 * k01(slopeAt(x, z), 0.8, 1.3));
+    out.lerp(SHADE, shade[(z - z0) / step * cols + (x - x0) / step]);
     beach(out, h, Math.max(inland(x, z), k > 0.02 ? h * 3 : 0));
   }, (i, j) => Z(j) > browZ(X(i)) - 12 && [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => y(i + a, j + b) > -4.1));
 }

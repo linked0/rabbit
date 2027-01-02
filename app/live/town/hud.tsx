@@ -7,7 +7,7 @@ import { ALICE } from "@/lib/office/spec";
 import { SPEEDS, actOf, actText, type Play } from "./trade";
 import { RUN, marketOf } from "./run";
 import { CAFE_NAME } from "./menu";
-import { AGORA, AGORA_ICON, AGORA_NAME, CAFE, LANES, PLACES, POOL, SPANS, SQUARE, START, ZONES, edgeAt, frame, type Place, type XZ } from "./places";
+import { AGORA, AGORA_ICON, AGORA_NAME, BEDS, CAFE, LANES, PLACES, POOL, SPANS, SQUARE, START, ZONES, edgeAt, frame, type Place, type XZ } from "./places";
 import { CAMINO, CLIMB, HILLS, HILLWAY, LIFT, SHORELINE, SHOREWAY, TRAIL, VIEWS, browZ, hillLine, onTop, type Outlook } from "./ground";
 import { OUTLOOKS } from "./nearby";
 import { toneOf } from "./agora";
@@ -15,6 +15,7 @@ import { drawSketch, sketchText } from "./sketch";
 import { before, controls, noteOf, rowNote, typingNote, waiting, type Key, type Line, type Player } from "./talk";
 import { AliceForm, Before } from "./bubble";
 import { Typed } from "./typed";
+import { TradeLine } from "./journey";
 
 // 화면 위에 얹는 게임 화면들: 문 위의 설명과 문 양옆의 단추, 오른쪽 위의 작은 지도, 아래의 대화 상자, 그리고 베렉스 홀에서만 보이는
 // 거래 기록과 재생 막대. 대화 상자와 막대는 예전 3D 거리와 토끼굴의 것을 옮겼다.
@@ -40,6 +41,19 @@ export function DoorSigns({ at, on, place, lang, enter, site }: { at: RefObject<
       <div className="jt-over" aria-live="polite"><b>{place.icon} {pick(lang, place.name.ko, place.name.en)}</b><p>{pick(lang, place.blurb.ko, place.blurb.en)}</p></div>
       <button type="button" className="jt-go" data-kind="in" onClick={enter}><span>🚪 {pick(lang, "안으로 들어가기", "Go inside")}</span> <kbd>Enter ↵</kbd></button>
       <div className="jt-sites">{site}</div>
+    </div>
+  );
+}
+
+/** First-look shortcuts leave the horizon free. Full instructions stay under How to play. */
+export function WalkHints({ lang, touch }: { lang: Lang; touch: boolean }) {
+  const t = (ko: string, en: string) => pick(lang, ko, en);
+  return (
+    <div className="jt-shortcuts">
+      <span>{touch ? t("방향 패드로 걷기", "Walk with the pad") : <><kbd>WASD</kbd> {t("걷기", "Move")}</>}</span>
+      <span><svg viewBox="0 0 20 20" aria-hidden><path d="M2 10h16M6 6l-4 4 4 4m8-8 4 4-4 4" /></svg>{t("끌어서 둘러보기", "Drag to look")}</span>
+      {!touch && <span><svg viewBox="0 0 20 20" aria-hidden><rect x="4" y="1" width="12" height="18" rx="6" /><path d="M10 5v4" /></svg>{t("휠로 확대", "Scroll to zoom")}</span>}
+      <span><svg viewBox="0 0 20 20" aria-hidden><path d="m3 2 14 8-6 1 4 6-3 1-4-6-4 4Z" /></svg>{touch ? t("눌러서 대화 또는 입장", "Tap to talk or enter") : t("클릭해서 대화 또는 입장", "Click to talk or enter")}</span>
     </div>
   );
 }
@@ -74,10 +88,16 @@ const SIDE = 128, back = (z: number): XZ[] => [[-SIDE, z], [SIDE, z]], ISLE = po
  *  Everywhere else (the grass, the sea) it is a magnifier, and a click makes the map twice as big, or small
  *  again (jay, 2026-12-23: "When clicking the map, it bloated 200% and it restored to the original size when clicking it again"). On a phone
  *  it is a small picture, and a tap opens it. */
-export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk, onView, onLift, cafe }: {
-  me: RefObject<HTMLDivElement>; sheet: Sheet; near: string; lang: Lang; onPick: (p: Place) => void; onCafe: () => void; onAgora: () => void; onWalk: (x: number, z: number) => void; onView: (k: Outlook["key"]) => void; onLift: () => void; cafe: boolean;
+export function MiniMap({ tradeStep, me, sheet, near, lang, onPick, onCafe, onAgora, onWalk, onView, onLift, cafe }: {
+  tradeStep: number; me: RefObject<HTMLDivElement>; sheet: Sheet; near: string; lang: Lang; onPick: (p: Place) => void; onCafe: () => void; onAgora: () => void; onWalk: (x: number, z: number) => void; onView: (k: Outlook["key"]) => void; onLift: () => void; cafe: boolean;
 }) {
-  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => { e.stopPropagation(); if (matchMedia("(max-width: 700px)").matches) setBig(false); go(); }, // 폰에서는 커진 지도가 화면을 다 가리니, 고르면 접는다
+  const [big, setBig] = useState(false), choose = (go: () => void) => (e: MouseEvent) => {
+      e.stopPropagation();
+      if (matchMedia("(max-width: 700px)").matches) setBig(false);
+      // A pointer selection should leave Enter and the movement keys with the game.
+      if (e.detail) e.currentTarget.closest<HTMLElement>(".jt-stage")?.focus({ preventScroll: true });
+      go();
+    },
     // 돌바닥 위를 누른 자리를 땅의 좌표로 바꾼다
     walk = (e: MouseEvent<HTMLElement>) => { // 테두리 안쪽이 땅이다
       const m = e.currentTarget.parentElement!, r = m.getBoundingClientRect(), { x, z, w } = SHEETS.square; e.stopPropagation();
@@ -93,7 +113,15 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
         {/* 광장과 북쪽 통로. 광장의 모퉁이는 실제와 같은 만큼 둥글고, 가장자리에 구역마다 그 색의 띠를 두른다 */}
         {LANES.map(([x0, z0, x1, z1]) => <i key={z0} style={on((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 2, z1 - z0)} onClick={walk} />)}
         <i data-key="square" style={{ ...on(0, 0, SQUARE.half * 2 + 2, SQUARE.half * 2 + 2), borderRadius: `${((SQUARE.round + 1) / (SQUARE.half * 2 + 2)) * 100}%` }} onClick={walk} />
-        <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden>{BANDS.map(({ key, color, line }) => <polyline key={key} points={line} stroke={color} strokeWidth={1.5} />)}</svg>
+        <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden>
+          <path d="M-4 -34v68m8-68v68M-34 -3h68M-34 3h68" fill="none" stroke="#cfa16b" strokeWidth=".6" opacity=".44" />
+          <ellipse rx={POOL.a + 4} ry={POOL.b + 4} fill="var(--paving)" stroke="#78bdb2" strokeWidth=".85" />
+          {BEDS.map(([bx, bz, r]) => <g key={bx + "," + bz} transform={`translate(${bx} ${bz})`}>
+            <circle r={r + 0.6} fill="#72b08c" /><circle cy={-0.6} r={r} fill="#ff9eaa" /><circle cx={-0.55} cy={-1.4} r={1.4} fill="#ffd0cd" />
+          </g>)}
+          {BANDS.map(({ key, color, line }) => <polyline key={key} points={line} stroke={color} strokeWidth={1.5} />)}
+          {tradeStep >= 0 && <TradeLine step={tradeStep} />}
+        </svg>
         {/* 분수는 표시일 뿐 누르는 곳이 아니다. 누르면 그 아래의 광장이 받는다 */}
         <span className="jt-mark" data-key="fountain" style={on(0, 0, POOL.a * 2, POOL.b * 2)} aria-hidden>⛲</span>
         {PLACES.map((p) => {
@@ -116,7 +144,7 @@ export function MiniMap({ me, sheet, near, lang, onPick, onCafe, onAgora, onWalk
       </>) : (<>
         <svg viewBox={`${x} ${z} ${w} ${w}`} aria-hidden><polygon points={FIELDS} data-part="grass" /><polyline points={points(CAMINO)} data-part="path" data-wide="most" /><polyline points={points(CLIMB)} data-part="path" data-wide /></svg>
         {mark("lift", "🛗", t("리프트", "Lift"), t("리프트 타고 광장으로", "Ride the lift down to the square"), [LIFT.top[0], LIFT.top[1] + 2], onLift, "beside")}{mark("ridge", OUTLOOKS.ridge.icon, t("서쪽 끝", "West end"), t(OUTLOOKS.ridge.name.ko, OUTLOOKS.ridge.name.en), [VIEWS[3].at[0] - 2, VIEWS[3].at[1] - 2], () => onView("ridge"), "beside")}{mark("town", OUTLOOKS.town.icon, t("전망 자리", "Lookout"), t(OUTLOOKS.town.name.ko, OUTLOOKS.town.name.en), [VIEWS[2].at[0] - 16, VIEWS[2].at[1] - 2], () => onView("town"))}
-        {mark("santiago", "⛪", t("산티아고 가는 길", "Way to Santiago"), t("들길 끝까지 걷기", "Walk to the end of the field path"), [CAMINO[CAMINO.length - 1][0], CAMINO[CAMINO.length - 1][1] + 2], () => onWalk(...CAMINO[CAMINO.length - 1]))}
+        {mark("santiago", "⛪", t("산티아고 가는 길", "Way to Santiago"), t("들길 끝까지 걷기", "Walk to the end of the field path"), [CAMINO[CAMINO.length - 1][0], CAMINO[CAMINO.length - 1][1] + 2], () => onView("santiago"))}
       </>)}
       {WAYS.map(([key, ko, en]) => <span key={key} className="jt-way" data-way={key} aria-hidden>{t(ko, en)}</span>)}
       <div ref={me} className="jt-me" aria-hidden />

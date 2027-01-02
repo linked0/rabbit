@@ -57,40 +57,65 @@ const smoothRabbit = () => (smooth ??= (() => {
   }).catch(() => null);
 })());
 
-/** A puff of white balls that spreads and fades: the "뿅". `at` is world space; a new `id` starts a new puff. */
+/** Four-point glints in a single camera-facing burst when the guide pops up. */
 export function Poof({ at, id }: { at: THREE.Vector3; id: number }) {
-  const g = useRef<THREE.Group>(null), t = useRef(1);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false }), []);
-  const ball = useMemo(() => new THREE.SphereGeometry(0.16, 10, 8), []);
-  useEffect(() => { t.current = 0; }, [id]);
-  useFrame((_, dt) => {
-    if (!g.current) return;
-    t.current = Math.min(1, t.current + dt * 2.4);
-    const k = t.current, show = k < 1;
-    g.current.visible = show && id > 0;
-    g.current.position.copy(at);
-    g.current.children.forEach((c, i) => { const a = (i / 10) * Math.PI * 2; c.position.set(Math.cos(a) * k * 0.9, Math.sin(a * 2) * 0.2 + k * 0.5, Math.sin(a) * k * 0.9); c.scale.setScalar(0.6 + k * 1.4); });
-    mat.opacity = 0.95 * (1 - k);
+  const glints = useRef<THREE.InstancedMesh>(null), t = useRef(1);
+  const pose = useMemo(() => new THREE.Object3D(), []);
+  const sparkle = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 1);
+    s.quadraticCurveTo(0.12, 0.1, 0.78, 0);
+    s.quadraticCurveTo(0.12, -0.1, 0, -1);
+    s.quadraticCurveTo(-0.12, -0.1, -0.78, 0);
+    s.quadraticCurveTo(-0.12, 0.1, 0, 1);
+    return s;
+  }, []);
+  useEffect(() => { if (id) t.current = 0; }, [id]);
+  useFrame(({ camera }, dt) => {
+    const burst = glints.current;
+    if (!burst || t.current >= 1) return;
+    const k = t.current = Math.min(1, t.current + dt * 1.8);
+    burst.visible = k < 1;
+    burst.position.copy(at);
+    burst.quaternion.copy(camera.quaternion);
+    for (let i = 0; i < burst.count; i++) {
+      const a = i * 2.4, radius = 0.15 + k * (2 - k) * (0.3 + (i % 3) * 0.17);
+      pose.position.set(Math.cos(a) * radius, Math.sin(a) * radius + 0.22 * k, 0);
+      pose.rotation.z = a - k * 1.6;
+      pose.scale.setScalar((i % 2 ? 0.12 : 0.08) * Math.sin(k * Math.PI));
+      pose.updateMatrix();
+      burst.setMatrixAt(i, pose.matrix);
+    }
+    burst.instanceMatrix.needsUpdate = true;
   });
-  return <group ref={g} visible={false}>{Array.from({ length: 10 }, (_, i) => <mesh key={i} geometry={ball} material={mat} />)}</group>;
+  return (
+    <instancedMesh ref={glints} args={[undefined, undefined, 10]} visible={false} frustumCulled={false} raycast={() => null}>
+      <shapeGeometry args={[sparkle, 4]} />
+      <meshBasicMaterial color="#ffe49e" />
+    </instancedMesh>
+  );
 }
 
 /** The pixel rabbit at Alice's shoulder, looking the way she looks, or a little bigger on the other side of her head while `out`. A click on it calls it (`onPick`).
  *  `spot` always says where it is, and `onOver` hears whether the pointer is on it. */
 export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, onPick }: { walker: MutableRefObject<Walker>; out: boolean; talking: boolean; calm: boolean; spot: THREE.Vector3; onOver: (on: boolean) => void; onPick: () => void }) {
-  const g = useRef<THREE.Mesh>(null), near = useRef<THREE.Sprite>(null), k = useRef(0), grow = useRef(0), over = useRef(false), puff = useRef(new THREE.Vector3()), [poof, setPoof] = useState(0), first = useRef(true);
+  const g = useRef<THREE.Mesh>(null), near = useRef<THREE.Sprite>(null), k = useRef(0), grow = useRef(0), over = useRef(false), puff = useRef(new THREE.Vector3()), [poof, setPoof] = useState(0), previous = useRef(out);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true }), []), [body, setBody] = useState(rabbit);
   useEffect(() => { let on = true; smoothRabbit().then((g) => { if (on && g) setBody(g); }); return () => { on = false; }; }, []);
   const air = useMemo(() => new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }), []); // 작아서 누르기 어려우니, 눌리는 자리는 그림보다 넓다
   const spot = useMemo(() => new THREE.Vector3(), []), side = useMemo(() => new THREE.Vector3(), []), want = useMemo(() => new THREE.Vector3(), []), turn = useMemo(() => new THREE.Euler(), []), placed = useRef(false);
   const point = (on: boolean) => { over.current = on; onOver(on); document.body.style.cursor = on ? "pointer" : ""; };
-  useEffect(() => { if (first.current) { first.current = false; return; } setPoof((n) => n + 1); }, [out]);
+  useEffect(() => {
+    if (previous.current !== out && !calm) setPoof((n) => n + 1);
+    previous.current = out;
+  }, [out, calm]);
   useEffect(() => () => { if (over.current) document.body.style.cursor = ""; }, []);
   useFrame(({ clock, camera, size }, raw) => {
     const w = walker.current, her = w.seat ?? w, dt = Math.min(raw, 0.05), m = camera.matrixWorld.elements;
-    k.current += ((out ? 1 : 0) - k.current) * Math.min(1, dt * 14); // 뿅: 빠르게 커지고 줄어든다
-    grow.current += ((over.current ? 1 : 0) - grow.current) * Math.min(1, dt * 12); // 손가락을 올리면 조금 커져서, 누를 수 있다는 것이 보인다
-    const p = k.current, low = w.seat ? SIT : 0, bob = calm ? 0 : Math.sin(clock.elapsedTime * (out ? 2.2 : 6)) * (out ? 0.06 : 0.02);
+    k.current += ((out ? 1 : 0) - k.current) * (calm ? 1 : Math.min(1, dt * 14)); // 뿅: 빠르게 커지고 줄어든다
+    grow.current += ((over.current ? 1 : 0) - grow.current) * (calm ? 1 : Math.min(1, dt * 12)); // 손가락을 올리면 조금 커져서, 누를 수 있다는 것이 보인다
+    const p = k.current, low = w.seat ? SIT : 0, t = calm ? 0 : clock.elapsedTime;
+    const bob = 0.032 * Math.sin(t * 3.4) + 0.015 * Math.sin(t * 5.1) + 0.04 * p * Math.sin(t * 2.2);
     turn.set(0, her.heading, 0);
     // 그녀의 오른쪽과 등 뒤를 합친 방향이 화면의 어느 쪽인지 보고, 그쪽 옆에 선다. 반대편으로 옮길 때는 머리 뒤로 미끄러지듯 간다
     const h0 = her.heading, sx = -Math.cos(h0) - 0.6 * Math.sin(h0), sz = Math.sin(h0) - 0.6 * Math.cos(h0), where = sx * m[0] + sz * m[2] < 0 ? -1 : 1;
@@ -101,7 +126,9 @@ export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, on
     here.set(her.x + spot.x, w.y + spot.y - low + bob, her.z + spot.z); puff.current.copy(here);
     if (!g.current) return;
     const h = (SMALL + (BIG - SMALL) * p) * (1 + grow.current * 0.3);
-    g.current.position.copy(here); g.current.scale.setScalar(h); g.current.rotation.y = h0;
+    g.current.position.copy(here); g.current.scale.setScalar(h);
+    // A nod on hover and a slower ear-to-ear tilt, both in the direction Alice faces.
+    g.current.rotation.set(calm ? 0 : 0.08 * Math.sin(t * 3.4 - 0.6) + grow.current * 0.18, h0, 0.12 * Math.sin(t * 1.9), "YXZ");
     const px = (2 * camera.position.distanceTo(here) * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360)) / size.height; // 토끼가 있는 자리에서 화면의 1픽셀은 몇 m 인가
     near.current?.scale.setScalar(Math.max(REACH, FINGER * px) / h);
   });
@@ -110,7 +137,7 @@ export function GenieRabbit({ walker, out, talking, calm, spot: here, onOver, on
     <mesh ref={g} geometry={body} material={mat} raycast={() => null}>
       <sprite ref={near} material={air} raycast={nearest} onClick={hit} onPointerOver={(e) => { e.stopPropagation(); point(true); }} onPointerOut={() => point(false)} />
     </mesh>
-    <Poof at={puff.current} id={poof} />
+    {!calm && <Poof at={puff.current} id={poof} />}
   </>);
 }
 /** The rabbit is nearer to a click than whatever stands within a metre and a half in front of it: Alice's own click area reaches past her shoulder and used to take the click. */

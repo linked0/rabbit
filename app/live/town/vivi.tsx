@@ -7,7 +7,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import { HIP, OUT, STRAP, strap } from "./bag";
 import { FORK_GRIP, enjoy, gripAt, lap, reach, walk } from "./body";
-import { SEAT, afoot, bag, held } from "./walk";
+import { SEAT, afoot, bag, held, wrap } from "./walk";
+import { hairRibbon } from "./ribbon";
 
 // 앨리스가 된 Vivi (jay, 2026-12-21: "can you search free library for our character"). VRoid 의 샘플 캐릭터 Vivi 이고, 파일 안에 CC0 라고
 // 적혀 있다 (https://github.com/madjin/vrm-samples). 파란 원피스를 무릎까지 늘이고, 금발에 흰 스타킹으로 바꾸고, 쓰지 않는 표정을 빼고
@@ -53,6 +54,13 @@ const load = () => (loading ??= (async () => {
   VRMUtils.rotateVRM0(vrm); // 앞이 +z 가 되게
   vrm.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.frustumCulled = false; } });
   vrm.scene.scale.setScalar(TALL / box.setFromObject(vrm.scene).max.y);
+  vrm.humanoid.getRawBoneNode("head")?.add(hairRibbon());
+  // Retain the fabric's painted seams in full sun.
+  for (const mat of vrm.materials ?? []) {
+    if (mat.name.includes("Tops_01_CLOTH") && "color" in mat && mat.color instanceof THREE.Color) {
+      mat.color.multiply(new THREE.Color("#c2e1fb"));
+    }
+  }
   // 머리카락은 몸의 움직임에만 흔들린다. 동네를 걷는 속도까지 받으면 뒤로 눕는다
   vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.joints.forEach((x) => { x.center = vrm.scene; }); vrm.springBoneManager?.setInitState();
   const hips = vrm.humanoid.getNormalizedBoneNode("hips")?.getWorldPosition(new THREE.Vector3()).y;
@@ -69,15 +77,25 @@ function skirt(vrm: VRM, go: number, t: number, seated = false) {
     const fold = (b: string, x: number, z = 0) => { const o = vrm.scene.getObjectByName(`J_Sec_${S}_Skirt${b}`); if (o) o.rotation.set(x, 0, z); };
     if (seated) { fold("Front1", 0); fold("Back1", 0); fold("Side1", 1.4, -k * 0.15); fold("Side2", -0.45); continue; } // 옆자락 끝은 무릎 곁으로 늘어진다
     const leg = k * Math.sin(t) * 0.5 * go + 0.08 * go;
-    fold("Side2", 0);
+    // The loose hem follows the upper fold a little later in the stride.
+    fold("Side2", k * Math.sin(t - 0.9) * 0.11 * go, -k * 0.05 * go);
     fold("Front1", Math.max(0, leg) * 0.75); fold("Back1", Math.min(0, leg) * 0.75); fold("Side1", leg * 0.2);
   }
 }
 /** One frame of her body: `go` is 0 standing and 1 running, `t` the step, `now` the clock. `seated` is at a café table, where she waits
  *  with her hands on her lap until her order is in her hand (`held`). `calm` holds it without lifting it. */
-function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false) {
+function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm = false, bend = 0) {
   const turn = (b: string, x: number, y = 0, z = 0) => { vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(x, y, z); };
-  if (!seated) { walk(turn, go, t, now); reach(turn, go, t, bag.lift); }
+  if (!seated) {
+    walk(turn, go, t, now);
+    reach(turn, go, t, bag.lift);
+    // Lead a change of direction with her gaze and bank gently into it. Keep her
+    // hips and feet in the walk cycle and her hand aligned when opening the bag.
+    const glance = (1 - go) * Math.sin(now * 0.77) * Math.sin(now * 0.43);
+    const head = vrm.humanoid.getNormalizedBoneNode("head"), spine = vrm.humanoid.getNormalizedBoneNode("spine");
+    if (head) head.rotation.y += 0.17 * glance + 0.28 * bend;
+    if (spine) spine.rotation.z += (0.028 * glance + 0.09 * bend * go) * (1 - bag.lift);
+  }
   else if (held.how) { grip.position.set(...gripAt(held.r, vrm.scene.scale.x)); enjoy(turn, now, calm ? -1 : now - held.since, held.how, held.cup, held.r, held.food);
     if (held.food === "fork") { right.position.set(...FORK_GRIP.at); right.quaternion.copy(forkWay); } else { right.position.set(0.046, -0.05, 0.002); right.rotation.set(-Math.PI / 2, 0, 0); } }
   else lap(turn, now);
@@ -86,17 +104,20 @@ function act(vrm: VRM, go: number, t: number, now: number, seated = false, calm 
 
 /** Alice, moving the way her parent moves over the ground. Nothing is drawn until her file is here; `onFail` says it never will be. */
 export function Vivi({ calm, onFail }: { calm: boolean; onFail: () => void }) {
-  const [vrm, setVrm] = useState<VRM | null>(null), g = useRef<THREE.Group>(null), last = useRef({ x: 0, z: 0, t: 0, go: 0 });
+  const [vrm, setVrm] = useState<VRM | null>(null), g = useRef<THREE.Group>(null), last = useRef({ x: 0, z: 0, t: 0, go: 0, yaw: 0, bend: 0 });
   useEffect(() => { let on = true; load().then((v) => { if (on) { act(v, 0, 0, 0); v.update(0); v.springBoneManager?.reset(); setVrm(v); } }, () => { if (on) onFail(); }); return () => { on = false; }; }, [onFail]);
   useEffect(() => { if (!vrm) return; held.grip = grip; held.right = right; bag.hang = hang; return () => { if (held.grip === grip) held.grip = held.right = null; if (bag.hang === hang) bag.hang = null; }; }, [vrm]);
   useFrame(({ clock }, raw) => {
     const p = g.current?.parent, l = last.current, dt = Math.min(raw, 0.05), now = clock.elapsedTime;
     if (!vrm || !p) return;
     vrm.expressionManager?.setValue("relaxed", 0.45);
-    if (calm) { const seated = !!p.userData.seated; act(vrm, 0, 0, now, seated, true); g.current!.position.y = seated ? -drop : 0; vrm.update(0); return; } // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
+    if (calm) { const seated = !!p.userData.seated; act(vrm, 0, 0, 0, seated, true); g.current!.position.y = seated ? -drop : 0; vrm.expressionManager?.setValue("blink", 0); vrm.update(0); return; } // 움직임을 줄인 화면에서도 앉는 자세는 잡는다
     const seated = !!p.userData.seated, running = afoot(p, l);
+    const rate = wrap(p.rotation.y - l.yaw) / Math.max(0.001, dt);
+    l.bend = THREE.MathUtils.damp(l.bend, running ? THREE.MathUtils.clamp(rate / 6, -1, 1) : 0, 10, dt);
+    l.yaw = p.rotation.y;
     l.go += ((running ? 1 : 0) - l.go) * Math.min(1, dt * 11); l.t += dt * 11;
-    act(vrm, l.go, l.t, now, seated);
+    act(vrm, l.go, l.t, now, seated, false, l.bend);
     g.current!.position.y += ((seated ? -drop : 0) - g.current!.position.y) * Math.min(1, dt * 10); // 의자에 앉으면 몸을 내린다
     vrm.expressionManager?.setValue("blink", Math.max(0, 1 - Math.abs((now % 4.3) - 0.09) / 0.08));
     vrm.update(dt);
