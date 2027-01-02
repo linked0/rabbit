@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { BOX, UNSEEN, softenPaint } from "./art";
+import { BOX, UNSEEN } from "./art";
 import { FRAMES, LIFT, heightAt, liftAt } from "./ground";
 import { Kit } from "./kit";
+import { paintedModel, usePaintedModel } from "./painted";
 import type { Put } from "./pieces";
 
 // 언덕을 오르내리는 리프트 (jay, 2027-01-01: "리프트를 타고 올라갈 수 있도록 하고, 올라갈때는 원더랜드 전망이 보이도록 해줘"). 지붕도 벽도 없는 둥근 마루가 두 줄에 매달려 잔디 비탈 위를 비스듬히 오르므로, 가는 동안 광장과
@@ -18,7 +18,7 @@ import type { Put } from "./pieces";
 /** Where the platform is now (0 below, 1 above), and whether Alice is on it. TownScene moves it. */
 export const lift = { k: 0, riding: false };
 
-const X = LIFT.at[0], R = LIFT.r, FRAME = "#d3202f", RAIL = "#f03a3f", GOLD = "#ffd257", CREAM = "#fff6e2", STONE = "#d9ceb8", GUARD = 1.84;
+const X = LIFT.at[0], R = LIFT.r, FRAME = "#fa857a", RAIL = "#ff9880", GOLD = "#ffdb96", CREAM = "#fff6e2", STONE = "#d9ceb8", GUARD = 1.84;
 const SIDE = R + 0.34, HANG = 3.3; // 줄은 마루의 양옆에, 마루에서 이만큼 위에 있다. 그 사이로는 아무것도 지나지 않아서, 타고 있는 동안 앞이 트여 있다
 const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: string, r?: Put["r"]): Put => ({ p: "@box", at: [x, y, z], r, s: [w, h, d], tint: { flat: c } });
 const drum = (x: number, y: number, z: number, r: number, h: number, c: string, turn?: Put["r"]): Put => ({ p: "@drum", at: [x, y, z], r: turn, s: [r, h, r], tint: { flat: c } });
@@ -28,24 +28,13 @@ const LINE = Array.from({ length: 33 }, (_, i) => { const { y, z } = liftAt(i / 
 const PIECES = LINE.slice(1).map(([y, z], i) => { const [y0, z0] = LINE[i]; return { y: (y + y0) / 2, z: (z + z0) / 2, long: Math.hypot(y - y0, z - z0), lean: Math.atan2(y - y0, z0 - z) }; });
 /** The posts stand a little outside the lines. At both ends a beam joins them over the way on and off, and a wheel turns there. */
 const posts = POSTS.map((k) => { const { y, z } = liftAt(k), at = k === 0 ? FRAMES[0] : k === 1 ? FRAMES[1] : z; return { k, z: at, top: y + HANG + 0.35, foot: Math.min(heightAt(X - SIDE - 0.4, at), heightAt(X + SIDE + 0.4, at)) - 0.5 }; });
-const STEEL = "#21405a", WINE = "#90223a", BRASS = "#cc8535", SIDES = [-1, 1];
+const STEEL = "#69849e", WINE = "#d36f6b", BRASS = "#e8a45c", SIDES = [-1, 1];
 const rounded = (...args: Parameters<typeof b>): Put => ({ ...b(...args), p: "@roundBox" });
 
 const stations = posts.filter(({ k }) => k === 0 || k === 1);
 const enamel = new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#52423c", shininess: 46 });
-type Assembly = Record<"Car" | "Station" | "Yoke" | "Roller", THREE.BufferGeometry>;
-let railway: Promise<Assembly> | undefined;
-
-async function loadRailway(): Promise<Assembly> {
-  const { scene } = await new GLTFLoader().loadAsync("/live/town/rabbit-hill.glb");
-  const part = (name: keyof Assembly) => {
-    const mesh = scene.getObjectByName(name);
-    if (!(mesh instanceof THREE.Mesh) || !mesh.geometry.attributes.color) throw new Error(`Missing painted lift part: ${name}`);
-    softenPaint(mesh.geometry.attributes.color);
-    return mesh.geometry;
-  };
-  return { Car: part("Car"), Station: part("Station"), Yoke: part("Yoke"), Roller: part("Roller") };
-}
+const railway = paintedModel("rabbit-hill", "Car", "Station", "Roller", "Yoke");
+type Assembly = Awaited<ReturnType<typeof railway>>;
 
 // Anchor the pivot on the cable. Its angle follows the slope while the car stays
 // level. Roll using distance along the cable so that the wheels reverse downhill.
@@ -105,7 +94,7 @@ const frame = (): Put[] => {
     const y = heightAt(X, z), to = Math.sign(step - z), landing = z + to * (R + 1.1);
     o.push(drum(0, y - 0.06, z, R + 0.5, 0.24, STONE), drum(0, y + 0.06, z, R + 0.4, 0.045, CREAM),
       b(0, heightAt(X, step) - 0.06, landing, 3.1, 0.24, 2.2, STONE));
-    for (let i = -3; i <= 3; i++) o.push(b(0, heightAt(X, step) + 0.07, landing + i * 0.31, 3, 0.06, 0.295, i % 2 ? "#c47a41" : "#dfa460"));
+    for (let i = -3; i <= 3; i++) o.push(b(0, heightAt(X, step) + 0.07, landing + i * 0.31, 3, 0.06, 0.295, i % 2 ? "#daa468" : "#edbe86"));
   }
   return o;
 };
@@ -125,15 +114,7 @@ const spare = (): Put[] => {
 
 /** `onPick`: some part of the lift was clicked. */
 export function Lift({ onPick }: { onPick: () => void }) {
-  const [parts, setParts] = useState<Assembly>();
-  useEffect(() => {
-    let active = true;
-    (railway ??= loadRailway()).then(model => { if (active) setParts(model); }, error => {
-      railway = undefined;
-      console.warn("Rabbit Hill lift using spare car", error);
-    });
-    return () => { active = false; };
-  }, []);
+  const parts = usePaintedModel(railway);
   const floor = useRef<THREE.Group>(null), round = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 24), []), hit = { material: UNSEEN };
   useFrame(() => { const { y, z } = liftAt(lift.k); floor.current!.position.set(0, y, z); });
   return (

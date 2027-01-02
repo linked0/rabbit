@@ -39,7 +39,7 @@ export const GROWS = { poppy: beside(240, 5, 0.6, 8, [0.6, 1.05]), yellow: besid
 // 서쪽으로 오르는 길과 언덕 위의 길가에도 드문드문 핀다
 const CLIMBS: typeof GROWS = { poppy: beside(90, 7, 0.6, 4.7, [0.5, 0.9], CLIMB), yellow: beside(36, 11, 0.7, 5.7, [0.45, 0.7], CLIMB), violet: beside(30, 15, 0.8, 3.7, [0.9, 1.5], CLIMB), tuft: beside(110, 23, 0.6, 7.7, [0.5, 1], CLIMB), wheat: [] };
 for (const k of Object.keys(CLIMBS) as (keyof typeof GROWS)[]) GROWS[k].push(...CLIMBS[k]);
-const WHEAT: Tint = { grass: "#f7c34e" }, BLADES: Tint = { grass: "#73bf62" };
+const WHEAT: Tint = { grass: "#f7c34e" }, BLADES: Tint = { grass: "#8bcd6b" };
 
 /** The stone posts that show the way: where they stand, beside the path, and how they turn. */
 export const POSTS = [...[10, 26, 47, 66, 84].map((i) => [CLIMB, i] as const), ...[6, 22, 40, 58, 76].map((i) => [CAMINO, i] as const)].map(([way, i]) => { const [x, z] = way[i], [a, b] = way[i + 1], l = Math.hypot(a - x, b - z), out = (way === CAMINO ? WIDE.camino : WIDE.climb)[i] / 2 + 0.7, px = x - ((b - z) / l) * out, pz = z + ((a - x) / l) * out; return { at: [px, heightAt(px, pz), pz] as V3, turn: Math.atan2(x - a, z - b) }; });
@@ -74,7 +74,7 @@ const shell = () => canvasTexture(96, 192, (g) => {
 /** The town at the end of the path, with the two towers of its cathedral. */
 const town = (): Put[] => {
   const [x0, z0] = TOWN, y0 = heightAt(x0, z0 + 8) - 0.3, rnd = seeded(41), o: Put[] = [];
-  const stone = "#e9cfa6", shade = "#ad805e", trim = "#fff0cd", gold = "#ffbd48", slate = "#345269", copper = "#328884";
+  const stone = "#e9cfa6", shade = "#ad805e", trim = "#fff0cd", gold = "#ffbd48", slate = "#6886aa", copper = "#58a6d1";
   const sides = [-1, 1];
   // Cathedral dimensions are local to the nave. All masonry, metal and stained glass share a single batch.
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, c: string, r?: Put["r"]) =>
@@ -95,7 +95,7 @@ const town = (): Put[] => {
 
   // Flanking buttresses, terracotta ridge and projecting gable.
   block(0, 0, -7, 15, 17, 26, stone);
-  piece("@prism", 0, 17, -7, [16, 5, 27], "#b85b42");
+  piece("@prism", 0, 17, -7, [16, 5, 27], "#df9375");
   block(0, 21.85, -7, 0.52, 0.35, 27.3, shade);
   for (const k of sides) for (const z of [-18, -13, -8, -3, 2]) {
     block(k * 7.5, 0, z, 1.35, 15.8, 0.94, shade);
@@ -121,11 +121,11 @@ const town = (): Put[] => {
 
   // Deep, recessed oak doors and a fanlight with brass tracery.
   disc(0, 5.75, 8.62, 2.25, slate);
-  block(0, 1.58, 8.59, 4.65, 4.2, 0.27, "#653c33");
+  block(0, 1.58, 8.59, 4.65, 4.2, 0.27, "#94624d");
   arch(0, 1.5, 5.75, 8.7, 2.36, 0.39, shade);
   arch(0, 1.5, 5.75, 8.98, 2.88, 0.59, trim);
   for (const k of sides) {
-    for (const y of [1.94, 3.92]) block(k * 1.1, y, 8.78, 1.75, 1.56, 0.19, "#935137");
+    for (const y of [1.94, 3.92]) block(k * 1.1, y, 8.78, 1.75, 1.56, 0.19, "#be7750");
     for (const y of [2.42, 4.86]) block(k * 1.66, y, 8.9, 1, 0.14, 0.12, gold);
     disc(k * 0.35, 3.7, 8.93, 0.13, gold);
     for (const y of [1.4, 5.44]) block(k * 2.94, y, 8.91, 1.14, 0.44, 1, stone);
@@ -184,7 +184,7 @@ const town = (): Put[] => {
       disc(x, base + 3.7, 7.93, 0.91, slate);
       arch(x, base, base + 3.7, 8.09, 1.05, 0.34, shade);
       for (let j = 0; j < 4; j++) {
-        const pane = ["#2f8387", "#76c4cd", "#287cae", "#cf7550"][j];
+        const pane = ["#4e97c3", "#8ed1f4", "#287cae", "#cf7550"][j];
         for (const e of sides) block(x + 0.42 * e, base + 0.09 + j * 0.93, 8.013, 0.59, 0.76, 0.08, pane);
         block(x, base + 0.87 + j * 0.93, 8.12, 1.76, 0.08, 0.08, gold);
       }
@@ -229,13 +229,13 @@ const town = (): Put[] => {
     const w = 5.6 + rnd() * 1.8, d = 5 + rnd() * 2, h = 4.2 + 2.5 * rnd() + row * 1.05;
     const angle = (rnd() - 0.5) * 0.3 - k * 0.14, cosine = Math.cos(angle), sine = Math.sin(angle);
     const wall = ["#fbe9c8", "#f9d2a0", "#f8eddf"][Math.floor(rnd() * 3)];
-    const tile = ["#b54f34", "#e18253", "#cd583b"][Math.floor(rnd() * 3)];
-    const paint = ["#367f79", "#91513d", "#54779e"][(i + row) % 3];
+    const tile = ["#de8e71", "#f0a674", "#ee8c73"][Math.floor(rnd() * 3)];
+    const paint = ["#579dca", "#bf7f65", "#719bc5"][(i + row) % 3];
     const y = heightAt(x, z), at = (a: number, b: number, c: number): V3 => [x + a * cosine + c * sine, y + b, z - a * sine + c * cosine];
     const part = (a: number, b: number, c: number, width: number, height: number, depth: number, color: string) =>
       o.push(shape("@box", at(a, b, c), [width, height, depth], color, angle));
     part(0, h / 2 - 1.4, 0, w, h + 2.8, d, wall);
-    part(0, h - 0.1, 0, w + 0.56, 0.27, d + 0.54, "#905338");
+    part(0, h - 0.1, 0, w + 0.56, 0.27, d + 0.54, "#bb805e");
     o.push(shape("@prism", at(0, h, 0), [w + 0.8, 2.14, d + 0.75], tile, angle));
     part(0, h + 2.12, 0, 0.38, 0.28, d + 0.88, "#f19b63");
     if ((i + row) % 3) {
@@ -250,10 +250,10 @@ const town = (): Put[] => {
     if (row === 0) {
       for (const side of sides) for (let j = 1; j <= 4; j++) {
         const t = j / 5;
-        part(side * (w + 0.8) * 0.5 * t, h + 2.14 * (1 - t), 0, 0.17, 0.19, d + 0.79, j % 2 ? "#dd7746" : "#b95737");
+        part(side * (w + 0.8) * 0.5 * t, h + 2.14 * (1 - t), 0, 0.17, 0.19, d + 0.79, j % 2 ? "#ec9968" : "#d77c5b");
       }
       if (h > 5.35) {
-        part(0, h - 2.27, front + 0.51, w - 0.31, 0.22, 1.14, "#89593f");
+        part(0, h - 2.27, front + 0.51, w - 0.31, 0.22, 1.14, "#b68761");
         part(0, h - 1.42, front + 1, w - 0.41, 0.1, 0.14, paint);
         for (let j = -6; j <= 6; j++) part((w - 0.55) * j / 12, h - 1.84, front + 1, 0.07, 0.83, 0.07, paint);
       }
@@ -287,7 +287,7 @@ const town = (): Put[] => {
   for (const k of sides) for (let i = 0; i < 7; i++) {
     const x = x0 + k * (6.4 + Math.cos(i) * 0.4), z = z0 + 14 + i * 1.39;
     o.push({ p: "bushflower", at: [x, heightAt(x, z) - 0.16, z], s: 1.8 - i * 0.08, r: i * 2.4,
-      tint: { leaf: i % 2 ? "#52ac6c" : "#86c65c", petals: i % 2 ? "#ff8292" : "#fff6c3" } });
+      tint: { leaf: i % 2 ? "#76c66e" : "#99d668", petals: i % 2 ? "#ff8292" : "#fff6c3" } });
   }
   return o;
 };
@@ -324,7 +324,7 @@ function ridge(z: number, seed: number, high: number, valley: string, crest: str
 }
 
 export function Heights({ grass, onPick }: { grass: THREE.Material; onPick: (e: ThreeEvent<MouseEvent>) => void }) {
-  const made = useMemo(() => ({ net: highNet(), way: ribbon(CAMINO, WIDE.camino), earth: earth("#ecd3a0", 8.7), plate: new THREE.MeshBasicMaterial({ map: shell(), toneMapped: false }), ridges: [ridge(-420, 7, 24, "#234c63", "#659c94"), ridge(-465, 19, 46, "#375a80", "#79a4b4"), ridge(-519, 38, 63, "#506a9a", "#a1bfd6")] }), []);
+  const made = useMemo(() => ({ net: highNet(), way: ribbon(CAMINO, WIDE.camino), earth: earth("#ecd3a0", 8.7), plate: new THREE.MeshBasicMaterial({ map: shell(), toneMapped: false }), ridges: [ridge(-420, 7, 24, "#396c91", "#79b6cb"), ridge(-465, 19, 46, "#486d9d", "#86b7da"), ridge(-519, 38, 63, "#506a9a", "#a1bfd6")] }), []);
   useEffect(() => () => { made.net.dispose(); made.way.dispose(); made.earth.map?.dispose(); made.earth.dispose(); made.plate.map?.dispose(); made.plate.dispose(); for (const { geo, mat } of made.ridges) { geo.dispose(); mat.dispose(); } }, [made]);
   return (
     <group>

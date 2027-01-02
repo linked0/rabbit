@@ -32,11 +32,9 @@ class Packet {
 // Unity's raw texture is v=0. Keep the aspect ratio of long bilingual boards.
 function pixels(id: number, map: THREE.Texture) {
   const image = map.image as CanvasImageSource & { width: number; height: number };
-  // Keep the full 68 m plaza mosaic and the coast's sampling grid. Restrict
-  // individual props to ~0.77 MiB and preserve the width of bilingual signs.
-  const mosaic = map.name === "Plaza inlay";
-  const budget = mosaic ? 1536 : map.colorSpace === THREE.NoColorSpace ? 640 : 448;
-  const scale = Math.min(1, (mosaic ? 1536 : 1024) / Math.max(image.width, image.height), budget / Math.sqrt(image.width * image.height));
+  // Preserve the coast's sampling grid and the width of bilingual signs.
+  const budget = map.colorSpace === THREE.NoColorSpace ? 640 : 448;
+  const scale = Math.min(1, 1024 / Math.max(image.width, image.height), budget / Math.sqrt(image.width * image.height));
   const w = Math.max(1, Math.round(image.width * scale)), h = Math.max(1, Math.round(image.height * scale));
   const out = new Packet(TEXTURE, 4 + w * h);
   out.i.set([id, w, h], 1);
@@ -154,8 +152,11 @@ function batch(geometry: number, texture: number, flags: number, m: Paint, map: 
   // details. Avoid turning the entire surface white when omitting these maps.
   const emissive = (m.emissive ?? black).clone().multiplyScalar(m.emissiveMap ? 0.04 : m.emissiveIntensity ?? 1);
   if (ocean) emissive.r = ocean.time.value;
+  // The fountain fades additive ripple instances by reducing their tint.
+  // With the player's alpha blending that intensity belongs in the opacity.
+  const fades = m.blending === THREE.AdditiveBlending && tint.r === tint.g && tint.r === tint.b;
   return {
-    geometry, texture, flags, color: (m.color ?? white).clone().multiply(tint), opacity: m.opacity,
+    geometry, texture, flags, color: (m.color ?? white).clone().multiply(fades ? white : tint), opacity: m.opacity * (fades ? tint.r : 1),
     emissive, cut: m.alphaTest, scale: ocean?.ship.value ?? map?.repeat ?? one,
     offset: ocean?.course.value ?? map?.offset ?? zero, matrices: [],
   };

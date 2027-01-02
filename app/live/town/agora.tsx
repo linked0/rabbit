@@ -143,7 +143,7 @@ function Board({ player, owner, lang, onUse, onTopic }: { player: Player; owner:
         <meshBasicMaterial map={map} toneMapped={false} />
       </mesh>
       {/* 기와지붕과, 그 앞에 붙은 이름 */}
-      <Part c="#3f9d97" at={[0, top + 0.72, -0.2]} s={[w + 1.8, 0.36, 1.5]} r={[0.12, 0, 0]} /><Part c="#2f7f7a" at={[0, top + 0.98, -0.3]} s={[w + 1.4, 0.24, 0.6]} />
+      <Part c="#60b1de" at={[0, top + 0.72, -0.2]} s={[w + 1.8, 0.36, 1.5]} r={[0.12, 0, 0]} /><Part c="#4086b8" at={[0, top + 0.98, -0.3]} s={[w + 1.4, 0.24, 0.6]} />
       <Part c="#a8693c" at={[0, top + 0.98, 0.5]} s={[3.5, 1.02, 0.14]} /><Words text={`${AGORA_ICON} ${pick(lang, AGORA_NAME.ko, "AGORA")}`} at={[0, top + 0.98, 0.59]} w={3.24} h={0.8} bg="#fff6e2" fg="#3a2a1c" />
     </group>
   );

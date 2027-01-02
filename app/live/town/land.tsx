@@ -7,13 +7,12 @@ import { PLANE, canvasTexture, solid, FONT, type V3 } from "./art";
 import { Garden, benchBox } from "./garden";
 import { Grove } from "./Grove";
 import { BUSHES, CLIMB, GAPS, HILLWAY, HOUSES, LAMPS, PINE_CROWNS, SHOREWAY, TALL, TRAIL, TREES, WAY_OUT, WOOD_CROWNS, heightAt, inland, WIDE, offEdge, onStone, onTop, taken } from "./ground";
-import { compass, inlay } from "./inlay";
 import { Heights } from "./heights";
 import { cottage } from "./houses";
 import { Kit, Many, type Spot } from "./kit";
 import { Lift } from "./lift";
 import type { Put, Tint } from "./pieces";
-import { BEDS, BENCHES, LANES, SPANS, START, ZONES, beyond, edgeAt, halfEdge, type Zone } from "./places";
+import { BEDS, BENCHES, LANES, SPANS, ZONES, beyond, edgeAt, halfEdge, type Zone } from "./places";
 import { Sea } from "./sea";
 import { earth, lowNet, mottled, ribbon } from "./terrain";
 import { MODELS, VILLAGE, WALL, type Model } from "./village";
@@ -34,7 +33,7 @@ for (const [x, z] of BEDS) CROWNS.push([x, z, 2.6]);
 // 언덕 위 들길의 포플러도 (heights.tsx): 두세 그루가 한 줄로 선다
 for (const [x, z, s, side] of TALL) for (const k of [0, 1, 2]) CROWNS.push([x + k * 3.1 * side, z + k * 1.7, 1.3 * s]);
 // 서비스가 없는 집들은 산 모델로 짓고, 그것이 없으면 부품 상자의 오두막을 놓는다
-const LOOKS: [wall: string, roof: string, trim: string][] = [["#fff29a", "#f08a3a", "#5b9fe3"], ["#fdf0da", "#ee5a72", "#3fae93"], ["#d3e6ff", "#5b8fe8", "#ef6a5a"], ["#ffdfae", "#f07059", "#5b9fe3"], ["#e4e0ec", "#a99be3", "#e8506e"], ["#f9d5d8", "#e8506e", "#8f7fdc"], ["#d2f3e0", "#f08a3a", "#e8506e"]];
+const LOOKS: [wall: string, roof: string, trim: string][] = [["#fff29a", "#ffb472", "#5b9fe3"], ["#fdf0da", "#ff9c9e", "#69b6dc"], ["#d3e6ff", "#88b0ea", "#ef6a5a"], ["#ffdfae", "#f79782", "#5b9fe3"], ["#e4e0ec", "#c2b1eb", "#fa8b90"], ["#f9d5d8", "#fa8b90", "#8f7fdc"], ["#d2f3e0", "#ffb472", "#fa8b90"]];
 /** The lowest ground under a house, so that no corner of it hangs in the air. */
 const under = (x: number, z: number) => Math.min(...[[0, 0], [3.5, 3], [3.5, -3], [-3.5, 3], [-3.5, -3]].map(([a, b]) => heightAt(x + a, z + b)));
 
@@ -53,14 +52,14 @@ const scatter = (n: number, seed: number, near: number, far: number, s: [number,
   return out;
 };
 const by = <T,>(list: T[], n: number, i: number) => list.filter((_, k) => k % n === i);
-const GREEN: Tint = { leaf: "#69b961" };
-const HEDGE: Tint = { hedge: "#41945b" }, BLADES: Tint = { grass: "#77be68" }, KERB: Tint = { rock: "#ffe9da" };
+const GREEN: Tint = { leaf: "#89cd6b" };
+const HEDGE: Tint = { hedge: "#70b95c" }, BLADES: Tint = { grass: "#8bcd6b" }, KERB: Tint = { rock: "#ffe9da" };
 const hedges = [0, 1].map((i) => by(BUSHES, 2, i).map(({ x, z, k }, j): Spot => ({ at: [x, 0.05, z], s: [k, k * 1.2, k], r: j * 1.7 })));
 const LAWN = {
   tuft: scatter(420, 7, 0.9, 70, [0.5, 0.9]), wisp: scatter(260, 11, 0.8, 70, [0.6, 1.1]), red: scatter(110, 23, 0.9, 60, [0.45, 0.7]), yellow: scatter(110, 31, 0.9, 60, [0.45, 0.66]), violet: scatter(90, 43, 0.8, 56, [0.9, 1.5]),
   fern: scatter(26, 57, 2.4, 50, [0.28, 0.4]), rock: scatter(26, 71, 1.8, 60, [0.4, 1]), shroom: scatter(26, 83, 1.2, 44, [1, 2.6]),
 };
-const LEAF: Tint = { jleaf: "#66b95d" };
+const LEAF: Tint = { jleaf: "#83cb66" };
 const lamps: Spot[] = LAMPS.map(({ x, z, r }) => ({ at: [x, heightAt(x, z), z], s: 1.2, r })); // 등은 광장 쪽으로 걸린다
 const poles: Spot[] = lamps.map((l) => ({ ...l, s: 1.55 }));
 /** A house of the village for each cottage spot: a bought model, about 7.4 by 6 m, under one of the village's roofs. */
@@ -71,7 +70,7 @@ const homeOf = (m: Model, at: V3, r: number, roof: string, k = 1): Put => ({ p: 
 const flowers = (): Put[] => BEDS.flatMap(([x, z, r]): Put[] => {
   const at = (k: number, n: number, off = 0) => Array.from({ length: n }, (_, i): V3 => { const a = ((i + off) / n) * Math.PI * 2; return [x + Math.sin(a) * r * k, 0.26, z + Math.cos(a) * r * k]; });
   return [
-    { p: "@hoop", at: [x, 0.16, z], s: [r + 0.065, 0.2, r + 0.065], tint: { flat: "#346361" } },
+    { p: "@hoop", at: [x, 0.16, z], s: [r + 0.065, 0.2, r + 0.065], tint: { flat: "#4f92be" } },
     { p: "@hoop", at: [x, 0.27, z], s: [r + 0.07, 0.045, r + 0.07], tint: { flat: "#d69c54" } },
     ...at(0.57, 9).map((p, i): Put => ({ p: i % 3 === 2 ? "flower1" : "flowers", at: p, r: i * 1.9, s: 0.51 + (i % 3) * 0.06 })),
     ...at(0.36, 6, 0.5).map((p, i): Put => ({ p: "violets", at: p, r: i * 2.3, s: 1.3 })),
@@ -133,6 +132,24 @@ export function paved(w: number, d: number, color: string, x0 = 0, z0 = 0) {
 
 /** The same paving on a flat shape whose corners are metres on the ground (`slab`), with the slabs running on into the lane. */
 function pavedShape(color: string) { const map = paving().clone(); map.repeat.set(1 / PAVE, 1 / PAVE); map.needsUpdate = true; return new THREE.MeshLambertMaterial({ map, color }); }
+/** Soft contact shadows under the benches and flower beds. */
+function plazaShadows() {
+  const size = 384, span = 68;
+  const map = canvasTexture(size / 2, size / 2, (g) => {
+    g.setTransform(size / span, 0, 0, size / span, size / 2, size / 2);
+    const shade = (x: number, z: number, w: number, d: number, turn: number) => {
+      g.save(); g.translate(x, z); g.rotate(-turn); g.scale(w, d);
+      const fading = g.createRadialGradient(0, 0, 0.52, 0, 0, 1);
+      fading.addColorStop(0, "#5f442e69"); fading.addColorStop(1, "#5f442e00");
+      g.fillStyle = fading; g.fillRect(-1, -1, 2, 2); g.restore();
+    };
+    for (const [x, z, r] of BEDS) shade(x, z, r + 1, r + 1, 0);
+    for (const { at: [x, z], turn } of BENCHES) shade(x, z, 2, 1, turn);
+  });
+  map.repeat.setScalar(1 / span); map.offset.setScalar(0.5);
+  return new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+}
+
 /** The square's outline, moved out by `grow`. */
 const outline = (grow: number) => { const n = 160, h = halfEdge(grow); return Array.from({ length: n }, (_, i) => { const { x, z } = edgeAt(-h + (2 * h * i) / n, grow); return new THREE.Vector2(x, -z); }); };
 /** A flat piece of the ground with one outline, and the middle left out when there is a second. */
@@ -158,10 +175,10 @@ function ZoneName({ zone, text, color }: { zone: Zone; text: string; color: stri
 export function Land({ still, names, onPick, onLift }: { still: boolean; names: Record<Zone, string>; onPick: (x: number, z: number) => void; onLift: () => void }) {
   // 광장의 돌과 통로의 돌은 이어진다
   const jp = VILLAGE.on, road = "#ffffff";
-  const mats = useMemo(() => ({ grass: new THREE.MeshLambertMaterial({ map: mottled(), vertexColors: true }), path: earth(), climb: earth(undefined, 5.2), square: pavedShape(road), lanes: LANES.map(([x0, z0, x1, z1]) => paved(x1 - x0 + 2, z1 - z0, road, x0 - 1, z0)), line: new THREE.MeshLambertMaterial({ color: "#cdb798" }), heart: inlay(), rose: compass(), soil: new THREE.MeshLambertMaterial({ color: "#7f9e58" }) }), [road]);
-  // 돌바닥의 무늬: 가장자리의 띠, 분수를 두른 띠와 그 안의 밝은 바닥. 꽃밭은 낮은 돌 테두리 안에 있다. 가장자리에는 구역마다 그 색의 띠를 두른다
+  const mats = useMemo(() => ({ grass: new THREE.MeshLambertMaterial({ map: mottled(), vertexColors: true }), path: earth(), climb: earth(undefined, 5.2), square: pavedShape(road), lanes: LANES.map(([x0, z0, x1, z1]) => paved(x1 - x0 + 2, z1 - z0, road, x0 - 1, z0)), line: new THREE.MeshLambertMaterial({ color: "#cdb798" }), shadows: plazaShadows(), soil: new THREE.MeshLambertMaterial({ color: "#94b866" }) }), [road]);
+  // 꽃밭은 낮은 돌 테두리 안에 있다. 가장자리에는 구역마다 그 색의 띠를 두른다
   const geos = useMemo(() => ({ low: lowNet(), trail: ribbon([[0, -51.6], ...TRAIL.slice(1)], WIDE.trail), hill: ribbon(HILLWAY, WIDE.hill), shore: ribbon(SHOREWAY, WIDE.shore), climb: ribbon(CLIMB, WIDE.climb), zones: ZONES.map(({ key }) => strip(...SPANS[key], -1.5, 0.1)), square: slab(outline(EDGE1)), line: slab(outline(-1.5), outline(-1.9)), soil: BEDS.map(([x, z, r]) => slab(round(x, z, r))), curbs: BEDS.map(([x, z, r]) => { const s = new THREE.Shape(round(x, z, r + 0.02)); s.holes.push(new THREE.Path(round(x, z, r - 0.32))); return new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }).rotateX(-Math.PI / 2); }) }), []);
-  useEffect(() => () => { for (const x of [mats.grass, mats.path, mats.climb, mats.square, ...mats.lanes, mats.heart, mats.rose]) { x.map?.dispose(); x.dispose(); } mats.line.dispose(); mats.soil.dispose(); }, [mats]);
+  useEffect(() => () => { for (const x of [mats.grass, mats.path, mats.climb, mats.square, ...mats.lanes, mats.shadows]) { x.map?.dispose(); x.dispose(); } mats.line.dispose(); mats.soil.dispose(); }, [mats]);
   useEffect(() => () => { for (const g of [geos.low, geos.trail, geos.hill, geos.shore, geos.climb, ...geos.zones, geos.square, geos.line, ...geos.soil, ...geos.curbs]) g.dispose(); }, [geos]);
   const pick = (e: ThreeEvent<MouseEvent>) => { if (e.delta <= 8) { e.stopPropagation(); onPick(e.point.x, e.point.z); } };
   return (
@@ -170,8 +187,7 @@ export function Land({ still, names, onPick, onLift }: { still: boolean; names: 
       <mesh geometry={geos.trail} material={mats.path} receiveShadow renderOrder={1} /><mesh geometry={geos.shore} material={mats.path} receiveShadow renderOrder={1} /><mesh geometry={geos.hill} material={mats.climb} receiveShadow renderOrder={1} /><mesh geometry={geos.climb} material={mats.climb} receiveShadow renderOrder={1} />
       {LANES.map(([x0, z0, x1, z1], i) => <mesh key={i} geometry={PLANE} material={mats.lanes[i]} position={[(x0 + x1) / 2, 0.02, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[x1 - x0 + 2, z1 - z0, 1]} receiveShadow />)}
       <mesh geometry={geos.square} material={mats.square} position={[0, 0.03, 0]} receiveShadow />
-      <mesh geometry={geos.square} material={mats.heart} position={[0, 0.034, 0]} receiveShadow />
-      <mesh geometry={PLANE} material={mats.rose} position={[START[0], 0.04, START[1]]} rotation={[-Math.PI / 2, 0, 0]} scale={5.65} receiveShadow renderOrder={1} />
+      <mesh geometry={geos.square} material={mats.shadows} position={[0, 0.034, 0]} receiveShadow />
       <mesh geometry={geos.line} material={mats.line} position={[0, 0.05, 0]} receiveShadow />
       {ZONES.map(({ key, color }, i) => <mesh key={key} geometry={geos.zones[i]} material={solid(color)} position={[0, 0.045, 0]} receiveShadow />)}{ZONES.map(({ key, color }) => <ZoneName key={key} zone={key} text={names[key]} color={color} />)}
       {geos.soil.map((g, i) => <mesh key={i} geometry={g} material={mats.soil} position={[0, 0.24, 0]} receiveShadow />)}{geos.curbs.map((g, i) => <mesh key={i} geometry={g} material={solid("#e6dac6")} castShadow receiveShadow />)}

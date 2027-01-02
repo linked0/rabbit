@@ -31,8 +31,9 @@ Shader "Wonderland/Sky"
             {
                 float night = _WPFog.z;
                 float3 d = normalize(i.ray);
-                float3 middle = lerp(float3(.1274,.4735,.8308), float3(.0123,.0252,.117), night);
-                float3 high = lerp(float3(.0194,.15,.5583), float3(.0052,.0065,.0369), night);
+                // Linear RGB for the daylight gradient in app/live/town/sky.tsx.
+                float3 middle = lerp(float3(.23455,.59062,.88792), float3(.0123,.0252,.117), night);
+                float3 high = lerp(float3(.08866,.30054,.73046), float3(.0052,.0065,.0369), night);
                 float3 col = lerp(_WPHorizon, middle, smoothstep(0.0,.31,d.y));
                 col = lerp(col, high, smoothstep(.21,.85,d.y));
                 if (night > .5 && d.y > .05)
