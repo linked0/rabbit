@@ -18,6 +18,17 @@ export const PLANE = new THREE.PlaneGeometry(1, 1);
 
 /* ── materials ── */
 
+/** Mix a little white into the scenery's linear RGB once, before either renderer
+ * uploads it. A smaller mix in deep shade keeps the edges and wood grain clear. */
+export function softenPaint(colors: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  for (let i = 0; i < colors.count; i++) {
+    const r = colors.getX(i), g = colors.getY(i), b = colors.getZ(i);
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const white = 0.012 + 0.15 * Math.min(1, luminance);
+    colors.setXYZ(i, r + white * (1 - r), g + white * (1 - g), b + white * (1 - b));
+  }
+}
+
 // 두 단계로만 밝아지는 만화 음영 — 앨리스의 모델을 못 받았을 때 대신 그리는 인형만 쓴다(alice.tsx)
 export const STEPS = (() => {
   const t = new THREE.DataTexture(new Uint8Array([90, 255]), 2, 1, THREE.RedFormat);

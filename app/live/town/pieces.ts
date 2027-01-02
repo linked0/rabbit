@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { TOWN_FONT, canvasTexture, type V3 } from "./art";
+import { TOWN_FONT, canvasTexture, softenPaint, type V3 } from "./art";
 import { ROUND_GAP } from "./places";
 import { VILLAGE } from "./village";
 
@@ -262,6 +262,7 @@ export function build(puts: Put[]): Built {
     }
     const geo = new THREE.BufferGeometry();
     for (const [name, arr, w] of [["position", pos, 3], ["normal", nor, 3], ["uv", uv, 2], ["color", col, 3]] as const) geo.setAttribute(name, new THREE.BufferAttribute(arr, w));
+    if (slot !== "cloud" && slot !== "glow" && slot !== "glass" && slot !== "pane") softenPaint(geo.attributes.color);
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
     return { slot, geo };
   });
