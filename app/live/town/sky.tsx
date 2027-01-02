@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 // The horizon and the far end of the sea meet at the same colour.
-export const horizon = (night: boolean) => night ? "#455986" : "#badeef";
+export const horizon = "#badeef";
 
 const vertexShader = `
   varying vec3 direction;
@@ -56,7 +56,7 @@ const puffs = (() => {
   return matrices;
 })();
 
-function Clouds({ night, still }: { night: boolean; still: boolean }) {
+function Clouds({ still }: { still: boolean }) {
   const bank = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = bank.current!;
@@ -65,7 +65,7 @@ function Clouds({ night, still }: { night: boolean; still: boolean }) {
   }, []);
   useLayoutEffect(() => {
     const geo = bank.current!.geometry, pos = geo.getAttribute("position");
-    const top = new THREE.Color(night ? "#354579" : "#fffdf2"), base = new THREE.Color(night ? "#222f5c" : "#c6e6f7");
+    const top = new THREE.Color("#fffdf2"), base = new THREE.Color("#c6e6f7");
     if (!geo.hasAttribute("color")) geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
     const tint = new THREE.Color(), colors = geo.getAttribute("color");
     for (let i = 0; i < pos.count; i++) {
@@ -73,7 +73,7 @@ function Clouds({ night, still }: { night: boolean; still: boolean }) {
       colors.setXYZ(i, tint.r, tint.g, tint.b);
     }
     colors.needsUpdate = true;
-  }, [night]);
+  }, []);
   useFrame(({ clock }) => { if (!still && bank.current) bank.current.rotation.y = clock.elapsedTime * 0.002; });
   return (
     <instancedMesh ref={bank} args={[undefined, undefined, puffs.length]} frustumCulled={false}>
@@ -83,42 +83,24 @@ function Clouds({ night, still }: { night: boolean; still: boolean }) {
   );
 }
 
-function Stars() {
-  const dots = useMemo(() => {
-    const out = new Float32Array(3 * 1100);
-    for (let i = 0; i < out.length / 3; i++) {
-      const h = 0.05 + 0.95 * i * 3 / out.length, r = Math.sqrt(1 - h * h);
-      out.set([r * Math.sin(i * 2.39996), h, r * Math.cos(i * 2.39996)], i * 3);
-    }
-    return out;
-  }, []);
-  return (
-    <points scale={575}>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[dots, 3]} /></bufferGeometry>
-      <pointsMaterial color="#fffbe1" fog={false} size={1.45} sizeAttenuation={false} />
-    </points>
-  );
-}
-
-export function Sky({ night, still }: { night: boolean; still: boolean }) {
+export function Sky({ still }: { still: boolean }) {
   const sky = useRef<THREE.Group>(null);
   // Keep the sky at infinity even at the far end of the trail. World updates the camera earlier in the frame.
   useFrame(({ camera }) => { sky.current?.position.copy(camera.position); });
   const uniforms = useMemo(() => ({
-    low: { value: new THREE.Color(horizon(night)) },
-    middle: { value: new THREE.Color(night ? "#1d2c60" : "#64b7eb") },
-    high: { value: new THREE.Color(night ? "#101336" : "#266cc5") },
-    lightDir: { value: (night ? new THREE.Vector3(0.12, 0.31, -1) : new THREE.Vector3(-45, 54, 26)).normalize() },
-    halo: { value: new THREE.Color(night ? "#94cfff" : "#fff2c4") },
-  }), [night]);
+    low: { value: new THREE.Color(horizon) },
+    middle: { value: new THREE.Color("#64b7eb") },
+    high: { value: new THREE.Color("#266cc5") },
+    lightDir: { value: new THREE.Vector3(-45, 54, 26).normalize() },
+    halo: { value: new THREE.Color("#fff2c4") },
+  }), []);
   return (
     <group ref={sky}>
       <mesh frustumCulled={false} renderOrder={5}>
         <sphereGeometry args={[1, 24, 12]} />
-        <shaderMaterial key={night ? "night" : "day"} side={THREE.BackSide} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} depthWrite={false} />
+        <shaderMaterial side={THREE.BackSide} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} depthWrite={false} />
       </mesh>
-      {night && <Stars />}
-      <Clouds night={night} still={still} />
+      <Clouds still={still} />
     </group>
   );
 }

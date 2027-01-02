@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { canvasTexture } from "./art";
-import { BEDS, BENCHES, POOL, START } from "./places";
+import { BEDS, BENCHES, POOL } from "./places";
 
 // One transparent drawing over the limestone. World units are metres and the
 // top of the canvas is north, just like the mini map. No extra collision mesh.
@@ -63,20 +63,6 @@ export function inlay() {
       lozenge(0, 0, 0.33, 0.16, jade);
       g.restore();
     }
-    // Compass rose at Alice's starting point.
-    g.save(); g.translate(...START);
-    oval(2.62, 2.62, "#e4c391", 0.32); oval(2.62, 2.62, "#92643e", 0.055);
-    oval(2.24, 2.24, "#709f96", 0.07);
-    for (let i = 0; i < 8; i++) {
-      const h = i % 2 ? 1.53 : 2.48;
-      g.rotate(tau / 8);
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(0.44, -0.65); g.lineTo(0, -h);
-      g.fillStyle = i % 2 ? jade : brass; g.fill();
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h); g.lineTo(-0.44, -0.65); g.fillStyle = i % 2 ? "#88bcb3" : "#ebcc87"; g.fill();
-    }
-    oval(0.76, 0.76, stone, 0.32); oval(0.78, 0.78, brass, 0.08);
-    g.restore();
-
     // Contact shadows under the benches and beds, even outside the sun's reach.
     const shade = (x: number, z: number, w: number, d: number, turn: number) => {
       g.save(); g.translate(x, z); g.rotate(-turn); g.scale(w, d);
@@ -90,4 +76,43 @@ export function inlay() {
   map.name = "Plaza inlay";
   map.repeat.setScalar(1 / span); map.offset.setScalar(0.5);
   return new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+}
+
+// This medallion is the closest thing to the camera at the gate. Give it its
+// own texels instead of stretching a small patch of the 68 metre paving map.
+export function compass() {
+  const map = canvasTexture(384, 384, g => {
+    g.translate(192, 192);
+    const ring = (r: number, color: string | CanvasGradient) => {
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+    };
+    const metal = g.createLinearGradient(-130, -130, 130, 130);
+    ["#a5652e", "#fff0ad", "#cd8732", "#ffc96e", "#a95e28"].forEach((c, i) => metal.addColorStop(i / 4, c));
+    ring(190, "#89604450"); ring(187, "#865741"); ring(185, metal); ring(180, "#215265");
+    for (let i = 0; i < 64; i++) {
+      g.rotate(Math.PI / 32);
+      g.fillStyle = i % 4 ? "#b9e1cb" : "#ffc865";
+      if (i % 4) g.fillRect(-1, 166, 2, 9);
+      else { g.beginPath(); g.moveTo(0, 161); g.lineTo(5, 169); g.lineTo(0, 178); g.lineTo(-5, 169); g.fill(); }
+    }
+    ring(159, metal); ring(155, "#fff1d4"); ring(147, "#b88649"); ring(145, "#f3dfbc");
+    for (let i = 0; i < 32; i++) {
+      g.rotate(Math.PI / 16);
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 145, 0.006, Math.PI / 16 - 0.006);
+      g.fillStyle = i % 2 ? "#ffeaca" : "#fff5d9"; g.fill();
+    }
+    ring(106, "#c78c44"); ring(103, "#225664"); ring(97, "#b3dec9");
+    // Match the two-tone compass on the lift and the embroidered apron.
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(26 * side, -61);
+        g.lineTo(0, i % 2 ? -151 : -114); g.closePath();
+        g.fillStyle = i % 2 ? side > 0 ? "#d4913a" : "#ffd174" : side > 0 ? "#398f93" : "#1b5b70";
+        g.fill(); g.strokeStyle = "#935a32"; g.lineWidth = 1.2; g.stroke();
+      }
+    }
+    ring(43, metal); ring(37, "#fff2c7"); ring(34, "#215265"); ring(24, "#388c95"); ring(17, metal);
+  });
+  return new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }

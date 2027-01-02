@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BUSHES, PINES, TREES, heightAt } from "./ground";
+import { bedScale } from "./foliage";
 import { BEDS, BENCHES } from "./places";
 import type { V3 } from "./art";
 import type { Put } from "./pieces";
@@ -101,15 +102,16 @@ function FallingPetals() {
     p.bezierCurveTo(0.6, 1.4, 1.2, 0, 0, -1);
     return p;
   }, []);
-  useFrame(({ clock }) => {
+  useFrame(({ camera, clock }) => {
     const mesh = petals.current;
     if (!mesh) return;
     const t = clock.elapsedTime;
     for (let i = 0; i < mesh.count; i++) {
       const [x, z] = BEDS[Math.floor(i / PER_TREE)], a = i * 2.4, fall = (t * (0.15 + (i % 5) * 0.012) + i * 0.618) % 1;
-      pose.position.set(x + Math.sin(a) + fall * 1.65 + 0.38 * Math.sin(t * 1.6 + a), 3.25 - 2.85 * fall, z + 1.15 * Math.cos(a) + 0.48 * Math.cos(t + a));
+      const scale = bedScale(camera, x, z);
+      pose.position.set(x + scale * (Math.sin(a) + fall * 1.65 + 0.38 * Math.sin(t * 1.6 + a)), 0.4 + scale * (4.25 - 4.1 * fall), z + scale * (1.15 * Math.cos(a) + 0.48 * Math.cos(t + a)));
       pose.rotation.set(t * 1.65 + a, a + t, 1.2 * Math.sin(t + i));
-      pose.scale.setScalar(0.105 * Math.min(1, fall * 8, (1 - fall) * 8));
+      pose.scale.setScalar(0.105 * scale * Math.min(1, fall * 8, (1 - fall) * 8));
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
     }

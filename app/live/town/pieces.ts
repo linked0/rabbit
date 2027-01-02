@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { TOWN_FONT, type V3 } from "./art";
+import { TOWN_FONT, canvasTexture, type V3 } from "./art";
 import { ROUND_GAP } from "./places";
 import { VILLAGE } from "./village";
 
@@ -18,7 +18,7 @@ import { VILLAGE } from "./village";
 const FILE = "/live/town/kit.glb", JP_FILE = "/live/town/jp.bin", JP_MASK = [0x4a, 0x54, 0x77, 0x6e];
 /** The kinds of paint in the file. Each piece uses a few of them. */
 export type Slot = "wood" | "paint" | "plaster" | "tiles" | "brick" | "stones" | "rock" | "metal" | "glass" | "vine" | "leaf" | "needles" | "blossom" | "hedge" | "bark" | "plant" | "petals" | "grass" | "flat" | "glow" | "pane" | "cloud"
-  | "roof" | "wall" | "thatch" | "jleaf" | "shoji" | "jp"; // 산 모델의 기와 · 회벽 · 초가 · 잎 · 창호지 · 나머지
+  | "terrazzo" | "roof" | "wall" | "thatch" | "jleaf" | "shoji" | "jp"; // 산 모델의 기와 · 회벽 · 초가 · 잎 · 창호지 · 나머지
 /** `base` is a bought shape's own colour. A tint for its slot replaces it, made `shade` times as bright (a dark ridge stays darker than the tiles). */
 type Shape = { slot: Slot; pos: Float32Array; nor: Float32Array; uv: Float32Array | null; col: Float32Array | null; idx: ArrayLike<number>; low: number; high: number; base?: [number, number, number]; shade?: number };
 export type Tint = Partial<Record<Slot, string>>;
@@ -44,7 +44,59 @@ function canvasPanel() {
   g.computeVertexNormals();
   return g;
 }
+
+// Half an ellipse with both fanlights, open underneath. Like the pitched
+// greenhouse module it spans x,z = ±0.5 and rises from y = 0 to y = 1.
+function vault() {
+  const points: number[] = [];
+  const ends = (i: number, z: number) => [Math.cos(i * Math.PI / 24) / 2, Math.sin(i * Math.PI / 24), z];
+  for (let i = 0; i < 24; i++) {
+    const a = ends(i, 0.5), b = ends(i + 1, 0.5), c = ends(i + 1, -0.5), d = ends(i, -0.5);
+    points.push(...a, ...d, ...b, ...b, ...d, ...c, ...a, ...b, 0, 0, 0.5, ...c, ...d, 0, 0, -0.5);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Overlapping courses of slate. Keep the small lip under each course sharp
+ *  and vary the patina between facets, even on the untextured Unity mesh. */
+function slate(sides: number, courses: number) {
+  const points: number[] = [], shades: number[] = [];
+  const section = (i: number, y: number, lip: number) => {
+    const a = (i + 0.5) * Math.PI * 2 / sides;
+    const r = (0.09 + 0.91 * (1 - y) ** (sides === 4 ? 1.55 : 1.25) + lip) / Math.cos(Math.PI / sides);
+    return [Math.sin(a) * r, y, Math.cos(a) * r];
+  };
+  const face = (a: number[], b: number[], c: number[], d: number[], bottom: number, top: number) => {
+    points.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const shade of [bottom, bottom, top, bottom, top, top]) shades.push(shade, shade, shade);
+  };
+  for (let j = 0; j < courses; j++) {
+    const y = j / courses, h = (j + 1) / courses;
+    for (let i = 0; i < sides; i++) {
+      const a = section(i, y, 0.045), b = section(i + 1, y, 0.045);
+      const shine = 1 + 0.14 * Math.sin(12.87 * i + 2.4 * j);
+      face(a, b, section(i + 1, h, 0), section(i, h, 0), shine, shine * 0.64);
+      face(section(i, y, 0), section(i + 1, y, 0), b, a, 0.38, 0.64);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 const UNITS: [name: string, slot: Slot, make: () => THREE.BufferGeometry][] = [
+  ["@vault", "flat", vault],
+  ["@spire", "flat", () => slate(12, 6)],
+  ["@steeple", "flat", () => slate(4, 8)],
+  ["@rib", "flat", () => new THREE.TorusGeometry(1, 0.035, 5, 24, Math.PI)],
+  ["@finial", "flat", () => new THREE.SphereGeometry(1, 12, 8)],
+  ["@band", "flat", () => new THREE.CylinderGeometry(1, 1, 1, 20)],
+  ["@copper", "flat", () => new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2)],
   ["@roundBox", "flat", () => new RoundedBoxGeometry(1, 1, 1, 1, 0.075)],
   ["@canvas", "flat", canvasPanel],
   ["@pane", "pane", () => new THREE.PlaneGeometry(1, 1)], ["@dome", "pane", () => new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)],
@@ -81,6 +133,36 @@ async function loadJp(found: Map<string, Shape[]>) {
 // 마을의 글꼴(Pretendard, SIL OFL). 간판과 말풍선은 캔버스에 한 번 그려 두고 다시 쓰므로, 글꼴이 다 온 다음에 마을을 짓는다. 늦으면 기다리지 않는다
 /** Wait for Wonderland's font (globals.css loads it), at most a few seconds. */
 const fontReady = () => Promise.race([Promise.all([700, 800].map((w) => document.fonts.load(`${w} 64px ${TOWN_FONT}`, "원더랜드 W"))).catch(() => []), new Promise((ok) => setTimeout(ok, 4000))]);
+// One inlaid floor shared by every shop. The front is open to the sun, so
+// bake the soft edge shadows only along the other three walls.
+function terrazzo() {
+  return canvasTexture(320, 320, (g) => {
+    g.fillStyle = "#c7b9a4"; g.fillRect(0, 0, 320, 320);
+    for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) {
+      const x = i * 32, y = j * 32;
+      g.fillStyle = (i + j) % 2 ? "#fffdf4" : "#ece9e4";
+      g.fillRect(x + 0.5, y + 0.5, 31, 31);
+    }
+    let seed = 409;
+    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 3300; i++) {
+      g.fillStyle = i % 2 ? "#95662b26" : "#2753601a";
+      g.fillRect(rand() * 320, rand() * 320, 0.4 + rand(), 0.65 + rand());
+    }
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) {
+      g.save(); g.translate(i * 32, j * 32); g.rotate(Math.PI / 4);
+      g.fillStyle = "#8a735b"; g.fillRect(-2, -2, 4, 4); g.restore();
+    }
+    g.lineWidth = 6; g.strokeStyle = "#386072"; g.strokeRect(10, 10, 300, 300);
+    g.lineWidth = 1.5; g.strokeStyle = "#efb85a"; g.strokeRect(10, 10, 300, 300);
+    for (const [x, y, a, b] of [[0, 0, 44, 0], [320, 0, 276, 0], [0, 0, 0, 40]]) {
+      const fade = g.createLinearGradient(x, y, a, b);
+      fade.addColorStop(0, "#29153566"); fade.addColorStop(1, "#29153500");
+      g.fillStyle = fade; g.fillRect(0, 0, 320, 320);
+    }
+  });
+}
+
 const load = () => (loading ??= (async () => {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const font = fontReady(), jp = new Map<string, Shape[]>(), bought = loadJp(jp).then(() => true, (e) => { console.warn("Wonderland: the bought models are not here, so they are left out.", e); return false; });
@@ -105,7 +187,8 @@ const load = () => (loading ??= (async () => {
     }
   });
   paints.set("pane", new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#d5f5ff", shininess: 40, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
-  paints.set("cloud", new THREE.MeshLambertMaterial({ color: "#ffffff" }));
+  paints.set("terrazzo", new THREE.MeshLambertMaterial({ vertexColors: true, map: terrazzo() }));
+  paints.set("cloud", new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#b9cddd" }));
   const flatPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   for (const s of ["roof", "wall", "thatch", "jleaf", "jp"] as Slot[]) paints.set(s, flatPaint);
   paints.set("shoji", new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
@@ -113,7 +196,13 @@ const load = () => (loading ??= (async () => {
   for (const [name, slot, make] of UNITS) {
     const g = make(), pos = g.attributes.position.array as Float32Array;
     if (!g.index) g.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i));
-    g.computeBoundingBox(); found.set(name, [{ slot, pos, nor: g.attributes.normal.array as Float32Array, uv: g.attributes.uv.array as Float32Array, col: null, idx: g.index!.array, low: g.boundingBox!.min.y, high: g.boundingBox!.max.y }]);
+    g.computeBoundingBox();
+    found.set(name, [{
+      slot, pos, nor: g.attributes.normal.array as Float32Array, idx: g.index!.array,
+      uv: g.attributes.uv ? g.attributes.uv.array as Float32Array : null,
+      col: g.attributes.color ? g.attributes.color.array as Float32Array : null,
+      low: g.boundingBox!.min.y, high: g.boundingBox!.max.y,
+    }]);
   }
   await font;
   shapes = found;
@@ -122,16 +211,16 @@ if (typeof window !== "undefined") load().catch(() => {});
 
 /** "wait" until the pieces are here, "lost" when they can't be loaded. */
 export function useKit(): "wait" | "here" | "lost" {
-  const [at, set] = useState<"wait" | "here" | "lost">(shapes ? "here" : "wait");
-  useEffect(() => { let on = true; load().then(() => { if (on) set("here"); }, () => { if (on) set("lost"); }); return () => { on = false; }; }, []);
-  return at;
+  // Keep the loaded set itself as the readiness signal. During live editing
+  // React may preserve state across a reload of the module that owns the kit.
+  const [ready, set] = useState<Map<string, Shape[]> | null | "lost">(shapes);
+  useEffect(() => {
+    let active = true;
+    load().then(() => { if (active) set(shapes); }, () => { if (active) set("lost"); });
+    return () => { active = false; };
+  }, []);
+  return ready === "lost" ? "lost" : ready && ready === shapes ? "here" : "wait";
 }
-/** Windows and the glass shops shine at night, and clouds are white by day. */
-export const setNightGlass = (night: boolean) => {
-  (paints.get("glass") as THREE.MeshBasicMaterial | undefined)?.color.set(night ? "#ffdf85" : "#cdf0fb"); (paints.get("cloud") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#1b2550" : "#b9cddd");
-  (paints.get("pane") as THREE.MeshPhongMaterial | undefined)?.emissive.set(night ? "#6a4a1c" : "#000000"); // 밤에는 가게마다 안에 불이 켜진 것처럼 보인다
-  (paints.get("shoji") as THREE.MeshLambertMaterial | undefined)?.emissive.set(night ? "#8a5a1e" : "#000000"); // 밤에는 창호지 너머로 불빛이 비친다
-};
 /** True when the bought models came (jp.bin), so the town can be built with them. */
 export const hasJp = () => !!shapes?.has("jp:machiya");
 export const paintOf = (slot: Slot) => paints.get(slot)!;

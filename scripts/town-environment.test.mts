@@ -1,6 +1,9 @@
 // Check the procedural building kits and the planted hillside without WebGL or the optional village pack.
 //   npx tsx --test scripts/town-environment.test.mts
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { SPECIES, bedScale, treeGeometry } from "../app/live/town/foliage.ts";
 import assert from "node:assert/strict";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -46,7 +49,7 @@ test("the ribbon fits the head and renders from both viewing directions in one m
 test("each glass roof spans its shop, with no gaps or overlapping bays at the eaves", () => {
   for (const shop of PLACES) {
     const { W, D } = frame(shop);
-    const bays = shopOf(shop).filter((p) => p.p === "@dome" || (p.p === "@prism" && p.as?.flat === "pane"));
+    const bays = shopOf(shop).filter((p) => p.p === "@dome" || ((p.p === "@prism" || p.p === "@vault") && p.as?.flat === "pane"));
     bays.sort((a, b) => a.at![0] - b.at![0]);
     let edge = -W / 2;
     for (const { p, at, s } of bays) {
@@ -100,4 +103,58 @@ test("the Santiago marker follows the painted trail from the lift to the cathedr
     [x, z] = [a, b];
   }
   assert.equal(viewAt(x, z)?.key, "santiago");
+});
+
+test("the exported Rabbit Hill car and station have painted surfaces and a clear boarding lane", async () => {
+  const bytes = readFileSync(new URL("../public/live/town/rabbit-hill.glb", import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+  for (const key of ["Car", "Station", "Roller", "Yoke"]) {
+    const part = scene.getObjectByName(key) as THREE.Mesh<THREE.BufferGeometry>;
+    assert.ok(part?.isMesh, key);
+    const { position, normal, color } = part.geometry.attributes;
+    assert.equal(position.count, normal.count);
+    assert.equal(position.count, color.count);
+    if (key !== "Station" && key !== "Car") continue;
+    for (let i = 0; i < position.count; i++) {
+      const x = Math.abs(position.getX(i)), y = position.getY(i);
+      assert.ok(x > 1 || y < 0.15 || y > 2.85, key + " blocks the passenger");
+    }
+    const box = new THREE.Box3().setFromObject(part);
+    if (key === "Station") assert.ok(box.max.y > 6 && box.max.y < 7.4 && box.max.z < 1.38);
+    else assert.ok(box.max.x > LIFT.r && box.max.x < LIFT.r + 0.45);
+  }
+});
+
+test("each tree has valid atlas coordinates, normals and a lighter mesh for distant woods", () => {
+  for (const species of SPECIES) {
+    const tree = treeGeometry(species);
+    const { position, color, uv, normal } = tree.attributes;
+    assert.equal(position.count, color.count);
+    assert.equal(position.count, uv.count);
+    assert.equal(position.count, normal.count);
+    assert.ok(uv.array.every(v => v >= 0 && v <= 1), species);
+    assert.ok(normal.array.every(Number.isFinite), species);
+    assert.ok(tree.index?.array.every(v => v < position.count), species);
+    tree.computeBoundingBox();
+    const { min, max } = tree.boundingBox!;
+    assert.ok(min.y <= 0 && max.y > 2 && max.y < 11, species);
+    if (species === "spruce" || species === "fir" || species === "oak") {
+      const distant = treeGeometry(species, true);
+      assert.ok(distant.index!.count < tree.index!.count, species);
+      distant.dispose();
+    }
+    tree.dispose();
+  }
+});
+
+test("a nearby cherry clears the view of a shop and returns when the camera passes", () => {
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 8, 0);
+  assert.ok(bedScale(camera, 0, -5.8) < 0.2);
+  assert.equal(bedScale(camera, 0, 5.8), 1);
+  assert.equal(bedScale(camera, 6, -5.8), 1);
+  assert.equal(bedScale(camera, 0, -14), 1);
+  camera.rotation.set(0, Math.PI / 2, 0, "YXZ");
+  assert.equal(bedScale(camera, 0, -5.8), 1);
+  assert.ok(bedScale(camera, -5.8, 0) < 0.2);
 });

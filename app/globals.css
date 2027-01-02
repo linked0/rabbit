@@ -38,8 +38,8 @@
   --accent: var(--primary);
 }
 
-/* Dark */
-:root[data-theme="dark"] {
+/* Wonderland stays in daylight without changing the saved site theme. */
+:root[data-theme="dark"]:not(:has(.jt-main)) {
   --background: #09090b;
   --foreground: #fafafa;
   --card: #18181b;
@@ -1896,7 +1896,6 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
   .jt-renderer { padding: 2px 7px; font-size: 10px; }
 }
 .jt-stage { position: relative; height: 100%; overflow: hidden; background: #d3edfc; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
-:root[data-theme="dark"] .jt-stage { background: #141b3c; }
 .jt-stage:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, #db2777 45%, transparent); }
 .jt-lost { max-width: 1180px; margin: 0 auto; padding: 64px 20px 0; font-weight: 700; }
 .jt-top { position: absolute; top: 65px; left: 18px; right: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
@@ -2111,17 +2110,9 @@ body:has(.jt-main) > div[aria-hidden="true"] { display: none; } /* 토끼 채팅
 .jt-map button[data-near] { z-index: 1; outline: 2.5px solid #ffd84d; }
 .jt-me { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; background: #db2777; box-shadow: 0 0 0 1.5px #3b3340; transform: rotate(var(--turn, 0deg)); pointer-events: none; }
 .jt-me::before { content: ""; position: absolute; left: 50%; top: -10px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 8px solid #db2777; }
-.jt-stage[data-time="night"] .jt-map { background: #3f6a4c; box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 3px rgb(255 255 255 / .12); }
-.jt-stage[data-time="night"] .jt-map i { background: #8d7f97; }
-.jt-stage[data-time="night"] .jt-map b, .jt-stage[data-time="night"] .jt-map button[data-mark] em { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; }
-.jt-stage[data-time="night"] .jt-map .jt-way { color: #fff; text-shadow: 0 0 2px #14182c, 0 0 2px #14182c, 0 0 3px #14182c; } .jt-stage[data-time="night"] .jt-map .jt-way[data-way="n"] { color: #ff9a8f; }
-.jt-stage[data-time="night"] .jt-map { --sand: #7d7566; --grass: #3f6a4c; --hill: #5a8d62; --path: #93866c; --paving: #8d7f97; }
-.jt-stage[data-time="night"] .jt-map[data-sheet="land"] { background: #1f3f66; }
-.jt-stage[data-time="night"] .jt-map[data-sheet="top"] { background: #30523c; }
 .jt-stage[data-in=""] .jt-top { right: 332px; }
 /* 문을 드나들 때 잠깐 어두워진다 */
 .jt-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; font-weight: 800; color: #2b2430; background: #d3edfc; pointer-events: none; }
-[data-theme="dark"] .jt-wait { color: #dfe6ff; background: #141b3c; }
 .jt-unity-wait { z-index: 12; pointer-events: auto; background: radial-gradient(ellipse at 50% 70%, #fffbde, #cbeeff 55%, #92d7ff); color: #184557; }
 .jt-unity-wait span::before { content: ""; display: block; width: 72px; height: 98px; margin: 0 auto 14px; background: url("/live/town/rabbit-guide.webp") center / contain no-repeat; filter: drop-shadow(0 5px 3px #17384c42); }
 .jt-unity-wait span::after { content: ""; display: block; margin: 14px auto; width: 120px; height: 5px; border-radius: 5px; background: linear-gradient(90deg, #2f91ad, #ffcc59, #2f91ad) 0 0 / 200% 100%; }

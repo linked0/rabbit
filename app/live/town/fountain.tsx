@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { DISC, FONT, canvasTexture, solid, type V3 } from "./art";
+import { FONT, canvasTexture, solid, type V3 } from "./art";
 import { POOL } from "./places";
 
 // 광장 한가운데의 분수 (jay, 2026-12-31: "분수도 좀 예쁜걸로 찾아줘"). 흰 대리석 그릇 셋이 층층이 물을 넘기고, 못 가장자리에서 물줄기 열둘이 안쪽으로 휘어 떨어지고, 꼭대기에는 안내 토끼가 금빛
@@ -275,7 +275,7 @@ const DROP = new THREE.IcosahedronGeometry(1, 0), RING = lying(new THREE.RingGeo
 const o = new THREE.Object3D(), glint = new THREE.Color();
 
 /** The fountain in the middle of Wonderland. `still` keeps the water in the air without moving it. */
-export function Fountain({ night, still }: { night: boolean; still: boolean }) {
+export function Fountain({ still }: { still: boolean }) {
   const made = useMemo(() => ({
     step: band(POOL.a - RIM - 0.1, POOL.b - RIM - 0.1, POOL.a - 0.06, POOL.b - 0.06, 0.13),
     curb: band(POOL.a - RIM, POOL.b - RIM, POOL.a - 0.34, POOL.b - 0.34, 0.62),
@@ -286,33 +286,23 @@ export function Fountain({ night, still }: { night: boolean; still: boolean }) {
       turned([[out * 1.09, down + 0.05], [out * 0.91, down + 0.05]], 72, lobes, (r) => r))),
   }), []);
   const mats = useMemo(() => ({
-    water: new THREE.MeshPhongMaterial({ ...ripples(), vertexColors: true, specular: "#c1fdff", shininess: 60 }),
+    water: new THREE.MeshPhongMaterial({ ...ripples(), emissive: "#89e3eb", vertexColors: true, specular: "#c1fdff", shininess: 60 }),
     stream: new THREE.MeshBasicMaterial({ map: streaks(), transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide }),
     fall: new THREE.MeshBasicMaterial({ map: threads(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     drop: new THREE.MeshBasicMaterial({ color: "#eefaff", transparent: true, opacity: 0.9 }),
     name: new THREE.MeshBasicMaterial({ map: nameplate(), alphaTest: 0.5 }),
     frieze: new THREE.MeshLambertMaterial({ map: frieze() }),
     marble: new THREE.MeshPhongMaterial({ color: "#fff7e6", specular: "#ecdabd", shininess: 42 }),
-    gold: new THREE.MeshStandardMaterial({ color: "#edb649", roughness: 0.3, metalness: 0.28, emissive: "#d58318" }),
+    gold: new THREE.MeshStandardMaterial({ color: "#edb649", roughness: 0.3, metalness: 0.28, emissive: "#d58318", emissiveIntensity: 0.11 }),
     rabbit: new THREE.MeshPhongMaterial({ vertexColors: true, specular: "#ffdd99", shininess: 42 }),
     waves: new THREE.MeshBasicMaterial({ color: "#ceffff", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
     foam: new THREE.MeshBasicMaterial({ map: froth(), transparent: true, opacity: 0.6, depthWrite: false }),
-    glow: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTexture(128, 128, (g) => { const c = g.createRadialGradient(64, 64, 0, 64, 64, 64); c.addColorStop(0, "rgba(120,210,255,.55)"); c.addColorStop(0.5, "rgba(90,170,240,.22)"); c.addColorStop(1, "rgba(80,150,230,0)"); g.fillStyle = c; g.fillRect(0, 0, 128, 128); }) }),
   }), []);
   useEffect(() => () => {
     for (const g of Object.values(made)) g.dispose();
     mats.water.emissiveMap?.dispose();
     for (const m of Object.values(mats)) { m.map?.dispose(); m.dispose(); }
   }, [made, mats]);
-  useEffect(() => {
-    mats.water.emissive.set(night ? "#38dcff" : "#89e3eb");
-    mats.gold.emissiveIntensity = night ? 0.64 : 0.11;
-    if (night) mats.rabbit.color.setRGB(3.25, 2.32, 1.24);
-    else mats.rabbit.color.setScalar(1);
-    mats.marble.emissive.set(night ? "#2a5b6c" : "#000000");
-    mats.frieze.emissive.set(night ? "#1a4548" : "#000000");
-    for (const m of [mats.stream, mats.fall, mats.foam]) m.color.set(night ? "#a9eaff" : "#ffffff");
-  }, [mats, night]);
   const spray = useRef<THREE.Group>(null), drops = useRef<THREE.InstancedMesh>(null), rings = useRef<THREE.InstancedMesh>(null), drawn = useRef(false);
   useFrame(({ clock, camera }) => {
     // 카메라가 못 위로 들어오면 (앨리스가 분수 너머에 설 때) 물줄기가 화면을 덮지 않게 감춘다
@@ -356,7 +346,6 @@ export function Fountain({ night, still }: { night: boolean; still: boolean }) {
       </group>
       <mesh geometry={made.foam} material={mats.foam} />
       <instancedMesh ref={rings} args={[RING, mats.waves, RIMJETS.length]} frustumCulled={false} />
-      {night && <mesh geometry={DISC} material={mats.glow} position={[0, 0.1, 0]} scale={[POOL.a + 7, 1, POOL.b + 7]} />}
     </group>
   );
 }
