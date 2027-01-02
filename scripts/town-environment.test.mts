@@ -9,18 +9,24 @@ import { DOORWAY, LIFT, VIEWS, hidden, liftAt, offEdge, toSantiago, viewAt, walk
 import { shopOf } from "../app/live/town/houses.ts";
 import { PLACES, doorOf, eaves, frame, sill, type XZ } from "../app/live/town/places.ts";
 import { hairRibbon } from "../app/live/town/ribbon.ts";
-import { ModelPick } from "../app/live/town/model.tsx";
+import { ModelPick, pickFirst } from "../app/live/town/model.tsx";
 
 test("the upper-left model section shows the sole choice and lets visitors switch between two", () => {
   (globalThis as { React?: typeof React }).React = React;
   const claude = { id: "claude", label: "Claude Sonnet 5.5" } as const;
   const jayi = { id: "jayi", label: "jayi (qwen4:35b-a3b-nvfp4)" } as const;
+  const offered = [jayi, claude];
+  assert.equal(pickFirst(offered, "")[0], claude);
+  assert.equal(pickFirst(offered, "auto")[0], claude);
+  assert.equal(pickFirst(offered, "jayi")[0], jayi);
+  assert.equal(pickFirst([jayi], "claude")[0], jayi);
   const props = { lang: "en" as const, onPick: () => {} };
   const single = renderToStaticMarkup(createElement(ModelPick, { ...props, now: claude.id, offered: [claude] }));
   assert.match(single, /Default model/);
   assert.match(single, /Sonnet 5.5/);
   assert.doesNotMatch(single, /<button/);
   const both = renderToStaticMarkup(createElement(ModelPick, { ...props, now: jayi.id, offered: [claude, jayi] }));
+  assert.match(both, /aria-label="Claude Sonnet 5.5"/);
   assert.match(both, /aria-pressed="false">Sonnet 5.5/);
   assert.match(both, /aria-pressed="true">Qwen4/);
 });

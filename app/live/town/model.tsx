@@ -11,8 +11,12 @@ import { modelLabel } from "@/lib/office/spec";
 const KEY = "jtown.model.v1";
 const readPick = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
 
-/** The models with the picked one first. Whatever is first answers (ask.tsx, genie.tsx). A pick that this server doesn't offer changes nothing. */
-export const pickFirst = (models: ChatModelChoice[], id: string) => { const m = models.find((x) => x.id === id); return m ? [m, ...models.filter((x) => x !== m)] : models; };
+/** The visitor's choice wins in both renderers. On first visit or after a
+ *  permission change, prefer Claude (Sonnet) regardless of menu order. */
+export function pickFirst(models: ChatModelChoice[], id: string) {
+  const first = models.find((x) => x.id === id) ?? models.find((x) => x.id === "claude");
+  return first && first !== models[0] ? [first, ...models.filter((x) => x !== first)] : models;
+}
 /** "jayi (qwen4:35b-a3b-nvfp4)" → "Qwen4", "Claude Sonnet 5.5" → "Sonnet 5.5". */
 export const shortOf = ({ label }: ChatModelChoice) => { const own = /\((.+)\)$/.exec(label)?.[1]; return own ? modelLabel(own).split(" ")[0] : label.replace(/^Claude /, ""); };
 
@@ -29,6 +33,6 @@ export function ModelPick({ offered, now, onPick, lang }: { offered: ChatModelCh
   const why = pick(lang, "Jay와 토끼, 로봇, 카페의 철학자들이 이 모델로 답해요. 아고라는 그대로예요.", "Jay, the rabbit, the robots and the café's philosophers answer with this model. The Agora keeps its own.");
   return <span className="jt-model" role="group" aria-label={pick(lang, "기본 모델", "Default model")} title={why}>
     <span aria-hidden>🧠 <i>{pick(lang, "기본 모델", "Model")}</i></span>
-    {offered.length === 1 ? <strong>{shortOf(offered[0])}</strong> : offered.map((m) => <button key={m.id} type="button" aria-pressed={m.id === now} onClick={() => onPick(m.id)}>{shortOf(m)}</button>)}
+    {offered.length === 1 ? <strong title={offered[0].label}>{shortOf(offered[0])}</strong> : offered.map((m) => <button key={m.id} type="button" title={m.label} aria-label={m.label} aria-pressed={m.id === now} onClick={() => onPick(m.id)}>{shortOf(m)}</button>)}
   </span>;
 }

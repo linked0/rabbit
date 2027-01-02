@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { HOME, LANDING, pageAt } from "../lib/landing.ts";
+import { HOME, LANDING, WONDERLAND_PLUS, isTown, pageAt } from "../lib/landing.ts";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -20,8 +20,12 @@ test("at / the menu, the left panel and the floating rabbit behave as they do in
 });
 
 // jay, 2027-01-01: "원더랜드 탭을 제이버스 앞으로"
-test("Wonderland is the first tab of the top menu, right before Jayverse", () => {
+test("Wonderland and Wonderland+ have separate tabs together before Jayverse", () => {
   const tabs = [...src("app/Nav.tsx").matchAll(/^  (?:\{ href: "[^"]+",(?: match: "[^"]+",)? ko: "([^"]+)"|site\("\w+", "([^"]+)")/gm)].map((m) => m[1] ?? m[2]); assert.ok(tabs.length > 10, tabs.join()); assert.equal(tabs.filter((t) => t === "원더랜드").length, 1);
-  assert.equal(tabs.indexOf("제이버스") - tabs.indexOf("원더랜드"), 1, tabs.join());
+  const index = tabs.indexOf("원더랜드");
+  assert.deepEqual(tabs.slice(index, index + 3), ["원더랜드", "원더랜드+", "제이버스"]);
+  assert.ok(existsSync(new URL(`../app${WONDERLAND_PLUS}/page.tsx`, import.meta.url)));
+  for (const p of ["/", LANDING, WONDERLAND_PLUS]) assert.ok(isTown(pageAt(p)));
+  for (const p of [HOME, "/live", "/live/town-extra"]) assert.ok(!isTown(pageAt(p)));
   assert.ok(tabs.includes("NFT 시장") && !tabs.includes("스토어"), "the shop is called what it sells");
 });
