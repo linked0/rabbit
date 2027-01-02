@@ -1,9 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { isTown, pageAt } from "@/lib/landing";
 import { useEffect, useState } from "react";
 
 // 다크/라이트 토글. 초기값은 layout 의 인라인 스크립트가 <html data-theme> 로 미리 설정(플래시 방지).
 export default function ThemeToggle() {
+  const daylight = isTown(pageAt(usePathname()));
   const [theme, setTheme] = useState<"dark" | "light">("light");
 
   useEffect(() => {
@@ -11,6 +14,8 @@ export default function ThemeToggle() {
       (document.documentElement.getAttribute("data-theme") as "dark" | "light") || "light";
     setTheme(current);
   }, []);
+
+  if (daylight) return null;
 
   function toggle() {
     const next = theme === "dark" ? "light" : "dark";

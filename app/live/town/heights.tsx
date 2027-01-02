@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { PLANE, canvasTexture, type V3 } from "./art";
-import { CAMINO, CLIMB, TALL, TOWN, WIDE, WOODS, browZ, heightAt, offEdge, walkable } from "./ground";
+import { CAMINO, CLIMB, TOWN, WIDE, browZ, heightAt, offEdge, walkable } from "./ground";
 import { Kit, Many, type Spot } from "./kit";
 import type { Put, Tint } from "./pieces";
 import { beyond } from "./places";
@@ -40,51 +40,6 @@ export const GROWS = { poppy: beside(240, 5, 0.6, 8, [0.6, 1.05]), yellow: besid
 const CLIMBS: typeof GROWS = { poppy: beside(90, 7, 0.6, 4.7, [0.5, 0.9], CLIMB), yellow: beside(36, 11, 0.7, 5.7, [0.45, 0.7], CLIMB), violet: beside(30, 15, 0.8, 3.7, [0.9, 1.5], CLIMB), tuft: beside(110, 23, 0.6, 7.7, [0.5, 1], CLIMB), wheat: [] };
 for (const k of Object.keys(CLIMBS) as (keyof typeof GROWS)[]) GROWS[k].push(...CLIMBS[k]);
 const WHEAT: Tint = { grass: "#f7c34e" }, BLADES: Tint = { grass: "#73bf62" };
-const woods = [0, 1, 2].map((k) => WOODS.filter(([, , , kind]) => kind === k).map(([x, z, s], i): Spot => ({ at: [x, heightAt(x, z) - 0.2, z], s, r: i * 1.9 })));
-
-/** Tall poplars in twos and threes, with upright sprays that catch the sunlight at their tips. */
-function poplars() {
-  const rnd = seeded(54), pos: number[] = [], col: number[] = [], idx: number[] = [];
-  const shade = new THREE.Color("#287157"), sun = new THREE.Color("#d4e86a"), color = new THREE.Color();
-  const garden: typeof TALL = [-1, 1].flatMap((k): typeof TALL => [
-    [TOWN[0] + k * 10, TOWN[1] + 17, 0.82, k],
-    [TOWN[0] + k * 24, TOWN[1] + 19, 0.62, k],
-  ]);
-  [...TALL, ...garden].forEach(([x, z, s, side], i) => {
-    for (let k = 0; k < 2 + i % 2; k++) {
-      const px = x + k * 3.1 * side, pz = z + k * 1.7, y = heightAt(px, pz);
-      const h = (9 + ((i + k) % 3) * 1.6) * s, green = ["#78bc54", "#4aa659", "#97c945"][(i + k) % 3];
-      // A tapered trunk, a long central crown, then eight shorter shoots spiralling up it.
-      for (let j = -1; j <= 8; j++) {
-        const a = 2.4 * j + i, start = pos.length / 3;
-        const bottom = j < 0 ? -0.03 : j === 0 ? 0.16 : 0.075 + j * 0.048;
-        const length = j < 0 ? 0.4 : j === 0 ? 0.84 : 0.31 + rnd() * 0.19;
-        const radius = s * (j < 0 ? 0.2 : j === 0 ? 0.8 : 0.56);
-        for (let layer = 0; layer < 5; layer++) {
-          const t = layer / 4, level = bottom + length * t;
-          const reach = j > 0 ? s * (0.17 + Math.sin(t * 2.2) * 0.53) : 0;
-          const r = radius * (j < 0 ? 1.2 - t * 0.65 : [0.07, 0.9, 1, 0.76, 0.04][layer]);
-          for (let l = 0; l < 6; l++) {
-            const b = l * Math.PI / 3 + layer * 0.3;
-            pos.push(px + Math.sin(a) * reach + Math.sin(b) * r, y + h * level, pz + Math.cos(a) * reach + Math.cos(b) * r);
-            if (j < 0) color.set("#895537");
-            else color.set(green).lerp(shade, 0.74 * (1 - t)).lerp(sun, level * t * 0.58 + rnd() * 0.14);
-            color.toArray(col, col.length);
-            const u = start + layer * 6 + l, v = start + layer * 6 + (l + 1) % 6;
-            if (layer) idx.push(u - 6, v - 6, u, v - 6, v, u);
-            if (layer === 4 && l > 0 && l < 5) idx.push(u - l, u, v);
-          }
-        }
-      }
-    }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
 
 /** The stone posts that show the way: where they stand, beside the path, and how they turn. */
 export const POSTS = [...[10, 26, 47, 66, 84].map((i) => [CLIMB, i] as const), ...[6, 22, 40, 58, 76].map((i) => [CAMINO, i] as const)].map(([way, i]) => { const [x, z] = way[i], [a, b] = way[i + 1], l = Math.hypot(a - x, b - z), out = (way === CAMINO ? WIDE.camino : WIDE.climb)[i] / 2 + 0.7, px = x - ((b - z) / l) * out, pz = z + ((a - x) / l) * out; return { at: [px, heightAt(px, pz), pz] as V3, turn: Math.atan2(x - a, z - b) }; });
@@ -180,6 +135,20 @@ const town = (): Put[] => {
     block(Math.sin(a) * 1.11, 4.64 + Math.cos(a) * 1.11, 8.77, 0.12, 2.22, 0.13, gold, [0, 0, -a]);
   }
   block(0, 5.6, 8.85, 4.48, 0.22, 0.28, trim);
+  disc(0, 20.65, 8.95, 1.34, shade);
+  disc(0, 20.65, 9.06, 1.18, slate);
+  for (let j = -4; j <= 4; j++) {
+    const a = j * 0.26;
+    piece("@finial", Math.sin(a) * 0.75, 20.07 + Math.cos(a) * 0.75, 9.17, [0.107, 0.69, 0.09], gold, [0, 0, -a]);
+  }
+  for (const k of sides) {
+    for (let j = 0; j < 11; j++) block(k * 4.52, 1.6 + 1.6 * j, 9.23, 0.76, 0.13, 0.19, stone);
+    block(k * 4.52, 15, 9.3, 0.98, 0.33, 0.29, gold);
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI / 4;
+      piece("@finial", k * 4.52, 14.2 + Math.cos(a) * 0.44, 9.35, [0.29, 0.27, 0.24], i % 2 ? trim : stone);
+    }
+  }
 
   // A twelve-petal rose. Each jewel sits proud of a dark lead backing.
   disc(0, 14.1, 8.62, 3.43, slate);
@@ -214,6 +183,11 @@ const town = (): Put[] => {
       block(x, base, 7.87, 1.82, 3.7, 0.22, slate);
       disc(x, base + 3.7, 7.93, 0.91, slate);
       arch(x, base, base + 3.7, 8.09, 1.05, 0.34, shade);
+      for (let j = 0; j < 4; j++) {
+        const pane = ["#2f8387", "#76c4cd", "#287cae", "#cf7550"][j];
+        for (const e of sides) block(x + 0.42 * e, base + 0.09 + j * 0.93, 8.013, 0.59, 0.76, 0.08, pane);
+        block(x, base + 0.87 + j * 0.93, 8.12, 1.76, 0.08, 0.08, gold);
+      }
       block(x, base, 8.01, 0.17, 4.6, 0.14, trim);
       block(x, base - 0.18, 8, 2.74, 0.25, 0.66, trim);
     }
@@ -269,6 +243,21 @@ const town = (): Put[] => {
       part(w * 0.27, h + 2.61, -1, 0.94, 0.26, 0.95, tile);
     }
     const front = d / 2;
+    // Inset gables, rolled clay ridge tiles and a wrought-iron balcony on the
+    // taller houses. Use the same paint batch as the other walls.
+    o.push(shape("@prism", at(0, h, front + 0.39), [w - 0.3, 1.65, 0.06], wall, angle));
+    part(0, 0.44, 0, w + 0.12, 0.64, d + 0.13, "#c69470");
+    if (row === 0) {
+      for (const side of sides) for (let j = 1; j <= 4; j++) {
+        const t = j / 5;
+        part(side * (w + 0.8) * 0.5 * t, h + 2.14 * (1 - t), 0, 0.17, 0.19, d + 0.79, j % 2 ? "#dd7746" : "#b95737");
+      }
+      if (h > 5.35) {
+        part(0, h - 2.27, front + 0.51, w - 0.31, 0.22, 1.14, "#89593f");
+        part(0, h - 1.42, front + 1, w - 0.41, 0.1, 0.14, paint);
+        for (let j = -6; j <= 6; j++) part((w - 0.55) * j / 12, h - 1.84, front + 1, 0.07, 0.83, 0.07, paint);
+      }
+    }
     part(0, 1.05, front, 1.45, 3, 0.24, paint);
     part(0, 2.63, front + 0.12, 1.86, 0.24, 0.45, shade);
     if (row === 0) {
@@ -286,6 +275,7 @@ const town = (): Put[] => {
       part(side * w / 2, h * 0.55, 0, 0.18, 1.6, 1.35, slate);
       if (row === 0) {
         for (const [level, depth] of [[1.95, front + 0.2], ...(h > 5.35 ? [[h - 1.48, front + 0.14]] : [])]) {
+          for (const k of sides) part(a + k * 0.68, level, depth, 0.33, 1.44, 0.08, paint);
           part(a, level, depth, 0.08, 1.36, 0.07, trim);
           part(a, level + 0.16, depth, 1.12, 0.09, 0.07, trim);
           part(a, level + 0.75, depth, 1.65, 0.15, 0.32, shade);
@@ -302,27 +292,45 @@ const town = (): Put[] => {
   return o;
 };
 
-/** Blue mountains beyond the town, one row behind the other. */
-function ridge(z: number, base: number, high: number, seed: number, color: string) {
-  const rnd = seeded(seed), pos: number[] = [], idx: number[] = [], n = 46, w = 900; let h = 0.4;
-  for (let i = 0; i <= n; i++) { h = Math.min(1, Math.max(0.12, h + (rnd() - 0.5) * 0.42)); const x = -w / 2 + (w * i) / n; pos.push(x, -8, z, x, base + high * h * (0.75 + 0.25 * Math.cos((x / w) * Math.PI * 2)), z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-  return { geo, mat: new THREE.MeshBasicMaterial({ color }) };
+/** Successive folds of the mountains beyond Santiago. A low saddle behind
+ *  the nave leaves both towers silhouetted against the sky. */
+function ridge(z: number, seed: number, high: number, valley: string, crest: string) {
+  const rnd = seeded(seed), pos: number[] = [], rgb: number[] = [], idx: number[] = [];
+  const haze = new THREE.Color("#d9eaf5"), dark = new THREE.Color(valley), light = new THREE.Color(crest), tint = new THREE.Color();
+  const cols = 192, rows = 9;
+  for (let i = 0; i <= cols; i++) {
+    const x = (i / cols - 0.5) * 860, t = x * 0.06 + seed;
+    const saddle = THREE.MathUtils.smoothstep(Math.abs(x - TOWN[0]), 5, 63);
+    const h = 43 + high * (0.28 + saddle * (0.56 + Math.sin(t) * 0.15) + 0.08 * Math.sin(t * 2.8) + 0.065 * rnd());
+    for (let j = 0; j < rows; j++) {
+      const v = j / (rows - 1), fold = t + 0.6 * v;
+      const y = -5 + (h + 5) * v;
+      const depth = 27 * (1 - v) + 4 * Math.sin(fold * 1.8) + 3 * rnd();
+      pos.push(x + 4 * Math.sin(fold) + 1.5 * rnd(), y, z + depth);
+      tint.copy(dark).lerp(light, THREE.MathUtils.clamp(0.3 + 0.54 * v + Math.cos(fold * 1.8) * 0.16 + rnd() * 0.08, 0, 1));
+      tint.lerp(haze, Math.max(0, v - 0.65) * 0.68);
+      rgb.push(tint.r, tint.g, tint.b);
+      if (i && j) {
+        const a = i * rows + j;
+        idx.push(a - rows - 1, a - 1, a, a - rows - 1, a, a - rows);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+  geo.setIndex(idx);
+  return { geo, mat: new THREE.MeshBasicMaterial({ vertexColors: true }) };
 }
 
-export function Heights({ jp, grass, onPick }: { jp: boolean; grass: THREE.Material; onPick: (e: ThreeEvent<MouseEvent>) => void }) {
-  const trees = useMemo(poplars, []);
-  useEffect(() => () => trees.dispose(), [trees]);
-  const made = useMemo(() => ({ net: highNet(), way: ribbon(CAMINO, WIDE.camino), earth: earth("#ecd3a0", 8.7), plate: new THREE.MeshBasicMaterial({ map: shell(), toneMapped: false }), ridges: [ridge(-398, 20, 62, 7, "#7f9fae"), ridge(-452, 20, 104, 19, "#93b3c6")] }), []);
+export function Heights({ grass, onPick }: { grass: THREE.Material; onPick: (e: ThreeEvent<MouseEvent>) => void }) {
+  const made = useMemo(() => ({ net: highNet(), way: ribbon(CAMINO, WIDE.camino), earth: earth("#ecd3a0", 8.7), plate: new THREE.MeshBasicMaterial({ map: shell(), toneMapped: false }), ridges: [ridge(-420, 7, 24, "#234c63", "#659c94"), ridge(-465, 19, 46, "#375a80", "#79a4b4"), ridge(-519, 38, 63, "#506a9a", "#a1bfd6")] }), []);
   useEffect(() => () => { made.net.dispose(); made.way.dispose(); made.earth.map?.dispose(); made.earth.dispose(); made.plate.map?.dispose(); made.plate.dispose(); for (const { geo, mat } of made.ridges) { geo.dispose(); mat.dispose(); } }, [made]);
   return (
     <group>
       <mesh geometry={made.net} material={grass} receiveShadow onClick={onPick} />
       <mesh geometry={made.way} material={made.earth} renderOrder={1} />
       <Many p="flowers" items={GROWS.poppy} cast={false} /><Many p="flower1" items={GROWS.yellow} cast={false} /><Many p="violets" items={GROWS.violet} cast={false} /><Many p="grass1" items={GROWS.tuft} tint={BLADES} cast={false} vary={0.15} /><Many p="wispy" items={GROWS.wheat} tint={WHEAT} cast={false} vary={0.2} />
-      {jp ? (<><Many p="jp:spruce" items={woods[0]} tint={{ jleaf: "#3f9471" }} cast={false} vary={0.15} /><Many p="jp:pine" items={woods[1]} tint={{ jleaf: "#539f62" }} cast={false} vary={0.15} /><Many p="jp:oak" items={woods[2]} tint={{ jleaf: "#88c354" }} cast={false} vary={0.12} /></>)
-        : woods.map((items, i) => <Many key={i} p={["pine1", "pine2", "tree2"][i]} items={items} tint={i < 2 ? { needles: "#5fb784" } : { leaf: "#6cc573" }} cast={false} vary={0.15} />)}
-      <mesh geometry={trees} castShadow receiveShadow><meshLambertMaterial vertexColors /></mesh>
       <Kit id="camino posts" puts={posts} /><Kit id="camino town" puts={town} />
       {POSTS.map(({ at: [x, y, z], turn }, i) => <mesh key={i} geometry={PLANE} material={made.plate} position={[x + Math.sin(turn) * 0.226, y + 0.93, z + Math.cos(turn) * 0.226]} rotation={[0, turn, 0]} scale={[0.47, 0.93, 1]} />)}
       {made.ridges.map(({ geo, mat }, i) => <mesh key={i} geometry={geo} material={mat} />)}

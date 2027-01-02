@@ -26,7 +26,7 @@ export type Facts = {
   rules: { a: string; up: boolean }[]; rulesNote: string;
 };
 export type Ctx = {
-  lang: Lang; night: boolean; calm: boolean; facts: Facts;
+  lang: Lang; calm: boolean; facts: Facts;
   play: Play; trader: MutableRefObject<{ x: number; z: number }>; onThere: () => void; onNext: () => void;
   /** Whose questions are open (a key of npcs.ts), and where Alice is, so whoever she asks can look at her. */
   asking: string; alice: MutableRefObject<{ x: number; z: number; ask?: string }>; onPayer: () => void;

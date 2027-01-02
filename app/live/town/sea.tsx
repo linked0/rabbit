@@ -93,13 +93,11 @@ const BREACH = FLIGHT * (1 - Math.sqrt(1 - 4 * DIVE / ARC)) / 2;
 const flat = (c: string) => ({ flat: c });
 const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: string): Put => ({ p: "@box", at: [x, y + h / 2, z], s: [w, h, d], tint: flat(c) });
 /** Flared bow, navy waterline, four promenade decks and two red funnels. */
-function ship(night: boolean): Put[] {
+function ship(): Put[] {
   const bow = (y: number, h: number, w: number, tint: string): Put => ({
     p: "@prism", at: [29, y + h / 2, 0], r: [Math.PI / 2, 0, -Math.PI / 2], s: [w, 10, h], tint: flat(tint),
   });
-  const windowBand = (x: number, y: number, w: number, d: number): Put => ({
-    ...b(x, y, 0, w, 1.12, d, night ? "#ffcf78" : "#276882"), as: night ? { flat: "glow" } : undefined,
-  });
+  const windowBand = (x: number, y: number, w: number, d: number) => b(x, y, 0, w, 1.12, d, "#276882");
   const parts = [
     b(-2, -2, 0, 62, 7, 11, "#fbfbf8"), bow(-2, 7, 11, "#fbfbf8"),
     b(-2, -2.2, 0, 62.3, 3.4, 11.3, "#164571"), bow(-2.2, 3.4, 11.3, "#164571"),
@@ -122,11 +120,10 @@ function ship(night: boolean): Put[] {
   return parts;
 }
 
-export function Sea({ night, still }: { night: boolean; still: boolean }) {
+export function Sea({ still }: { still: boolean }) {
   const water = useMemo(() => ocean(SIDE), []);
   const body = useMemo(dolphin, []), spray = useMemo(splash, []);
   useEffect(() => () => { water.dispose(); body.dispose(); spray.dispose(); }, [water, body, spray]);
-  useEffect(() => { water.uniforms.night.value = Number(night); }, [water, night]);
 
   const pod = useRef<THREE.Group>(null), rings = useRef<THREE.Group>(null), liner = useRef<THREE.Group>(null);
   const frozen = useRef(false);
@@ -172,9 +169,9 @@ export function Sea({ night, still }: { night: boolean; still: boolean }) {
         <mesh key={i} geometry={body}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
       ))}</group>
       <group ref={rings}>{POD.map((_, i) => (
-        <mesh key={i} geometry={spray}><meshBasicMaterial color={night ? "#89b7df" : "#fffef5"} transparent depthWrite={false} side={THREE.DoubleSide} forceSinglePass /></mesh>
+        <mesh key={i} geometry={spray}><meshBasicMaterial color="#fffef5" transparent depthWrite={false} side={THREE.DoubleSide} forceSinglePass /></mesh>
       ))}</group>
-      <group ref={liner}><Kit id={night ? "liner-night" : "liner"} puts={() => ship(night)} cast={false} /></group>
+      <group ref={liner}><Kit id="liner" puts={ship} cast={false} /></group>
     </group>
   );
 }
