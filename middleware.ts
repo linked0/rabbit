@@ -121,6 +121,6 @@ export const config = {
   // `street-game/` 는 /live/street 가 틀에 넣는 3D 거리의 정적 파일이다 (2026-12-20, scripts/sync-street.sh).
   // `jayi/` 는 Jay Chat 토끼 그림 — 홈의 공개 채팅이 쓰므로 로그인 없이 보여야 한다 (2026-12-18).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|rabbit-hole/|street-game/|shan-shui/|jayi/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|profile/|whitepaper/|game-view/|rabbit-hole/|wonderland-plus/Build/|street-game/|shan-shui/|jayi/).*)",
   ],
 };

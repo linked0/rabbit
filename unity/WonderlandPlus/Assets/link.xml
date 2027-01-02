@@ -1,0 +1,7 @@
+<linker>
+  <!-- Unity 6.7 invokes this callback from the native Web player, outside
+       the managed call graph of the generated, otherwise empty scene. -->
+  <assembly fullname="UnityEngine.ContentLoadModule">
+    <type fullname="Unity.Loading.ContentLoadingSystem" preserve="all" />
+  </assembly>
+</linker>

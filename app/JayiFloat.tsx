@@ -9,7 +9,7 @@ import { AskArea, shown } from "./AskArea";
 import { TURNS } from "@/lib/chat-limits";
 import { chatText } from "./ChatText";
 import type { ChatModelChoice, ChatModelId } from "@/lib/ai-provider";
-import { LANDING, pageAt } from "@/lib/landing";
+import { isTown, pageAt } from "@/lib/landing";
 
 // The floating rabbit (jay, 2026-12-18): a pixel rabbit that floats over the page with a small
 // pill under it. Drag the rabbit to move it anywhere; the place is kept in this browser. The
@@ -203,7 +203,7 @@ export default function JayiFloat({ models }: { models: ChatModelChoice[] }) {
   // 원더랜드에서는 이 토끼가 게임 안에서 앨리스의 어깨에 타고 있고, 누르면 그 자리에서 이야기한다 (app/live/town/genie.tsx, jay 2026-12-26: "J-Town말고
   // 다른 페이지에서는 저 이모지는 계속 보이도록"). 그래서 여기서는 연필까지 통째로 감춘다 (jay, 2026-12-28: "토끼 플로팅 이미지는 사라졌는데, 쓰기 이미지는
   // 남아 있음"). 나누던 이야기와 자리는 그대로여서, 다른 페이지로 가면 이어진다.
-  const inTown = pageAt(usePathname()) === LANDING; // 사이트의 첫 화면도 원더랜드다
+  const inTown = isTown(pageAt(usePathname())); // 사이트의 첫 화면도 원더랜드다
   // Hidden it has no size, so it is put back on screen once it can be measured again.
   useEffect(() => {
     if (!inTown) setPos((p) => (p ? clamp(p) : p));
